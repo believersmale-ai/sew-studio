@@ -3,6 +3,7 @@ import {useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {apiGet,apiPost,apiErrorMessage} from "@/lib/api";
 import {MEASUREMENT_FIELDS} from "@/lib/measurements";
+import {MeasurementLink} from "@/components/atelier/MeasurementLink";
 import {SectionCard} from "@/components/atelier/SectionCard";
 type RecordRow={id:string;measurements:Record<string,number>;unit:string;source:string;status:string;review_note:string|null};
 const fields=MEASUREMENT_FIELDS.filter(f=>!f.unitOverride);
@@ -13,7 +14,7 @@ export function RemoteMeasurementReview({customerId}:{customerId:string}){
  const field="block w-full rounded-lg border p-2 text-sm";
  async function save(body:object){if(busy)return false;setBusy(true);setMessage("");try{await apiPost(url,body);await qc.invalidateQueries({queryKey:key});setMessage("Saved.");return true;}catch(e){setMessage(apiErrorMessage(e,"Unable to confirm saving. Review history before retrying."));return false;}finally{setBusy(false);}}
  return <SectionCard title="Remote measurement review" className="mb-4" description="Record measurements received externally. These are not official production measurements.">
- <details><summary className="cursor-pointer font-medium">Record received measurements</summary><form className="mt-3 space-y-3" onSubmit={async e=>{e.preventDefault();const id=requestId||crypto.randomUUID();setRequestId(id);if(await save({id,unit,source,measurements:Object.fromEntries(Object.entries(values).filter(([,v])=>v.trim()).map(([k,v])=>[k,Number(v)]))})){setRequestId("");setValues({});setSource("");}}}>
+ <MeasurementLink key={customerId} customerId={customerId}/><details><summary className="cursor-pointer font-medium">Record received measurements</summary><form className="mt-3 space-y-3" onSubmit={async e=>{e.preventDefault();const id=requestId||crypto.randomUUID();setRequestId(id);if(await save({id,unit,source,measurements:Object.fromEntries(Object.entries(values).filter(([,v])=>v.trim()).map(([k,v])=>[k,Number(v)]))})){setRequestId("");setValues({});setSource("");}}}>
  <label>Unit<select className={field} value={unit} onChange={e=>{setUnit(e.target.value);setValues({});}}><option value="cm">Centimetres</option><option value="in">Inches</option></select></label>
  <label>Source / communication reference<textarea required maxLength={1000} className={field} value={source} onChange={e=>setSource(e.target.value)}/></label>
  <div className="grid gap-3 sm:grid-cols-2">{fields.map(f=><label key={f.key} className="text-sm">{f.label} ({unit})<input type="number" min="0.01" step="0.01" className={field} value={values[f.key]||""} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/><small className="block text-stone-500">{f.how}</small></label>)}</div>
