@@ -4,7 +4,7 @@ type Params={params:Promise<{id:string}>};
 export async function GET(_req:Request,{params}:Params){
  const ctx=await getTenant();if(!ctx||ctx.role!=="madam")return Response.json({error:"Owner access required"},{status:403});
  const {id}=await params;
- const {rows}=await getPool().query("select d.id,d.design_snapshot,d.image_snapshot,d.decision,d.evidence,d.created_at,(d.design_snapshot=o.garment_design and d.image_snapshot is not distinct from o.design_image) as matches_current from private.order_design_decisions d join public.orders o on o.id=d.order_id where o.id::text=$1 and o.shop_id=$2 order by d.created_at desc,d.id desc limit 100",[id,ctx.shopId]);
+ const {rows}=await getPool().query("select d.id,d.design_snapshot,d.image_snapshot,d.decision,d.evidence,d.source,d.created_at,(d.design_snapshot=o.garment_design and d.image_snapshot is not distinct from o.design_image) as matches_current from private.order_design_decisions d join public.orders o on o.id=d.order_id where o.id::text=$1 and o.shop_id=$2 order by d.created_at desc,d.id desc limit 100",[id,ctx.shopId]);
  return Response.json(rows,{headers:{"Cache-Control":"no-store"}});
 }
 export async function POST(req:Request,{params}:Params){
