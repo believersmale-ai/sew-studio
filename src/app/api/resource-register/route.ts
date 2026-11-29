@@ -6,7 +6,7 @@ export async function GET(req:Request){
  const ctx=await getTenant();if(!ctx||ctx.role!=="madam")return Response.json({error:"Owner access required"},{status:403});
  const kind=new URL(req.url).searchParams.get("kind")||"";
  if(!kinds.includes(kind))return Response.json({error:"Invalid register"},{status:400});
- const {rows}=await getPool().query("select id,description,quantity::text,unit,recorded_on::text,state from private.studio_resource_register where shop_id=$1 and kind=$2 order by recorded_on desc,created_at desc",[ctx.shopId,kind]);
+ const {rows}=await getPool().query("select r.id,r.description,r.quantity::text,r.unit,r.recorded_on::text,r.state,(r.quantity-coalesce(m.total,0))::text as remaining,coalesce(m.history,'[]'::jsonb) as history from private.studio_resource_register r left join lateral (select sum(quantity) as total,jsonb_agg(jsonb_build_object('id',id,'action',action,'quantity',quantity::text,'note',note,'created_at',created_at) order by created_at desc) as history from private.studio_resource_movements where resource_id=r.id) m on true where r.shop_id=$1 and r.kind=$2 order by r.recorded_on desc,r.created_at desc",[ctx.shopId,kind]);
  return Response.json(rows,{headers:{"Cache-Control":"no-store"}});
 }
 export async function POST(req:Request){
