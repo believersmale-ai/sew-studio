@@ -9,6 +9,7 @@ import { useRoleAccess } from "@/stores/role-access";
 import { useRole } from "@/stores/role";
 import { formatCurrency } from "@/lib/format";
 import type { Settings } from "@/lib/types";
+import { ResourceRegister } from "@/components/atelier/ResourceRegister";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { EmptyState } from "@/components/atelier/EmptyState";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
@@ -61,6 +62,7 @@ export default function Assets(){
       <p className="max-w-2xl text-sm text-stone-600">Manage fabrics, trims, embellishments and supplies. Machines and equipment belong in the separate Asset Register.</p>
       <div className="flex w-full flex-wrap gap-2 sm:w-auto"><PremiumButton variant="outline" size="sm" onClick={exportCsv} disabled={isLoading||isError||!shown.length}>Export CSV</PremiumButton>{canEdit&&<PremiumButton onClick={()=>setShowForm(x=>!x)}><Plus className="size-4"/> Add stock item</PremiumButton>}</div>
     </div>
+    {role==="madam"&&<ResourceRegister kind="remnant"/>}
     <div className="mb-5 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 lg:grid-cols-4">
       {([["Stock items",isLoading||isError?"—":items.length],["Stock value",isLoading||isError?"—":formatCurrency(value,currency)],["Low / out of stock",isLoading||isError?"—":low.length],["Transactions",isLoading||isError?"—":history.length]] as const).map(([k,v])=><div key={k} className="min-w-0 rounded-xl border border-[#EEDFE3] bg-white p-3 sm:p-4"><p className="text-xs text-stone-500">{k}</p><p className="mt-1 break-words text-lg font-semibold text-[#2F151B] sm:text-xl">{v}</p></div>)}
     </div>
