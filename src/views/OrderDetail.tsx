@@ -53,6 +53,7 @@ import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { ConfirmDeleteDialog } from "@/components/atelier/ConfirmDeleteDialog";
 import { StatusBadge } from "@/components/atelier/StatusBadge";
 import { StatusStepper } from "@/components/atelier/StatusStepper";
+import { BespokeShipments } from "@/components/atelier/BespokeShipments";
 import { DesignDecisions } from "@/components/atelier/DesignDecisions";
 import { QualityInspections } from "@/components/atelier/QualityInspections";
 import { ProductionStageTracker } from "@/components/atelier/ProductionStageTracker";
@@ -788,6 +789,7 @@ export default function OrderDetail() {
       </SectionCard>
 
       {canSeeMoney && <DesignDecisions key={"design-"+order.id} orderId={order.id} design={order.garmentDesign} image={order.designImage ?? null}/>}
+      {canSeeMoney && <BespokeShipments key={"shipments-"+order.id} orderId={order.id}/>}
       <QualityInspections key={order.id} orderId={order.id} canInspect={canSeeMoney}/>
       {/* Detailed production stages */}
       <SectionCard
