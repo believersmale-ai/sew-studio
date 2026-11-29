@@ -90,6 +90,7 @@ import {
   type MeasurementKey,
   type Unit as MeasureUnit,
 } from "@/lib/measurements";
+import { RemoteAppointments } from "@/components/atelier/RemoteAppointments";
 import { RemoteClientPreferences } from "@/components/atelier/RemoteClientPreferences";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
@@ -539,7 +540,7 @@ export default function CustomerProfile() {
 
         {/* Customer 360: all ten sections at a glance, with direct navigation. */}
         <TabsContent value="overview" className="mt-4">
-          {owner && <RemoteClientPreferences key={customer.id} customerId={customer.id}/>}
+          {owner && <><RemoteClientPreferences key={customer.id} customerId={customer.id}/><RemoteAppointments key={"appointments-"+customer.id} customerId={customer.id}/></>}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div><h3 className="font-display text-xl font-semibold text-[#351322]">Customer at a glance</h3><p className="text-xs text-stone-500">A connected summary of the information recorded for {firstName}.</p></div>
             
