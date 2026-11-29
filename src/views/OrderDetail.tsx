@@ -55,6 +55,7 @@ import { StatusBadge } from "@/components/atelier/StatusBadge";
 import { StatusStepper } from "@/components/atelier/StatusStepper";
 import { BespokeShipments } from "@/components/atelier/BespokeShipments";
 import { DesignDecisions } from "@/components/atelier/DesignDecisions";
+import { InternationalCosts } from "@/components/atelier/InternationalCosts";
 import { QualityInspections } from "@/components/atelier/QualityInspections";
 import { ProductionStageTracker } from "@/components/atelier/ProductionStageTracker";
 import { ALL_STAGES, completedCount, logOf } from "@/lib/production-stages";
@@ -790,6 +791,7 @@ export default function OrderDetail() {
 
       {canSeeMoney && <DesignDecisions key={"design-"+order.id} orderId={order.id} design={order.garmentDesign} image={order.designImage ?? null}/>}
       {canSeeMoney && <BespokeShipments key={"shipments-"+order.id} orderId={order.id}/>}
+      {canSeeMoney && <InternationalCosts key={"international-costs-"+order.id} orderId={order.id}/>}
       <QualityInspections key={order.id} orderId={order.id} canInspect={canSeeMoney}/>
       {/* Detailed production stages */}
       <SectionCard
