@@ -25,6 +25,7 @@ import { useRole } from "@/stores/role";
 import { formatCurrency, shortDate, isOverdue } from "@/lib/format";
 import type { Order, User } from "@/lib/types";
 
+import { QualityReport } from "@/components/atelier/QualityReport";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { StatusBadge } from "@/components/atelier/StatusBadge";
@@ -299,6 +300,7 @@ export default function ProductionBoard() {
       </div>
 
       }
+      {canFilterByStaff && <QualityReport/>}
       {/* Board */}
       {ordersError ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 sm:p-6">
