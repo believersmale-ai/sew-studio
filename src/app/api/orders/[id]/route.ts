@@ -1,6 +1,7 @@
 import { cleanImageRef } from "@/lib/image-ref";
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/db/database.types";
+import { getPool } from "@/lib/db/pool";
 import { getTenant } from "@/lib/db/session";
 import { notifyCustomer, statusChangeMessage } from "@/lib/notify";
 import { serializeOrder, serializeTask } from "@/lib/db/serializers";
@@ -137,6 +138,19 @@ export async function PATCH(
         );
       }
     }
+  }
+  // Preserve legacy orders without inspections; block release after a recorded failure.
+  const releaseStatuses = ["Ready", "Collected/Delivered", "Completed"];
+  const releaseStages = ["Final Approval", "Ready for Collection/Delivery", "Collected/Delivered"];
+  const enteringRelease = (body.status !== undefined && body.status !== existing.status && releaseStatuses.includes(body.status)) ||
+    (body.productionStage !== undefined && body.productionStage !== existing.production_stage && releaseStages.includes(body.productionStage)) ||
+    (su !== undefined && su.state !== "pending" && releaseStages.includes(String(su.stage)));
+  if (enteringRelease) {
+    const { rows } = await getPool().query(
+      "select q.outcome from private.order_quality_inspections q join public.orders o on o.id=q.order_id where o.id::text=$1 and o.shop_id=$2 order by q.created_at desc,q.id desc limit 1",
+      [id,ctx.shopId]
+    );
+    if (rows[0]?.outcome === "rework") return NextResponse.json({error:"Quality inspection failed. Correct the defects and record a passing reinspection before final approval or release."},{status:409});
   }
   const statusChanged = body.status !== undefined && body.status !== existing.status;
 

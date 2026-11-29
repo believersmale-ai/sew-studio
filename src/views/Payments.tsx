@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { CashMovementSummary } from "@/components/atelier/CashMovementSummary";
+import { CashExpenses } from "@/components/atelier/CashExpenses";
 import { Lock, Wallet } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { useNav } from "@/stores/nav";
@@ -9,6 +11,7 @@ import { useRole } from "@/stores/role";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Order, Settings } from "@/lib/types";
 import { PageHeader } from "@/components/atelier/PageHeader";
+import { ResourceRegister } from "@/components/atelier/ResourceRegister";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { MetricCard } from "@/components/atelier/MetricCard";
 import { EmptyState } from "@/components/atelier/EmptyState";
@@ -17,7 +20,7 @@ import { PremiumButton } from "@/components/atelier/PremiumButton";
 /** Money in: every payment received, and what each order still owes. */
 export default function Payments() {
   const { go } = useNav();
-  const { canSeeBusiness } = useRole();
+  const { canSeeBusiness, isOwner } = useRole();
   const canSee = canSeeBusiness();
   const { data: orders, isLoading, isError, refetch } = useQuery<Order[]>({ queryKey: ["orders"], queryFn: () => apiGet<Order[]>("/api/orders"), enabled: canSee });
   const { data: settings } = useQuery<Settings>({ queryKey: ["settings"], queryFn: () => apiGet<Settings>("/api/settings"), enabled: canSee });
@@ -64,14 +67,17 @@ export default function Payments() {
 
   return (
     <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1180px] mx-auto w-full">
-      <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Payments" subtitle="Every payment received, and what customers still owe. Record a payment from the order itself." />
+      <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Financial House" subtitle="Every payment received, and what customers still owe. Record a payment from the order itself." />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
         <MetricCard label="RECEIVED, ALL TIME" value={isLoading||isError?"—":formatCurrency(received, currency)} />
         <MetricCard label="RECEIVED THIS MONTH" value={isLoading||isError?"—":formatCurrency(month, currency)} accent />
         <MetricCard label="STILL OWED" value={isLoading||isError?"—":formatCurrency(outstanding, currency)} sub={isLoading||isError?"Unavailable":`${owing.length} order${owing.length === 1 ? "" : "s"} with a balance`} />
       </div>
 
+      {isOwner()&&<CashMovementSummary orders={orders||[]} currency={currency} unavailable={isLoading||isError||!settings}/>}
+      {isOwner()&&<><ResourceRegister kind="supplier" currency={currency}/><ResourceRegister kind="wage" currency={currency}/></>}
       <SectionCard className="mb-5"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><input aria-label="Search payments and balances" placeholder="Customer or garment" className="min-w-0 min-h-11 rounded-md border bg-white px-3 text-sm" value={search} onChange={e=>{setSearch(e.target.value);setLimit(50);}}/><select aria-label="Payment period" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={period} onChange={e=>{setPeriod(e.target.value);setLimit(50);}}><option value="all">All time</option><option value="month">This month</option></select><select aria-label="Payment method" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={method} onChange={e=>{setMethod(e.target.value);setLimit(50);}}><option value="all">All methods</option>{methods.map(m=><option key={m} value={m}>{m}</option>)}</select><PremiumButton disabled={isLoading||isError||!filtered.length} onClick={exportPayments}>Export payments</PremiumButton></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-stone-600">Filtered receipts: {isLoading||isError?"—":formatCurrency(filtered.reduce((n,p)=>n+Number(p.amount||0),0),currency)} · {isLoading||isError?"—":filtered.length} transactions</p><button type="button" className="min-h-10 text-sm text-[#800020] underline" onClick={()=>{setSearch("");setPeriod("all");setMethod("all");setLimit(50)}}>Reset filters</button></div></SectionCard>
+      <div className="mb-5"><CashExpenses currency={currency}/></div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <SectionCard title="Balances to collect">
           {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p> : isError ? <p role="alert" className="p-5 text-sm">Could not load balances. <button className="underline" onClick={()=>void refetch()}>Retry</button></p> : balances.length === 0 ? (
