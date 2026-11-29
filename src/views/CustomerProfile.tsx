@@ -92,6 +92,7 @@ import {
 } from "@/lib/measurements";
 import { RemoteAppointments } from "@/components/atelier/RemoteAppointments";
 import { RemoteClientPreferences } from "@/components/atelier/RemoteClientPreferences";
+import { RemoteMeasurementReview } from "@/components/atelier/RemoteMeasurementReview";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { ConfirmDeleteDialog } from "@/components/atelier/ConfirmDeleteDialog";
@@ -540,6 +541,7 @@ export default function CustomerProfile() {
 
         {/* Customer 360: all ten sections at a glance, with direct navigation. */}
         <TabsContent value="overview" className="mt-4">
+          {owner && <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>}
           {owner && <><RemoteClientPreferences key={customer.id} customerId={customer.id}/><RemoteAppointments key={"appointments-"+customer.id} customerId={customer.id}/></>}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div><h3 className="font-display text-xl font-semibold text-[#351322]">Customer at a glance</h3><p className="text-xs text-stone-500">A connected summary of the information recorded for {firstName}.</p></div>
