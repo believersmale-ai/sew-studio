@@ -271,6 +271,7 @@ export default async function HomePage() {
         <div className={wrap}>
           <h2 className={`${h2} max-w-2xl`}>{home.productsHeading}</h2>
           {home.productsIntro && <p className="mt-4 text-base text-[#6F565D]">{home.productsIntro}</p>}
+          <Link href="/products/studio-systems" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#800020] px-5 py-3 text-sm font-semibold text-white">Compare studio systems <ArrowRight className="size-4" /></Link>
 
           <div className="mt-12 divide-y divide-dashed divide-[#C79A45]/60 border-t border-dashed border-[#C79A45]/60">
             {home.productGroups.map((g) => (
