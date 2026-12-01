@@ -1194,7 +1194,7 @@ function AddMemberDialog({
       const msg = err.message || "";
       if (msg.includes("409")) {
         // 409 = email/phone already used by another account (or already linked).
-        toast.error("Those details are already in use.", { description: apiErrorMessage(err, "Try a different email address.") });
+        toast.error("Account or contact already exists", { description: apiErrorMessage(err, "For an existing Sewsiness account, ask the studio owner to use Invite existing account in Team. Do not create a duplicate login.") });
       } else {
         toast.error("Could not add member.", { description: apiErrorMessage(err, msg) });
       }
@@ -1400,7 +1400,7 @@ function AddTraineeDialog({
       const msg = err.message || "";
       if (msg.includes("409")) {
         // 409 = email/phone already used by another account (or already linked).
-        toast.error("Those details are already in use.", { description: apiErrorMessage(err, "Try a different email address.") });
+        toast.error("Account or contact already exists", { description: apiErrorMessage(err, "For an existing Sewsiness account, ask the studio owner to use Invite existing account in Team. Do not create a duplicate login.") });
       } else {
         toast.error("Could not add trainee.", { description: apiErrorMessage(err, msg) });
       }
