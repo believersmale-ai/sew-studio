@@ -1,0 +1,51 @@
+name: Multi-studio schema audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'db/migrations/**'
+      - 'scripts/audit-multi-studio.mjs'
+      - 'scripts/migrate.mjs'
+      - '.github/workflows/multi-studio-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  schema-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: audit
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: studio_audit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U audit -d studio_audit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://audit:local_test_only@127.0.0.1:5432/studio_audit
+      AUDIT_DATABASE_URL: postgresql://audit:local_test_only@127.0.0.1:5432/studio_audit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply migrations to disposable database
+        run: node scripts/migrate.mjs
+      - name: Inventory authorization schema
+        run: node scripts/audit-multi-studio.mjs > multi-studio-schema.json
+      - name: Upload schema inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-studio-schema
+          path: multi-studio-schema.json
+          retention-days: 3
+          if-no-files-found: error
