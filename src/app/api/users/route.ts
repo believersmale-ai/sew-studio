@@ -105,7 +105,7 @@ export async function POST(req: Request) {
     if (conflict) {
       return Response.json({
         error: conflict.field === "email"
-          ? "This email already has a Sewsiness account. Cross-studio invitations are not yet enabled. Do not create a second account or change the existing password."
+          ? "This email already has a Sewsiness account. Studio owners can use Team → Invite existing account to send an invitation. Cross-studio access is pending secure membership activation. Do not create a second account or change the existing password."
           : conflict.message,
         code: conflict.field === "email" ? "EXISTING_ACCOUNT_MEMBERSHIP_REQUIRED" : "IDENTITY_CONFLICT",
       }, { status: 409 });

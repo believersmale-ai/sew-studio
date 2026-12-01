@@ -1,0 +1,21 @@
+"use client";
+import {useState} from "react";
+import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {apiGet,apiPost,apiErrorMessage} from "@/lib/api";
+import {SectionCard} from "@/components/atelier/SectionCard";
+type Quote={id:string;currency:string;base_currency:string;amount:string;rate:string;reference:string;paid:string;outstanding:string;net:string;fx:string;fees:string;history:{id:string;amount:string;rate:string;fee:string;reference:string}[]};
+export function InternationalSettlements({orderId}:{orderId:string}){
+ const qc=useQueryClient(),key=["international-settlements",orderId],url="/api/orders/"+orderId+"/international-settlements";
+ const q=useQuery({queryKey:key,queryFn:()=>apiGet<Quote[]>(url)});
+ const [selected,setSelected]=useState(""),[currency,setCurrency]=useState("USD"),[base,setBase]=useState("GHS"),[amount,setAmount]=useState(""),[rate,setRate]=useState(""),[fee,setFee]=useState("0"),[reference,setReference]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[requestId,setRequestId]=useState("");
+ const quote=q.data?.find(x=>x.id===selected),field="block w-full rounded-lg border p-2 text-sm";
+ return <SectionCard title="International quotations & settlement register" description="Supplementary records only. Not issued invoices, verified receipts or ledger postings." className="mb-4">
+ <form className="grid gap-3 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);const id=requestId||crypto.randomUUID();setRequestId(id);try{await apiPost(url,{id,action:quote?"receipt":"quote",quoteId:selected,currency,base,amount,rate,fee,reference});setRequestId("");setAmount("");setReference("");setMessage("Recorded.");await qc.invalidateQueries({queryKey:key});}catch(e){setMessage(apiErrorMessage(e,"Unable to confirm saving. Check history before retrying."));}finally{setBusy(false);}}}>
+ <label className="sm:col-span-2">Record type<select className={field} value={selected} onChange={e=>{setSelected(e.target.value);setAmount("");setRate("");setFee("0");}}><option value="">New quotation record</option>{q.data?.map(x=><option key={x.id} value={x.id}>Receipt for {x.currency} {x.amount} — outstanding {x.outstanding}</option>)}</select></label>
+ {!quote&&<><label>Quotation currency<input required pattern="[A-Z]{3}" maxLength={3} className={field} value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())}/></label><label>Settlement base currency<input required pattern="[A-Z]{3}" maxLength={3} className={field} value={base} onChange={e=>setBase(e.target.value.toUpperCase())}/></label></>}
+ <label>Amount ({quote?.currency||currency})<input required type="number" min="0.01" step="0.01" className={field} value={amount} onChange={e=>setAmount(e.target.value)}/></label><label>{quote?.base_currency||base} per {quote?.currency||currency}<input required type="number" min="0.00000001" step="0.00000001" className={field} value={rate} onChange={e=>setRate(e.target.value)}/></label>
+ {quote&&<label>Fee ({quote.base_currency})<input required type="number" min="0" step="0.01" className={field} value={fee} onChange={e=>setFee(e.target.value)}/></label>}
+ <label className="sm:col-span-2">Reference / rate source and date<textarea required maxLength={500} className={field} value={reference} onChange={e=>setReference(e.target.value)}/></label><button disabled={busy||q.isLoading||q.isError} className="rounded-lg bg-[#800020] p-3 text-white">Save record</button></form><p role="status">{message}</p>
+ {q.isError?<button onClick={()=>void q.refetch()}>Unable to load. Retry</button>:<div className="divide-y">{q.data?.map(x=><div key={x.id} className="py-3 text-sm space-y-1"><strong>{x.currency} {x.amount} · agreed rate {x.rate}</strong><p>{x.reference}</p><p>Recorded receipts: {x.currency} {x.paid} · remaining {x.outstanding}</p><p>Net settlement: {x.base_currency} {x.net} · FX difference before fees: {x.fx} · fees: {x.fees}</p><details><summary>Receipt history</summary>{x.history.map(h=><p key={h.id}>{x.currency} {h.amount} · rate {h.rate} · fee {h.fee} · {h.reference}</p>)}</details></div>)}</div>}
+ <p className="text-xs text-stone-500">Do not sum alternative quotations as revenue. Existing invoices, payments and True Cost are unchanged. No refunds or reversals yet.</p></SectionCard>
+}
