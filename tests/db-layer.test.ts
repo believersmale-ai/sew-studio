@@ -53,6 +53,20 @@ async function mkShop(admin: AppClient, name: string, email: string) {
   const A = await mkShop(admin, "Alpha", `a-${tag}@t.com`);
   const B = await mkShop(admin, "Beta", `b-${tag}@t.com`);
 
+  await t("legacy profile provisioning preserves account identity", async () => {
+    const result = await getPool().query(
+      "select id, auth_user_id, shop_id from public.profiles where id=$1",
+      [A.userId]
+    );
+    assert.equal(result.rows[0].id, A.userId);
+    assert.equal(result.rows[0].auth_user_id, A.userId);
+    assert.equal(result.rows[0].shop_id, A.shopId);
+    await assert.rejects(
+      getPool().query("update public.profiles set auth_user_id=$1 where id=$2", [B.userId, A.userId]),
+      /cannot be reassigned/
+    );
+  });
+
   await t("duplicate email is rejected with 'already'", async () => {
     const r = await admin.auth.admin.createUser({ email: `A-${tag}@t.com`, password: "x12345678" });
     assert.ok(r.error && /already/i.test(r.error.message));
@@ -244,7 +258,7 @@ async function mkShop(admin: AppClient, name: string, email: string) {
     const nul = await c.from("orders").select("id").is("delivery_date", null);
     assert.equal(nul.data!.length, 1);
     const cnt = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("shop_id", A.shopId);
-    assert.equal(cnt.count, 1);
+    assert.equal(cnt.count, 2);
     const cnt2 = await admin.from("orders").select("id", { count: "exact" }).limit(1);
     assert.ok((cnt2.count ?? 0) >= 2 && cnt2.data!.length === 1);
   });
