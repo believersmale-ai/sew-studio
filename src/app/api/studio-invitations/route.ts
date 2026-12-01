@@ -22,7 +22,17 @@ export async function POST(req:Request){
  const {rows}=await pool.query("select id,email,phone from public.profiles where email_key=$1 and is_active=true and shop_id<>$2 limit 2",[normalizeEmail(b.email),ctx.shopId]);
  if(rows.length!==1)return Response.json({error:"No eligible existing account found"},{status:404});
  const id=rows[0].id;
- const result=await pool.query("insert into private.studio_invitations(shop_id,user_id,invited_by,role) select $1,$2,$3,$4 where not exists(select 1 from public.studio_memberships where shop_id=$1 and user_id=$2 and status='active') on conflict do nothing returning id",[ctx.shopId,id,ctx.userId,b.role]);
+ const client=await pool.connect();
+ const result=await (async()=>{
+  try{
+   await client.query("begin");
+   await client.query("select pg_advisory_xact_lock(hashtext($1))",[ctx.shopId+":"+id]);
+   await client.query("update private.studio_invitations set status='revoked',responded_at=now() where shop_id=$1 and user_id=$2 and status='pending' and expires_at<=now()",[ctx.shopId,id]);
+   const inserted=await client.query("insert into private.studio_invitations(shop_id,user_id,invited_by,role) select $1,$2,$3,$4 where not exists(select 1 from public.studio_memberships where shop_id=$1 and user_id=$2 and status='active') on conflict do nothing returning id",[ctx.shopId,id,ctx.userId,b.role]);
+   await client.query("commit");
+   return inserted;
+  }catch(e){await client.query("rollback");throw e;}finally{client.release();}
+ })();
  if(!result.rowCount)return Response.json({error:"Membership or invitation already exists"},{status:409});
  // The invitation is durable before optional delivery; external failure cannot undo it.
  const delivery: Record<string,string> = {};
