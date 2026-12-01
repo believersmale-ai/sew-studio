@@ -57,6 +57,7 @@ import { BespokeShipments } from "@/components/atelier/BespokeShipments";
 import { DesignDecisions } from "@/components/atelier/DesignDecisions";
 import { InternationalCosts } from "@/components/atelier/InternationalCosts";
 import { InternationalSettlements } from "@/components/atelier/InternationalSettlements";
+import { InternationalReceiptMatch } from "@/components/atelier/InternationalReceiptMatch";
 import { QualityInspections } from "@/components/atelier/QualityInspections";
 import { ProductionStageTracker } from "@/components/atelier/ProductionStageTracker";
 import { ALL_STAGES, completedCount, logOf } from "@/lib/production-stages";
@@ -794,6 +795,7 @@ export default function OrderDetail() {
       {canSeeMoney && <BespokeShipments key={"shipments-"+order.id} orderId={order.id}/>}
       {canSeeMoney && <InternationalCosts key={"international-costs-"+order.id} orderId={order.id}/>}
       {canSeeMoney && <InternationalSettlements key={"settlements-"+order.id} orderId={order.id}/>}
+      {canSeeMoney && <InternationalReceiptMatch key={"receipt-match-"+order.id} orderId={order.id}/>}
       <QualityInspections key={order.id} orderId={order.id} canInspect={canSeeMoney}/>
       {/* Detailed production stages */}
       <SectionCard
