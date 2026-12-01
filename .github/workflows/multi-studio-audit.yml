@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths:
       - 'db/migrations/**'
+      - 'tests/db-layer.test.ts'
+      - 'src/lib/db/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'scripts/audit-multi-studio.mjs'
       - 'scripts/migrate.mjs'
       - '.github/workflows/multi-studio-audit.yml'
@@ -49,3 +53,5 @@ jobs:
           path: multi-studio-schema.json
           retention-days: 3
           if-no-files-found: error
+      - name: Run database integration regressions
+        run: npm exec --yes --package=tsx@4.20.6 -- tsx tests/db-layer.test.ts
