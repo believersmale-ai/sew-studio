@@ -204,6 +204,7 @@ function MainDashboard() {
 
   const [workspaceSearch, setWorkspaceSearch] = useState("");
   const [activityFilter, setActivityFilter] = useState("All");
+  const [priorityFilter,setPriorityFilter]=useState("all");
   const [insights, setInsights] = useState<string[] | null>(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
 
@@ -1097,18 +1098,22 @@ function MainDashboard() {
               </div>
             </SectionCard>
 
-            <SectionCard title="Needs Attention">
-              <ul className="space-y-2">
-                {m.attentionItems.map((item, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-2.5 text-sm p-2.5 -mx-2.5 rounded-md hover:bg-[#FAF0F2] transition lift"
-                  >
-                    <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
-                    <span className="text-stone-700 leading-snug">{item}</span>
-                  </li>
-                ))}
-              </ul>
+            <SectionCard title="Smart Assistant · Needs Attention">
+              <p className="mb-3 text-xs text-stone-500">Recommendations from your studio records. Review before taking action.</p>
+              <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Recommendation category">{["all","production","finance","tasks"].map(k=><button key={k} type="button" aria-pressed={priorityFilter===k} onClick={()=>setPriorityFilter(k)} className={`rounded-md px-3 py-2 text-xs font-semibold capitalize ${priorityFilter===k?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{k}</button>)}</div>
+              {(()=>{
+                const items=[
+                  {key:"late",category:"production",count:m.overdueOrdersCount,label:"Overdue deliveries",detail:"Review delivery commitments and contact affected clients.",menu:"orders",action:()=>go("orders")},
+                  {key:"tasks",category:"tasks",count:m.overdueTaskCount,label:"Overdue tasks",detail:"Review unfinished tasks and agree on deadlines.",menu:"tasks",action:()=>go("tasks")},
+                  {key:"due",category:"production",count:m.dueSoonCount,label:"Deliveries due within seven days",detail:"Confirm production progress.",menu:"orders",action:()=>go("orders")},
+                  {key:"fit",category:"production",count:m.upcomingFittingsCount,label:"Upcoming fittings",detail:"Prepare garments and confirm appointments.",menu:"fittings",action:()=>go("fittings")},
+                  {key:"ready",category:"production",count:m.readyOrders.length,label:"Ready for collection",detail:"Coordinate collection or delivery.",menu:"orders",action:()=>go("orders")},
+                  {key:"balance",category:"finance",count:m.outstandingOverThreshold?1:0,label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" outstanding. Review customer balances.",menu:"payments",action:()=>go("payments")},
+                  {key:"capacity",category:"tasks",count:m.staffWorkload.filter(w=>w.overCapacity).length,label:"Staff above typical order capacity",detail:"Review assignments before allocating more work.",menu:"board",action:()=>go("board")}
+                ].filter(x=>x.count>0&&enabledMenus?.[x.menu as MenuKey]!==false&&(priorityFilter==="all"||priorityFilter===x.category));
+                return <div aria-live="polite" className="divide-y divide-[#EEDFE3]">{items.length?items.map(x=><button key={x.key} type="button" onClick={x.action} className="flex w-full items-start gap-3 py-3 text-left hover:bg-[#FAF0F2]"><AlertCircle className="mt-1 size-4 shrink-0 text-[#800020]"/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{x.key==="balance"?"":x.count+" "}{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></span><ChevronRight className="mt-1 size-4 shrink-0 text-stone-500"/></button>):<p className="py-3 text-sm text-stone-500">No matching priorities in this category.</p>}</div>;
+              })()}
+              <details className="mt-3 text-xs text-stone-600"><summary className="cursor-pointer font-semibold">Additional business observations</summary><ul className="mt-2 space-y-2">{m.attentionItems.map((item,i)=><li key={i}>{item}</li>)}</ul></details>
             </SectionCard>
           </div>
 
