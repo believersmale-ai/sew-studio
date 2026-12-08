@@ -54,7 +54,7 @@ export const APP_FEATURES = [
     text: "Keep everything in one place, with a production board to see each job's stage. Clients can follow their order with a private link.",
   },
   {
-    name: "Accra Run",
+    name: "Market Runs",
     text: "Plan your fabric-buying trip, then record what you actually bought.",
   },
   {
