@@ -1,0 +1,36 @@
+name: Major security dependency candidate
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/security-major-candidate.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve targeted upgrades
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-exact @mdxeditor/editor@4.6.2 nodemailer@10.6.4 react-syntax-highlighter@16.1.2 sharp@0.35.6
+          npm audit fix --package-lock-only --ignore-scripts || test -s package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit --incremental false
+      - run: node --experimental-strip-types --test tests/core-business.test.mjs
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - run: npm audit --omit=dev --audit-level=high
+      - uses: actions/upload-artifact@v4
+        with:
+          name: security-major-validated-candidate
+          path: |
+            package.json
+            package-lock.json
+          retention-days: 3
