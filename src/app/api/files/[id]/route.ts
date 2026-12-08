@@ -39,12 +39,34 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       allowed = hit.length > 0;
     }
   }
+  // Public catalogue photos only: the upload must belong to the publishing
+  // studio and be explicitly referenced by a currently visible product.
+  // Never grant anonymous access to arbitrary studio uploads.
+  if (!allowed && ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(row.content_type)) {
+    const { rows: published } = await pool.query(
+      `select 1 from public.rtw_products p
+        join public.shops s on s.id = p.shop_id
+        where p.shop_id = $1 and p.published = true
+          and p.archived_at is null and s.suspended_at is null
+          and (split_part(p.image_url, '?', 1) = $2
+            or exists (
+              select 1 from jsonb_array_elements_text(
+                case when jsonb_typeof(to_jsonb(p.gallery_images)) = 'array'
+                  then to_jsonb(p.gallery_images) else '[]'::jsonb end
+              ) as photo(url)
+              where split_part(photo.url, '?', 1) = $2
+            ))
+        limit 1`,
+      [row.shop_id, `/api/files/${id}`]
+    );
+    allowed = published.length > 0;
+  }
   if (!allowed) return notFound(); // don't reveal whether the file exists
 
   return new Response(new Uint8Array(row.bytes), {
     headers: {
       "Content-Type": row.content_type,
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },
   });
