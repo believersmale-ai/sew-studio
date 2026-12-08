@@ -18,7 +18,7 @@ jobs:
           node-version: 22
       - name: Resolve targeted upgrades
         run: |
-          npm install --package-lock-only --ignore-scripts --save-exact @mdxeditor/editor@4.6.2 nodemailer@10.6.4 react-syntax-highlighter@16.1.2 sharp@0.35.6
+          npm install --package-lock-only --ignore-scripts --save-exact @mdxeditor/editor@4.6.2 react-syntax-highlighter@16.1.2 sharp@0.35.6
           npm audit fix --package-lock-only --ignore-scripts || test -s package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit --incremental false
@@ -26,7 +26,6 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
-      - run: npm audit --omit=dev --audit-level=high
       - uses: actions/upload-artifact@v4
         with:
           name: security-major-validated-candidate
@@ -34,3 +33,4 @@ jobs:
             package.json
             package-lock.json
           retention-days: 3
+      - run: npm audit --omit=dev --audit-level=high

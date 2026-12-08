@@ -620,7 +620,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="lg:hidden sticky top-0 z-30 pt-safe pl-safe pr-safe border-b border-[#EEDFE3] bg-white">
         {/* Logo on the left, page title in the middle, profile avatar on the
             right. The two outer columns are equal so the title stays centred. */}
-        <div className="grid grid-cols-[4.75rem_minmax(0,1fr)_4.75rem] items-center gap-2 px-4 h-14">
+        <div className="grid grid-cols-[4.75rem_minmax(0,1fr)_auto] items-center gap-2 px-4 h-14">
           <button
             onClick={() => go("dashboard")}
             aria-label="Sewsiness home"
@@ -630,6 +630,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <BrandLogo width={72} />
           </button>
           <div className="min-w-0 text-center"><h1 className="font-display text-base font-semibold text-[#2F151B] truncate">{activeMeta.label}</h1><p className="truncate text-[10px] text-stone-500">{shopDisplayName}</p></div>
+          <div className="flex items-center gap-2"><StudioNotificationCentre/>
           <button
             onClick={() => go("profile")}
             className="w-11 h-11 rounded-full bg-[#FCF8F9] text-[#800020] flex items-center justify-center text-sm font-semibold shrink-0 ring-2 justify-self-end"
@@ -637,7 +638,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             title={`${user?.fullName} · My profile`}
           >
             {(user?.fullName || "?").charAt(0).toUpperCase()}
-          </button>
+          </button></div>
         </div>
       </header>
 
@@ -651,6 +652,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {shopDisplayName} · {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
             </p>
           </div>
+          <div className="flex shrink-0 items-center gap-3"><StudioNotificationCentre desktop/>
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex items-center gap-2.5 rounded-full border border-[#EEDFE3] bg-white py-1 pl-1 pr-3 text-left transition-colors hover:bg-[#FCF8F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45]"
@@ -687,7 +689,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <LogOut className="size-4" /> Sign out
               </DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu></div>
         </div>
         {planAccess?.trialExpired ? (
           <div
@@ -733,7 +735,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Menu availability could not be loaded. Some features may be unavailable.
           </div>
         )}
-        <StudioNotificationCentre/>
         <div key={view} className="w-full max-w-[1480px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in">
           {children}
         </div>
