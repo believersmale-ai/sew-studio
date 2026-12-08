@@ -202,6 +202,8 @@ function MainDashboard() {
   const enabledMenus = useMenuSettings((s) => s.enabled);
   const trainer = isTrainer();
 
+  const [workspaceSearch, setWorkspaceSearch] = useState("");
+  const [activityFilter, setActivityFilter] = useState("All");
   const [insights, setInsights] = useState<string[] | null>(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
 
@@ -653,6 +655,37 @@ function MainDashboard() {
           </div>
         </section>
       )}
+
+      {owner && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
+        <div className="rounded-lg bg-[#4C0920] p-5 text-white">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Your studio today</p>
+          <h2 className="mt-2 font-display text-2xl">Make something beautiful. Stay in control.</h2>
+          <p className="mt-2 text-sm text-white/80">{m.overdueOrdersCount} overdue deliveries · {m.dueSoonCount} due this week · {m.upcomingFittingsCount} upcoming fittings</p>
+          {enabledMenus?.orders !== false && <button type="button" onClick={()=>go("orders")} className="mt-4 rounded-md bg-[#E5C488] px-4 py-2.5 text-sm font-semibold text-[#4C0920]">Review orders</button>}
+        </div>
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <div>
+            <h3 className="font-semibold text-[#351823]">Find anything in your studio</h3>
+            <label className="sr-only" htmlFor="workspace-search">Search customers and orders</label>
+            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} placeholder="Customer, phone, garment or order ID" className="mt-2 min-h-11 w-full rounded-md border border-[#EADDE0] px-3 text-sm"/>
+            {workspaceSearch.trim() ? <div className="mt-2 max-h-72 overflow-y-auto divide-y" aria-live="polite">
+              {(()=>{const q=workspaceSearch.trim().toLowerCase();const results=[
+                ...(enabledMenus?.customers===false?[]:m.customers.filter(c=>[c.name,c.phone,c.email].some(v=>v?.toLowerCase().includes(q))).map(c=>({id:c.id,label:c.name,detail:"Customer",action:()=>go("customer",{id:c.id})}))),
+                ...(enabledMenus?.orders===false?[]:m.orders.filter(o=>[o.id,o.garmentDesign,o.customer?.name].some(v=>v?.toLowerCase().includes(q))).map(o=>({id:o.id,label:o.garmentDesign||"Order",detail:o.status,action:()=>go("order",{id:o.id})})))
+              ].slice(0,12);return results.length?results.map(x=><button key={x.detail+x.id} type="button" onClick={x.action} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm"><span>{x.label}</span><span className="text-xs text-stone-500">{x.detail}</span></button>):<p className="py-3 text-sm text-stone-500">No matching customers or orders.</p>})()}
+            </div>:<p className="mt-2 text-xs text-stone-500">Search your existing studio records without leaving the dashboard.</p>}
+          </div>
+          <div>
+            <h3 className="font-semibold text-[#351823]">Order activity</h3>
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Filter order activity">
+              {["All","In Production","Fitting","Ready"].map(status=><button key={status} type="button" aria-pressed={activityFilter===status} onClick={()=>setActivityFilter(status)} className={`rounded-md px-3 py-2 text-xs font-medium ${activityFilter===status?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{status}</button>)}
+            </div>
+            <div className="mt-2 divide-y" aria-live="polite">
+              {enabledMenus?.orders===false?<p className="py-3 text-sm text-stone-500">Orders are disabled in your studio settings.</p>:(()=>{const list=m.orders.filter(o=>activityFilter==="All"||o.status===activityFilter).slice().sort((a,b)=>Date.parse(b.updatedAt||b.createdAt)-Date.parse(a.updatedAt||a.createdAt)).slice(0,5);return list.length?list.map(o=><button key={o.id} type="button" onClick={()=>go("order",{id:o.id})} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium">{o.garmentDesign||"Untitled garment"}</span><span className="block text-xs text-stone-500">{o.customer?.name||"Customer order"} · {shortDate(o.deliveryDate)}</span></span><StatusBadge status={o.status}/></button>):<p className="py-3 text-sm text-stone-500">No orders in this stage.</p>})()}
+            </div>
+          </div>
+        </div>
+      </section>}
 
       {/* ---------- Money row (Madam only) ---------- */}
       {owner && (
