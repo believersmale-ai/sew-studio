@@ -84,6 +84,10 @@ import {
   POSTURES,
   checkRange,
   dummyMeasurementsFor,
+  QUICK_MEASUREMENT_KEYS,
+  suggestQuickMeasurements,
+  FIELD_BY_KEY,
+  type QuickMeasurementKey,
   fromCm,
   inputToCm,
   toCm,
@@ -1326,12 +1330,35 @@ function AddMeasurementDialog({
   const [unit, setUnit] = useState<MeasureUnit>("cm");
   const [form, setForm] = useState<MeasurementForm>(EMPTY_MEAS);
 
-  const set = (key: keyof MeasurementForm, value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const [quick, setQuick] = useState(false);
+  const [suggested, setSuggested] = useState<MeasurementKey[]>([]);
+  const [reviewed, setReviewed] = useState(false);
+  const set = (key: keyof MeasurementForm, value: string) => {
+    setForm(f => ({...f,[key]:value}));
+    setSuggested(old => old.filter(k => k !== key));
+    setReviewed(false);
+  };
+  const generate = () => {
+    try {
+      const inputs = Object.fromEntries(QUICK_MEASUREMENT_KEYS.map(k => [k,inputToCm(form[k],unit) ?? 0])) as Record<QuickMeasurementKey,number>;
+      const estimates = suggestQuickMeasurements(inputs);
+      const next = {...form};
+      const keys: MeasurementKey[] = [];
+      for (const [key,value] of Object.entries(estimates)) {
+        const k = key as MeasurementKey;
+        if (next[k] !== "" && !suggested.includes(k)) continue;
+        next[k] = String(fromCm(value,unit));
+        keys.push(k);
+      }
+      setForm(next); setSuggested(keys); setQuick(false); setReviewed(false);
+    } catch(e) { toast.error(e instanceof Error ? e.message : "Check measurements"); }
+  };
 
   const handleOpenChange = (v: boolean) => {
     if (!v) {
       setForm(EMPTY_MEAS);
       setUnit("cm");
+      setQuick(false); setSuggested([]); setReviewed(false);
     }
     onOpenChange(v);
   };
@@ -1351,6 +1378,7 @@ function AddMeasurementDialog({
     }
     next.posture = latest.posture ?? "";
     setForm(next);
+    setSuggested([]); setReviewed(false);
   };
 
   /** Switching unit converts what is already typed, so nothing is lost. */
@@ -1378,6 +1406,7 @@ function AddMeasurementDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (quick || (suggested.length > 0 && !reviewed)) { toast.error("Review and confirm suggested measurements first"); return; }
     if (filled === 0) {
       toast.error("Enter at least one measurement");
       return;
@@ -1387,9 +1416,9 @@ function AddMeasurementDialog({
       const payload: Record<string, unknown> = { customerId };
       for (const f of MEASUREMENT_FIELDS) payload[f.key] = toCmValue(f);
       payload.posture = form.posture || null;
-      payload.notes = form.notes.trim() || null;
+      payload.notes = [form.notes.trim(), suggested.length ? "Quick Measurements — reviewed drafting estimates: " + suggested.map(k=>FIELD_BY_KEY[k].label).join(", ") : ""].filter(Boolean).join("\n") || null;
       await apiPost("/api/measurements", payload);
-      setForm(EMPTY_MEAS);
+      setForm(EMPTY_MEAS); setSuggested([]); setReviewed(false); setQuick(false);
       onSaved();
     } catch (err) {
       toast.error("Failed to save measurements", {
@@ -1437,7 +1466,17 @@ function AddMeasurementDialog({
             </div>
           </div>
 
-          <div className="space-y-6 px-4 py-5 sm:px-6">
+          <div className="px-4 py-3 sm:px-6">
+            <button type="button" className="font-semibold text-[#800020]" onClick={()=>setQuick(v=>!v)}>{quick?"Open full measurement chart":"Quick Measurements — enter 14 essentials"}</button>
+          </div>
+          {quick ? <div className="space-y-4 px-4 pb-5 sm:px-6">
+            <p className="text-sm text-stone-600">Enter actual measurements. Suggestions are unvalidated drafting estimates and must be checked before cutting.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {QUICK_MEASUREMENT_KEYS.map(k=><label key={k} className="text-sm">{FIELD_BY_KEY[k].label} ({unit})<Input type="number" min="0.1" step="0.1" value={form[k]} onChange={e=>set(k,e.target.value)}/></label>)}
+            </div>
+            <PremiumButton type="button" variant="primary" size="md" onClick={generate}>Generate suggestions and review</PremiumButton>
+          </div> : <div className="space-y-6 px-4 py-5 sm:px-6">
+            {suggested.length>0 && <p className="text-sm text-amber-800">Suggested values are estimates. Verify them against the customer; weight, asymmetry and garment preferences require manual entry.</p>}
             {FIELD_GROUPS.map((group) => (
               <fieldset key={group}>
                 <legend className="mb-2 w-full border-b border-[#2F151B] pb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2F151B]">
@@ -1452,6 +1491,7 @@ function AddMeasurementDialog({
                       <div key={f.key}>
                         <Label htmlFor={`m-${f.key}`} className="flex items-baseline justify-between text-xs text-stone-600">
                           <span className={f.core ? "font-medium text-[#2F151B]" : undefined}>{f.label}</span>
+                          {suggested.includes(f.key) && <span className="text-amber-700">Suggested</span>}
                         </Label>
                         <div className="relative mt-1">
                           <Input
@@ -1509,13 +1549,14 @@ function AddMeasurementDialog({
                 />
               </div>
             </div>
-          </div>
+            {suggested.length>0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>I have reviewed the suggested values and will verify them before cutting.</label>}
+          </div>}
 
           <DialogFooter className="sticky bottom-0 gap-2 border-t border-[#EEDFE3] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 [&>button]:w-full sm:[&>button]:w-auto">
             <PremiumButton type="button" variant="outline" size="md" onClick={() => handleOpenChange(false)} disabled={saving}>
               Cancel
             </PremiumButton>
-            <PremiumButton type="submit" variant="primary" size="md" loading={saving}>
+            <PremiumButton type="submit" variant="primary" size="md" loading={saving} disabled={quick || (suggested.length>0 && !reviewed)}>
               Save session
             </PremiumButton>
           </DialogFooter>
