@@ -136,6 +136,8 @@ export default function CustomerProfile() {
   const canSeeMoney = useRole((s) => s.canSeeBusiness)();
   const canCreate = useRole((s) => s.canCreateOrders)();
   const [tab, setTab] = useState("overview");
+  const [orderFilter,setOrderFilter]=useState("all");
+  const [orderSearch,setOrderSearch]=useState("");
   const [showAllConcepts, setShowAllConcepts] = useState(false);
 
   const deleteMut = useMutation({
@@ -545,6 +547,11 @@ export default function CustomerProfile() {
 
         {/* Customer 360: all ten sections at a glance, with direct navigation. */}
         <TabsContent value="overview" className="mt-4">
+          <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4" aria-label="Customer command centre">
+            <div className="rounded-lg bg-[#4C0920] p-4 text-white"><p className="text-xs uppercase tracking-widest text-[#E5C488]">Customer workspace</p><h3 className="mt-2 font-display text-xl">{firstName} at a glance</h3><p className="mt-1 text-sm text-white/80">{inProgress} active orders · {upcomingFittings.length} upcoming fittings · {alterations.length} open alterations</p></div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Measurements",detail:latestMeasurements?shortDate(latestMeasurements.dateTaken):"Not recorded",tab:"measurements"},{label:"Orders",detail:inProgress+" active",tab:"orders"},{label:"Fittings",detail:upcomingFittings.length+" upcoming",tab:"fittings"},{label:"Style profile",detail:customer.preferredFit||"Review preferences",tab:"style"}].map(x=><button key={x.tab} type="button" onClick={()=>setTab(x.tab)} className="min-h-16 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#F8F0F2]"><span className="block text-sm font-semibold text-[#800020]">{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></button>)}</div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2"><div><h4 className="text-sm font-semibold">Next fitting</h4>{(()=>{const next=[...upcomingFittings].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];return next?<button type="button" onClick={()=>openOrder(next.orderId)} className="mt-2 w-full rounded-md border p-3 text-left text-sm"><span className="block font-medium">{next.garment}</span><span className="text-xs text-stone-500">{shortDate(next.date)} · {next.status}</span></button>:<p className="mt-2 text-xs text-stone-500">No upcoming fittings recorded.</p>})()}</div><div><h4 className="text-sm font-semibold">Recent activity</h4>{recentActivity.filter(a=>Date.parse(a.date)<=Date.now()).slice(0,3).map(a=><button key={a.id} type="button" onClick={()=>setTab(a.tab)} className="mt-1 flex w-full items-center justify-between gap-2 border-b py-2 text-left text-xs"><span>{a.title}</span><span className="shrink-0 text-stone-500">{shortDate(a.date)}</span></button>)}</div></div>
+          </section>
           {owner && <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>}
           {owner && <><RemoteClientPreferences key={customer.id} customerId={customer.id}/><RemoteAppointments key={"appointments-"+customer.id} customerId={customer.id}/></>}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -594,7 +601,8 @@ export default function CustomerProfile() {
               />
             ) : (
               <div className="divide-y divide-[#EEDFE3]/70">
-                {sortedOrders.map((o) => (
+                <div className="space-y-2 p-3"><input aria-label="Search customer orders" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="Search garment or status" className="min-h-11 w-full rounded-md border px-3 text-sm"/><div role="group" aria-label="Filter customer orders" className="flex flex-wrap gap-2">{["all","active","completed"].map(v=><button key={v} type="button" aria-pressed={orderFilter===v} onClick={()=>setOrderFilter(v)} className={cn("rounded-md px-3 py-2 text-xs capitalize",orderFilter===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div></div>
+                {sortedOrders.filter(o=>(orderFilter==="all"||(orderFilter==="completed"?FINISHED.has(o.status):!FINISHED.has(o.status)))&&[o.garmentDesign,o.status].some(v=>v.toLowerCase().includes(orderSearch.trim().toLowerCase()))).map((o) => (
                   <OrderRow key={o.id} o={o} showPrice={canSeeMoney} onOpen={openOrder} />
                 ))}
               </div>
