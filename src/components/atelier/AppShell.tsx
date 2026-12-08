@@ -332,6 +332,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [navSearch, setNavSearch] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreSearch, setMoreSearch] = useState("");
+  const [recentViews,setRecentViews]=useState<ViewKey[]>([]);
+  useEffect(()=>{setRecentViews([])},[user?.id,user?.shopId,role]);
+  useEffect(()=>{setRecentViews(old=>[view,...old.filter(v=>v!==view)].slice(0,8))},[view]);
   const moreDialogRef = useRef<HTMLDivElement>(null);
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -451,6 +454,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .map((k) => allItems.find((i) => i.to === k))
     .filter(Boolean) as NavItem[];
   const moreItems = allItems.filter((i) => !priorityKeys.includes(i.to));
+  const quickItems = (["quote","customers","orders","board","fittings","tasks","payments","my-jobs"] as ViewKey[]).flatMap(k=>allItems.filter(i=>i.to===k)).slice(0,4);
+  const recentItems = recentViews.filter(v=>v!==view).flatMap(v=>allItems.filter(i=>i.to===v)).slice(0,3);
 
   const isActive = (to: ViewKey) => {
     if (to === "dashboard") return view === "dashboard";
@@ -787,7 +792,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn("w-5 h-5 shrink-0", moreOpen || moreItems.some(item => isActive(item.to)) ? "text-[#800020]" : "text-stone-400")}
                 strokeWidth={1.5}
               />
-              <span className={cn("text-[11px] leading-tight", moreOpen || moreItems.some(item => isActive(item.to)) ? "font-semibold text-[#800020]" : "text-stone-400")}>Menu</span>
+              <span className={cn("text-[11px] leading-tight", moreOpen || moreItems.some(item => isActive(item.to)) ? "font-semibold text-[#800020]" : "text-stone-400")}>Tools</span>
             </button>
           )}
         </div>
@@ -816,6 +821,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
+              {!moreSearch.trim()&&quickItems.length>0&&<section className="border-b border-[#f0e9ea] py-3"><h3 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Quick access</h3><div className="grid grid-cols-2 gap-2">{quickItems.map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-16 flex-col items-start justify-center gap-1 rounded-lg border border-[#EEDFE3] bg-[#FDF9FA] px-3 py-2 text-left text-xs font-semibold text-[#800020]"><Icon className="size-5"/>{label}</button>)}</div></section>}
+              {!moreSearch.trim()&&recentItems.length>0&&<section className="border-b border-[#f0e9ea] py-3"><h3 className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Recently visited</h3>{recentItems.map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-[#40343a] hover:bg-[#F8F0F2]"><Icon className="size-4 shrink-0"/><span className="flex-1">{label}</span><ChevronRight className="size-4"/></button>)}</section>}
               {sections.map(section=>{
                 const items=section.items.filter(item=>(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase()));
                 if(!items.length)return null;
