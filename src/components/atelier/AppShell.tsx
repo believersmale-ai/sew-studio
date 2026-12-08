@@ -629,9 +629,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <BrandLogo width={72} />
           </button>
-          <h1 className="font-display text-base font-semibold text-[#2F151B] truncate min-w-0 text-center">
-            {activeMeta.label}
-          </h1>
+          <div className="min-w-0 text-center"><h1 className="font-display text-base font-semibold text-[#2F151B] truncate">{activeMeta.label}</h1><p className="truncate text-[10px] text-stone-500">{shopDisplayName}</p></div>
           <button
             onClick={() => go("profile")}
             className="w-11 h-11 rounded-full bg-[#FCF8F9] text-[#800020] flex items-center justify-center text-sm font-semibold shrink-0 ring-2 justify-self-end"
@@ -815,6 +813,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {moreSearch&&<button type="button" aria-label="Clear search" onClick={()=>setMoreSearch("")} className="grid size-8 place-items-center text-stone-600"><X className="size-4"/></button>}
               </div>
             </div>
+            {!moreSearch.trim()&&<div className="shrink-0 border-b border-[#eee5e6] px-4 py-3">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Quick access</h3>
+              <div className="grid grid-cols-2 gap-2">{(["orders","customers","quote","board","fittings","payments"] as ViewKey[]).map(key=>allItems.find(item=>item.to===key)).filter((item):item is NavItem=>!!item).slice(0,4).map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] bg-[#FCF8F9] px-2.5 text-left text-xs font-semibold text-[#800020]"><Icon className="size-4 shrink-0"/><span className="min-w-0">{label}</span></button>)}</div>
+            </div>}
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
               {sections.map(section=>{
                 const items=section.items.filter(item=>(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase()));
