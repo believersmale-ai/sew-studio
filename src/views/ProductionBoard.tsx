@@ -108,6 +108,16 @@ function hashIndex(s: string, mod: number) {
   return h % mod;
 }
 
+function matchesPriority(o: Order, filter: string) {
+  const finished = FINISHED.includes(o.status);
+  if (filter === "active") return !finished;
+  if (filter === "completed") return finished;
+  if (filter === "overdue") return !finished && !!o.deliveryDate && isOverdue(o.deliveryDate);
+  if (filter === "soon") return !finished && !!o.deliveryDate && !isOverdue(o.deliveryDate) && Date.parse(o.deliveryDate) <= Date.now()+7*86400000;
+  if (filter === "unassigned") return !finished && !o.assignedStaffId;
+  return true;
+}
+
 export default function ProductionBoard() {
   const { go } = useNav();
   const qc = useQueryClient();
@@ -119,6 +129,8 @@ export default function ProductionBoard() {
   const canFilterByStaff = canSeeBusiness();
   const [staffFilter, setStaffFilter] = useState("all");
   const [search,setSearch]=useState("");
+  const [priorityFilter,setPriorityFilter]=useState("all");
+  const [layout,setLayout]=useState<"board"|"list">("board");
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -144,6 +156,7 @@ export default function ProductionBoard() {
   // Filter + group orders into columns
   const columns = useMemo(() => {
     const list = (orders || [])
+      .filter(o => matchesPriority(o, priorityFilter))
       .filter((o) => staffFilter === "all" || o.assignedStaffId === staffFilter)
       .filter(o=>`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase()))
       .map((o) => ({
@@ -167,7 +180,7 @@ export default function ProductionBoard() {
           return ad.localeCompare(bd);
         }),
     }));
-  }, [orders, staffFilter, search]);
+  }, [orders, staffFilter, search, priorityFilter]);
 
   const flatOrders = useMemo(() => {
     const map = new Map<string, Order & { paid?: number }>();
@@ -277,8 +290,15 @@ export default function ProductionBoard() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3"><input aria-label="Search production orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm"/><button type="button" onClick={()=>{setSearch("");setStaffFilter("all")}} className="min-h-11 text-sm text-[#800020] underline">Reset filters</button></div>
+      <div className="mb-4 flex flex-wrap items-center gap-3"><input aria-label="Search production orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm"/><button type="button" onClick={()=>{setSearch("");setStaffFilter("all");setPriorityFilter("all")}} className="min-h-11 text-sm text-[#800020] underline">Reset filters</button></div>
       {!isLoading&&!ordersError&&<p role="status" className="mb-3 text-sm text-stone-600">{columns.reduce((n,c)=>n+c.cards.length,0)} matching orders · Overview totals include all accessible orders</p>}
+      {!isLoading&&!ordersError&&<section className="mb-4 rounded-xl border bg-white p-4" aria-label="Production priorities">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold text-[#35121D]">Focus your workflow</h2>
+          <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list"] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-md px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
+        </div>
+        <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-md border px-3 py-2 text-xs font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>matchesPriority(o,f.key)).length}</button>)}</div>
+      </section>}
       {/* Operational snapshot */}
       {!isLoading&&!ordersError&&<div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="flex items-center gap-3 rounded-lg border border-[#E4DEDD] bg-white p-3.5">
@@ -342,6 +362,10 @@ export default function ProductionBoard() {
               </PremiumButton>
             }
           />
+        </div>
+      ) : layout==="list" ? (
+        <div className="rounded-xl border bg-white p-4">
+          {columns.every(c=>c.cards.length===0)?<p className="py-6 text-center text-sm text-stone-500">No matching orders. Try resetting filters.</p>:columns.filter(c=>c.cards.length>0).map(c=><section key={c.key} className="mb-5 last:mb-0"><h3 className="mb-2 text-sm font-semibold text-[#800020]">{c.title} · {c.cards.length}</h3><div className="divide-y">{c.cards.map(o=><button key={o.id} type="button" onClick={()=>go("order",{id:o.id})} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{o.garmentDesign}</span><span className="block text-xs text-stone-500">{o.customer?.name||"Customer"} · {shortDate(o.deliveryDate)}</span></span><StatusBadge status={o.status}/></button>)}</div></section>)}
         </div>
       ) : (
         <DndContext

@@ -202,6 +202,9 @@ function MainDashboard() {
   const enabledMenus = useMenuSettings((s) => s.enabled);
   const trainer = isTrainer();
 
+  const [workspaceSearch, setWorkspaceSearch] = useState("");
+  const [activityFilter, setActivityFilter] = useState("All");
+  const [priorityFilter,setPriorityFilter]=useState("all");
   const [insights, setInsights] = useState<string[] | null>(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
 
@@ -654,6 +657,37 @@ function MainDashboard() {
         </section>
       )}
 
+      {owner && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
+        <div className="rounded-lg bg-[#4C0920] p-5 text-white">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Your studio today</p>
+          <h2 className="mt-2 font-display text-2xl">Make something beautiful. Stay in control.</h2>
+          <p className="mt-2 text-sm text-white/80">{m.overdueOrdersCount} overdue deliveries · {m.dueSoonCount} due this week · {m.upcomingFittingsCount} upcoming fittings</p>
+          {enabledMenus?.orders !== false && <button type="button" onClick={()=>go("orders")} className="mt-4 rounded-md bg-[#E5C488] px-4 py-2.5 text-sm font-semibold text-[#4C0920]">Review orders</button>}
+        </div>
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <div>
+            <h3 className="font-semibold text-[#351823]">Find anything in your studio</h3>
+            <label className="sr-only" htmlFor="workspace-search">Search customers and orders</label>
+            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} placeholder="Customer, phone, garment or order ID" className="mt-2 min-h-11 w-full rounded-md border border-[#EADDE0] px-3 text-sm"/>
+            {workspaceSearch.trim() ? <div className="mt-2 max-h-72 overflow-y-auto divide-y" aria-live="polite">
+              {(()=>{const q=workspaceSearch.trim().toLowerCase();const results=[
+                ...(enabledMenus?.customers===false?[]:m.customers.filter(c=>[c.name,c.phone,c.email].some(v=>v?.toLowerCase().includes(q))).map(c=>({id:c.id,label:c.name,detail:"Customer",action:()=>go("customer",{id:c.id})}))),
+                ...(enabledMenus?.orders===false?[]:m.orders.filter(o=>[o.id,o.garmentDesign,o.customer?.name].some(v=>v?.toLowerCase().includes(q))).map(o=>({id:o.id,label:o.garmentDesign||"Order",detail:o.status,action:()=>go("order",{id:o.id})})))
+              ].slice(0,12);return results.length?results.map(x=><button key={x.detail+x.id} type="button" onClick={x.action} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm"><span>{x.label}</span><span className="text-xs text-stone-500">{x.detail}</span></button>):<p className="py-3 text-sm text-stone-500">No matching customers or orders.</p>})()}
+            </div>:<p className="mt-2 text-xs text-stone-500">Search your existing studio records without leaving the dashboard.</p>}
+          </div>
+          <div>
+            <h3 className="font-semibold text-[#351823]">Order activity</h3>
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Filter order activity">
+              {["All","In Production","Fitting","Ready"].map(status=><button key={status} type="button" aria-pressed={activityFilter===status} onClick={()=>setActivityFilter(status)} className={`rounded-md px-3 py-2 text-xs font-medium ${activityFilter===status?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{status}</button>)}
+            </div>
+            <div className="mt-2 divide-y" aria-live="polite">
+              {enabledMenus?.orders===false?<p className="py-3 text-sm text-stone-500">Orders are disabled in your studio settings.</p>:(()=>{const list=m.orders.filter(o=>activityFilter==="All"||o.status===activityFilter).slice().sort((a,b)=>Date.parse(b.updatedAt||b.createdAt)-Date.parse(a.updatedAt||a.createdAt)).slice(0,5);return list.length?list.map(o=><button key={o.id} type="button" onClick={()=>go("order",{id:o.id})} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium">{o.garmentDesign||"Untitled garment"}</span><span className="block text-xs text-stone-500">{o.customer?.name||"Customer order"} · {shortDate(o.deliveryDate)}</span></span><StatusBadge status={o.status}/></button>):<p className="py-3 text-sm text-stone-500">No orders in this stage.</p>})()}
+            </div>
+          </div>
+        </div>
+      </section>}
+
       {/* ---------- Money row (Madam only) ---------- */}
       {owner && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4 animate-fade-in-up">
@@ -1064,18 +1098,22 @@ function MainDashboard() {
               </div>
             </SectionCard>
 
-            <SectionCard title="Needs Attention">
-              <ul className="space-y-2">
-                {m.attentionItems.map((item, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-2.5 text-sm p-2.5 -mx-2.5 rounded-md hover:bg-[#FAF0F2] transition lift"
-                  >
-                    <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
-                    <span className="text-stone-700 leading-snug">{item}</span>
-                  </li>
-                ))}
-              </ul>
+            <SectionCard title="Smart Assistant · Needs Attention">
+              <p className="mb-3 text-xs text-stone-500">Recommendations from your studio records. Review before taking action.</p>
+              <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Recommendation category">{["all","production","finance","tasks"].map(k=><button key={k} type="button" aria-pressed={priorityFilter===k} onClick={()=>setPriorityFilter(k)} className={`rounded-md px-3 py-2 text-xs font-semibold capitalize ${priorityFilter===k?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{k}</button>)}</div>
+              {(()=>{
+                const items=[
+                  {key:"late",category:"production",count:m.overdueOrdersCount,label:"Overdue deliveries",detail:"Review delivery commitments and contact affected clients.",menu:"orders",action:()=>go("orders")},
+                  {key:"tasks",category:"tasks",count:m.overdueTaskCount,label:"Overdue tasks",detail:"Review unfinished tasks and agree on deadlines.",menu:"tasks",action:()=>go("tasks")},
+                  {key:"due",category:"production",count:m.dueSoonCount,label:"Deliveries due within seven days",detail:"Confirm production progress.",menu:"orders",action:()=>go("orders")},
+                  {key:"fit",category:"production",count:m.upcomingFittingsCount,label:"Upcoming fittings",detail:"Prepare garments and confirm appointments.",menu:"fittings",action:()=>go("fittings")},
+                  {key:"ready",category:"production",count:m.readyOrders.length,label:"Ready for collection",detail:"Coordinate collection or delivery.",menu:"orders",action:()=>go("orders")},
+                  {key:"balance",category:"finance",count:m.outstandingOverThreshold?1:0,label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" outstanding. Review customer balances.",menu:"payments",action:()=>go("payments")},
+                  {key:"capacity",category:"tasks",count:m.staffWorkload.filter(w=>w.overCapacity).length,label:"Staff above typical order capacity",detail:"Review assignments before allocating more work.",menu:"board",action:()=>go("board")}
+                ].filter(x=>x.count>0&&enabledMenus?.[x.menu as MenuKey]!==false&&(priorityFilter==="all"||priorityFilter===x.category));
+                return <div aria-live="polite" className="divide-y divide-[#EEDFE3]">{items.length?items.map(x=><button key={x.key} type="button" onClick={x.action} className="flex w-full items-start gap-3 py-3 text-left hover:bg-[#FAF0F2]"><AlertCircle className="mt-1 size-4 shrink-0 text-[#800020]"/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{x.key==="balance"?"":x.count+" "}{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></span><ChevronRight className="mt-1 size-4 shrink-0 text-stone-500"/></button>):<p className="py-3 text-sm text-stone-500">No matching priorities in this category.</p>}</div>;
+              })()}
+              <details className="mt-3 text-xs text-stone-600"><summary className="cursor-pointer font-semibold">Additional business observations</summary><ul className="mt-2 space-y-2">{m.attentionItems.map((item,i)=><li key={i}>{item}</li>)}</ul></details>
             </SectionCard>
           </div>
 

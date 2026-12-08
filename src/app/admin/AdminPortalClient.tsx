@@ -226,6 +226,7 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
+  const [planFilter,setPlanFilter]=useState("all");
   const [filter, setFilter] = useState<StudioFilter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [section, setSection] = useState<AdminSection>("overview");
@@ -272,8 +273,8 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
     const needle = query.trim().toLowerCase();
     const matchesQuery = !needle || [shop.name, shop.slug, shop.ownerName, shop.ownerEmail].some((value) => value?.toLowerCase().includes(needle));
     const matchesFilter = filter === "all" || (filter === "active" && !shop.suspendedAt) || (filter === "suspended" && Boolean(shop.suspendedAt)) || (filter === "setup" && !shop.suspendedAt && shop.orderCount === 0 && now - Date.parse(shop.createdAt) > 14 * day);
-    return matchesQuery && matchesFilter;
-  }), [shops, query, filter, now]);
+    return matchesQuery && matchesFilter && (planFilter==="all"||(shop.plan?.toLowerCase()||"unassigned")===planFilter);
+  }), [shops, query, filter, now, planFilter]);
 
   function openSection(next: AdminSection) {
     setSection(next);
@@ -284,7 +285,7 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
   function exportStudios() {
     const columns = ["Studio", "Slug", "Plan", "Currency", "Status", "Owner", "Owner email", "Members", "Orders", "Created"];
     const rows = filtered.map((shop) => [shop.name, shop.slug, shop.plan, shop.currency, shop.suspendedAt ? "Suspended" : "Active", shop.ownerName || "", shop.ownerEmail || "", shop.userCount, shop.orderCount, shop.createdAt]);
-    const csv = [columns, ...rows].map((row) => row.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const csv = [columns, ...rows].map((row) => row.map((cell) => `"${(typeof cell==="string"&&/^\s*[=+@-]/.test(cell)?"\u0027"+cell:String(cell ?? "")).replaceAll('"', '""')}"`).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -328,9 +329,15 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
         <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 lg:px-9">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <PageHeader eyebrow="PLATFORM OPERATIONS" title={section === "overview" ? `Good day, ${admin.fullName.split(" ")[0]}` : nav.find((item) => item.id === section)?.label || "Admin"} subtitle={section === "overview" ? "A clear view of studio activity and platform health." : section === "studios" ? "Review studio accounts, ownership, activity, and access." : "Manage platform-wide feature availability."} />
-            {section === "studios" && <button onClick={exportStudios} className="mb-6 inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"><Download className="size-4" />Export CSV</button>}
+            {section === "studios" && <button onClick={exportStudios} disabled={loading||!!loadError} className="mb-6 inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"><Download className="size-4" />Export CSV</button>}
           </div>
           {loadError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><span className="flex items-center gap-2"><AlertCircle className="size-4 shrink-0" />{loadError}</span><button onClick={() => void reload()} className="font-medium underline underline-offset-2">Try again</button></div>}
+          {section==="overview"&&!loading&&!loadError&&<section className="mb-6 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Platform command centre">
+            <div className="rounded-lg bg-[#4C0920] p-5 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Platform command centre</p><h2 className="mt-2 text-xl font-semibold">Manage studios with confidence</h2><p className="mt-2 text-sm text-white/80">Review account activity and subscription plan distribution.</p></div>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{([{key:"all",label:"All studios",count:shops.length},{key:"active",label:"Not suspended",count:active.length},{key:"suspended",label:"Suspended",count:suspended.length},{key:"setup",label:"Onboarding review",count:onboarding.length}] as const).map(item=><button key={item.key} type="button" onClick={()=>{setQuery("");setPlanFilter("all");setFilter(item.key);openSection("studios")}} className="rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9]"><span className="block text-xs text-slate-600">{item.label}</span><span className="block text-xl font-semibold text-[#800020]">{item.count}</span></button>)}</div>
+            <h3 className="mt-4 text-sm font-semibold">Studios by assigned plan</h3><div className="mt-2 flex flex-wrap gap-2">{Object.entries(plans).sort(([a],[b])=>a.localeCompare(b)).map(([plan,count])=><button key={plan} type="button" onClick={()=>{setQuery("");setFilter("all");setPlanFilter(plan);openSection("studios")}} className="rounded-md border border-[#EADDE0] px-3 py-2 text-sm capitalize text-[#800020]">{plan} · {count}</button>)}</div><p className="mt-2 text-xs text-slate-500">Assigned plans do not establish paid subscription status or revenue.</p>
+          </section>}
+          {section==="studios"&&<div className="mb-4 flex flex-wrap items-center gap-3"><label className="text-sm">Assigned plan <select value={planFilter} onChange={e=>setPlanFilter(e.target.value)} className="ml-2 min-h-10 rounded-md border bg-white px-3"><option value="all">All plans</option>{Object.keys(plans).sort().map(plan=><option key={plan} value={plan}>{plan}</option>)}</select></label><button type="button" onClick={()=>{setPlanFilter("all");setFilter("all");setQuery("")}} className="text-sm text-[#800020] underline">Reset filters</button><span role="status" className="text-xs text-slate-600">{loading||loadError?"Results unavailable":filtered.length+" matching studios"}</span></div>}
           {section === "overview" && <Overview shops={shops} activeCount={active.length} suspendedCount={suspended.length} members={totalMembers} orders={totalOrders} recent={recent} onboarding={onboarding} incompleteOwners={incompleteOwners} plans={plans} loading={loading} onStudios={() => openSection("studios")} onFeatures={() => openSection("features")} onSelectStudio={setSelectedId} />}
           {section === "studios" && <StudioDirectory shops={filtered} allCount={shops.length} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} loading={loading} onSelect={setSelectedId} />}
           {section === "features" && <MenuManagement />}
