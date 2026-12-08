@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useRoleAccess } from "@/stores/role-access";
 import { useMenuSettings } from "@/stores/menu-settings";
 import type { MenuKey } from "@/lib/menu-config";
 import {
@@ -201,6 +202,8 @@ function MainDashboard() {
   const owner = isOwner();
   const enabledMenus = useMenuSettings((s) => s.enabled);
   const trainer = isTrainer();
+  const roleAccess = useRoleAccess(s=>s.data);
+  const [assistantFilter,setAssistantFilter]=useState("all");
 
   const [workspaceSearch, setWorkspaceSearch] = useState("");
   const [activityFilter, setActivityFilter] = useState("All");
@@ -599,6 +602,19 @@ function MainDashboard() {
       {owner && !firstStepsDone && (
         <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up" />
       )}
+
+      {owner&&<section aria-label="Smart assistant" className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5">
+        <div className="flex items-center gap-3"><Sparkles className="size-5 text-[#800020]"/><div><h2 className="font-display text-lg font-semibold text-[#4C0920]">Studio Smart Assistant</h2><p className="text-xs text-stone-600">Live recommendations from your recorded studio activity</p></div></div>
+        {(()=>{const items: {key:MenuKey;label:string;detail:string;count:number;group:string;action:()=>void}[]=[
+          {key:"orders",label:"Overdue deliveries",detail:"Review deadlines and confirm production progress.",count:m.overdueOrdersCount,group:"urgent",action:()=>go("orders")},
+          {key:"tasks",label:"Overdue tasks",detail:"Review unfinished tasks and responsibilities.",count:m.overdueTaskCount,group:"urgent",action:()=>go("tasks")},
+          {key:"orders",label:"Deliveries due within seven days",detail:"Confirm readiness and customer commitments.",count:m.dueSoonCount,group:"upcoming",action:()=>go("orders")},
+          {key:"fittings",label:"Upcoming fittings",detail:"Review appointments and prepare garments.",count:m.upcomingFittingsCount,group:"upcoming",action:()=>go("fittings")},
+          {key:"payments",label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" recorded outstanding. Review balances before contacting customers.",count:m.outstandingOverThreshold?1:0,group:"finance",action:()=>go("payments")},
+          {key:"orders",label:"Ready for collection",detail:"Confirm collection arrangements with customers.",count:m.readyOrders.length,group:"upcoming",action:()=>go("orders")}
+        ];const visible=items.filter(i=>i.count>0&&enabledMenus?.[i.key]!==false&&roleAccess?.access[i.key]?.view!==false);const shown=visible.filter(i=>assistantFilter==="all"||i.group===assistantFilter);return <><div role="group" aria-label="Recommendation category" className="my-3 flex flex-wrap gap-2">{["all","urgent","upcoming","finance"].map(k=><button key={k} type="button" aria-pressed={assistantFilter===k} onClick={()=>setAssistantFilter(k)} className={`rounded-md border px-3 py-2 text-xs capitalize ${assistantFilter===k?"bg-[#800020] text-white":"bg-white text-[#800020]"}`}>{k} · {visible.filter(i=>k==="all"||i.group===k).length}</button>)}</div><div className="grid gap-2 sm:grid-cols-2" aria-live="polite">{shown.map(i=><button key={i.label} type="button" onClick={i.action} className="flex items-center gap-3 rounded-lg border p-3 text-left hover:bg-[#FCF8F9]"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#F4E6EB] font-semibold text-[#800020]">{i.count}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{i.label}</span><span className="block text-xs text-stone-600">{i.detail}</span></span><ChevronRight className="size-4 shrink-0"/></button>)}{!shown.length&&<p className="py-3 text-sm text-stone-500">No matching recommendations from the available records.</p>}</div></>})()}
+        <p className="mt-3 text-xs text-stone-500">Rule-based guidance, not automated messages or background reminders. Review records before taking action.</p>
+      </section>}
 
       {/* ---------- Atelier quick actions ---------- */}
       {owner && (
