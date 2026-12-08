@@ -69,7 +69,7 @@ export type MeasurementKey =
   | "highHip" | "leftThigh" | "rightThigh" | "leftKnee" | "rightKnee"
   | "leftCalf" | "rightCalf" | "leftAnkle" | "rightAnkle" | "frontRise" | "backRise"
   // Full-length garment
-  | "shoulderToFloor" | "bustToFloor" | "dressLength" | "skirtLength" | "topLength" | "trouserLength";
+  | "shoulderToKnee" | "shoulderToFloor" | "bustToFloor" | "dressLength" | "skirtLength" | "topLength" | "trouserLength";
 
 export const MEASUREMENT_FIELDS: MeasurementField[] = [
   // ── Stature ─────────────────────────────────────────────
@@ -193,6 +193,7 @@ export const MEASUREMENT_FIELDS: MeasurementField[] = [
     how: "From the crotch point up the centre front to the waistline." },
   { key: "backRise", label: "Back rise", group: "Hips & legs (left / right)", extended: true, range: [25, 52],
     how: "From the crotch point up the centre back to the waistline." },
+  { key: "shoulderToKnee", label: "Shoulder to knee", group: "Full-length garment", extended: true, range: [65, 130], how: "From shoulder-neck point down the front to knee level." },
   { key: "shoulderToFloor", label: "Shoulder to floor", group: "Full-length garment", extended: true, range: [110, 190],
     how: "From the shoulder-neck point straight down the front to the floor, in the shoes the garment will be worn with." },
   { key: "bustToFloor", label: "Bust point to floor", group: "Full-length garment", extended: true, range: [90, 170],
@@ -378,4 +379,32 @@ export function matchSize(bust: number | null, waist: number | null, hip: number
 export function delta(latest: number | null, previous: number | null): number | null {
   if (latest == null || previous == null) return null;
   return Math.round((latest - previous) * 10) / 10;
+}
+
+export const QUICK_MEASUREMENT_KEYS = ["bust","waist","hip","knee","underbust","frontLength","shoulderToBust","shoulderToKnee","acrossChest","acrossBack","bustPoint","shoulderToFloor","sleeve","upperArm"] as const;
+export type QuickMeasurementKey = typeof QUICK_MEASUREMENT_KEYS[number];
+/** Unvalidated drafting heuristics, not actual measurements. All values in cm. */
+export function suggestQuickMeasurements(m: Record<QuickMeasurementKey, number>): Partial<Record<MeasurementKey, number>> {
+  if (QUICK_MEASUREMENT_KEYS.some(k => !Number.isFinite(m[k]) || m[k] <= 0) ||
+      !(m.shoulderToBust < m.frontLength && m.frontLength < m.shoulderToKnee && m.shoulderToKnee < m.shoulderToFloor)) {
+    throw new Error("Enter all 14 positive measurements and check shoulder length landmarks.");
+  }
+  const leg = m.shoulderToFloor - m.frontLength;
+  const shoulder = (m.acrossChest + m.acrossBack)/2 * 1.12;
+  const thigh = m.hip * .56, wrist = m.upperArm * .54, ankle = m.knee * .58, rise = leg * .27;
+  const candidates: Partial<Record<MeasurementKey, number>> = {
+    neck:m.underbust*.43, shoulder, shoulderWidth:shoulder, backLength:m.frontLength*.96,
+    leftShoulderLength:shoulder*.32,rightShoulderLength:shoulder*.32,
+    highBust:(m.bust+m.underbust)/2,upperBust:(m.bust*2+m.underbust)/3,
+    bustPointToWaist:m.frontLength-m.shoulderToBust,
+    highWaist:(m.waist+m.underbust)/2,lowerWaist:m.waist+(m.hip-m.waist)*.25,
+    highHip:(m.waist+m.hip)/2,armhole:m.upperArm*1.5,
+    wrist,leftWrist:wrist,rightWrist:wrist,leftUpperArm:m.upperArm,rightUpperArm:m.upperArm,
+    shoulderToWrist:m.sleeve*.98,waistToHip:leg*.2,crotchDepth:rise,
+    thigh,leftThigh:thigh,rightThigh:thigh,leftKnee:m.knee,rightKnee:m.knee,
+    leftCalf:m.knee*.95,rightCalf:m.knee*.95,ankle,leftAnkle:ankle,rightAnkle:ankle,
+    inseam:leg-rise,outseam:leg,frontRise:rise,backRise:rise*1.15,
+    bustToFloor:m.shoulderToFloor-m.shoulderToBust,
+  };
+  return Object.fromEntries(Object.entries(candidates).filter(([,v])=>Number.isFinite(v)&&v>0).map(([k,v])=>[k,Math.round(v*10)/10]));
 }
