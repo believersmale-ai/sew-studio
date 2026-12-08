@@ -280,7 +280,10 @@ export function resolveWebsiteContent(stored: unknown): WebsiteContent {
       out[key] = base;
     }
   }
-  return out as WebsiteContent;
+  const resolved = out as WebsiteContent;
+  // Normalize the retired feature label in previously saved website content.
+  resolved.home = { ...resolved.home, features: resolved.home.features.map(feature => /^accra runs?$/i.test(feature.name.trim()) ? { ...feature, name: "Market Runs" } : feature) };
+  return resolved;
 }
 
 /** Where studio-entry buttons go: the admin's address, else /studio on this site. */
