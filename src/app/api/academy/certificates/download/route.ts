@@ -18,24 +18,31 @@ export async function GET(req:Request){
   const actual=Math.min(size,740/Math.max(1,font.widthOfTextAtSize(clean,1)));
   page.drawText(clean,{x:(842-font.widthOfTextAtSize(clean,actual))/2,y,size:actual,font,color});
  };
- const logos=Array.isArray(cert.branding_snapshot)?cert.branding_snapshot.slice(0,6):[];
- for(let i=0;i<logos.length;i++){
-  const asset=logos[i];if(asset?.authorized!==true||typeof asset.image!=="string"||!asset.image.startsWith("data:image/png;base64,"))continue;
-  const logo=await pdf.embedPng(Buffer.from(asset.image.split(",")[1],"base64"));
-  const slot=720/logos.length,scale=Math.min((slot-12)/logo.width,48/logo.height);
-  page.drawImage(logo,{x:61+slot*i+(slot-logo.width*scale)/2,y:552-logo.height*scale,width:logo.width*scale,height:logo.height*scale});
+ const assets=Array.isArray(cert.branding_snapshot)?cert.branding_snapshot.filter((a:any)=>a?.authorized===true&&typeof a.image==="string"&&a.image.startsWith("data:image/png;base64,")):[];
+ const details=cert.award_details_snapshot??{};
+ const logos=assets.filter((a:any)=>["academy","regulator","accreditor","affiliate"].includes(a.kind)).slice(0,6);
+ const image=async(asset:any,x:number,y:number,w:number,h:number)=>{if(!asset)return;const logo=await pdf.embedPng(Buffer.from(asset.image.split(",")[1],"base64"));const scale=Math.min(w/logo.width,h/logo.height);page.drawImage(logo,{x:x+(w-logo.width*scale)/2,y:y+(h-logo.height*scale)/2,width:logo.width*scale,height:logo.height*scale});};
+ page.drawRectangle({x:35,y:35,width:772,height:525,borderColor:gold,borderWidth:.5});
+ for(let i=0;i<logos.length;i++){const slot=720/logos.length;await image(logos[i],61+slot*i,505,slot-10,45);}
+ center("SEWSINESS ACADEMY",480,22,bold,burgundy);
+ center(details.title||"Certificate of Completion",438,30,bold,burgundy);
+ center("This is to certify that",398,14);
+ center(cert.recipient_name,350,36,bold,burgundy);
+ page.drawLine({start:{x:140,y:335},end:{x:702,y:335},color:gold,thickness:1});
+ center("has successfully completed the prescribed requirements for",307,14);
+ center(cert.programme_title,270,26,bold);
+ if(details.duration)center("Training duration: "+details.duration,240,12);
+ if(details.accreditationReference)center("Accreditation reference: "+details.accreditationReference,220,10);
+ await image(assets.find((a:any)=>a.kind==="director_signature"),100,148,210,45);
+ await image(assets.find((a:any)=>a.kind==="authorized_signature"),532,148,210,45);
+ await image(assets.find((a:any)=>a.kind==="seal"),384,135,74,74);
+ for(const [x,name,title] of [[100,details.directorName,details.directorTitle||"Academy Director"],[532,details.signatoryName,details.signatoryTitle||"Authorized Signatory"]] as [number,string,string][]){
+  page.drawLine({start:{x,y:145},end:{x:x+210,y:145},color:gold,thickness:.7});
+  for(const [v,y] of [[name,130],[title,115]] as [string,number][]){if(!v)continue;const clean=Array.from(v).map(ch=>regular.getCharacterSet().includes(ch.codePointAt(0)!)?ch:"?").join("");const size=Math.min(10,205/Math.max(1,regular.widthOfTextAtSize(clean,1)));page.drawText(clean,{x:x+(210-regular.widthOfTextAtSize(clean,size))/2,y,size,font:regular,color:ink});}
  }
- center("SEWSINESS ACADEMY",logos.length?483:510,24,bold,burgundy);
- center("CERTIFICATE OF COMPLETION",447,32,bold,burgundy);
- center("This certificate is presented to",388,16);
- center(cert.recipient_name,330,36,bold,burgundy);
- page.drawLine({start:{x:130,y:310},end:{x:712,y:310},color:gold,thickness:1});
- center("For successfully completing the programme",275,16);
- center(cert.programme_title,230,27,bold);
- center("Issued: "+new Date(cert.issued_at).toISOString().slice(0,10),175,14);
- center("Authorized by Sewsiness Academy",130,14,bold,burgundy);
- center("Certificate ID: "+cert.id,83,10);
- center("Verification code: "+cert.verification_code,65,10);
+ center("Date of award: "+new Date(cert.issued_at).toISOString().slice(0,10),91,11);
+ center("Certificate ID: "+cert.id,68,9);
+ center("Verification code: "+cert.verification_code,53,9);
  const bytes=await pdf.save();
  return new Response(new Uint8Array(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="sewsiness-certificate-'+id+'.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }
