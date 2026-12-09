@@ -1,0 +1,5 @@
+begin;
+create table private.academy_assessments(id uuid primary key default gen_random_uuid(),program_id uuid not null references public.training_programs(id) on delete cascade,title text not null,instructions text not null,rubric text not null,max_score integer not null check(max_score between 1 and 1000),created_at timestamptz not null default now());
+create table private.academy_assessment_results(assessment_id uuid not null references private.academy_assessments(id) on delete cascade,trainee_id uuid not null references public.profiles(id) on delete cascade,submission text not null,submitted_at timestamptz not null default now(),score numeric,feedback text,graded_by uuid,graded_at timestamptz,primary key(assessment_id,trainee_id),check(score is null or score>=0));
+revoke all on private.academy_assessments,private.academy_assessment_results from public;
+commit;

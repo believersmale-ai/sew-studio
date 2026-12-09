@@ -1,5 +1,6 @@
 "use client";
 
+import {MaterialLibrary} from "@/components/academy/MaterialLibrary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -189,16 +190,17 @@ export default function Curriculum() {
   return (
     <div className="p-5 md:p-8 max-w-[1100px] mx-auto w-full">
       <PageHeader
-        eyebrow={canManage ? "Training design" : "My training"}
+        eyebrow={canManage ? "Academy curriculum" : "My training"}
         eyebrowIcon={BookOpen}
         title={canManage ? "Curriculum" : "My course"}
         subtitle={
           canManage
-            ? "Design programmes by level, each with its own duration and units of competency, and see how your trainees are getting on."
+            ? "Review Academy programmes and trainee progress. Official curriculum is managed centrally."
             : "Your programme: what you'll learn, how you're doing, and what to do next."
         }
       />
       <LearningTabs current="curriculum" />
+      {role.isTrainer() ? <MaterialLibrary scope="studio"/> : !canManage ? <MaterialLibrary scope="apprentice"/> : null}
       {canManage ? <ManagerView /> : <LearnerView />}
     </div>
   );
@@ -713,11 +715,7 @@ function ManagerView() {
     [programs, trainees]
   );
 
-  const newButton = (
-    <PremiumButton size="sm" onClick={() => setCreateOpen(true)}>
-      <Plus className="w-4 h-4" /> New programme
-    </PremiumButton>
-  );
+
 
   return (
     <div className="space-y-5">
@@ -729,8 +727,7 @@ function ManagerView() {
         <EmptyState
           icon={BookOpen}
           title="No training programmes yet"
-          description="Create a programme to set its level, duration and units of competency. Then enrol trainees from the Team page."
-          action={newButton}
+          description="The Academy administration publishes programmes for your studio."
         />
       ) : (
         <>
@@ -757,7 +754,7 @@ function ManagerView() {
             ) : (
               <span />
             )}
-            {newButton}
+            
           </div>
 
           {shown.length === 0 ? (
@@ -880,22 +877,8 @@ function ProgramCard({
           </span>
         </button>
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={`Edit ${program.name}`}
-            className="rounded-md p-2 text-slate-500 transition hover:bg-[#FAF0F2] hover:text-[#800020] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/40"
-          >
-            <Pencil className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={`Delete ${program.name}`}
-            className="rounded-md p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
-          >
-            <Trash2 className="size-4" />
-          </button>
+          
+          
           <button
             type="button"
             onClick={onToggle}
@@ -944,9 +927,7 @@ function ProgramCard({
                 .sort((a, b) => a.order - b.order)
                 .map((u) => <UnitCard key={u.id} unit={u} />)
             )}
-            <PremiumButton size="sm" variant="outline" onClick={() => setAddUnitOpen(true)}>
-              <Plus className="w-4 h-4" /> Add unit of competency
-            </PremiumButton>
+            <TrainerRecommendation programId={program.id}/>
           </section>
         </div>
       )}
@@ -989,22 +970,8 @@ function UnitCard({ unit }: { unit: CompetencyUnit }) {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setEditOpen(true)}
-            aria-label={`Edit ${unit.title}`}
-            className="rounded-md p-1.5 text-slate-500 transition hover:bg-[#FAF0F2] hover:text-[#800020] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/40"
-          >
-            <Pencil className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmOpen(true)}
-            aria-label={`Remove ${unit.title}`}
-            className="rounded-md p-1.5 text-slate-500 transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
-          >
-            <Trash2 className="size-3.5" />
-          </button>
+          
+          
         </div>
       </div>
 
@@ -1334,4 +1301,10 @@ function UnitFormDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function TrainerRecommendation({programId}:{programId:string}){
+ const role=useRole();const [note,setNote]=useState("");const [busy,setBusy]=useState(false);
+ if(!role.isTrainer())return null;
+ return <form className="space-y-2 rounded-lg border bg-white p-4" onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);try{await apiPost("/api/training-programs/recommendations",{programId,recommendation:note});setNote("");toast.success("Recommendation submitted to the Academy.")}catch{toast.error("Unable to submit recommendation.")}finally{setBusy(false)}}}><Label htmlFor={"recommend-"+programId}>Recommend a curriculum improvement</Label><Textarea id={"recommend-"+programId} value={note} onChange={e=>setNote(e.target.value)} minLength={10} maxLength={3000} required/><PremiumButton type="submit" disabled={busy||note.trim().length<10}>Submit recommendation</PremiumButton></form>
 }

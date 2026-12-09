@@ -261,6 +261,7 @@ export default async function HomePage() {
               <h3 className={`${heading} text-3xl font-semibold text-[#35121d]`}>Coming up</h3>
               <Link href="/academy#live" className="text-sm font-bold text-[#800020] underline">All live classes</Link>
             </div>
+            <Link href="/academy#register-interest" className="mb-5 inline-flex min-h-12 items-center rounded-full bg-[#800020] px-6 text-sm font-bold text-white">Register interest in free, staff or dressmaker training</Link>
             <TrainingSessions sessions={upcoming} />
           </div>
         )}
