@@ -15,7 +15,6 @@ export async function POST(req:Request){
  const length=Number(req.headers.get("content-length"));if(!Number.isFinite(length)||length<=0||length>4500000)return Response.json({error:"Invalid upload size"},{status:413});
  const b=await req.json().catch(()=>null);if(!b||!uuid(b.programId)||!Array.isArray(b.assets)||b.assets.length>6)return Response.json({error:"Invalid branding"},{status:400});
  const assets: Array<{ name: string; kind: string; image: string; authorized: boolean }> = [];
- const assets=[];
  for(const item of b.assets){
   if(!item||typeof item.name!=="string"||!item.name.trim()||item.name.length>150||!["academy","regulator","accreditor","affiliate","director_signature","authorized_signature","seal"].includes(item.kind)||item.authorized!==true||typeof item.image!=="string"||item.image.length>700000||!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(item.image))return Response.json({error:"Invalid or unauthorized logo"},{status:400});
   try{const input=Buffer.from(item.image.split(",")[1],"base64");const img=sharp(input,{limitInputPixels:4000000});const meta=await img.metadata();if(!["png","jpeg"].includes(meta.format??""))throw Error("Invalid format");const png=await img.resize(400,240,{fit:"inside",withoutEnlargement:true}).png().toBuffer();assets.push({name:item.name.trim(),kind:item.kind,image:"data:image/png;base64,"+png.toString("base64"),authorized:true});}catch{return Response.json({error:"Invalid logo image"},{status:400});}
