@@ -2,10 +2,8 @@
 
 import { useEffect } from "react";
 import dynamic from "next/dynamic";
-import { AppShell } from "@/components/atelier/AppShell";
 import { Providers } from "@/components/Providers";
 import { PlatformExperience } from "@/components/atelier/PlatformExperience";
-import { PlatformLogin } from "@/components/atelier/PlatformLogin";
 import { useAuth } from "@/stores/auth";
 import { useNav } from "@/stores/nav";
 import { setOnSessionExpired } from "@/lib/api";
@@ -17,6 +15,10 @@ import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
 import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
+
+// Load only the shell required by the verified session state.
+const AppShell = dynamic(() => import("@/components/atelier/AppShell").then((m) => m.AppShell), { ssr: false, loading: FullScreenLoader });
+const PlatformLogin = dynamic(() => import("@/components/atelier/PlatformLogin").then((m) => m.PlatformLogin), { ssr: false, loading: FullScreenLoader });
 
 // Load all views lazily so each is a separate client bundle.
 const Dashboard = dynamic(() => import("@/views/Dashboard").then((m) => m.default), { ssr: false });
