@@ -62,7 +62,7 @@ export default function Payments() {
   };
   if (!canSee) {
     return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[820px] mx-auto w-full">
+      <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[820px] mx-auto w-full">
         <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Payments" />
         <SectionCard><EmptyState icon={Lock} title="Payments are for the studio owner" description="Money received and owed is only shown to the owner." /></SectionCard>
       </div>
@@ -70,16 +70,16 @@ export default function Payments() {
   }
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1180px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1180px] mx-auto w-full">
       <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Financial House" subtitle="Every payment received, and what customers still owe. Record a payment from the order itself." />
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-4 mb-5">
         <MetricCard label="RECEIVED, ALL TIME" value={isLoading||isError?"—":formatCurrency(received, currency)} />
         <MetricCard label="RECEIVED THIS MONTH" value={isLoading||isError?"—":formatCurrency(month, currency)} accent />
         <MetricCard label="STILL OWED" value={isLoading||isError?"—":formatCurrency(outstanding, currency)} sub={isLoading||isError?"Unavailable":`${owing.length} order${owing.length === 1 ? "" : "s"} with a balance`} />
       </div>
 
       {!isLoading&&!isError&&settings&&<SectionCard title="Receipt trends and collection priorities" description="Recorded bespoke order payments in the current studio currency. Select a month to filter the receipt history." className="mb-5">
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Last six months</h3><button type="button" onClick={()=>{setReceiptMonth("all");setPeriod("all");setLimit(50)}} className="text-xs text-[#800020] underline">All receipts</button></div>
             <div className="grid grid-cols-6 gap-2 items-end">{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} aria-label={t.label+": "+formatCurrency(t.amount,currency)} onClick={()=>{setReceiptMonth(t.key);setPeriod("all");setLimit(50)}} className="min-w-0 rounded-md p-1 hover:bg-[#F8F0F2]"><div className="flex h-28 items-end justify-center"><div className={`w-full max-w-10 rounded-t ${receiptMonth===t.key?"bg-[#800020]":"bg-[#D8B5C2]"}`} style={{height:Math.max(2,Math.max(0,t.amount)/Math.max(1,...trend.map(x=>x.amount))*100)+"%"}}/></div><span className="mt-1 block text-[10px] text-stone-600">{t.label}</span></button>)}</div>
             <p className="mt-3 text-sm font-medium" aria-live="polite">{receiptMonth==="all"?"Select a month to explore receipts":formatCurrency(trend.find(t=>t.key===receiptMonth)?.amount||0,currency)+" recorded in selected month"}</p>
@@ -90,11 +90,11 @@ export default function Payments() {
       </SectionCard>}
       {isOwner()&&<CashMovementSummary orders={orders||[]} currency={currency} unavailable={isLoading||isError||!settings}/>}
       {isOwner()&&<><ResourceRegister kind="supplier" currency={currency}/><ResourceRegister kind="wage" currency={currency}/></>}
-      <SectionCard className="mb-5"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><input aria-label="Search payments and balances" placeholder="Customer or garment" className="min-w-0 min-h-11 rounded-md border bg-white px-3 text-sm" value={search} onChange={e=>{setSearch(e.target.value);setLimit(50);}}/><select aria-label="Payment period" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={period} onChange={e=>{setPeriod(e.target.value);setReceiptMonth("all");setLimit(50);}}><option value="all">All time</option><option value="month">This month</option></select><select aria-label="Payment method" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={method} onChange={e=>{setMethod(e.target.value);setLimit(50);}}><option value="all">All methods</option>{methods.map(m=><option key={m} value={m}>{m}</option>)}</select><PremiumButton disabled={isLoading||isError||!filtered.length} onClick={exportPayments}>Export payments</PremiumButton></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-stone-600">{receiptMonth!=="all"&&`Selected month: ${receiptMonth} · `}Filtered receipts: {isLoading||isError?"—":formatCurrency(filtered.reduce((n,p)=>n+Number(p.amount||0),0),currency)} · {isLoading||isError?"—":filtered.length} transactions</p><button type="button" className="min-h-10 text-sm text-[#800020] underline" onClick={()=>{setSearch("");setPeriod("all");setMethod("all");setReceiptMonth("all");setBalanceFilter("all");setLimit(50)}}>Reset filters</button></div></SectionCard>
+      <SectionCard className="mb-5"><div className="grid gap-3 sm:grid-cols-2 @min-[900px]:grid-cols-4"><input aria-label="Search payments and balances" placeholder="Customer or garment" className="min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={search} onChange={e=>{setSearch(e.target.value);setLimit(50);}}/><select aria-label="Payment period" className="min-h-12 rounded-xl border bg-white px-3 text-base" value={period} onChange={e=>{setPeriod(e.target.value);setReceiptMonth("all");setLimit(50);}}><option value="all">All time</option><option value="month">This month</option></select><select aria-label="Payment method" className="min-h-12 rounded-xl border bg-white px-3 text-base" value={method} onChange={e=>{setMethod(e.target.value);setLimit(50);}}><option value="all">All methods</option>{methods.map(m=><option key={m} value={m}>{m}</option>)}</select><PremiumButton disabled={isLoading||isError||!filtered.length} onClick={exportPayments}>Export payments</PremiumButton></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-stone-600">{receiptMonth!=="all"&&`Selected month: ${receiptMonth} · `}Filtered receipts: {isLoading||isError?"—":formatCurrency(filtered.reduce((n,p)=>n+Number(p.amount||0),0),currency)} · {isLoading||isError?"—":filtered.length} transactions</p><button type="button" className="min-h-12 text-sm text-[#800020] underline" onClick={()=>{setSearch("");setPeriod("all");setMethod("all");setReceiptMonth("all");setBalanceFilter("all");setLimit(50)}}>Reset filters</button></div></SectionCard>
       <div className="mb-5"><CashExpenses currency={currency}/></div>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-2">
         <SectionCard title="Balances to collect">
-          <label className="mb-3 block text-xs">Balance range<select value={balanceFilter} onChange={e=>setBalanceFilter(e.target.value)} className="mt-1 block w-full rounded-md border p-2 text-sm"><option value="all">All balances</option><option value="large">1,000 {currency} and above</option><option value="small">Below 1,000 {currency}</option></select></label>
+          <label className="mb-3 block text-xs">Balance range<select value={balanceFilter} onChange={e=>setBalanceFilter(e.target.value)} className="mt-1 block w-full min-h-12 rounded-xl border p-2 text-base"><option value="all">All balances</option><option value="large">1,000 {currency} and above</option><option value="small">Below 1,000 {currency}</option></select></label>
           {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p> : isError ? <p role="alert" className="p-5 text-sm">Could not load balances. <button className="underline" onClick={()=>void refetch()}>Retry</button></p> : balances.length === 0 ? (
             <EmptyState icon={Wallet} title={owing.length?"No matching balances":"Nothing owed"} description={owing.length?"Try another search.":"Every order is paid up."} />
           ) : (

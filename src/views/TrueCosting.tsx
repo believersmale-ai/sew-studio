@@ -84,7 +84,7 @@ export default function TrueCosting() {
 
   if (!canSee) {
     return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[820px] mx-auto w-full">
+      <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[820px] mx-auto w-full">
         <PageHeader eyebrow="Pricing" eyebrowIcon={Calculator} title="True Costing" />
         <SectionCard>
           <EmptyState
@@ -111,7 +111,7 @@ export default function TrueCosting() {
   const blended = totalCost > 0 ? (totalPrice / totalCost - 1) * 100 : null;
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1180px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1180px] mx-auto w-full">
       <PageHeader
         eyebrow="Pricing"
         eyebrowIcon={Calculator}
@@ -129,7 +129,7 @@ export default function TrueCosting() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-4 mb-5">
         <Tile icon={Percent} label="Default mark-up" value={`${markup}%`} note="On top of true cost. Change it in Settings." />
         <Tile
           icon={Coins}
@@ -150,7 +150,7 @@ export default function TrueCosting() {
         />
       </div>
 
-      <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-4 @min-[620px]:grid-cols-3">
         <Tile icon={Coins} label="Estimated order profit" value={formatCurrency(netEstimatedProfit,currency)} note="Selling prices less entered production costs and allocated overhead." warn={netEstimatedProfit<0}/>
         <Tile icon={TrendingUp} label="Orders in profit" value={String(profitableCount)} note="Based on currently recorded costs and prices."/>
         <Tile icon={Calculator} label="Orders at a loss" value={String(lossCount)} note="Review pricing and any missing costs." warn={lossCount>0}/>
@@ -172,8 +172,8 @@ export default function TrueCosting() {
         </div>
       </SectionCard>}
       <SectionCard title="Orders: cost vs price and estimated profit">
-        <div className="grid gap-2 p-3 sm:grid-cols-2"><input aria-label="Search costed orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 rounded-lg border p-2 text-sm"/><select aria-label="Profitability filter" value={filter} onChange={e=>setFilter(e.target.value)} className="rounded-lg border p-2 text-sm"><option value="all">All orders</option><option value="profit">Profitable</option><option value="loss">Loss-making</option><option value="even">Break-even</option></select></div>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 text-sm text-stone-600"><span role="status">{shown.length} of {rows.length} costed orders</span><button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setSearch("");setFilter("all")}}>Reset filters</button></div>
+        <div className="grid gap-2 p-3 sm:grid-cols-2"><input aria-label="Search costed orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 min-h-12 rounded-xl border p-2 text-base"/><select aria-label="Profitability filter" value={filter} onChange={e=>setFilter(e.target.value)} className="min-h-12 rounded-xl border p-2 text-base"><option value="all">All orders</option><option value="profit">Profitable</option><option value="loss">Loss-making</option><option value="even">Break-even</option></select></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 text-sm text-stone-600"><span role="status">{shown.length} of {rows.length} costed orders</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setFilter("all")}}>Reset filters</button></div>
         {rows.length > 0 && shown.length === 0 && <p className="p-3 text-sm text-stone-500">No orders match these filters.</p>}
         {isLoading ? (
           <p className="p-6 text-sm text-stone-400">Loading…</p>

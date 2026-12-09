@@ -67,7 +67,7 @@ export default function Projection() {
   }, [orders, settings]);
 
   if (!canSee) return (
-    <div className="mx-auto w-full max-w-[820px] px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
+    <div className="mx-auto w-full max-w-[820px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
       <PageHeader eyebrow="Money" eyebrowIcon={CircleDollarSign} title="Business Projection" />
       <SectionCard><EmptyState icon={Lock} title="Projection is for the studio owner" description="Business figures are only shown to the owner." /></SectionCard>
     </div>
@@ -77,23 +77,23 @@ export default function Projection() {
   const marginPercent = projection.booked > 0 ? Math.round((projection.grossMargin / projection.booked) * 100) : 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
+    <div className="mx-auto w-full max-w-[1440px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
       <PageHeader eyebrow="Financial overview" eyebrowIcon={CircleDollarSign} title="Business Projection" subtitle="A forward-looking view of booked work, money still due, production costs and what the studio may retain." />
 
       {isLoading || settingsLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map((n) => <div key={n} className="h-28 animate-pulse rounded-2xl border border-[#EEDFE3] bg-white" />)}</div>
+        <div className="grid gap-4 sm:grid-cols-2 @min-[900px]:grid-cols-4">{[1,2,3,4].map((n) => <div key={n} className="h-28 animate-pulse rounded-2xl border border-[#EEDFE3] bg-white" />)}</div>
       ) : isError || settingsError ? (
         <SectionCard><EmptyState icon={AlertCircle} title="Projection could not load" description="Please check your connection and try again." /><button type="button" className="mt-3 text-sm font-semibold text-[#800020] underline" onClick={() => { void retryOrders(); void retrySettings(); }}>Retry loading</button></SectionCard>
       ) : (
         <>
-          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 @min-[900px]:grid-cols-4">
             <MetricCard label="BOOKED REVENUE" value={fmt(projection.booked)} sub={`${projection.active.length} active orders`} />
             <MetricCard label="PAYMENTS RECEIVED" value={fmt(projection.collected)} sub="Against active orders" />
             <MetricCard label="OUTSTANDING BALANCE" value={fmt(projection.toCollect)} sub="Still to collect" accent />
             <MetricCard label="PROJECTED TRUE COST" value={fmt(projection.cost)} sub="Direct costs + overhead share" />
           </div>
 
-          <div className="mb-5 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,.85fr)]">
+          <div className="mb-5 grid gap-4 @min-[900px]:grid-cols-[minmax(0,1.55fr)_minmax(300px,.85fr)]">
             <SectionCard title="Expected revenue by delivery month" description="Booked order value grouped by its expected delivery month.">
               {projection.chart.length ? (
                 <div className="h-[270px] w-full pt-3">
@@ -129,7 +129,7 @@ export default function Projection() {
             </SectionCard>
           </div>
 
-          <div className="mb-5 grid gap-4 lg:grid-cols-2">
+          <div className="mb-5 grid gap-4 @min-[760px]:grid-cols-2">
             <SectionCard title="Production cost breakdown" description="Estimated cost of all active orders, using your true-cost settings.">
               <dl className="divide-y divide-[#F0E5E7]">
                 <Row label="Fabric and materials" value={fmt(projection.fabric)}/>
