@@ -1,0 +1,67 @@
+name: Encrypted database backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: production-database-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: database-backup
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.BACKUP_AWS_REGION }}
+    steps:
+      - name: Validate configuration
+        run: |
+          set -euo pipefail
+          for key in BACKUP_DATABASE_URL BACKUP_AGE_RECIPIENT BACKUP_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing backup configuration: $key"
+              exit 1
+            fi
+          done
+          [[ "$BACKUP_AGE_RECIPIENT" == age1* ]]
+          [[ "$BACKUP_BUCKET" =~ ^[a-z0-9][a-z0-9.-]+$ ]]
+      - name: Install encryption utility
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age
+      - name: Export, validate, encrypt and upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          export PGSSLMODE=verify-full
+          export PGCONNECT_TIMEOUT=15
+          export PGDATABASE="$BACKUP_DATABASE_URL"
+          # PostgreSQL 18 client matches the production server major version.
+          docker run --rm -e PGDATABASE -e PGSSLMODE -e PGCONNECT_TIMEOUT postgres:18 pg_dump --format=custom --no-owner --no-privileges --lock-wait-timeout=15s > "$tmp/database.dump"
+          test -s "$tmp/database.dump"
+          docker run --rm -i postgres:18 pg_restore --list < "$tmp/database.dump" > "$tmp/catalog"
+          test -s "$tmp/catalog"
+          age -r "$BACKUP_AGE_RECIPIENT" -o "$tmp/database.dump.age" "$tmp/database.dump"
+          rm "$tmp/database.dump" "$tmp/catalog"
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)-"$GITHUB_RUN_ID"-"$GITHUB_RUN_ATTEMPT"
+          file="$stamp.dump.age"
+          mv "$tmp/database.dump.age" "$tmp/$file"
+          (cd "$tmp" && sha256sum "$file" > "$file.sha256")
+          prefixes=(daily)
+          [[ $(date -u +%u) != 7 ]] || prefixes+=(weekly)
+          [[ $(date -u +%d) != 01 ]] || prefixes+=(monthly)
+          for prefix in "${prefixes[@]}"; do
+            aws s3 cp "$tmp/$file" "s3://$BACKUP_BUCKET/sewsiness/$prefix/$file" --only-show-errors
+            aws s3 cp "$tmp/$file.sha256" "s3://$BACKUP_BUCKET/sewsiness/$prefix/$file.sha256" --only-show-errors
+          done
+          echo "Encrypted backup and checksum uploaded." >> "$GITHUB_STEP_SUMMARY"
