@@ -1,6 +1,6 @@
 import {getTenant} from "@/lib/db/session";
 import {getPool} from "@/lib/db/pool";
-import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
+import {PDFDocument,PDFString,StandardFonts,rgb} from "pdf-lib";
 export async function GET(req:Request){
  const c=await getTenant();
  if(!c||c.role!=="trainee")return Response.json({error:"Forbidden"},{status:403});
@@ -10,6 +10,7 @@ export async function GET(req:Request){
  const cert=rows[0];if(!cert)return Response.json({error:"Certificate unavailable"},{status:404});
  const pdf=await PDFDocument.create(),page=pdf.addPage([842,595]),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const burgundy=rgb(.5,0,.125),gold=rgb(.72,.58,.28),ink=rgb(.16,.13,.14);
+ page.drawText("SEWSINESS",{x:180,y:285,size:76,font:bold,color:gold,opacity:.065});
  page.drawRectangle({x:20,y:20,width:802,height:555,borderColor:burgundy,borderWidth:3});
  page.drawRectangle({x:30,y:30,width:782,height:535,borderColor:gold,borderWidth:1});
  const center=(value:string,y:number,size:number,font=regular,color=ink)=>{
@@ -43,6 +44,10 @@ export async function GET(req:Request){
  center("Date of award: "+new Date(cert.issued_at).toISOString().slice(0,10),91,11);
  center("Certificate ID: "+cert.id,68,9);
  center("Verification code: "+cert.verification_code,53,9);
+ const verifyUrl="https://sewsiness.com/verify-certificate?code="+encodeURIComponent(cert.verification_code);
+ center("Verify at sewsiness.com/verify-certificate",40,8);
+ const link=pdf.context.obj({Type:"Annot",Subtype:"Link",Rect:[210,36,632,49],Border:[0,0,0],A:{S:"URI",URI:PDFString.of(verifyUrl)}});
+ page.node.addAnnot(pdf.context.register(link));
  const bytes=await pdf.save();
  return new Response(new Uint8Array(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="sewsiness-certificate-'+id+'.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }
