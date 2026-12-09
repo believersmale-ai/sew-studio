@@ -230,7 +230,7 @@ export default function CustomerProfile() {
 
   if (!selectedId) {
     return (
-      <div className="p-4 sm:p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
         <SectionCard bodyClassName="p-0">
           <EmptyState
             icon={Users}
@@ -253,7 +253,7 @@ export default function CustomerProfile() {
 
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
         <div className="h-4 w-32 bg-stone-100 rounded shimmer mb-4" />
         <div className="rounded-xl surface-premium border border-[#EEDFE3] p-6 mb-6 flex gap-5 elevate-sm">
           <div className="w-16 h-16 rounded-full shimmer" />
@@ -262,7 +262,7 @@ export default function CustomerProfile() {
             <div className="h-4 w-80 shimmer rounded" />
           </div>
         </div>
-        <div className="grid lg:grid-cols-2 gap-4">
+        <div className="grid @min-[760px]:grid-cols-2 gap-4">
           <SkeletonCard />
           <SkeletonCard />
         </div>
@@ -275,10 +275,10 @@ export default function CustomerProfile() {
 
   if (isError || !data) {
     return (
-      <div className="p-4 sm:p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
         <button
           onClick={() => go("customers")}
-          className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-[#800020] mb-4 transition-colors"
+          className="inline-flex min-h-12 items-center gap-1.5 text-sm text-stone-500 hover:text-[#800020] mb-4 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Customers
         </button>
@@ -394,11 +394,11 @@ export default function CustomerProfile() {
     "grid size-10 shrink-0 place-items-center rounded-lg border border-[#E6D4D8] bg-white text-[#650019] transition-colors hover:bg-[#FBF1F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45]";
 
   return (
-    <div className="p-4 sm:p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+    <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
       {/* Back link */}
       <button
         onClick={() => go("customers")}
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-stone-500 transition-colors hover:text-[#800020]"
+        className="mb-3 inline-flex min-h-12 items-center gap-1.5 text-sm text-stone-500 transition-colors hover:text-[#800020]"
       >
         <ArrowLeft className="w-4 h-4" /> Customers
       </button>
@@ -1147,7 +1147,7 @@ function EditPersonalDialog({
               required
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
-              className="h-10 rounded-md"
+              className="min-h-12 rounded-xl text-base"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1159,7 +1159,7 @@ function EditPersonalDialog({
                 id="e-phone"
                 value={form.phone}
                 onChange={(e) => set("phone", e.target.value)}
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
             <div className="grid gap-2">
@@ -1171,7 +1171,7 @@ function EditPersonalDialog({
                 type="email"
                 value={form.email}
                 onChange={(e) => set("email", e.target.value)}
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           </div>
@@ -1202,7 +1202,7 @@ function EditPersonalDialog({
                 id="e-city"
                 value={form.city}
                 onChange={(e) => set("city", e.target.value)}
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           </div>
@@ -1253,7 +1253,7 @@ function EditPersonalDialog({
                 id="e-referred"
                 value={form.referredBy}
                 onChange={(e) => set("referredBy", e.target.value)}
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           )}
@@ -1266,7 +1266,7 @@ function EditPersonalDialog({
               value={form.preferredStyles}
               onChange={(e) => set("preferredStyles", e.target.value)}
               placeholder="e.g. Classic, Elegant"
-              className="h-10 rounded-md"
+              className="min-h-12 rounded-xl text-base"
             />
             <p className="text-xs text-stone-400">
               Comma-separated. Suggestions: {PREFERRED_STYLES.join(", ")}
