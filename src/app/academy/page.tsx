@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Award, Clock3, PlayCircle, Users } from "lucide-react";
 import { SiteShell, heading } from "@/components/site/SiteShell";
+import { TrainingInterest } from "@/components/site/TrainingInterest";
 import { TrainingSessions } from "@/components/site/TrainingSessions";
 import { CourseCover } from "@/components/academy/CourseCover";
 import { ContinueLearning } from "@/components/academy/ContinueLearning";
@@ -27,6 +28,7 @@ export default async function AcademyPage() {
         <div className="relative mx-auto max-w-7xl">
           <h1 className={`${heading} max-w-3xl text-5xl font-semibold leading-[1.02] text-white sm:text-7xl`}>Learn the business behind the stitches.</h1>
           <p className="mt-6 max-w-xl text-base leading-8 text-white/80">Video lessons, live classes and certificates, all free and all on Sewsiness. Learn at your own pace, and come back any day to carry on.</p>
+          <a href="#register-interest" className="mt-6 inline-flex rounded-full bg-white px-6 py-3 font-semibold text-[#800020]">Register training interest</a>
           <div className="mt-8 max-w-2xl"><ContinueLearning tone="dark" /></div>
           <div className="mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm text-white/80">
             <span className="flex items-center gap-2"><PlayCircle className="size-4 text-[#f2c14e]" /> Watch on your phone</span>
@@ -36,6 +38,7 @@ export default async function AcademyPage() {
         </div>
       </section>
 
+      <div className="mx-auto max-w-7xl px-5 pt-12 sm:px-8"><TrainingInterest/></div>
       <section className="px-5 py-20 sm:px-8 sm:py-28">
         <div className="mx-auto max-w-7xl">
           <h2 className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-5xl`}>Courses</h2>
