@@ -9,4 +9,5 @@ create table private.curriculum_recommendations (
  created_at timestamptz not null default now()
 );
 revoke all on private.curriculum_recommendations from public;
+alter table public.training_programs alter column created_by_id drop not null;
 commit;
