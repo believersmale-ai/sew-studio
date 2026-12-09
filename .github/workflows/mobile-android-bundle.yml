@@ -8,6 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      SEW_NATIVE_RELEASE: '1'
       APP_URL: ${{ vars.APP_URL }}
     defaults:
       run:
