@@ -27,8 +27,8 @@ export function PlatformLogin({
       className="h-[var(--mobile-visible-height,100dvh)] max-h-dvh overflow-y-auto bg-[#580F2B] p-0 text-[#2F151B] sm:bg-[var(--login-bg)] sm:p-3 md:p-4 lg:p-6"
       style={{ "--login-bg": settings.backgroundColor } as React.CSSProperties}
     >
-      <div className="mx-auto grid min-h-full w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#580F2B] sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,.98fr)] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
-        <aside className="relative isolate h-[18dvh] max-h-[160px] min-h-[96px] overflow-hidden bg-[#3B0010] sm:hidden lg:block lg:h-full lg:max-h-none lg:min-h-0">
+      <div className="mx-auto grid min-h-full content-start grid-rows-[auto_1fr] sm:grid-rows-1 w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#580F2B] sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
+        <aside className="relative isolate h-[clamp(96px,15dvh,132px)] overflow-hidden bg-[#3B0010] sm:hidden lg:block lg:h-full lg:max-h-none lg:min-h-0">
           <Image
             src="/atelier-login.jpg"
             alt=""
@@ -54,9 +54,9 @@ export function PlatformLogin({
                 <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white shadow-[0_4px_14px_rgba(49,10,19,0.25)]">
                   <BrandMark size={36} />
                 </span>
-                <div className="min-w-0">
-                  <p className="truncate text-base font-semibold tracking-wide">{settings.brandName}</p>
-                  <p className="text-xs text-white/75">{subtitle ?? "Atelier management"}</p>
+                <div className="min-w-0 bg-transparent!">
+                  <p className="truncate text-base font-semibold tracking-wide text-white! bg-transparent!">{settings.brandName}</p>
+                  <p className="text-xs text-white/90! bg-transparent!">{subtitle ?? "Atelier management"}</p>
                 </div>
               </div>
               <span className="hidden items-center gap-1.5 rounded-full border border-white/25 bg-black/15 px-3 py-1.5 text-xs text-white/90 backdrop-blur sm:inline-flex">
@@ -83,8 +83,8 @@ export function PlatformLogin({
           </div>
         </aside>
 
-        <section className="flex min-h-0 justify-center px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 text-white sm:px-8 sm:py-8 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
-          <div className="my-auto w-full max-w-[480px] py-3">
+        <section className="flex min-h-0 items-start justify-center px-5 sm:items-center pb-[max(12px,env(safe-area-inset-bottom))] pt-3 text-white sm:px-8 sm:py-8 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
+          <div className="w-full max-w-[480px] py-2 sm:my-auto sm:py-3">
             <div className="mb-3 hidden sm:block">
               <BrandLogo width={168} />
             </div>
