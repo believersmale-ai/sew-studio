@@ -1342,9 +1342,13 @@ function AddMeasurementDialog({
   const [suggested, setSuggested] = useState<MeasurementKey[]>([]);
   const [reviewed, setReviewed] = useState(false);
   const [generatedQuick, setGeneratedQuick] = useState(false);
+  const [useHistory, setUseHistory] = useState(false);
+  const [historical, setHistorical] = useState<MeasurementKey[]>([]);
+  const eligibleHistory = latest?.customerId === customerId && latest.status === "Confirmed" && latest.customerApproval === "Approved" && !/Quick Measurements/i.test(latest.notes ?? "");
   const set = (key: keyof MeasurementForm, value: string) => {
     setForm(f => ({...f,[key]:value}));
     setSuggested(old => old.filter(k => k !== key));
+    setHistorical(old => old.filter(k => k !== key));
     setReviewed(false);
   };
   const generate = () => {
@@ -1353,6 +1357,29 @@ function AddMeasurementDialog({
       const estimates = suggestQuickMeasurements(inputs);
       const next = {...form};
       const keys: MeasurementKey[] = [];
+      const personalized: MeasurementKey[] = [];
+      if (useHistory && eligibleHistory && latest) {
+        // Only reuse confirmed, approved customer history, with explicit opt-in.
+        // Do not carry over garment preferences, weight or old estimated sessions.
+        const excluded = new Set<MeasurementKey>(["length","dressLength","skirtLength","topLength","trouserLength","frontNeckDepth","backNeckDepth","weight"]);
+        const prior = Object.fromEntries(QUICK_MEASUREMENT_KEYS.map(k=>[k,toCm(latest[k],latest.unit) ?? 0])) as Record<QuickMeasurementKey,number>;
+        try {
+          const baseline = suggestQuickMeasurements(prior);
+          for (const f of MEASUREMENT_FIELDS) {
+            const k = f.key;
+            if (excluded.has(k) || (QUICK_MEASUREMENT_KEYS as readonly string[]).includes(k)) continue;
+            const old = toCm(latest[k],latest.unit), base = baseline[k], current = estimates[k];
+            if (old == null || base == null || current == null || !Number.isFinite(old) || old <= 0 || base <= 0) continue;
+            const ratio = old / base;
+            const adjusted = current * ratio;
+            if (ratio < .8 || ratio > 1.2 || !Number.isFinite(adjusted) || checkRange(f,adjusted)) continue;
+            if (next[k] !== "" && !suggested.includes(k)) continue;
+            estimates[k] = adjusted;
+            personalized.push(k);
+          }
+        } catch { /* Incomplete historical essentials: retain general estimates. */ }
+      }
+      setHistorical(personalized);
       for (const [key,value] of Object.entries(estimates)) {
         const k = key as MeasurementKey;
         if (next[k] !== "" && !suggested.includes(k)) continue;
@@ -1367,7 +1394,7 @@ function AddMeasurementDialog({
     if (!v) {
       setForm(EMPTY_MEAS);
       setUnit("cm");
-      setQuick(false); setSuggested([]); setReviewed(false); setGeneratedQuick(false);
+      setQuick(false); setSuggested([]); setReviewed(false); setGeneratedQuick(false); setHistorical([]); setUseHistory(false);
     }
     onOpenChange(v);
   };
@@ -1425,7 +1452,7 @@ function AddMeasurementDialog({
       const payload: Record<string, unknown> = { customerId };
       for (const f of MEASUREMENT_FIELDS) payload[f.key] = toCmValue(f);
       payload.posture = form.posture || null;
-      payload.notes = [form.notes.trim(), suggested.length ? "Quick Measurements — reviewed drafting estimates: " + suggested.map(k=>FIELD_BY_KEY[k].label).join(", ") : ""].filter(Boolean).join("\n") || null;
+      payload.notes = [form.notes.trim(), suggested.length ? "Quick Measurements — reviewed drafting estimates: " + suggested.map(k=>FIELD_BY_KEY[k].label + (historical.includes(k) ? " (history-based)" : "")).join(", ") : ""].filter(Boolean).join("\n") || null;
       await apiPost("/api/measurements", payload);
       setForm(EMPTY_MEAS); setSuggested([]); setReviewed(false); setQuick(false);
       onSaved();
@@ -1483,6 +1510,7 @@ function AddMeasurementDialog({
             <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
               {QUICK_MEASUREMENT_KEYS.map(k=><label key={k} className="grid gap-2 rounded-xl border border-[#EADDE0] p-3 text-sm font-medium">{FIELD_BY_KEY[k].label} ({unit})<Input className="min-h-12 text-base tabular-nums" inputMode="decimal" type="number" min="0.1" step="0.1" value={form[k]} onChange={e=>set(k,e.target.value)}/></label>)}
             </div>
+            {eligibleHistory && <label className="flex min-h-12 items-center gap-3 rounded-xl border border-[#EADDE0] p-3 text-sm"><input type="checkbox" checked={useHistory} onChange={e=>setUseHistory(e.target.checked)}/> Personalize estimates using the last confirmed and approved measurement session</label>}
             <PremiumButton type="button" variant="primary" size="md" className="min-h-12 w-full" onClick={generate}>Generate suggestions and review</PremiumButton>
           </div> : <div className="space-y-6 px-4 py-5 sm:px-6">
             {generatedQuick && <section className="rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-4" aria-label="Measurement completion"><h3 className="font-semibold text-[#580F2B]">Review measurement completion</h3><p className="mt-2 text-sm">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()!=="").length} of {MEASUREMENT_FIELDS.length} fields entered · {suggested.length} suggested</p><p className="mt-2 text-sm text-stone-600">The remaining fields require direct measurement or a garment preference. Complete those relevant to the garment; do not guess.</p><div className="mt-3 flex flex-wrap gap-2">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()==="").map(f=><button key={f.key} type="button" className="min-h-12 rounded-lg border border-[#EADDE0] bg-white px-3 text-left text-sm text-[#800020]" onClick={()=>document.getElementById(`m-${f.key}`)?.focus()}>{f.label}</button>)}</div></section>}
@@ -1501,7 +1529,7 @@ function AddMeasurementDialog({
                       <div key={f.key}>
                         <Label htmlFor={`m-${f.key}`} className="flex items-baseline justify-between text-xs text-stone-600">
                           <span className={f.core ? "font-medium text-[#2F151B]" : undefined}>{f.label}</span>
-                          {suggested.includes(f.key) ? <span className="text-amber-700">Suggested</span> : generatedQuick && form[f.key].trim()==="" ? <span className="text-[#800020]">Manual entry</span> : null}
+                          {suggested.includes(f.key) ? <span className="text-amber-700">{historical.includes(f.key) ? "History-based estimate" : "Suggested"}</span> : generatedQuick && form[f.key].trim()==="" ? <span className="text-[#800020]">Manual entry</span> : null}
                         </Label>
                         <div className="relative mt-1">
                           <Input
