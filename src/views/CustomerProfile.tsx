@@ -1344,6 +1344,7 @@ function AddMeasurementDialog({
   const [generatedQuick, setGeneratedQuick] = useState(false);
   const [useHistory, setUseHistory] = useState(false);
   const [historical, setHistorical] = useState<MeasurementKey[]>([]);
+  const [originalEstimates, setOriginalEstimates] = useState<Partial<Record<MeasurementKey, number>>>({});
   const eligibleHistory = latest?.customerId === customerId && latest.status === "Confirmed" && latest.customerApproval === "Approved" && !/Quick Measurements/i.test(latest.notes ?? "");
   const set = (key: keyof MeasurementForm, value: string) => {
     setForm(f => ({...f,[key]:value}));
@@ -1386,6 +1387,7 @@ function AddMeasurementDialog({
         next[k] = String(fromCm(value,unit));
         keys.push(k);
       }
+      setOriginalEstimates(previous => ({...previous, ...Object.fromEntries(keys.map(k=>[k,inputToCm(next[k],unit) ?? estimates[k]]))}));
       setForm(next); setSuggested(keys); setQuick(false); setReviewed(false); setGeneratedQuick(true);
     } catch(e) { toast.error(e instanceof Error ? e.message : "Check measurements"); }
   };
@@ -1394,7 +1396,7 @@ function AddMeasurementDialog({
     if (!v) {
       setForm(EMPTY_MEAS);
       setUnit("cm");
-      setQuick(false); setSuggested([]); setReviewed(false); setGeneratedQuick(false); setHistorical([]); setUseHistory(false);
+      setQuick(false); setSuggested([]); setReviewed(false); setGeneratedQuick(false); setOriginalEstimates({}); setHistorical([]); setUseHistory(false);
     }
     onOpenChange(v);
   };
@@ -1414,7 +1416,7 @@ function AddMeasurementDialog({
     }
     next.posture = latest.posture ?? "";
     setForm(next);
-    setSuggested([]); setReviewed(false); setGeneratedQuick(false);
+    setSuggested([]); setReviewed(false); setGeneratedQuick(false); setOriginalEstimates({});
   };
 
   /** Switching unit converts what is already typed, so nothing is lost. */
@@ -1438,6 +1440,13 @@ function AddMeasurementDialog({
       ? form[f.key] === "" ? null : Number(form[f.key])
       : inputToCm(form[f.key], unit);
 
+  const corrections = MEASUREMENT_FIELDS.flatMap(f => {
+    const original = originalEstimates[f.key];
+    const entered = toCmValue(f);
+    if (original == null || entered == null || !Number.isFinite(entered) || entered <= 0 || suggested.includes(f.key)) return [];
+    const difference = Math.round((entered-original)*10)/10;
+    return Math.abs(difference) >= .2 ? [{key:f.key,label:f.label,original,entered,difference}] : [];
+  });
   const filled = MEASUREMENT_FIELDS.filter((f) => form[f.key] !== "").length;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1452,9 +1461,9 @@ function AddMeasurementDialog({
       const payload: Record<string, unknown> = { customerId };
       for (const f of MEASUREMENT_FIELDS) payload[f.key] = toCmValue(f);
       payload.posture = form.posture || null;
-      payload.notes = [form.notes.trim(), suggested.length ? "Quick Measurements — reviewed drafting estimates: " + suggested.map(k=>FIELD_BY_KEY[k].label + (historical.includes(k) ? " (history-based)" : "")).join(", ") : ""].filter(Boolean).join("\n") || null;
+      payload.notes = [form.notes.trim(), suggested.length ? "Quick Measurements — reviewed drafting estimates: " + suggested.map(k=>FIELD_BY_KEY[k].label + (historical.includes(k) ? " (history-based)" : "")).join(", ") : "", corrections.length ? "Quick Measurements — designer corrections (cm; not independently verified): " + corrections.map(c=>`${c.key}: ${c.original.toFixed(1)} → ${c.entered.toFixed(1)} (${c.difference>0?"+":""}${c.difference.toFixed(1)})`).join("; ") : ""].filter(Boolean).join("\n") || null;
       await apiPost("/api/measurements", payload);
-      setForm(EMPTY_MEAS); setSuggested([]); setReviewed(false); setQuick(false);
+      setForm(EMPTY_MEAS); setSuggested([]); setReviewed(false); setQuick(false); setOriginalEstimates({}); setHistorical([]); setGeneratedQuick(false); setUseHistory(false);
       onSaved();
     } catch (err) {
       toast.error("Failed to save measurements", {
@@ -1587,6 +1596,7 @@ function AddMeasurementDialog({
                 />
               </div>
             </div>
+            {corrections.length > 0 && <section aria-label="Designer corrections" className="rounded-xl border border-[#EADDE0] p-3"><h3 className="font-semibold text-[#580F2B]">Designer corrections ({corrections.length})</h3><p className="mt-1 text-xs text-stone-600">Changes from generated estimates, not verified fitting accuracy.</p><div className="mt-2 divide-y">{corrections.map(c=><div key={c.key} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{c.label}</span><span className="tabular-nums">{fromCm(c.original,unit)} → {fromCm(c.entered,unit)} {unit}</span></div>)}</div></section>}
             {suggested.length>0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>I have reviewed the suggested values and will verify them before cutting.</label>}
           </div>}
 
