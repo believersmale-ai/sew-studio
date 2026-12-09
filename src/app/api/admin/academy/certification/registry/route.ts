@@ -4,7 +4,7 @@ import {getPool} from "@/lib/db/pool";
 export async function GET(req:Request){
  const a=await getSystemAdminSession();if(!a||!adminHasArea(a,"academy"))return Response.json({error:"Forbidden"},{status:403});
  const q=(new URL(req.url).searchParams.get("q")??"").trim().slice(0,150);
- const {rows}=await getPool().query("select id,recipient_name,programme_title,issued_at,revoked_at,revocation_reason from private.academy_certificates where ($1='' or position(lower($1) in lower(recipient_name||' '||programme_title||' '||id::text))>0) order by issued_at desc,id limit 100",[q]);
+ const {rows}=await getPool().query("select id,recipient_name,programme_title,issued_at,revoked_at,revocation_reason,replaces_certificate_id,replacement_reason,(select n.id from private.academy_certificates n where n.replaces_certificate_id=private.academy_certificates.id) as replacement_id from private.academy_certificates where ($1='' or position(lower($1) in lower(recipient_name||' '||programme_title||' '||id::text))>0) order by issued_at desc,id limit 100",[q]);
  return Response.json(rows,{headers:{"Cache-Control":"private, no-store"}});
 }
 export async function POST(req:Request){
