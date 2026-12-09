@@ -1,0 +1,19 @@
+import {getSystemAdminSession} from "@/lib/db/session";
+import {adminHasArea} from "@/lib/admin-access";
+import {getPool} from "@/lib/db/pool";
+const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+export async function GET(){
+ const a=await getSystemAdminSession();
+ if(!a||!adminHasArea(a,"academy"))return Response.json({error:"Forbidden"},{status:403});
+ const {rows}=await getPool().query("select r.assessment_id,r.trainee_id,r.submission,r.score,r.feedback,r.graded_at,a.title,a.max_score,u.full_name,p.name as programme from private.academy_assessment_results r join private.academy_assessments a on a.id=r.assessment_id join public.training_programs p on p.id=a.program_id join public.profiles u on u.id=r.trainee_id where a.requires_moderation and r.graded_at is not null and r.published_at is null order by r.graded_at");
+ return Response.json(rows,{headers:{"Cache-Control":"private, no-store"}});
+}
+export async function POST(req:Request){
+ const a=await getSystemAdminSession();
+ if(!a||!adminHasArea(a,"academy"))return Response.json({error:"Forbidden"},{status:403});
+ if(req.headers.get("sec-fetch-site")==="cross-site"||!req.headers.get("content-type")?.startsWith("application/json"))return Response.json({error:"Invalid request"},{status:400});
+ const b=await req.json().catch(()=>null);
+ if(!b||!uuid(b.assessmentId)||!uuid(b.traineeId)||typeof b.note!=="string"||b.note.length>5000)return Response.json({error:"Invalid moderation request"},{status:400});
+ const result=await getPool().query("update private.academy_assessment_results r set moderated_at=now(),moderation_note=$3,published_at=now() from private.academy_assessments a where a.id=r.assessment_id and a.requires_moderation and r.assessment_id=$1 and r.trainee_id=$2 and r.graded_at is not null and r.published_at is null and r.score between 0 and a.max_score returning r.assessment_id",[b.assessmentId,b.traineeId,b.note.trim()]);
+ return result.rowCount?Response.json({ok:true}):Response.json({error:"Result unavailable or already published"},{status:409});
+}
