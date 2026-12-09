@@ -13,9 +13,16 @@ test("preserves app identity and dedicated studio entry", () => {
   assert.equal(result.status, 0, result.stderr);
   const c = JSON.parse(result.stdout);
   assert.equal(c.appId, "com.sewsiness.app");
-  assert.equal(c.server.url, "https://app.sewsiness.com/studio");
+  assert.equal(c.server.url, "https://app.sewsiness.com/app");
   assert.deepEqual(c.server.allowNavigation, []);
   assert.equal(c.android.allowMixedContent, false);
+});
+test("supports same-domain app and legacy entry", () => {
+  for (const url of ["https://www.sewsiness.com/app", "https://www.sewsiness.com/studio"]) {
+    const result = load(url);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).server.url, "https://www.sewsiness.com/app");
+  }
 });
 test("rejects insecure and malformed entry URLs", () => {
   for (const url of ["", "http://app.sewsiness.com", "https://user:pass@app.sewsiness.com", "https://app.sewsiness.com/shop", "https://app.sewsiness.com/?token=x", "https://app.sewsiness.com/#fragment"]) {
