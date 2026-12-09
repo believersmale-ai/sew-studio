@@ -24,11 +24,11 @@ export function PlatformLogin({
   const settings = usePlatformSettings();
   return (
     <main
-      className="h-[var(--mobile-visible-height,100dvh)] max-h-dvh overflow-y-auto bg-[#5C1626] p-0 text-[#2F151B] sm:bg-[var(--login-bg)] sm:p-3 md:p-4 lg:p-6"
+      className="h-[var(--mobile-visible-height,100dvh)] max-h-dvh overflow-y-auto bg-[#580F2B] p-0 text-[#2F151B] sm:bg-[var(--login-bg)] sm:p-3 md:p-4 lg:p-6"
       style={{ "--login-bg": settings.backgroundColor } as React.CSSProperties}
     >
-      <div className="mx-auto grid min-h-full w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#5C1626] sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 md:grid-cols-[minmax(0,1.02fr)_minmax(0,.98fr)] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
-        <aside className="relative isolate h-[27dvh] max-h-[230px] min-h-[150px] overflow-hidden bg-[#3B0010] sm:hidden md:block md:h-full md:max-h-none md:min-h-0">
+      <div className="mx-auto grid min-h-full w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#580F2B] sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,.98fr)] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
+        <aside className="relative isolate h-[18dvh] max-h-[160px] min-h-[96px] overflow-hidden bg-[#3B0010] sm:hidden lg:block lg:h-full lg:max-h-none lg:min-h-0">
           <Image
             src="/atelier-login.jpg"
             alt=""
@@ -39,14 +39,14 @@ export function PlatformLogin({
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#230A10]/70 via-[#3B0010]/45 to-[#230A10]/80 max-sm:hidden" />
           {/* Phones: red-tinted photo that melts into the panel, like the reference */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#3D101A]/45 via-[#5C1626]/55 to-[#5C1626] sm:hidden" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#3D101A]/45 via-[#580F2B]/55 to-[#580F2B] sm:hidden" />
           <svg
             aria-hidden="true"
             viewBox="0 0 390 64"
             preserveAspectRatio="none"
             className="absolute -bottom-px left-0 z-[5] h-9 w-full sm:hidden"
           >
-            <path d="M0 64V30C58 6 128 -2 196 14c66 16 130 34 194 2V64Z" fill="#5C1626" />
+            <path d="M0 64V30C58 6 128 -2 196 14c66 16 130 34 194 2V64Z" fill="#580F2B" />
           </svg>
           <div className="relative z-10 flex h-full flex-col justify-between px-5 pb-4 pt-[max(16px,env(safe-area-inset-top))] text-white md:p-8 lg:p-12">
             <header className="flex items-center justify-between gap-3">
@@ -83,8 +83,8 @@ export function PlatformLogin({
           </div>
         </aside>
 
-        <section className="flex min-h-0 overflow-y-auto overscroll-contain px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 text-white sm:px-8 sm:py-5 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
-          <div className="my-auto w-full max-w-[480px] py-1">
+        <section className="flex min-h-0 justify-center px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 text-white sm:px-8 sm:py-8 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
+          <div className="my-auto w-full max-w-[480px] py-3">
             <div className="mb-3 hidden sm:block">
               <BrandLogo width={168} />
             </div>
