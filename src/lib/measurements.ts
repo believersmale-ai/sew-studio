@@ -405,6 +405,19 @@ export function suggestQuickMeasurements(m: Record<QuickMeasurementKey, number>)
     leftCalf:m.knee*.95,rightCalf:m.knee*.95,ankle,leftAnkle:ankle,rightAnkle:ankle,
     inseam:leg-rise,outseam:leg,frontRise:rise,backRise:rise*1.15,
     bustToFloor:m.shoulderToFloor-m.shoulderToBust,
+    // Drafting starting points only; these are not measured anatomy.
+    // Shoulder height is approximated using shoulder-to-floor as a proxy.
+    leftShoulderHeight:m.shoulderToFloor,rightShoulderHeight:m.shoulderToFloor,
+    height:m.shoulderToFloor+shoulder*.55,
+    // Single-side bust arcs assume symmetry and a quarter-body arc.
+    leftBust:m.bust/4,rightBust:m.bust/4,
+    // Editable style defaults, not customer preferences.
+    frontNeckDepth:m.underbust*.10,backNeckDepth:m.underbust*.035,
+    length:m.shoulderToKnee,dressLength:m.shoulderToKnee,
+    skirtLength:m.shoulderToKnee-m.frontLength,
+    topLength:m.frontLength+leg*.20,trouserLength:leg,
+    // Body mass cannot be inferred reliably from tape measurements.
+
   };
   return Object.fromEntries(Object.entries(candidates).filter(([,v])=>Number.isFinite(v)&&v>0).map(([k,v])=>[k,Math.round(v*10)/10]));
 }
