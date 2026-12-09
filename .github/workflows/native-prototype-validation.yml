@@ -1,0 +1,58 @@
+name: Native prototype validation
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/native-prototype-validation.yml'
+permissions:
+  contents: read
+jobs:
+  prototype:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-latest
+          - platform: ios
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      APP_URL: https://www.sewsiness.com/app
+      SEW_NATIVE_PROTOTYPE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare local artwork
+        run: |
+          cp ../public/atelier-login.jpg prototype/atelier-login.jpg
+          cp ../public/icon-512.png prototype/brand-icon.png
+          test -s prototype/atelier-login.jpg
+          test -s prototype/brand-icon.png
+          node --check prototype/startup.js
+          node -e 'const c=require("./capacitor.config.js"); if(c.webDir!=="prototype" || c.server.url) process.exit(1)'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Sync local application
+        run: |
+          if [ ! -d "${{ matrix.platform }}" ]; then npx cap add "${{ matrix.platform }}"; fi
+          npx cap sync "${{ matrix.platform }}"
+      - name: Android debug build
+        if: matrix.platform == 'android'
+        working-directory: mobile/android
+        run: bash gradlew assembleDebug
+      - name: iOS simulator build
+        if: matrix.platform == 'ios'
+        run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build
