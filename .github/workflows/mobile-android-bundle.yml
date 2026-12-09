@@ -27,6 +27,11 @@ jobs:
         run: |
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
+      - name: Generate native branding assets
+        run: |
+          mkdir -p assets
+          cp ../public/icon-512.png assets/logo.png
+          npm run assets:generate -- --android
       - name: Build release bundle
         working-directory: mobile/android
         run: bash gradlew bundleRelease
