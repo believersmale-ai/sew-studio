@@ -13,7 +13,7 @@ module.exports = {
   appId: "com.sewsiness.app",
   appName: "Sewsiness",
   webDir: "www",
-  backgroundColor: "#FCF8F5",
+  backgroundColor: "#580F2B",
   server: {
     url: url.href,
     androidScheme: "https",
