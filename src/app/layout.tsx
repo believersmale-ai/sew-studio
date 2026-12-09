@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     "Ghana",
   ],
   authors: [{ name: "Sewsiness" }],
-  manifest: "/manifest.json",
+  manifest: process.env.SEW_DEPLOYMENT_MODE === "website" ? undefined : "/manifest.json",
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
-  appleWebApp: {
+  appleWebApp: process.env.SEW_DEPLOYMENT_MODE === "website" ? undefined : {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "Sewsiness",
@@ -68,7 +68,7 @@ export default function RootLayout({
       <body className="antialiased font-body">
         {children}
         <MobileViewport />
-        <ServiceWorkerRegister />
+        {process.env.SEW_DEPLOYMENT_MODE !== "website" && <ServiceWorkerRegister />}
         <Toaster />
         <SonnerToaster position="top-right" richColors closeButton />
       </body>
