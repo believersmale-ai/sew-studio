@@ -1,0 +1,8 @@
+{
+  "appId": "com.sewsiness.studio",
+  "appName": "Sewsiness",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
