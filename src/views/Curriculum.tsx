@@ -200,7 +200,7 @@ export default function Curriculum() {
         }
       />
       <LearningTabs current="curriculum" />
-      <MaterialLibrary scope="studio"/>
+      {role.isTrainer() ? <MaterialLibrary scope="studio"/> : !canManage ? <MaterialLibrary scope="apprentice"/> : null}
       {canManage ? <ManagerView /> : <LearnerView />}
     </div>
   );
