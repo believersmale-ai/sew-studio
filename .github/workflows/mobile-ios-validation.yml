@@ -19,6 +19,10 @@ jobs:
           node-version: '22'
       - name: Install mobile dependencies
         run: npm install --no-audit --no-fund
+      - name: Bundle local startup artwork
+        run: |
+          cp ../public/atelier-login.jpg www/atelier-login.jpg
+          cp ../public/icon-512.png www/brand-icon.png
       - name: Generate iOS project if missing
         run: |
           if [ ! -d ios ]; then npx cap add ios; fi
