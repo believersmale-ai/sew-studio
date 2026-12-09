@@ -133,7 +133,7 @@ export function LoginPage() {
           <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
             Your studio, in good hands
           </p>
-          <h2 className="font-serif text-[28px] font-medium tracking-tight text-[#2F151B] max-sm:text-white sm:mt-3 sm:text-[42px]">
+          <h2 className="font-serif text-[28px] font-medium tracking-tight text-[#2F151B] max-sm:text-white! sm:mt-3 sm:text-[42px]">
             Sign in
           </h2>
           <p className="mt-1 text-[13px] leading-5 text-[#776267] max-sm:hidden sm:mt-2 sm:text-sm sm:leading-6">
@@ -180,7 +180,7 @@ export function LoginPage() {
               </label>
               <a
                 href="/forgot-password"
-                className="inline-flex min-h-12 items-center font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white"
+                className="inline-flex min-h-12 items-center font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white!"
               >
                 Forgot password?
               </a>
@@ -209,11 +209,11 @@ export function LoginPage() {
             >
               Create a shop account <span aria-hidden="true">→</span>
             </button>
-            <p className="mt-2.5 text-[13px] leading-5 text-[#776267] max-sm:mt-0 max-sm:text-white/85 sm:mt-5 sm:text-sm sm:leading-6">
+            <p className="mt-2.5 text-[13px] leading-5 text-[#776267] max-sm:mt-0 max-sm:text-white/90! sm:mt-5 sm:text-sm sm:leading-6">
               Work with studios as a freelancer?{" "}
               <a
                 href="/freelancer"
-                className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white max-sm:underline"
+                className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white! max-sm:underline"
               >
                 Freelancer sign in
               </a>
@@ -221,11 +221,11 @@ export function LoginPage() {
           </div>
         </section>
       ) : (
-        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="animate-fade-in">
+        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="animate-fade-in motion-reduce:animate-none">
           <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
             Start creating
           </p>
-          <h2 className="font-serif text-2xl font-medium tracking-tight text-[#2F151B] max-sm:text-white sm:mt-3 sm:text-4xl">
+          <h2 className="font-serif text-2xl font-medium tracking-tight text-[#2F151B] max-sm:text-white! sm:mt-3 sm:text-4xl">
             Create your studio account
           </h2>
           <p className="mt-1 text-[13px] leading-5 text-[#776267] max-sm:hidden sm:mt-2 sm:text-sm sm:leading-6">
@@ -356,9 +356,9 @@ export function Field({
   return (
     <div>
       {/* Keep labels visible while users enter values. */}
-      <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-semibold text-[#4F3138] max-sm:text-white sm:mb-2">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-semibold text-[#4F3138] max-sm:text-white! sm:mb-2">
         {label}
-        {required && <span className="ml-0.5 text-[#800020]" aria-hidden="true">*</span>}
+        {required && <span className="ml-0.5 text-[#800020] max-sm:text-[#F2D49A]!" aria-hidden="true">*</span>}
       </label>
       <div className="relative">
         {Icon && (
@@ -447,7 +447,7 @@ export function PhoneTabs({ mode, onSwitch }: { mode: Mode; onSwitch: (m: Mode) 
     </button>
   );
   return (
-    <div role="tablist" aria-label="Account" className="mb-3.5 mt-1 flex items-end justify-between px-1 sm:hidden">
+    <div role="tablist" aria-label="Account" className="mb-3 mt-0 flex items-end justify-between px-1 sm:hidden">
       {tab("login", "Sign in")}
       {tab("register", "Sign up")}
     </div>
