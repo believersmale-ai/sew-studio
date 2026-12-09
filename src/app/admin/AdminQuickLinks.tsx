@@ -12,6 +12,7 @@ const LINKS: LinkDef[] = [
   { href: "/admin/roles", label: "Role access", hint: "Who sees and changes what", icon: ShieldCheck, area: "roles" },
   { href: "/admin/experience", label: "Experience & releases", hint: "Pages on/off, updates", icon: SlidersHorizontal, area: "experience" },
   { href: "/admin/academy", label: "Academy", hint: "Courses and live classes", icon: BookOpen, area: "academy" },
+  { href: "/admin/trainings/interest", label: "Training interest", hint: "Review prospective trainees", icon: UsersRound, area: "trainings" },
   { href: "/admin/trainings", label: "Public trainings", hint: "Free sessions and sign-ups", icon: Megaphone, area: "trainings" },
   { href: "/admin/team", label: "Admin team", hint: "Add admins, set their access", icon: UsersRound, area: "super" },
 ];
