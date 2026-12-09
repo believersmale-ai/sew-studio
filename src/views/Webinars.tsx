@@ -92,14 +92,14 @@ export default function Webinars() {
   const shown = tab === "upcoming" ? upcoming : past;
 
   return (
-    <div className="p-5 md:p-8 max-w-[1180px] mx-auto w-full min-w-0">
+    <div className="@container p-3 sm:p-5 max-w-[1180px] mx-auto w-full min-w-0">
       <PageHeader
         eyebrow="Learning studio" eyebrowIcon={GraduationCap} title="Webinars & Training"
         subtitle="Live webinars, classes and training sessions, with the link to join and a replay or registration link."
         actions={canSchedule ? <PremiumButton onClick={openNew}><Plus className="size-4" /> Schedule a session</PremiumButton> : undefined}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-4 mb-5">
         <MetricCard label="UPCOMING" value={String(upcoming.length)} accent />
         <MetricCard label="COMPLETED OR PAST" value={String(past.length)} />
         <MetricCard label="LIVE NOW" value={String((sessions ?? []).filter((s) => s.status === "Live").length)} />
@@ -108,7 +108,7 @@ export default function Webinars() {
       <div role="tablist" aria-label="Sessions" className="mb-4 inline-flex rounded-lg border border-[#E6D4D8] bg-white p-1">
         {(["upcoming", "past"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={cn("rounded-md px-4 py-1.5 text-sm font-medium", tab === t ? "bg-[#650019] text-white" : "text-stone-600 hover:bg-[#FBF1F3]")}>
+            className={cn("rounded-lg min-h-12 px-4 py-2 text-sm font-medium", tab === t ? "bg-[#650019] text-white" : "text-stone-600 hover:bg-[#FBF1F3]")}>
             {t === "upcoming" ? `Upcoming (${upcoming.length})` : `Past (${past.length})`}
           </button>
         ))}
@@ -121,7 +121,7 @@ export default function Webinars() {
             action={canSchedule && tab === "upcoming" ? <PremiumButton size="sm" onClick={openNew}><Plus className="size-4" /> Schedule a session</PremiumButton> : undefined} />
         </SectionCard>
       ) : (
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid @min-[680px]:grid-cols-2 gap-4">
           {shown.map((s) => (
             <article key={s.id} className="min-w-0 rounded-xl border border-[#E6D4D8] bg-white p-5 shadow-sm">
               <div className="flex items-start justify-between gap-3">

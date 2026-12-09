@@ -99,7 +99,7 @@ export default function Portfolio() {
   const isError = portfolioQuery.isError;
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1300px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full">
       <PageHeader
         eyebrow="Our work"
         eyebrowIcon={ImageIcon}
@@ -109,7 +109,7 @@ export default function Portfolio() {
           canSeeAll ? (
             <Select value={staffFilter} onValueChange={setStaffFilter}>
               <SelectTrigger
-                className="w-full sm:w-[200px] h-9 bg-white"
+                className="w-full sm:w-[200px] min-h-12 bg-white"
                 aria-label="Filter by staff member"
               >
                 <SelectValue placeholder="All staff" />
@@ -129,7 +129,7 @@ export default function Portfolio() {
       <LearningTabs current="portfolio" />
 
       {/* Premium stat strip */}
-      <div data-keep-cols className="grid grid-cols-3 gap-3 md:gap-4 mb-6 animate-fade-in-up">
+      <div data-keep-cols className="grid grid-cols-3 gap-3 md:gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
         <PremiumMetric
           label="Total Pieces"
           value={<AnimatedNumber value={stats.total} />}
@@ -158,7 +158,7 @@ export default function Portfolio() {
           />
         </SectionCard>
       ) : isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 @min-[640px]:grid-cols-3 @min-[900px]:grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <SkeletonCard
               key={i}
@@ -183,7 +183,7 @@ export default function Portfolio() {
           />
         </SectionCard>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 @min-[640px]:grid-cols-3 @min-[900px]:grid-cols-4 gap-4">
           {portfolio.map((order, idx) => (
             <GalleryCard
               key={order.id}
@@ -216,7 +216,7 @@ function GalleryCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-left rounded-lg overflow-hidden border border-[#EEDFE3] surface-premium elevate-sm lift group hover:border-[#800020]/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/30 animate-fade-in-up"
+      className="w-full text-left rounded-lg overflow-hidden border border-[#EEDFE3] surface-premium elevate-sm lift group hover:border-[#800020]/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/30 animate-fade-in-up motion-reduce:animate-none"
       style={{ animationDelay: `${index * 50}ms` }}
       aria-label={`View ${garment} for ${customerName}`}
     >
@@ -228,7 +228,7 @@ function GalleryCard({
               src={order.designImage}
               alt={garment}
               loading="lazy"
-              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+              className="absolute inset-0 w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-500 ease-out"
             />
             {/* subtle gradient overlay on hover */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
