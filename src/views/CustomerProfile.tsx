@@ -1341,6 +1341,7 @@ function AddMeasurementDialog({
   const [quick, setQuick] = useState(false);
   const [suggested, setSuggested] = useState<MeasurementKey[]>([]);
   const [reviewed, setReviewed] = useState(false);
+  const [generatedQuick, setGeneratedQuick] = useState(false);
   const set = (key: keyof MeasurementForm, value: string) => {
     setForm(f => ({...f,[key]:value}));
     setSuggested(old => old.filter(k => k !== key));
@@ -1358,7 +1359,7 @@ function AddMeasurementDialog({
         next[k] = String(fromCm(value,unit));
         keys.push(k);
       }
-      setForm(next); setSuggested(keys); setQuick(false); setReviewed(false);
+      setForm(next); setSuggested(keys); setQuick(false); setReviewed(false); setGeneratedQuick(true);
     } catch(e) { toast.error(e instanceof Error ? e.message : "Check measurements"); }
   };
 
@@ -1366,7 +1367,7 @@ function AddMeasurementDialog({
     if (!v) {
       setForm(EMPTY_MEAS);
       setUnit("cm");
-      setQuick(false); setSuggested([]); setReviewed(false);
+      setQuick(false); setSuggested([]); setReviewed(false); setGeneratedQuick(false);
     }
     onOpenChange(v);
   };
@@ -1386,7 +1387,7 @@ function AddMeasurementDialog({
     }
     next.posture = latest.posture ?? "";
     setForm(next);
-    setSuggested([]); setReviewed(false);
+    setSuggested([]); setReviewed(false); setGeneratedQuick(false);
   };
 
   /** Switching unit converts what is already typed, so nothing is lost. */
@@ -1456,7 +1457,7 @@ function AddMeasurementDialog({
                   onClick={() => switchUnit(u)}
                   aria-pressed={unit === u}
                   className={
-                    "h-7 min-w-9 rounded px-2.5 font-medium transition-colors " +
+                     "min-h-12 min-w-12 rounded-lg px-3 font-medium transition-colors " +
                     (unit === u ? "bg-[#2F151B] text-white" : "text-stone-500 hover:text-[#2F151B]")
                   }
                 >
@@ -1467,7 +1468,7 @@ function AddMeasurementDialog({
             <div className="flex items-center gap-4 text-xs">
               <span className="tabular-nums text-stone-500">{filled} of {MEASUREMENT_FIELDS.length} entered</span>
               {latest && (
-                <button type="button" onClick={copyPrevious} className="font-medium text-[#800020] hover:underline">
+                <button type="button" onClick={copyPrevious} className="min-h-12 font-medium text-[#800020] hover:underline">
                   Start from previous session
                 </button>
               )}
@@ -1475,15 +1476,16 @@ function AddMeasurementDialog({
           </div>
 
           <div className="px-4 py-3 sm:px-6">
-            <button type="button" className="font-semibold text-[#800020]" onClick={()=>setQuick(v=>!v)}>{quick?"Open full measurement chart":"Quick Measurements — enter 14 essentials"}</button>
+            <button type="button" className="min-h-12 w-full rounded-xl border border-[#EADDE0] bg-[#FAF0F2] px-3 text-left font-semibold text-[#800020]" onClick={()=>setQuick(v=>!v)}>{quick?"Open full measurement chart":"Quick Measurements — enter 14 essentials"}</button>
           </div>
           {quick ? <div className="space-y-4 px-4 pb-5 sm:px-6">
             <p className="text-sm text-stone-600">Enter actual measurements. Suggestions are unvalidated drafting estimates and must be checked before cutting.</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {QUICK_MEASUREMENT_KEYS.map(k=><label key={k} className="text-sm">{FIELD_BY_KEY[k].label} ({unit})<Input type="number" min="0.1" step="0.1" value={form[k]} onChange={e=>set(k,e.target.value)}/></label>)}
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+              {QUICK_MEASUREMENT_KEYS.map(k=><label key={k} className="grid gap-2 rounded-xl border border-[#EADDE0] p-3 text-sm font-medium">{FIELD_BY_KEY[k].label} ({unit})<Input className="min-h-12 text-base tabular-nums" inputMode="decimal" type="number" min="0.1" step="0.1" value={form[k]} onChange={e=>set(k,e.target.value)}/></label>)}
             </div>
-            <PremiumButton type="button" variant="primary" size="md" onClick={generate}>Generate suggestions and review</PremiumButton>
+            <PremiumButton type="button" variant="primary" size="md" className="min-h-12 w-full" onClick={generate}>Generate suggestions and review</PremiumButton>
           </div> : <div className="space-y-6 px-4 py-5 sm:px-6">
+            {generatedQuick && <section className="rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-4" aria-label="Measurement completion"><h3 className="font-semibold text-[#580F2B]">Review measurement completion</h3><p className="mt-2 text-sm">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()!=="").length} of {MEASUREMENT_FIELDS.length} fields entered · {suggested.length} suggested</p><p className="mt-2 text-sm text-stone-600">The remaining fields require direct measurement or a garment preference. Complete those relevant to the garment; do not guess.</p><div className="mt-3 flex flex-wrap gap-2">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()==="").map(f=><button key={f.key} type="button" className="min-h-12 rounded-lg border border-[#EADDE0] bg-white px-3 text-left text-sm text-[#800020]" onClick={()=>document.getElementById(`m-${f.key}`)?.focus()}>{f.label}</button>)}</div></section>}
             {suggested.length>0 && <p className="text-sm text-amber-800">Suggested values are estimates. Verify them against the customer; weight, asymmetry and garment preferences require manual entry.</p>}
             {FIELD_GROUPS.map((group) => (
               <fieldset key={group}>
@@ -1499,7 +1501,7 @@ function AddMeasurementDialog({
                       <div key={f.key}>
                         <Label htmlFor={`m-${f.key}`} className="flex items-baseline justify-between text-xs text-stone-600">
                           <span className={f.core ? "font-medium text-[#2F151B]" : undefined}>{f.label}</span>
-                          {suggested.includes(f.key) && <span className="text-amber-700">Suggested</span>}
+                          {suggested.includes(f.key) ? <span className="text-amber-700">Suggested</span> : generatedQuick && form[f.key].trim()==="" ? <span className="text-[#800020]">Manual entry</span> : null}
                         </Label>
                         <div className="relative mt-1">
                           <Input
@@ -1512,7 +1514,7 @@ function AddMeasurementDialog({
                             onChange={(e) => set(f.key, e.target.value)}
                             aria-describedby={`m-${f.key}-hint`}
                             className={
-                              "h-10 rounded-md pr-10 tabular-nums " +
+                               "min-h-12 rounded-xl pr-10 text-base tabular-nums " +
                               (warn ? "border-amber-400 focus-visible:ring-amber-300/40" : "")
                             }
                           />
@@ -1537,7 +1539,7 @@ function AddMeasurementDialog({
                   id="m-posture"
                   value={form.posture}
                   onChange={(e) => set("posture", e.target.value)}
-                  className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/20"
+                  className="mt-1 min-h-12 w-full rounded-xl border border-input bg-white px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/20"
                 >
                   <option value="">Not noted</option>
                   {POSTURES.map((p) => (
