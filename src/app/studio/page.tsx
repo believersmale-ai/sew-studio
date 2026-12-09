@@ -191,9 +191,20 @@ function GuardView({ view, children }: { view: "orders" | "board"; children: Rea
 
 function FullScreenLoader() {
   return (
-    <div role="status" aria-label="Loading" className="min-h-dvh flex flex-col items-center justify-center bg-[#FCF8F5]">
-      <BrandMark size={64} />
-      <div className="mt-6 h-0.5 w-24 overflow-hidden rounded-full bg-[#EADDE0]"><div className="h-full w-1/2 animate-[loader-slide_1.1s_ease-in-out_infinite] rounded-full bg-[#800020]" /></div>
+    <div role="status" aria-label="Preparing your studio" className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#580F2B] px-6 py-12 text-white">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#800020_0%,transparent_70%)]" />
+      <div className="relative flex flex-col items-center text-center">
+        <div className="grid size-28 place-items-center rounded-full border border-[#D9B77D]/60 bg-[#FCF8F5] sm:size-36">
+          <BrandMark size={72} />
+        </div>
+        <p className="mt-7 font-display text-4xl tracking-tight sm:text-5xl">Sewsiness</p>
+        <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#F2D49A] sm:text-xs">Fashion Atelier Management</p>
+        <p className="mt-3 text-sm text-[#F5E4D2]">Design · Manage · Grow</p>
+        <div aria-hidden="true" className="mt-10 h-1 w-24 overflow-hidden rounded-full bg-white/20">
+          <div className="h-full w-1/2 animate-[loader-slide_1.1s_ease-in-out_infinite] rounded-full bg-[#D9B77D] motion-reduce:animate-none" />
+        </div>
+        <p className="mt-4 text-xs text-[#F5E4D2]">Preparing your studio</p>
+      </div>
     </div>
   );
 }
