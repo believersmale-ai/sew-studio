@@ -471,14 +471,14 @@ function MainDashboard() {
   /* ----- loading + error guards ----- */
   if (isLoading || (!m && !isError)) {
     return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1400px] mx-auto w-full">
+      <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:px-6 lg:pt-5 max-w-[1400px] mx-auto w-full min-w-0">
         <div className="mb-8">
           <div className="h-3 w-32 shimmer rounded mb-3" />
           <div className="h-9 w-72 shimmer rounded mb-3" />
           <div className="h-3 w-80 shimmer rounded" />
         </div>
         {owner && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+          <div className="grid grid-cols-2 gap-2 mb-4 @min-[880px]:grid-cols-4 @min-[880px]:gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <SkeletonCard key={i} />
             ))}
@@ -497,7 +497,7 @@ function MainDashboard() {
 
   if (isError || !m) {
     return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1400px] mx-auto w-full">
+      <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:px-6 lg:pt-5 max-w-[1400px] mx-auto w-full min-w-0">
         <SectionCard title="Could not load dashboard">
           <EmptyState
             icon={AlertCircle}
@@ -552,7 +552,7 @@ function MainDashboard() {
           title={data?.settings?.studioName || user?.shop?.name || "Your Studio"}
           subtitle="Start with these four steps. The rest of the tools are there when you need them."
         />
-        <FirstSteps {...firstStepsProps} className="animate-fade-in-up" />
+        <FirstSteps {...firstStepsProps} className="animate-fade-in-up motion-reduce:animate-none" />
       </div>
     );
   }
@@ -571,7 +571,7 @@ function MainDashboard() {
       : "bg-[#800020]";
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1400px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:px-6 lg:pt-5 max-w-[1400px] mx-auto w-full min-w-0">
       {/* ---------- PageHeader ---------- */}
       <PageHeader
         eyebrow={`Atelier overview · ${today}`}
@@ -605,12 +605,21 @@ function MainDashboard() {
       />
 
       {owner && !firstStepsDone && (
-        <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up" />
+        <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
+      )}
+
+      {owner && (
+        <div className="mb-4 rounded-2xl bg-[#580F2B] p-4 text-white sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Your studio today</p>
+          <h2 className="mt-2 font-display text-2xl">Your studio at a glance</h2>
+          <p className="mt-2 text-sm text-white/80">{m.overdueOrdersCount} overdue deliveries · {m.dueSoonCount} due this week · {m.upcomingFittingsCount} upcoming fittings</p>
+          {enabledMenus?.orders !== false && <button type="button" onClick={()=>go("orders")} className="mt-4 min-h-12 rounded-xl bg-[#E5C488] px-4 py-2.5 text-sm font-semibold text-[#4C0920]">Review orders</button>}
+        </div>
       )}
 
       {/* ---------- Atelier quick actions ---------- */}
       {owner && (
-        <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up">
+        <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up motion-reduce:animate-none">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#865A1D]">Keep your studio moving</p>
@@ -620,7 +629,7 @@ function MainDashboard() {
               Your atelier, one place
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 @min-[620px]:grid-cols-3">
             {(() => {
               // The highlighted action is the next sensible step for this studio.
               const noCustomers = m.customers.length === 0;
@@ -647,7 +656,7 @@ function MainDashboard() {
                 key={label}
                 type="button"
                 onClick={action}
-                className={`group flex min-h-[88px] items-center gap-3 rounded-xl border p-3 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
+                className={`group flex min-h-[88px] min-w-0 flex-col items-start gap-2 rounded-xl border p-3 @min-[620px]:flex-row @min-[620px]:items-center text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
               >
                 <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${primary ? "bg-white/12 text-[#F6D98A]" : "bg-[#F5E8EB] text-[#800020]"}`}>
                   <Icon className="size-5" strokeWidth={1.8} />
@@ -665,17 +674,11 @@ function MainDashboard() {
       )}
 
       {owner && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
-        <div className="rounded-lg bg-[#4C0920] p-5 text-white">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Your studio today</p>
-          <h2 className="mt-2 font-display text-2xl">Make something beautiful. Stay in control.</h2>
-          <p className="mt-2 text-sm text-white/80">{m.overdueOrdersCount} overdue deliveries · {m.dueSoonCount} due this week · {m.upcomingFittingsCount} upcoming fittings</p>
-          {enabledMenus?.orders !== false && <button type="button" onClick={()=>go("orders")} className="mt-4 rounded-md bg-[#E5C488] px-4 py-2.5 text-sm font-semibold text-[#4C0920]">Review orders</button>}
-        </div>
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div>
             <h3 className="font-semibold text-[#351823]">Find anything in your studio</h3>
             <label className="sr-only" htmlFor="workspace-search">Search customers and orders</label>
-            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} placeholder="Customer, phone, garment or order ID" className="mt-2 min-h-11 w-full rounded-md border border-[#EADDE0] px-3 text-sm"/>
+            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} placeholder="Customer, phone, garment or order ID" className="mt-2 min-h-12 w-full rounded-xl border border-[#EADDE0] px-3 text-base"/>
             {workspaceSearch.trim() ? <div className="mt-2 max-h-72 overflow-y-auto divide-y" aria-live="polite">
               {(()=>{const q=workspaceSearch.trim().toLowerCase();const results=[
                 ...(enabledMenus?.customers===false?[]:m.customers.filter(c=>[c.name,c.phone,c.email].some(v=>v?.toLowerCase().includes(q))).map(c=>({id:c.id,label:c.name,detail:"Customer",action:()=>go("customer",{id:c.id})}))),
@@ -686,7 +689,7 @@ function MainDashboard() {
           <div>
             <h3 className="font-semibold text-[#351823]">Order activity</h3>
             <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Filter order activity">
-              {["All","In Production","Fitting","Ready"].map(status=><button key={status} type="button" aria-pressed={activityFilter===status} onClick={()=>setActivityFilter(status)} className={`rounded-md px-3 py-2 text-xs font-medium ${activityFilter===status?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{status}</button>)}
+              {["All","In Production","Fitting","Ready"].map(status=><button key={status} type="button" aria-pressed={activityFilter===status} onClick={()=>setActivityFilter(status)} className={`min-h-12 rounded-xl px-3 py-2 text-xs font-medium ${activityFilter===status?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{status}</button>)}
             </div>
             <div className="mt-2 divide-y" aria-live="polite">
               {enabledMenus?.orders===false?<p className="py-3 text-sm text-stone-500">Orders are disabled in your studio settings.</p>:(()=>{const list=m.orders.filter(o=>activityFilter==="All"||o.status===activityFilter).slice().sort((a,b)=>Date.parse(b.updatedAt||b.createdAt)-Date.parse(a.updatedAt||a.createdAt)).slice(0,5);return list.length?list.map(o=><button key={o.id} type="button" onClick={()=>go("order",{id:o.id})} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium">{o.garmentDesign||"Untitled garment"}</span><span className="block text-xs text-stone-500">{o.customer?.name||"Customer order"} · {shortDate(o.deliveryDate)}</span></span><StatusBadge status={o.status}/></button>):<p className="py-3 text-sm text-stone-500">No orders in this stage.</p>})()}
@@ -697,7 +700,7 @@ function MainDashboard() {
 
       {/* ---------- Money row (Madam only) ---------- */}
       {owner && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4 animate-fade-in-up">
+        <div className="grid grid-cols-2 gap-2 mb-4 @min-[880px]:grid-cols-4 @min-[880px]:gap-4 animate-fade-in-up motion-reduce:animate-none">
           <PremiumMetric
             label="Booked Sales This Month"
             tone="violet"
@@ -748,7 +751,7 @@ function MainDashboard() {
         {/* Left 2/3 column — stack of section cards */}
         <div className="xl:col-span-2 flex flex-col gap-4">
           {/* Active Orders */}
-          <div className="animate-fade-in-up">
+          <div className="animate-fade-in-up motion-reduce:animate-none">
             <SectionCard
               title="Active Orders"
               action={
@@ -1155,7 +1158,7 @@ function MainDashboard() {
                     {insights.map((s, i) => (
                       <li
                         key={i}
-                        className="flex items-start gap-2.5 text-sm animate-fade-in-up"
+                        className="flex items-start gap-2.5 text-sm animate-fade-in-up motion-reduce:animate-none"
                         style={{ animationDelay: `${i * 60}ms` }}
                       >
                         <span className="w-5 h-5 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 mt-0.5">
@@ -1455,7 +1458,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
 
   if (loading) {
     return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1400px] mx-auto w-full">
+      <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:px-6 lg:pt-5 max-w-[1400px] mx-auto w-full min-w-0">
         <div className="mb-8">
           <div className="h-3 w-32 shimmer rounded mb-3" />
           <div className="h-9 w-72 shimmer rounded mb-3" />
@@ -1474,7 +1477,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1400px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:px-6 lg:pt-5 max-w-[1400px] mx-auto w-full min-w-0">
       <PageHeader
         eyebrow="My apprenticeship"
         eyebrowIcon={GraduationCap}
@@ -1484,7 +1487,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
 
       {/* Hero metric — My Open Tasks */}
       <div className="grid grid-cols-1 xl:grid-cols-3 xl:items-start gap-4 mb-4">
-        <div className="xl:col-span-1 animate-fade-in-up">
+        <div className="xl:col-span-1 animate-fade-in-up motion-reduce:animate-none">
           <PremiumMetric
             label="My Open Tasks"
             accent
