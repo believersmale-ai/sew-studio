@@ -37,7 +37,7 @@ export const websiteContentSchema = z.object({
     line: required(160),
     /** Public address of the app (emails, sign-in links). Empty = the address the site is served from. */
     appUrl: webUrl(),
-    /** Where "Create your studio account" / "Enter your studio" go. Empty = /studio on this site. */
+    /** Where "Create your studio account" / "Enter your studio" go. Empty = /app on this site. */
     studioUrl: link(),
     /** Optional external webinar sign-up form. */
     webinarFormUrl: webUrl(),
@@ -286,7 +286,7 @@ export function resolveWebsiteContent(stored: unknown): WebsiteContent {
   return resolved;
 }
 
-/** Where studio-entry buttons go: the admin's address, else /studio on this site. */
+/** Where studio-entry buttons go: the admin's address, else /app on this site. */
 export function resolveStudioUrl(site: WebsiteContent["site"]): string {
   // Deployment configuration takes precedence over legacy editable links.
   const configured = process.env.SEW_APP_URL;
@@ -294,12 +294,12 @@ export function resolveStudioUrl(site: WebsiteContent["site"]): string {
     try {
       const url = new URL(configured);
       if (url.protocol === "https:" && !url.username && !url.password) {
-        return new URL("/studio", url.origin).href;
+        return new URL("/app", url.origin).href;
       }
     } catch { /* Preserve the existing website configuration as fallback. */ }
   }
   if (site.studioUrl) return site.studioUrl;
-  return site.appUrl ? `${site.appUrl.replace(/\/+$/, "")}/studio` : "/studio";
+  return site.appUrl ? `${site.appUrl.replace(/\/+$/, "")}/app` : "/app";
 }
 
 /** External links open in a new tab; site paths and anchors do not. */
