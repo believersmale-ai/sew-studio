@@ -90,10 +90,12 @@ interface DashboardData {
 
 /* ---------- local helpers ---------- */
 
-function orderPaidTotal(orderId: string, payments: Payment[]) {
-  return payments
-    .filter((p) => p.orderId === orderId)
-    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+function paymentTotalsByOrder(payments: Payment[]) {
+  const totals = new Map<string, number>();
+  for (const p of payments) {
+    totals.set(p.orderId, (totals.get(p.orderId) ?? 0) + (Number(p.amount) || 0));
+  }
+  return totals;
 }
 
 function orderCostTotal(order: Order, settings?: Settings | null) {
@@ -231,9 +233,10 @@ function MainDashboard() {
       .filter((p) => sameMonth(p.date, now))
       .reduce((s, p) => s + (Number(p.amount) || 0), 0);
 
+    const paidByOrder = paymentTotalsByOrder(payments);
     const outstanding = orders
       .reduce((s, o) => {
-        const paid = orderPaidTotal(o.id, payments);
+        const paid = paidByOrder.get(o.id) ?? 0;
         return s + Math.max(0, (Number(o.sellingPrice) || 0) - paid);
       }, 0);
 
@@ -267,15 +270,19 @@ function MainDashboard() {
         !!o.deliveryDate && !isOverdue(o.deliveryDate) && (isWithinDays(o.deliveryDate, 7) || sameDay(o.deliveryDate,now))
     );
 
+    const ordersByStaff = new Map<string, number>();
+    const tasksByStaff = new Map<string, number>();
+    for (const o of activeOrders) {
+      if (o.assignedStaffId) ordersByStaff.set(o.assignedStaffId, (ordersByStaff.get(o.assignedStaffId) ?? 0) + 1);
+    }
+    for (const t of openTasks) {
+      if (t.staffId) tasksByStaff.set(t.staffId, (tasksByStaff.get(t.staffId) ?? 0) + 1);
+    }
     const staffWorkload = (users || []).map((u) => {
-      const activeOrders = orders.filter(
-        (o) => o.assignedStaffId === u.id && ACTIVE.includes(o.status)
-      ).length;
+      const activeOrders = ordersByStaff.get(u.id) ?? 0;
       return {
         user: u,
-        openTasks: tasks.filter(
-          (t) => t.staffId === u.id && t.status !== "Done"
-        ).length,
+        openTasks: tasksByStaff.get(u.id) ?? 0,
         activeOrders,
         capacityPct: Math.min(100, Math.round((activeOrders / staffCapacity) * 100)),
         overCapacity: activeOrders > staffCapacity,
