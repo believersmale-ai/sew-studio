@@ -39,7 +39,9 @@ export function useIdleLogout(enabled: boolean) {
     lastActivity.current = Date.now();
     warned.current = false;
 
+    let signingOut = false;
     const markActive = () => {
+      if (signingOut || checkIdle()) return;
       lastActivity.current = Date.now();
       warned.current = false;
     };
@@ -48,29 +50,37 @@ export function useIdleLogout(enabled: boolean) {
       window.addEventListener(evt, markActive, { passive: true }),
     );
 
-    const interval = setInterval(() => {
+    function checkIdle(): boolean {
+      if (signingOut) return true;
       const idleForMs = Date.now() - lastActivity.current;
 
       if (idleForMs >= IDLE_TIMEOUT_MS) {
-        clearInterval(interval);
+        signingOut = true;
         toast.info("You've been signed out due to inactivity.");
         useAuth.getState().logout();
-        return;
+        return true;
       }
 
       if (!warned.current && idleForMs >= IDLE_TIMEOUT_MS - WARNING_BEFORE_MS) {
         warned.current = true;
         toast.warning(
-          `You'll be signed out in ${WARNING_BEFORE_SECONDS} seconds due to inactivity — move your mouse or press a key to stay signed in.`,
+          `You'll be signed out in ${WARNING_BEFORE_SECONDS} seconds due to inactivity — touch the screen or interact with the app to stay signed in.`,
         );
       }
-    }, CHECK_INTERVAL_MS);
+      return false;
+    }
+    const interval = setInterval(checkIdle, CHECK_INTERVAL_MS);
+    const onResume = () => { if (document.visibilityState === "visible") checkIdle(); };
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("pageshow", onResume);
 
     return () => {
       ACTIVITY_EVENTS.forEach((evt) =>
         window.removeEventListener(evt, markActive),
       );
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("pageshow", onResume);
     };
   }, [enabled]);
 }
