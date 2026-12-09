@@ -1,4 +1,5 @@
 /** Development wrapper for the dedicated Sewsiness application. */
+const bundled = process.env.SEW_NATIVE_PROTOTYPE === "1";
 const raw = (process.env.APP_URL || "").trim();
 let url;
 try { url = new URL(raw); } catch { throw new Error("APP_URL must be the dedicated application HTTPS origin"); }
@@ -12,10 +13,10 @@ url.pathname = "/app";
 module.exports = {
   appId: "com.sewsiness.app",
   appName: "Sewsiness",
-  webDir: "www",
+  webDir: bundled ? "prototype" : "www",
   backgroundColor: "#580F2B",
   server: {
-    url: url.href,
+    ...(bundled ? {} : { url: url.href }),
     androidScheme: "https",
     // Do not grant additional navigation origins access to the native bridge.
     allowNavigation: [],
