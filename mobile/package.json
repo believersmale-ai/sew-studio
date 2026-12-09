@@ -11,6 +11,10 @@
   },
   "scripts": {
     "sync:android": "cap sync android",
-    "sync:ios": "cap sync ios"
+    "sync:ios": "cap sync ios",
+    "assets:generate": "capacitor-assets generate --iconBackgroundColor '#800020' --iconBackgroundColorDark '#800020' --splashBackgroundColor '#800020' --splashBackgroundColorDark '#800020'"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5"
   }
 }
