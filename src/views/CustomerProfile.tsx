@@ -566,7 +566,7 @@ export default function CustomerProfile() {
                 <div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-lg bg-[#800020]/10 text-[#800020]"><Icon className="size-4.5" /></span><h4 className="text-sm font-semibold text-[#351322]">{card.title}</h4><ChevronRight className="ml-auto size-4 text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-[#800020]"/></div>
                 <p className="mt-3 line-clamp-2 text-sm font-medium text-[#493A40]">{card.summary}</p>
                 <div className="mt-1 space-y-0.5">{card.lines.slice(0,3).map((line,i) => <p key={i} className="break-words text-xs text-stone-600">{line}</p>)}</div>
-                {card.key === "gallery" && gallery.length > 0 && <div className="mt-2 flex gap-1.5">{gallery.slice(0,3).map((image) => <img key={image.id} src={image.url} alt={image.title} loading="lazy" className="size-11 rounded-md border border-[#EEDFE3] object-cover"/>)}</div>}
+                {card.key === "gallery" && gallery.length > 0 && <div className="mt-2 flex gap-1.5">{gallery.slice(0,3).map((image) => <img decoding="async" key={image.id} src={image.url} alt={image.title} loading="lazy" className="size-11 rounded-md border border-[#EEDFE3] object-cover"/>)}</div>}
                 <span className="mt-auto pt-3 text-xs font-semibold text-[#800020]">{card.action} →</span>
               </button>;
             })}
@@ -660,7 +660,7 @@ export default function CustomerProfile() {
                   >
                     {c.imageUrl && (
                       <div className="aspect-[3/4] w-full bg-[#FAF0F2] border-b border-[#EEDFE3]">
-                        <img
+                        <img decoding="async" loading="lazy"
                           src={c.imageUrl}
                           alt={c.conceptName}
                           className="w-full h-full object-cover"
@@ -744,7 +744,7 @@ export default function CustomerProfile() {
           <span className="text-xs text-stone-500">Status</span>{(owner||canCreate) ? <select aria-label={`Status for ${a.garment}`} value={a.status} disabled={updateAlteration.isPending} onChange={(e)=>updateAlteration.mutate({id:a.id,status:e.target.value})} className="rounded-md border border-[#EEDFE3] bg-white px-2 py-1.5 text-xs">{["Requested","Assigned","In Progress","Ready","Completed","Cancelled"].map((v)=><option key={v}>{v}</option>)}</select> : <span className="text-xs font-medium text-[#800020]">{a.status}</span>}</div></div>)}</div> : <p className="text-sm text-stone-500">No alteration requests recorded.</p>}
         </SectionCard></TabsContent>
         <TabsContent value="gallery" className="mt-3"><SectionCard title={`Saved images · ${gallery.length}`}>
-          {gallery.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{gallery.map((item) => <div key={item.id} className="overflow-hidden rounded-lg border border-[#EEDFE3]"><img src={item.url} alt={item.title} loading="lazy" className="aspect-square w-full object-cover"/><p className="truncate p-2 text-xs text-stone-600">{item.title}</p></div>)}</div> : <p className="text-sm text-stone-500">No garment or concept images have been saved.</p>}
+          {gallery.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{gallery.map((item) => <div key={item.id} className="overflow-hidden rounded-lg border border-[#EEDFE3]"><img decoding="async" src={item.url} alt={item.title} loading="lazy" className="aspect-square w-full object-cover"/><p className="truncate p-2 text-xs text-stone-600">{item.title}</p></div>)}</div> : <p className="text-sm text-stone-500">No garment or concept images have been saved.</p>}
         </SectionCard></TabsContent>
         <TabsContent value="documents" className="mt-3"><SectionCard title="Customer documents">
           {(owner || canCreate) && <div className="mb-5 space-y-3 rounded-lg border border-[#EEDFE3] bg-[#FDF9FA] p-4">
@@ -835,7 +835,7 @@ function OrderRow({ o, showPrice, onOpen }: { o: Order; showPrice: boolean; onOp
     >
       <div className="col-start-1 row-span-2 row-start-1 flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] text-[#800020]">
         {o.designImage ? (
-          <img src={o.designImage} alt={`${o.garmentDesign} style`} loading="lazy" className="h-full w-full object-cover" />
+          <img decoding="async" src={o.designImage} alt={`${o.garmentDesign} style`} loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <ShoppingBag className="h-4 w-4" />
         )}

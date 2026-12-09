@@ -224,7 +224,7 @@ function GalleryCard({
       <div className="aspect-[3/4] bg-[#FCF8F9] relative overflow-hidden">
         {order.designImage ? (
           <>
-            <img
+            <img decoding="async"
               src={order.designImage}
               alt={garment}
               loading="lazy"
