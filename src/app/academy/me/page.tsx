@@ -1,3 +1,4 @@
+import {MaterialLibrary} from "@/components/academy/MaterialLibrary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -26,6 +27,7 @@ export default async function MyLearning() {
             {d.streak > 1 && <span className="inline-flex items-center gap-2 rounded-full bg-[#fff0c9] px-4 py-2 text-sm font-bold text-[#7a4a00]"><Flame className="size-4" /> {d.streak}-day streak</span>}
           </div>
 
+          <MaterialLibrary scope="session"/>
           <h2 className={`${heading} mt-14 text-3xl font-semibold text-[#35121d]`}>My courses</h2>
           {d.courses.length === 0 ? (
             <p className="mt-5 rounded-2xl border border-[#e6d6d8] bg-white p-8 text-sm text-[#6F565D]">You have not started a course yet. <Link href="/academy" className="font-bold text-[#800020] underline">Browse the courses</Link>.</p>
