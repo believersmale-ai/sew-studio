@@ -24,6 +24,10 @@ jobs:
           java-version: '21'
       - name: Install mobile dependencies
         run: npm install --no-audit --no-fund
+      - name: Bundle local startup artwork
+        run: |
+          cp ../public/atelier-login.jpg www/atelier-login.jpg
+          cp ../public/icon-512.png www/brand-icon.png
       - name: Prepare Android project
         run: |
           if [ ! -d android ]; then npx cap add android; fi
