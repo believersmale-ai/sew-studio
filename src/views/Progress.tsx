@@ -1,5 +1,6 @@
 "use client";
 
+import {ApprenticeAssessments} from "@/components/academy/ApprenticeAssessments";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -201,6 +202,7 @@ function TraineeProgress({ traineeId }: { traineeId: string }) {
         subtitle="Your skill journey at the atelier."
       />
       <LearningTabs current="progress" />
+      <ApprenticeAssessments trainer={false} traineeId={traineeId}/>
       <ProgressBody traineeId={traineeId} viewerRole="trainee" />
     </div>
   );
@@ -374,6 +376,7 @@ function OwnerProgress() {
           onClear={() => go("progress", { id: null })}
         />
       ) : null}
+      {activeTraineeId&&user?.role==="trainer"&&<ApprenticeAssessments key={activeTraineeId} trainer traineeId={activeTraineeId}/>}
       {activeTraineeId ? (
         <ProgressBody
           traineeId={activeTraineeId}
