@@ -18,7 +18,14 @@ export async function GET(req:Request){
   const actual=Math.min(size,740/Math.max(1,font.widthOfTextAtSize(clean,1)));
   page.drawText(clean,{x:(842-font.widthOfTextAtSize(clean,actual))/2,y,size:actual,font,color});
  };
- center("SEWSINESS ACADEMY",510,24,bold,burgundy);
+ const logos=Array.isArray(cert.branding_snapshot)?cert.branding_snapshot.slice(0,6):[];
+ for(let i=0;i<logos.length;i++){
+  const asset=logos[i];if(asset?.authorized!==true||typeof asset.image!=="string"||!asset.image.startsWith("data:image/png;base64,"))continue;
+  const logo=await pdf.embedPng(Buffer.from(asset.image.split(",")[1],"base64"));
+  const slot=720/logos.length,scale=Math.min((slot-12)/logo.width,48/logo.height);
+  page.drawImage(logo,{x:61+slot*i+(slot-logo.width*scale)/2,y:552-logo.height*scale,width:logo.width*scale,height:logo.height*scale});
+ }
+ center("SEWSINESS ACADEMY",logos.length?483:510,24,bold,burgundy);
  center("CERTIFICATE OF COMPLETION",447,32,bold,burgundy);
  center("This certificate is presented to",388,16);
  center(cert.recipient_name,330,36,bold,burgundy);
