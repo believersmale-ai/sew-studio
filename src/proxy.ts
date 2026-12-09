@@ -12,6 +12,13 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // Opt-in dedicated application host. Keep existing deployments unchanged.
+  const appHost = process.env.SEW_APP_HOST?.trim().toLowerCase();
+  if (appHost && request.nextUrl.hostname.toLowerCase() === appHost && pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+    const destination = request.nextUrl.clone();
+    destination.pathname = "/studio";
+    return NextResponse.redirect(destination);
+  }
   const menuKey = menuForApiPath(pathname) ?? menuForPagePath(pathname);
   if (menuKey) {
     try {
