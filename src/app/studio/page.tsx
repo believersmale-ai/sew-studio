@@ -207,8 +207,9 @@ function AuthGate() {
   useEffect(() => {
     setOnSessionExpired(() => {
       const current = useAuth.getState();
-      if (current.status === "authenticated") return;
-      hydrate();
+      if (current.status !== "authenticated") return;
+      // A protected API rejected the session. Hide protected views immediately.
+      useAuth.setState({ user: null, status: "unauthenticated" });
     });
   }, [hydrate]);
 
