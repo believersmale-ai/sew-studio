@@ -213,23 +213,8 @@ function AuthGate() {
     });
   }, [hydrate]);
 
-  useEffect(() => {
-    if (status !== "authenticated") return;
-    const warm = () => {
-      void import("@/views/Orders");
-      void import("@/views/Customers");
-      void import("@/views/CustomerProfile");
-      void import("@/views/ProductionBoard");
-      void import("@/views/Tasks");
-    };
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(warm, { timeout: 4000 });
-      return () => window.cancelIdleCallback?.(id);
-    }
-    const t = setTimeout(warm, 2500);
-    return () => clearTimeout(t);
-  }, [status]);
+  // Load only the active view. Background module downloads compete with the
+  // dashboard on mobile connections; navigation retains its lazy imports.
 
   if (status === "loading") return <FullScreenLoader />;
   if (status === "unauthenticated") return <PlatformLogin />;
