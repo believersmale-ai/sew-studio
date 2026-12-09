@@ -9,6 +9,7 @@ import "./globals.css";
 import "./atelier-refinement.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
+import { MobileViewport } from "@/components/MobileViewport";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
@@ -66,6 +67,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased font-body">
         {children}
+        <MobileViewport />
         <ServiceWorkerRegister />
         <Toaster />
         <SonnerToaster position="top-right" richColors closeButton />
