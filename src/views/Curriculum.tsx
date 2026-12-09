@@ -1,5 +1,6 @@
 "use client";
 
+import {MaterialLibrary} from "@/components/academy/MaterialLibrary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -199,6 +200,7 @@ export default function Curriculum() {
         }
       />
       <LearningTabs current="curriculum" />
+      <MaterialLibrary scope="studio"/>
       {canManage ? <ManagerView /> : <LearnerView />}
     </div>
   );
