@@ -5,6 +5,9 @@ try { url = new URL(raw); } catch { throw new Error("APP_URL must be the dedicat
 if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || !["/", "/studio", "/studio/"].includes(url.pathname)) {
   throw new Error("APP_URL must be an HTTPS application origin or /studio entry without credentials, query or fragment");
 }
+if (process.env.SEW_NATIVE_RELEASE === "1") {
+  throw new Error("Production native releases require a reviewed bundled shell; remote WebView development mode is not approved.");
+}
 url.pathname = "/studio";
 module.exports = {
   appId: "com.sewsiness.app",
@@ -14,7 +17,8 @@ module.exports = {
   server: {
     url: url.href,
     androidScheme: "https",
-    allowNavigation: [url.host],
+    // Do not grant additional navigation origins access to the native bridge.
+    allowNavigation: [],
     errorPath: "offline.html",
   },
   android: { allowMixedContent: false },
