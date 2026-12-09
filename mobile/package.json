@@ -1,11 +1,16 @@
 {
-  "name": "sewsiness-android",
+  "name": "sewsiness-mobile",
   "private": true,
   "version": "1.0.0",
-  "description": "Android (APK) wrapper for the Sewsiness web app, built by GitHub Actions.",
+  "description": "Sewsiness iOS and Android development wrapper",
   "dependencies": {
     "@capacitor/android": "^7.4.0",
     "@capacitor/cli": "^7.4.0",
-    "@capacitor/core": "^7.4.0"
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/ios": "^7.4.0"
+  },
+  "scripts": {
+    "sync:android": "cap sync android",
+    "sync:ios": "cap sync ios"
   }
 }
