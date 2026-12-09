@@ -27,7 +27,7 @@ type Detail = Asset & { maintenance: Log[] };
 const CATEGORIES = ["Machine", "Mannequin", "Iron & Pressing", "Cutting Table", "Furniture", "Tools", "Other"];
 const CONDITIONS = ["New", "Good", "Fair", "Needs Repair"];
 const STATUSES = ["In Use", "In Storage", "Under Repair", "Retired"];
-const field = "min-h-11 w-full min-w-0 rounded-md border border-[#D2B9BF] bg-white px-3 text-sm outline-none focus:border-[#650019] focus:ring-2 focus:ring-[#650019]/20";
+const field = "min-h-12 w-full min-w-0 rounded-md border border-[#D2B9BF] bg-white px-3 text-sm outline-none focus:border-[#650019] focus:ring-2 focus:ring-[#650019]/20";
 const label = "block text-xs font-medium text-stone-600";
 
 const CONDITION_STYLE: Record<string, string> = {
@@ -72,7 +72,7 @@ export default function AssetRegister() {
   const exportCsv=()=>{const cell=(v:unknown)=>{const raw=String(v??"");return `"`+(/^[\s]*[=+@-]|^[\t\r\n]/.test(raw)?"\x27"+raw:raw).replaceAll(`"`,`""`)+`"`;};const rows=[["Name","Category","Condition","Status","Location","Assigned staff","Purchase date",`Purchase cost (${currency})`,"Next service",`Maintenance cost (${currency})`],...shown.map(a=>[a.name,a.category,a.condition,a.status,a.location,a.assignedName,a.purchaseDate,a.purchaseCost,a.nextServiceDue,a.maintenanceCost])];const url=URL.createObjectURL(new Blob(["\uFEFF"+rows.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="asset-register.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
+    <div className="mx-auto w-full max-w-[1100px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
       <PageHeader eyebrow="Studio equipment" eyebrowIcon={Wrench} title="Asset Register" subtitle="Every machine, tool and piece of equipment, with its condition and maintenance history."
         actions={canEdit ? <PremiumButton onClick={() => setOpen({ id: null })}><Plus className="size-4" /> Add Asset</PremiumButton> : undefined} />
 
@@ -98,7 +98,7 @@ export default function AssetRegister() {
         <select aria-label="Filter by status" className={field} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All Statuses</option>{STATUSES.map((c) => <option key={c}>{c}</option>)}</select>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3"><button type="button" className="min-h-11 text-sm underline text-[#800020]" onClick={()=>{setSearch("");setCategory("");setStatus("");setCondition("");setService("");}}>Reset filters</button>{canEdit&&<PremiumButton variant="outline" disabled={isLoading||isError||!shown.length} onClick={exportCsv}>Export CSV</PremiumButton>}</div>
+      <div className="mb-4 flex flex-wrap items-center gap-3"><button type="button" className="min-h-12 text-sm underline text-[#800020]" onClick={()=>{setSearch("");setCategory("");setStatus("");setCondition("");setService("");}}>Reset filters</button>{canEdit&&<PremiumButton variant="outline" disabled={isLoading||isError||!shown.length} onClick={exportCsv}>Export CSV</PremiumButton>}</div>
       <SectionCard title={`${shown.length} asset${shown.length === 1 ? "" : "s"}`}>
         {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p>
           : isError ? <p role="alert" className="p-6 text-sm text-red-700">Could not load the register. <button className="underline" onClick={()=>void refetch()}>Retry</button></p>
@@ -191,7 +191,7 @@ function AssetDialog({ id, staff, currency, canEdit, onClose, onChanged }: { id:
               <label className={label}>Category<select disabled={ro} className={`${field} mt-1`} value={f.category} onChange={(e) => set("category", e.target.value)}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
               <label className={label}>Location / Station<input disabled={ro} className={`${field} mt-1`} value={f.location} maxLength={120} onChange={(e) => set("location", e.target.value)} placeholder="e.g. Cutting table area" /></label>
               <label className={label}>Purchase Date<input type="date" disabled={ro} className={`${field} mt-1`} value={f.purchaseDate} onChange={(e) => set("purchaseDate", e.target.value)} /></label>
-              <label className={label}>Purchase Cost ({currency})<input type="number" min={0} step="0.01" inputMode="decimal" disabled={ro} className={`${field} mt-1`} value={f.purchaseCost} onChange={(e) => set("purchaseCost", e.target.value)} /></label>
+              <label className={label}>Purchase Cost ({currency})<input type="number" inputMode="decimal" min={0} step="0.01" inputMode="decimal" disabled={ro} className={`${field} mt-1`} value={f.purchaseCost} onChange={(e) => set("purchaseCost", e.target.value)} /></label>
               <label className={label}>Condition<select disabled={ro} className={`${field} mt-1`} value={f.condition} onChange={(e) => set("condition", e.target.value)}>{CONDITIONS.map((c) => <option key={c}>{c}</option>)}</select></label>
               <label className={label}>Status<select disabled={ro} className={`${field} mt-1`} value={f.status} onChange={(e) => set("status", e.target.value)}>{STATUSES.map((c) => <option key={c}>{c}</option>)}</select></label>
               <label className={label}>Assigned Staff (optional)<select disabled={ro} className={`${field} mt-1`} value={f.assignedTo} onChange={(e) => set("assignedTo", e.target.value)}><option value="">Unassigned</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -211,7 +211,7 @@ function AssetDialog({ id, staff, currency, canEdit, onClose, onChanged }: { id:
                   <form className="mt-3 grid gap-3 rounded-xl bg-[#FCF8F9] p-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); if(ro)return;if(form){toast.error("Save asset changes before logging maintenance.");return;}if(log.nextServiceDue&&log.nextServiceDue<log.servicedOn){toast.error("Next checkup cannot precede the service date.");return;}addLog.mutate(); }}>
                     <label className={label}>Date<input type="date" required className={`${field} mt-1`} value={log.servicedOn} onChange={(e) => setLog({ ...log, servicedOn: e.target.value })} /></label>
                     <label className={label}>Done by<input className={`${field} mt-1`} maxLength={120} value={log.performedBy} onChange={(e) => setLog({ ...log, performedBy: e.target.value })} placeholder="Name" /></label>
-                    <label className={label}>Cost ({currency})<input type="number" min={0} step="0.01" inputMode="decimal" className={`${field} mt-1`} value={log.cost} onChange={(e) => setLog({ ...log, cost: e.target.value })} /></label>
+                    <label className={label}>Cost ({currency})<input type="number" inputMode="decimal" min={0} step="0.01" inputMode="decimal" className={`${field} mt-1`} value={log.cost} onChange={(e) => setLog({ ...log, cost: e.target.value })} /></label>
                     <label className={label}>Next checkup<input type="date" className={`${field} mt-1`} value={log.nextServiceDue} onChange={(e) => setLog({ ...log, nextServiceDue: e.target.value })} /></label>
                     <label className={`${label} sm:col-span-3`}>What was done<input className={`${field} mt-1`} maxLength={500} value={log.notes} onChange={(e) => setLog({ ...log, notes: e.target.value })} placeholder="e.g. Replaced belt, oiled and tested" /></label>
                     <div className="flex items-end"><PremiumButton type="submit" size="md" loading={addLog.isPending} className="w-full">Log service</PremiumButton></div>
