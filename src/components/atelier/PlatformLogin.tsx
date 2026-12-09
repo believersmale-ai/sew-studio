@@ -27,27 +27,17 @@ export function PlatformLogin({
       className="h-[var(--mobile-visible-height,100dvh)] max-h-dvh overflow-y-auto bg-[#580F2B] p-0 text-[#2F151B] sm:bg-[var(--login-bg)] sm:p-3 md:p-4 lg:p-6"
       style={{ "--login-bg": settings.backgroundColor } as React.CSSProperties}
     >
-      <div className="mx-auto grid min-h-full content-start grid-rows-[auto_1fr] sm:grid-rows-1 w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#580F2B] sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
-        <aside className="relative isolate h-[clamp(96px,15dvh,132px)] overflow-hidden bg-[#3B0010] sm:hidden lg:block lg:h-full lg:max-h-none lg:min-h-0">
+      <div className="mx-auto grid min-h-full content-start grid-rows-[auto_1fr] sm:grid-rows-1 w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#580F2B] max-sm:bg-[linear-gradient(180deg,rgba(59,0,16,.78),rgba(48,8,24,.94)),url(/atelier-login.jpg)] max-sm:bg-cover max-sm:bg-center sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
+        <aside className="relative isolate h-[clamp(96px,15dvh,132px)] overflow-hidden bg-transparent lg:bg-[#3B0010] sm:hidden lg:block lg:h-full lg:max-h-none lg:min-h-0">
           <Image
             src="/atelier-login.jpg"
             alt=""
             fill
             priority
             sizes="(max-width: 767px) 100vw, (max-width: 1023px) 48vw, 55vw"
-            className="object-cover object-[center_22%] sm:object-[center_38%]"
+            className="hidden object-cover object-[center_38%] lg:block"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#230A10]/70 via-[#3B0010]/45 to-[#230A10]/80 max-sm:hidden" />
-          {/* Phones: red-tinted photo that melts into the panel, like the reference */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#3D101A]/45 via-[#580F2B]/55 to-[#580F2B] sm:hidden" />
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 390 64"
-            preserveAspectRatio="none"
-            className="absolute -bottom-px left-0 z-[5] h-9 w-full sm:hidden"
-          >
-            <path d="M0 64V30C58 6 128 -2 196 14c66 16 130 34 194 2V64Z" fill="#580F2B" />
-          </svg>
           <div className="relative z-10 flex h-full flex-col justify-between px-5 pb-4 pt-[max(16px,env(safe-area-inset-top))] text-white md:p-8 lg:p-12">
             <header className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
