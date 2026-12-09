@@ -1,0 +1,61 @@
+name: Performance validation
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mobile-lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Audit public and application entry
+        run: |
+          mkdir -p performance-reports
+          # Start the built app directly: never run production migrations in CI.
+          ./node_modules/.bin/next start -H 127.0.0.1 -p 3000 > performance-reports/server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null
+          for route in home app; do
+            url=http://127.0.0.1:3000/
+            if [ "$route" = app ]; then url="${url}app"; fi
+            npx --yes lighthouse@12.8.2 "$url" --only-categories=performance --output=json --output-path="performance-reports/$route.json" --chrome-flags="--headless --no-sandbox" --quiet
+          done
+      - name: Summarize baseline metrics
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync, appendFileSync} from 'node:fs';
+          let summary = '## Mobile Lighthouse baseline\n\n| Route | Score | LCP (ms) | TBT (ms) | CLS | JS bytes |\n|---|---:|---:|---:|---:|---:|\n';
+          for (const route of ['home','app']) {
+            const r = JSON.parse(readFileSync('performance-reports/'+route+'.json','utf8'));
+            if (r.runtimeError || r.categories?.performance?.score == null) throw new Error('Invalid audit: '+route);
+            const a = r.audits;
+            const js = a['resource-summary']?.details?.items?.find(x=>x.resourceType==='script')?.transferSize;
+            summary += '| '+route+' | '+Math.round(r.categories.performance.score*100)+' | '+Math.round(a['largest-contentful-paint'].numericValue)+' | '+Math.round(a['total-blocking-time'].numericValue)+' | '+a['cumulative-layout-shift'].numericValue.toFixed(3)+' | '+(js ?? 'n/a')+' |\n';
+          }
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary);
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-performance-reports
+          path: performance-reports/
+          retention-days: 14
