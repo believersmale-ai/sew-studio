@@ -118,7 +118,7 @@ export default function Certificate() {
   const { isTrainee, isOwner, isTrainer } = useRole();
 
   return (
-    <div className="p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+    <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
       <style dangerouslySetInnerHTML={{ __html: PRINT_STYLES }} />
       {user && isTrainee() ? (
         <TraineeCertificate traineeId={user.id} />
@@ -414,7 +414,7 @@ function SelectedTraineeHeader({
   onClear: () => void;
 }) {
   return (
-    <div className="surface-premium border border-[#EEDFE3] rounded-lg elevate-sm lift p-5 mb-6 flex items-center gap-4 animate-fade-in-up no-print">
+    <div className="surface-premium border border-[#EEDFE3] rounded-lg elevate-sm lift p-5 mb-6 flex items-center gap-4 animate-fade-in-up motion-reduce:animate-none no-print">
       <div
         className={cn(
           "w-14 h-14 rounded-full bg-gradient-to-br flex items-center justify-center text-white font-display font-semibold text-xl shrink-0 shadow-sm",
@@ -615,7 +615,7 @@ function IssuePanel({
       title="Apprenticeship status"
       bodyClassName="p-5 sm:p-6"
       accent
-      className="no-print animate-fade-in-up"
+      className="no-print animate-fade-in-up motion-reduce:animate-none"
       action={
         <PremiumButton
           size="sm"
@@ -908,7 +908,7 @@ function CertificateStage({
   revoking: boolean;
 }) {
   return (
-    <div className="animate-fade-in-up">
+    <div className="animate-fade-in-up motion-reduce:animate-none">
       <div className="print-area">
         <CertificateCard cert={cert} />
       </div>
