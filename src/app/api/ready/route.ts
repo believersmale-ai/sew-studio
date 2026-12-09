@@ -8,7 +8,8 @@ let cached: { ok: boolean; until: number } | undefined;
 
 async function probe(): Promise<boolean> {
   try {
-    await getPool().query({ text: "SELECT 1", query_timeout: 3000 });
+    // Use a typed query and keep the underlying operation coalesced.
+    await getPool().query("SELECT 1");
     return true;
   } catch {
     return false;
@@ -23,7 +24,21 @@ export async function GET() {
         return ok;
       }).finally(() => { pending = undefined; });
     }
-    await pending;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const completed = await Promise.race([
+        pending.then(() => true),
+        new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), 3000); }),
+      ]);
+      if (!completed) {
+        return Response.json({ ok: false }, {
+          status: 503,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
   const ok = cached?.ok === true;
   return Response.json({ ok }, {
