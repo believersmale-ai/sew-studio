@@ -172,7 +172,7 @@ export default function Orders() {
   };
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1300px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full">
       <PageHeader
         eyebrow={scopeToMine ? "My work" : "Production"}
         eyebrowIcon={ShoppingBag}
@@ -199,7 +199,7 @@ export default function Orders() {
       )}
 
       {/* Premium stat strip */}
-      <div className="mb-6 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 sm:gap-4 @min-[900px]:grid-cols-4">
         <PremiumMetric
           label="Total Orders"
           value={isLoading || isError ? "—" : stats.total}
@@ -226,19 +226,19 @@ export default function Orders() {
       {!isLoading && !isError && <div className="mb-4 grid grid-cols-2 gap-3"><button type="button" onClick={()=>setDeadline(deadline==="late"?"all":"late")} aria-pressed={deadline==="late"} className="rounded-xl border border-[#EEDFE3] bg-white p-3 text-left"><span className="block text-xs text-stone-500">Overdue deliveries</span><strong className="text-xl text-[#800020]">{stats.overdue}</strong></button><button type="button" onClick={()=>setDeadline(deadline==="soon"?"all":"soon")} aria-pressed={deadline==="soon"} className="rounded-xl border border-[#EEDFE3] bg-white p-3 text-left"><span className="block text-xs text-stone-500">Due within 7 days</span><strong className="text-xl">{stats.upcoming}</strong></button></div>}
       {/* Filter bar */}
       <SectionCard className="mb-6" bodyClassName="py-3">
-        <div className="flex flex-col md:flex-row md:items-center gap-3">
-          <div className="relative flex-1 min-w-[200px]">
+        <div className="flex flex-col @min-[680px]:flex-row @min-[680px]:items-center gap-3">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
             <Input
               aria-label="Search orders"
               placeholder="Search garment, customer or invoice…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 rounded-md h-9 bg-white"
+              className="pl-9 rounded-xl min-h-12 bg-white"
             />
           </div>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger aria-label="Filter by status" className="w-full md:w-[190px] rounded-md h-9 text-sm bg-white">
+            <SelectTrigger aria-label="Filter by status" className="w-full @min-[680px]:w-[190px] rounded-xl min-h-12 text-sm bg-white">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
             <SelectContent>
@@ -252,7 +252,7 @@ export default function Orders() {
           </Select>
           {!scopeToMine && (
             <Select value={staffFilter} onValueChange={setStaffFilter}>
-              <SelectTrigger aria-label="Filter by staff member" className="w-full md:w-[180px] rounded-md h-9 text-sm bg-white">
+              <SelectTrigger aria-label="Filter by staff member" className="w-full @min-[680px]:w-[180px] rounded-xl min-h-12 text-sm bg-white">
                 <SelectValue placeholder="All staff" />
               </SelectTrigger>
               <SelectContent>
@@ -266,8 +266,8 @@ export default function Orders() {
             </Select>
           )}
         </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2"><select aria-label="Delivery filter" value={deadline} onChange={e=>setDeadline(e.target.value)} className="rounded-md border bg-white p-2 text-sm"><option value="all">All deadlines</option><option value="late">Overdue</option><option value="soon">Due within 7 days</option><option value="priority">High priority</option><option value="missing">No delivery date</option></select><select aria-label="Sort orders" value={sort} onChange={e=>setSort(e.target.value)} className="rounded-md border bg-white p-2 text-sm"><option value="newest">Newest first</option><option value="deadline">Earliest delivery first</option></select></div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span role="status" className="text-stone-600">{isLoading||isError?"":`${rows.length} of ${enriched.length} orders`}</span><button type="button" onClick={clearFilters} className="text-xs font-medium underline text-[#800020]">Reset filters</button></div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2"><select aria-label="Delivery filter" value={deadline} onChange={e=>setDeadline(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="all">All deadlines</option><option value="late">Overdue</option><option value="soon">Due within 7 days</option><option value="priority">High priority</option><option value="missing">No delivery date</option></select><select aria-label="Sort orders" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="newest">Newest first</option><option value="deadline">Earliest delivery first</option></select></div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span role="status" className="text-stone-600">{isLoading||isError?"":`${rows.length} of ${enriched.length} orders`}</span><button type="button" onClick={clearFilters} className="text-xs min-h-12 font-medium underline text-[#800020]">Reset filters</button></div>
       </SectionCard>
 
       {/* Orders table */}
@@ -298,7 +298,7 @@ export default function Orders() {
         ) : (
           <>
             {/* Desktop: invoice register table */}
-            <div className="hidden md:block overflow-x-auto scroll-slim">
+            <div className="hidden @min-[900px]:block overflow-x-auto scroll-slim">
               <table className="w-full lg:min-w-[900px] table-fixed border-collapse text-sm">
                 <colgroup>
                   <col className="w-[132px]" />
@@ -428,7 +428,7 @@ export default function Orders() {
             </div>
 
             {/* Mobile: one card per invoice */}
-            <ul className="md:hidden divide-y divide-[#EEDFE3]/70">
+            <ul className="@min-[900px]:hidden divide-y divide-[#EEDFE3]/70">
               {rows.map((o) => {
                 const overdue = late(o);
                 const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
