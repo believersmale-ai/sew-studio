@@ -1,26 +1,25 @@
-/**
- * Capacitor wraps the live Sewsiness website in an Android app.
- * The address comes from APP_URL (set by the GitHub Actions workflow), so the
- * app always shows the latest version of the site: no new APK per website change.
- */
-const raw = (process.env.APP_URL || "").trim().replace(/\/+$/, "");
-if (!/^https:\/\/[^\s/]+/i.test(raw)) {
-  throw new Error("APP_URL must be your site's https address, e.g. https://your-app.up.railway.app");
+/** Development wrapper for the dedicated Sewsiness application. */
+const raw = (process.env.APP_URL || "").trim();
+let url;
+try { url = new URL(raw); } catch { throw new Error("APP_URL must be the dedicated application HTTPS origin"); }
+if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || !["/", "/studio", "/studio/"].includes(url.pathname)) {
+  throw new Error("APP_URL must be an HTTPS application origin or /studio entry without credentials, query or fragment");
 }
-const host = new URL(raw).host;
-
+if (process.env.SEW_NATIVE_RELEASE === "1") {
+  throw new Error("Production native releases require a reviewed bundled shell; remote WebView development mode is not approved.");
+}
+url.pathname = "/studio";
 module.exports = {
   appId: "com.sewsiness.app",
   appName: "Sewsiness",
   webDir: "www",
   backgroundColor: "#FCF8F5",
   server: {
-    url: raw,
+    url: url.href,
     androidScheme: "https",
-    allowNavigation: [host],
+    // Do not grant additional navigation origins access to the native bridge.
+    allowNavigation: [],
     errorPath: "offline.html",
   },
-  android: {
-    allowMixedContent: false,
-  },
+  android: { allowMixedContent: false },
 };

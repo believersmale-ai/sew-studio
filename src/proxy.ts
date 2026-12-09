@@ -12,6 +12,33 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // Opt-in dedicated application host. Keep existing deployments unchanged.
+  const appHost = process.env.SEW_APP_HOST?.trim().toLowerCase();
+  if (appHost && request.nextUrl.hostname.toLowerCase() === appHost && pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+    const destination = request.nextUrl.clone();
+    destination.pathname = "/studio";
+    return NextResponse.redirect(destination);
+  }
+  // Explicit deployment modes are opt-in; legacy combined deployments remain unchanged.
+  const mode = process.env.SEW_DEPLOYMENT_MODE;
+  const isRead = request.method === "GET" || request.method === "HEAD";
+  const publicRoots = ["/our-story", "/ready-to-wear", "/verify-certificate"];
+  const isPublicPage = pathname === "/" || publicRoots.some(root => pathname === root || pathname.startsWith(root + "/"));
+  const isStudioPage = pathname === "/studio" || pathname.startsWith("/studio/");
+  if (isRead && ((mode === "app" && isPublicPage) || (mode === "website" && isStudioPage))) {
+    const target = mode === "app" && pathname === "/" ? process.env.SEW_APP_URL : mode === "app" ? process.env.SEW_PUBLIC_URL : process.env.SEW_APP_URL;
+    if (target) {
+      try {
+        const destination = new URL(target);
+        if (destination.protocol !== "https:") throw new Error("HTTPS required");
+        destination.pathname = mode === "app" && pathname === "/" ? "/studio" : pathname;
+        destination.search = request.nextUrl.search;
+        if (destination.href !== request.nextUrl.href) return NextResponse.redirect(destination);
+      } catch {
+        return NextResponse.json({error:"Deployment routing configuration is invalid"},{status:503});
+      }
+    }
+  }
   const menuKey = menuForApiPath(pathname) ?? menuForPagePath(pathname);
   if (menuKey) {
     try {

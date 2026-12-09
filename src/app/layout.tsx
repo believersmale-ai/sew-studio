@@ -9,6 +9,7 @@ import "./globals.css";
 import "./atelier-refinement.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
+import { MobileViewport } from "@/components/MobileViewport";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
     "Ghana",
   ],
   authors: [{ name: "Sewsiness" }],
-  manifest: "/manifest.json",
+  manifest: process.env.SEW_DEPLOYMENT_MODE === "website" ? undefined : "/manifest.json",
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
-  appleWebApp: {
+  appleWebApp: process.env.SEW_DEPLOYMENT_MODE === "website" ? undefined : {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "Sewsiness",
@@ -66,7 +67,8 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased font-body">
         {children}
-        <ServiceWorkerRegister />
+        <MobileViewport />
+        {process.env.SEW_DEPLOYMENT_MODE !== "website" && <ServiceWorkerRegister />}
         <Toaster />
         <SonnerToaster position="top-right" richColors closeButton />
       </body>

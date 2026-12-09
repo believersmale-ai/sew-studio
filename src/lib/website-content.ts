@@ -288,6 +288,16 @@ export function resolveWebsiteContent(stored: unknown): WebsiteContent {
 
 /** Where studio-entry buttons go: the admin's address, else /studio on this site. */
 export function resolveStudioUrl(site: WebsiteContent["site"]): string {
+  // Deployment configuration takes precedence over legacy editable links.
+  const configured = process.env.SEW_APP_URL;
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      if (url.protocol === "https:" && !url.username && !url.password) {
+        return new URL("/studio", url.origin).href;
+      }
+    } catch { /* Preserve the existing website configuration as fallback. */ }
+  }
   if (site.studioUrl) return site.studioUrl;
   return site.appUrl ? `${site.appUrl.replace(/\/+$/, "")}/studio` : "/studio";
 }
