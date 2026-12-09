@@ -15,8 +15,9 @@ export async function POST(req:Request){
  join private.academy_certification_policies c on c.program_id=p.id and c.enabled
  join private.academy_completion_reviews v on v.program_id=p.id and v.trainee_id=u.id and v.programme_completed and v.practical_competencies_verified
  where p.id=$1 and u.id=$2
+ and not exists(select 1 from private.academy_certificates previous where previous.program_id=p.id and previous.trainee_id=u.id)
  and exists(select 1 from private.academy_assessments a where a.program_id=p.id)
  and not exists(select 1 from private.academy_assessments a where a.program_id=p.id and not exists(select 1 from private.academy_assessment_results r where r.assessment_id=a.id and r.trainee_id=u.id and r.published_at is not null and r.score between 0 and a.max_score and r.score*100>=a.max_score*c.passing_percent))
  on conflict do nothing returning id,verification_code,issued_at`,[b.programId,b.traineeId,admin.adminId]);
- return rows.length?Response.json(rows[0],{status:201,headers:{"Cache-Control":"private, no-store"}}):Response.json({error:"Requirements not met or active certificate already exists"},{status:409});
+ return rows.length?Response.json(rows[0],{status:201,headers:{"Cache-Control":"private, no-store"}}):Response.json({error:"Requirements not met or certificate history exists; use the registry replacement process for revoked awards"},{status:409});
 }
