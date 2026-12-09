@@ -22,6 +22,8 @@ import {
   ChevronRight,
   X,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings as SettingsIcon,
   BookOpen,
   UserRound,
@@ -329,6 +331,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { view, go } = useNav();
   const { user, logout } = useAuth();
   const { enabled, error: menuSettingsError, load: loadMenuSettings } = useMenuSettings();
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  useEffect(() => {
+    try { setSidebarHidden(localStorage.getItem("sewsiness-sidebar-hidden") === "true"); } catch { /* optional preference */ }
+  }, []);
+  const toggleSidebar = () => {
+    const next = !sidebarHidden;
+    setSidebarHidden(next);
+    try { localStorage.setItem("sewsiness-sidebar-hidden", String(next)); } catch { /* optional preference */ }
+  };
   const [navSearch, setNavSearch] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreSearch, setMoreSearch] = useState("");
@@ -355,7 +366,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         event.preventDefault(); first.focus();
       }
     };
-    const desktop = window.matchMedia("(min-width: 1024px)");
+    const desktop = window.matchMedia("(min-width: 768px)");
     const onResize = () => { if (desktop.matches) setMoreOpen(false); };
     desktop.addEventListener("change", onResize);
     document.addEventListener("keydown", onKeyDown);
@@ -461,24 +472,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="studio-shell min-h-dvh flex flex-col lg:flex-row">
+    <div className="studio-shell min-h-dvh flex flex-col md:flex-row">
       <ForcePasswordChange />
       {/* ─── Large-screen navigation ─────────────────────────────
-          Phones and tablets use the touch-first header + bottom navigation.
-          The full sectioned sidebar starts at the desktop breakpoint. */}
-      <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-[272px] flex-col border-r border-sidebar-border bg-[linear-gradient(180deg,#3B0010_0%,#31000d_55%,#26000b_100%)] z-30 shadow-[12px_0_40px_rgba(35,5,14,.08)]">
+          Phones use bottom navigation; tablets and desktops can hide the sidebar. */}
+      <aside id="studio-sidebar" className={cn("hidden fixed left-0 top-0 bottom-0 w-[240px] xl:w-[272px] flex-col border-r border-sidebar-border bg-[#580F2B] z-30 pt-safe pb-safe pl-safe shadow-sm", !sidebarHidden && "md:flex")}>
         {/* Brand */}
-        <div className="px-4 lg:px-5 h-[82px] flex items-center border-b border-sidebar-border shrink-0">
+        <div className="px-4 md:px-5 h-[82px] flex items-center border-b border-sidebar-border shrink-0">
           <button
             onClick={() => go("dashboard")}
-            className="flex items-center gap-3 group w-full justify-center lg:justify-start"
+            className="flex items-center gap-3 group w-full justify-center md:justify-start"
             title={shopDisplayName}
             aria-label={`${shopDisplayName} — dashboard`}
           >
             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
               <BrandMark size={30} />
             </div>
-            <div className="min-w-0 text-left hidden lg:block">
+            <div className="min-w-0 text-left hidden md:block">
               <p className="font-display text-[17px] font-semibold text-sidebar-foreground truncate leading-tight">
                 {shopDisplayName}
               </p>
@@ -495,7 +505,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Nav sections */}
         <nav
           aria-label="Primary"
-          className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 lg:px-3.5 py-5"
+          className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-5"
         >
           <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" value={navSearch} onChange={e=>setNavSearch(e.target.value)} placeholder="Find a workspace" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-white/60"/></label>
           {(() => {
@@ -521,22 +531,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group relative w-full flex items-center justify-center lg:justify-start gap-3 h-11 lg:h-10 lg:px-3.5 rounded-xl text-[13px] transition-all duration-200",
+                    "group relative w-full flex items-center justify-center md:justify-start gap-3 min-h-12 md:px-3.5 rounded-xl text-[13px] transition-all duration-200",
                     active
                       ? "bg-gradient-to-r from-[#8b1835] to-[#a33b53] text-white font-semibold shadow-[0_5px_16px_rgba(20,0,7,.18)] ring-1 ring-white/10"
                       : "text-sidebar-foreground/65 hover:text-white hover:bg-white/[.07]"
                   )}
                 >
                   <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2 : 1.6} />
-                  <span className="hidden lg:inline truncate">{label}</span>
+                  <span className="hidden md:inline truncate">{label}</span>
                 </button>
               );
             };
 
             const renderSection = (section: NavSection, si: number) => (
-              <div key={section.label} className={cn(si > 0 && "mt-4 lg:mt-[18px]")}>
-                {si > 0 && <div className="lg:hidden h-px bg-sidebar-border mx-3 mb-3" aria-hidden="true" />}
-                <p className="hidden lg:block text-xs font-medium text-slate-400 px-3 mb-1.5">{section.label}</p>
+              <div key={section.label} className={cn(si > 0 && "mt-4 md:mt-[18px]")}>
+                {si > 0 && <div className="md:hidden h-px bg-sidebar-border mx-3 mb-3" aria-hidden="true" />}
+                <p className="hidden md:block text-xs font-medium text-slate-400 px-3 mb-1.5">{section.label}</p>
                 <div className="space-y-0.5">{section.items.map(renderItem)}</div>
               </div>
             );
@@ -545,7 +555,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <>
                 {collapse && basicItems.length > 0 && (
                   <div>
-                    <p className="hidden lg:block text-xs font-medium text-slate-400 px-3 mb-1.5">Everyday</p>
+                    <p className="hidden md:block text-xs font-medium text-slate-400 px-3 mb-1.5">Everyday</p>
                     <div className="space-y-0.5">{basicItems.map(renderItem)}</div>
                   </div>
                 )}
@@ -555,9 +565,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={toggleTools}
                     aria-expanded={showLater}
                     title={showLater ? "Hide other tools" : "Show more tools"}
-                    className="mt-4 lg:mt-[18px] w-full flex items-center justify-center lg:justify-between gap-3 h-10 lg:h-9 lg:px-3 rounded-lg text-[13px] text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/70 transition-colors"
+                    className="mt-4 md:mt-[18px] w-full flex items-center justify-center md:justify-between gap-3 h-10 md:h-9 md:px-3 rounded-lg text-[13px] text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/70 transition-colors"
                   >
-                    <span className="hidden lg:inline">More tools ({laterCount})</span>
+                    <span className="hidden md:inline">More tools ({laterCount})</span>
                     <ChevronDown
                       className={cn("w-[18px] h-[18px] shrink-0 transition-transform", showLater && "rotate-180")}
                       strokeWidth={1.6}
@@ -577,11 +587,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* User */}
         {user && (
-          <div className="px-2.5 lg:px-3 py-3 border-t border-sidebar-border shrink-0">
-            <div className="group w-full flex flex-col lg:flex-row items-center gap-1 lg:gap-2 rounded-lg lg:hover:bg-white/[0.05] transition-colors">
+          <div className="px-2.5 md:px-3 py-3 border-t border-sidebar-border shrink-0">
+            <div className="group w-full flex flex-col md:flex-row items-center gap-1 md:gap-2 rounded-lg md:hover:bg-white/[0.05] transition-colors">
               <button
                 onClick={() => go("profile")}
-                className="flex lg:flex-1 min-w-0 items-center justify-center lg:justify-start gap-3 lg:px-2 py-1.5 rounded-lg text-left"
+                className="flex md:flex-1 min-w-0 items-center justify-center md:justify-start gap-3 md:px-2 py-1.5 rounded-lg text-left"
                 title={`${user.fullName} · My profile`}
                 aria-label="My profile"
               >
@@ -594,7 +604,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </div>
                   <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#4A6B53] border-2 border-sidebar" />
                 </div>
-                <div className="hidden lg:block flex-1 min-w-0">
+                <div className="hidden md:block flex-1 min-w-0">
                   <p className="text-[13px] font-medium text-sidebar-foreground truncate">
                     {user.fullName}
                   </p>
@@ -605,7 +615,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 onClick={() => logout()}
-                className="shrink-0 w-9 h-9 lg:w-8 lg:h-8 lg:mr-1 rounded-lg flex items-center justify-center text-sidebar-foreground/60 hover:text-white hover:bg-sidebar-accent transition-colors"
+                className="shrink-0 size-12 md:mr-1 rounded-lg flex items-center justify-center text-sidebar-foreground/60 hover:text-white hover:bg-sidebar-accent transition-colors"
                 title="Sign out"
                 aria-label="Sign out"
               >
@@ -617,7 +627,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ─── Mobile top bar ──────────────────────────────────────── */}
-      <header className="lg:hidden sticky top-0 z-30 pt-safe pl-safe pr-safe border-b border-[#EEDFE3] bg-white">
+      <header className="md:hidden sticky top-0 z-30 pt-safe pl-safe pr-safe border-b border-[#EEDFE3] bg-white">
         {/* Logo on the left, page title in the middle, profile avatar on the
             right. The two outer columns are equal so the title stays centred. */}
         <div className="grid grid-cols-[4.75rem_minmax(0,1fr)_auto] items-center gap-2 px-4 h-14">
@@ -643,14 +653,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* ─── Main ────────────────────────────────────────────────── */}
-      <main className="flex-1 lg:pl-[272px] pl-safe pr-safe pb-mobile-nav lg:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]">
+      <main className={cn("flex-1 pl-safe pr-safe pb-mobile-nav md:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", !sidebarHidden && "md:pl-[240px] xl:pl-[272px]")}>
         {/* Desktop top bar: studio name, today's date and the account menu. */}
-        <div data-topbar className="hidden lg:flex sticky top-0 z-20 h-16 shrink-0 items-center justify-between gap-4 border-b border-[#EEDFE3] bg-[#faf6f4]/90 px-8 backdrop-blur-md">
-          <div className="min-w-0">
+        <div data-topbar className="hidden md:flex sticky top-0 z-20 h-16 shrink-0 items-center justify-between gap-3 border-b border-[#EEDFE3] bg-[#faf6f4] px-4 xl:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <button type="button" onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"} title={sidebarHidden ? "Show sidebar" : "Hide sidebar"} className="grid size-12 shrink-0 place-items-center rounded-xl text-[#800020] hover:bg-[#F0E0E5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
+              {sidebarHidden ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+            </button>
+            <div className="min-w-0">
             <h1 className="font-display text-lg font-semibold leading-tight text-[#2F151B] truncate">{activeMeta.label}</h1>
             <p className="text-xs text-stone-500 truncate">
               {shopDisplayName} · {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
             </p>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-3"><StudioNotificationCentre desktop/>
           <DropdownMenu>
@@ -735,13 +750,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Menu availability could not be loaded. Some features may be unavailable.
           </div>
         )}
-        <div key={view} className="w-full max-w-[1480px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in">
+        <div key={view} className="w-full max-w-[1480px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in motion-reduce:animate-none">
           {children}
         </div>
       </main>
 
       {/* ─── Phone + tablet bottom navigation (priority + More) ── */}
-      <nav aria-label="Primary mobile navigation" className="lg:hidden fixed bottom-0 inset-x-0 z-30 pb-safe pl-safe pr-safe border-t border-[#EEDFE3] bg-white">
+      <nav aria-label="Primary mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe pl-safe pr-safe border-t border-[#EEDFE3] bg-white">
         <div className="flex items-center justify-around h-14">
           {mobileItems.map(({ to, label, icon: Icon }) => {
             const active = isActive(to);
@@ -794,7 +809,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile workspace navigation: same permission-filtered destinations as desktop. */}
       {moreOpen && (
-        <div className="fixed inset-0 z-50 bg-[#210b13]/45 lg:hidden" onClick={() => setMoreOpen(false)}>
+        <div className="fixed inset-0 z-50 bg-[#210b13]/45 md:hidden" onClick={() => setMoreOpen(false)}>
           <div ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="workspace-menu-title"
             className="absolute inset-y-0 left-0 flex w-[min(100%,360px)] flex-col bg-white outline-none shadow-xl pt-safe pb-safe pl-safe"
             onClick={e => e.stopPropagation()}>
