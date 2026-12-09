@@ -42,42 +42,49 @@ export async function GET() {
       styleConceptsRes,
       settingsRes,
     ] = await Promise.all([
-      ctx.db
+      featureEnabled("orders") ?
+        ctx.db
         .from("orders")
         .select(ORDER_SELECT)
         .eq("shop_id", ctx.shopId)
-        .order("created_at", { ascending: false }),
-      ctx.db
+        .order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
+      featureEnabled("orders") ?
+        ctx.db
         .from("payments")
         .select("*, order:orders!inner(shop_id)")
         .eq("order.shop_id", ctx.shopId)
-        .order("date", { ascending: false }),
-      ctx.db
+        .order("date", { ascending: false }) : Promise.resolve({ data: [], error: null }),
+      featureEnabled("fittings") ?
+        ctx.db
         .from("fittings")
         .select("*, order:orders!inner(id, shop_id, garment_design, customer:customers(id, name))")
         .eq("order.shop_id", ctx.shopId)
-        .order("date", { ascending: true }),
-      ctx.db
+        .order("date", { ascending: true }) : Promise.resolve({ data: [], error: null }),
+      featureEnabled("tasks") ?
+        ctx.db
         .from("tasks")
         .select("*, order:orders(id, garment_design)")
         .eq("shop_id", ctx.shopId)
-        .order("created_at", { ascending: false }),
-      ctx.db
+        .order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
+      featureEnabled("team") ?
+        ctx.db
         .from("profiles")
         .select("*")
         .eq("shop_id", ctx.shopId)
-        .order("created_at", { ascending: true }),
-      ctx.db
+        .order("created_at", { ascending: true }) : Promise.resolve({ data: [], error: null }),
+      featureEnabled("customers") ?
+        ctx.db
         .from("customers")
         .select("*")
         .eq("shop_id", ctx.shopId)
-        .order("created_at", { ascending: false }),
-      ctx.db
+        .order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
+      featureEnabled("style-assist") ?
+        ctx.db
         .from("style_concepts")
         .select("*, customer:customers(id, name)")
         .eq("shop_id", ctx.shopId)
         .order("created_at", { ascending: false })
-        .limit(100),
+        .limit(100) : Promise.resolve({ data: [], error: null }),
       ctx.db.from("settings").select("*").eq("shop_id", ctx.shopId).maybeSingle(),
     ]);
 
