@@ -15,7 +15,7 @@ export function createSessionClient(storage, request = globalThis.fetch) {
     if (!response.ok) throw new Error("Authentication request failed");
     return response.json();
   }
-  async function exchange(path, body, current) {
+  async function exchange(path, body, current, enableBiometrics = false) {
     if (current !== epoch) throw new Error("Session cancelled");
     controller = new AbortController();
     const timer = setTimeout(()=>controller.abort(),15000);
@@ -25,7 +25,7 @@ export function createSessionClient(storage, request = globalThis.fetch) {
       const refreshDeadline = Date.parse(tokens.refreshExpiresAt);
       if (current !== epoch || !Number.isFinite(deadline) || deadline <= Date.now() ||
           !Number.isFinite(refreshDeadline) || refreshDeadline < deadline) throw new Error("Invalid session");
-      await storage.accept(tokens);
+      await storage.accept(tokens, enableBiometrics);
       if (current !== epoch) throw new Error("Session cancelled");
       expiry = deadline;
       return storage.getAccess();
@@ -36,13 +36,13 @@ export function createSessionClient(storage, request = globalThis.fetch) {
     } finally { clearTimeout(timer); controller = undefined; }
   }
   return Object.freeze({
-    login(email,password) {
+    login(email,password,enableBiometrics = false) {
       const current = epoch;
       return serial(async()=>{
         if(current !== epoch) throw new Error("Session cancelled");
         expiry = 0;
         await storage.clear();
-        return exchange("login",{email,password},current);
+        return exchange("login",{email,password},current,enableBiometrics);
       });
     },
     access() {
