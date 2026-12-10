@@ -287,7 +287,6 @@ export default function Community() {
         eyebrow="Studio wall"
         eyebrowIcon={MessageSquare}
         title="Community"
-        subtitle="Updates, questions, inspiration and showcases from the atelier."
         actions={
           <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#800020]/8 border border-[#800020]/15 text-[#800020]">
             <MessageSquare className="w-4 h-4" />
@@ -452,7 +451,7 @@ export default function Community() {
           <EmptyState
             icon={MessageSquare}
             title="No posts yet"
-            description="Start the conversation — share an update, question, or showcase."
+            description="Share an update, question or showcase."
           />
         </SectionCard>
       ) : (
