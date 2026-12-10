@@ -1,0 +1,44 @@
+import { getPool } from "@/lib/db/pool";
+import { digestNativeToken, issueNativeToken } from "./session-token";
+
+// Internal only. Callers must verify current account and studio membership
+// before issuing credentials or authorizing any protected operation.
+export async function revokeNativeSession(sessionId: string, userId: string) {
+  await getPool().query(
+    "update private.native_device_sessions set revoked_at = coalesce(revoked_at, now()) where id = $1 and user_id = $2",
+    [sessionId, userId]
+  );
+}
+
+export async function rotateNativeRefresh(token: unknown) {
+  const digest = digestNativeToken(token, "refresh");
+  if (!digest) return null;
+  const client = await getPool().connect();
+  try {
+    await client.query("begin");
+    // Serialize rotations and replay checks, including concurrent reuse.
+    await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [digest]);
+    const used = await client.query("select session_id from private.native_consumed_refresh_tokens where digest = $1", [digest]);
+    if (used.rows.length) {
+      await client.query("update private.native_device_sessions set revoked_at = coalesce(revoked_at, now()) where id = $1", [used.rows[0].session_id]);
+      await client.query("commit");
+      return null;
+    }
+    const found = await client.query("select id, user_id, shop_id, refresh_expires_at from private.native_device_sessions where refresh_digest = $1 and revoked_at is null and refresh_expires_at > now() for update", [digest]);
+    const session = found.rows[0];
+    if (!session) { await client.query("commit"); return null; }
+    const now = Date.now();
+    const access = issueNativeToken("access", now);
+    const refresh = issueNativeToken("refresh", now);
+    // Rotation cannot extend the original absolute session lifetime.
+    const deadline = new Date(session.refresh_expires_at);
+    const accessExpiry = new Date(Math.min(access.expiresAt.getTime(), deadline.getTime()));
+    await client.query("insert into private.native_consumed_refresh_tokens(digest, session_id) values ($1, $2)", [digest, session.id]);
+    await client.query("update private.native_device_sessions set access_digest = $1, refresh_digest = $2, access_expires_at = $3 where id = $4", [access.digest, refresh.digest, accessExpiry, session.id]);
+    await client.query("commit");
+    return { sessionId: session.id, userId: session.user_id, shopId: session.shop_id, accessToken: access.token, refreshToken: refresh.token, accessExpiresAt: accessExpiry, refreshExpiresAt: deadline };
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally { client.release(); }
+}
