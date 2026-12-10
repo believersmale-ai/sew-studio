@@ -1,5 +1,10 @@
 name: Native prototype validation
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/native-prototype-validation.yml'
   workflow_dispatch:
   pull_request:
     paths:
@@ -49,6 +54,12 @@ jobs:
         run: |
           if [ ! -d "${{ matrix.platform }}" ]; then npx cap add "${{ matrix.platform }}"; fi
           npx cap sync "${{ matrix.platform }}"
+      - name: Register Android secure storage
+        if: matrix.platform == 'android'
+        run: |
+          target=android/app/src/main/java/com/sewsiness/app
+          test -f "$target/MainActivity.java"
+          cp native/android/SecureSessionPlugin.java native/android/MainActivity.java "$target/"
       - name: Android debug build
         if: matrix.platform == 'android'
         working-directory: mobile/android
