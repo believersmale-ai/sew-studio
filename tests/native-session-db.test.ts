@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { getPool } from "../src/lib/db/pool";
+import { AuthApi } from "../src/lib/db/auth";
 import { AppClient } from "../src/lib/db/appClient";
 import { issueNativeToken } from "../src/lib/native/session-token";
 import { rotateNativeRefresh, revokeNativeSession } from "../src/lib/native/session-repository";
@@ -55,6 +56,23 @@ async function main() {
   const otherShop = await getPool().query("insert into public.shops(name,slug) values ($1,$2) returning id",["Other native test",randomUUID()]);
   await getPool().query("update private.native_device_sessions set shop_id=$1 where id=$2",[otherShop.rows[0].id,mismatched.id]);
   assert.equal(await rotateNativeRefresh(mismatched.refresh.token),null,"Session cannot renew for an unrelated studio");
+
+  // All concurrent native attempts must reserve capacity before password verification.
+  const attempts = await Promise.all(Array.from({length:12},()=>new AuthApi(null,{verifyOnly:true}).signInWithPassword({email,password:"wrong-test-password"})));
+  assert.equal(attempts.filter(x=>x.error?.status===429).length,4);
+  assert.equal(attempts.filter(x=>x.error?.status===400).length,8);
+  const blocked = await new AuthApi(null,{verifyOnly:true}).signInWithPassword({email,password:"Test-only-password-123!"});
+  assert.equal(blocked.error?.status,429);
+  await getPool().query("update private.login_attempts set reset_at=now()-interval '1 second' where key=$1",["acct:"+email]);
+  const accepted = await new AuthApi(null,{verifyOnly:true}).signInWithPassword({email,password:"Test-only-password-123!"});
+  assert.ifError(accepted.error);
+  assert.equal(accepted.data.user?.id,fixture.userId);
+  assert.equal(accepted.data.session,null);
+
+  const credentialSession = await session();
+  await getPool().query("update private.credentials set must_change_password=true where user_id=$1",[fixture.userId]);
+  await getPool().query("update private.credentials set must_change_password=false where user_id=$1",[fixture.userId]);
+  assert.equal(await rotateNativeRefresh(credentialSession.refresh.token),null,"Credential reset must permanently revoke existing native sessions");
 
   const d = await session();
   await getPool().query("update public.profiles set is_active=false where id=$1",[fixture.userId]);
