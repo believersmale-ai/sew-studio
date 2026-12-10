@@ -14,12 +14,14 @@ export async function verifyNativeAccess(authorization: string | null) {
        join public.shops sh on sh.id = s.shop_id
        join public.studio_memberships m on m.user_id = s.user_id and m.shop_id = s.shop_id
        join private.credentials c on c.user_id = s.user_id
+       join auth.users u on u.id = s.user_id
       where s.access_digest = $1 and s.revoked_at is null
         and s.access_expires_at > now() and s.refresh_expires_at > now()
         and p.is_active is true and sh.suspended_at is null
         and m.status = 'active' and m.role = p.role
         and p.role in ('madam','staff','trainer','trainee')
-        and c.must_change_password is false`,
+        and c.must_change_password is false
+        and (u.banned_until is null or u.banned_until <= now())`,
     [digest]
   );
   if (rows.length !== 1) return null;
