@@ -449,7 +449,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const grantedItems: NavItem[] = (roleAccess?.granted ?? [])
     .filter((k) => !shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
     .map((k) => ({ to: k as ViewKey, label: VIEW_META[k as ViewKey].label, icon: VIEW_META[k as ViewKey].icon }));
-  const sections = grantedItems.length ? [...visibleSections, { label: "Also for you", items: grantedItems }] : visibleSections;
+  const sections = grantedItems.length ? [...visibleSections, { label: "Additional tools", items: grantedItems }] : visibleSections;
 
   const allItems = sections.flatMap((s) => s.items);
 
@@ -478,7 +478,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           Phones use bottom navigation; tablets and desktops can hide the sidebar. */}
       <aside id="studio-sidebar" className={cn("hidden fixed left-0 top-0 bottom-0 w-[240px] xl:w-[272px] flex-col border-r border-sidebar-border bg-[#580F2B] z-30 pt-safe pb-safe pl-safe shadow-sm", !sidebarHidden && "md:flex")}>
         {/* Brand */}
-        <div className="px-4 md:px-5 h-[82px] flex items-center border-b border-sidebar-border shrink-0">
+        <div className="px-4 md:px-5 h-[72px] flex items-center border-b border-sidebar-border shrink-0">
           <button
             onClick={() => go("dashboard")}
             className="flex items-center gap-3 group w-full justify-center md:justify-start"
@@ -505,9 +505,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Nav sections */}
         <nav
           aria-label="Primary"
-          className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-5"
+          className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-3"
         >
-          <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" value={navSearch} onChange={e=>setNavSearch(e.target.value)} placeholder="Find a workspace" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-white/60"/></label>
+          <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" type="search" value={navSearch} onChange={e=>setNavSearch(e.target.value)} placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none focus-visible:ring-1 focus-visible:ring-white/60 placeholder:text-white/60"/></label>
           {(() => {
             const BASICS = ["dashboard", "customers", "orders", "board"] as ViewKey[];
             const collapse = false; // every destination stays visible, grouped by section
@@ -531,7 +531,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group relative w-full flex items-center justify-center md:justify-start gap-3 min-h-12 md:px-3.5 rounded-xl text-[13px] transition-all duration-200",
+                    "group relative w-full flex items-center justify-center md:justify-start gap-3 min-h-11 md:px-3.5 rounded-xl text-[13px] transition-all duration-200",
                     active
                       ? "bg-gradient-to-r from-[#8b1835] to-[#a33b53] text-white font-semibold shadow-[0_5px_16px_rgba(20,0,7,.18)] ring-1 ring-white/10"
                       : "text-sidebar-foreground/65 hover:text-white hover:bg-white/[.07]"
@@ -544,7 +544,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             };
 
             const renderSection = (section: NavSection, si: number) => (
-              <div key={section.label} className={cn(si > 0 && "mt-4 md:mt-[18px]")}>
+              <div key={section.label} className={cn(si > 0 && "mt-3 md:mt-4")}>
                 {si > 0 && <div className="md:hidden h-px bg-sidebar-border mx-3 mb-3" aria-hidden="true" />}
                 <p className="hidden md:block text-xs font-medium text-slate-400 px-3 mb-1.5">{section.label}</p>
                 <div className="space-y-0.5">{section.items.map(renderItem)}</div>
@@ -576,7 +576,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 {showLater && (
                   <div className={cn(collapse && "mt-2")}>
-                    {laterSections.length===0 && <p className="px-3 py-4 text-sm text-white/70">No matching workspaces.</p>}
+                    {laterSections.length===0 && <p className="px-3 py-4 text-sm text-white/70">No matching pages.</p>}
                     {laterSections.map((section, si) => renderSection(section, collapse ? si + 1 : si))}
                   </div>
                 )}
@@ -645,6 +645,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => go("profile")}
             className="w-11 h-11 rounded-full bg-[#FCF8F9] text-[#800020] flex items-center justify-center text-sm font-semibold shrink-0 ring-2 justify-self-end"
             style={{ ["--tw-ring-color" as string]: roleAccent }}
+            aria-label="My profile"
             title={`${user?.fullName} · My profile`}
           >
             {(user?.fullName || "?").charAt(0).toUpperCase()}
@@ -713,7 +714,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <span className="flex items-center gap-2">
               <Crown className="size-4 shrink-0" />
-              Your two-month trial has ended. Your studio is view-only: everything you entered is kept and you can still open and export it. Choose Pro or Enterprise to add new entries again.
+              Trial ended. Your data is safe and available to view or export. Upgrade to resume editing.
             </span>
             {user?.role === "madam" ? (
               <span className="flex shrink-0 flex-wrap items-center gap-3">
@@ -732,7 +733,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Clock3 className="size-4 shrink-0" />
               {planAccess.daysRemaining === 0
                 ? "Your trial ends today."
-                : `${planAccess.daysRemaining} ${planAccess.daysRemaining === 1 ? "day" : "days"} left in your trial. Choose Pro or Enterprise to keep going.`}
+                : `${planAccess.daysRemaining} ${planAccess.daysRemaining === 1 ? "day" : "days"} left in your trial.`}
             </span>
             {user?.role === "madam" && (
               <button onClick={() => go("settings")} className="shrink-0 text-left font-semibold underline underline-offset-2">
@@ -747,7 +748,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="mx-4 mt-4 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 md:mx-8"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            Menu availability could not be loaded. Some features may be unavailable.
+            Unable to load menu availability.
           </div>
         )}
         <div key={view} className="w-full max-w-[1480px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in motion-reduce:animate-none">
@@ -848,7 +849,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   })}
                 </section>
               })}
-              {moreSearch.trim()&&!allItems.some(item=>sections.some(section=>section.items.includes(item)&&(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase())))&&<p className="px-3 py-8 text-sm text-stone-600">No matching pages. Try a different search.</p>}
+              {moreSearch.trim()&&!allItems.some(item=>sections.some(section=>section.items.includes(item)&&(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase())))&&<p className="px-3 py-8 text-sm text-stone-600">No matching pages.</p>}
             </nav>
             <div className="shrink-0 border-t border-[#eee5e6] bg-[#faf8f8] px-3 py-2">
               <div className="flex items-center gap-1">
