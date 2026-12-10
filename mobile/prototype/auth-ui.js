@@ -34,6 +34,35 @@ try {
   workspace.hidden = true;
   workspace.setAttribute("aria-label","Studio workspace");
   logout.before(workspace);
+  async function showCustomerProfile(id,search,offset){
+    const response=await fetch("https://www.sewsiness.com/api/native/customer-profile",{
+      method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+await client.access()},
+      body:JSON.stringify({id}),signal:AbortSignal.timeout(15000)
+    });
+    if(!response.ok){const error=new Error("Profile unavailable");error.status=response.status;throw error;}
+    const data=await response.json();
+    if(!data.customer || !Array.isArray(data.measurements)) throw new Error("Invalid profile");
+    const back=document.createElement("button");back.type="button";back.textContent="Back to customers";
+    back.addEventListener("click",()=>run(()=>showCustomers(search,offset),"Customer directory loaded."));
+    const heading=document.createElement("h3");heading.textContent=String(data.customer.name??"Customer");
+    const details=document.createElement("dl");
+    for(const [key,label] of Object.entries({phone:"Phone",email:"Email",whatsapp:"WhatsApp",city:"City",country:"Country",status:"Status"})){
+      const dt=document.createElement("dt");dt.textContent=label;
+      const dd=document.createElement("dd");dd.textContent=String(data.customer[key]??"Not recorded");
+      details.append(dt,dd);
+    }
+    function history(title,rows,format){
+      const section=document.createElement("section");
+      const h=document.createElement("h4");h.textContent=title;section.append(h);
+      const list=document.createElement("ul");
+      for(const row of rows){const li=document.createElement("li");li.textContent=format(row);list.append(li);}
+      if(!rows.length){const li=document.createElement("li");li.textContent="No records found.";list.append(li);}
+      section.append(list);return section;
+    }
+    workspace.replaceChildren(back,heading,details,history("Measurement history",data.measurements,row=>String(row.date_taken??"Date not recorded")));
+    if(Array.isArray(data.orders)) workspace.append(history("Order history",data.orders,row=>String(row.garment_design??"Garment")+" — "+String(row.order_date??"")));
+  }
   async function showCustomers(search="",offset=0){
     const response=await fetch("https://www.sewsiness.com/api/native/customers",{
       method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
@@ -53,7 +82,11 @@ try {
     const list=document.createElement("ul");
     for(const customer of data.customers){
       const row=document.createElement("li");
-      row.textContent=String(customer.name??"")+" — "+String(customer.status??"");
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=String(customer.name??"")+" — "+String(customer.status??"");
+      button.addEventListener("click",()=>run(()=>showCustomerProfile(customer.id,search,offset),"Customer profile loaded."));
+      row.append(button);
       list.append(row);
     }
     if(!data.customers.length){const empty=document.createElement("li");empty.textContent="No customers found.";list.append(empty);}
