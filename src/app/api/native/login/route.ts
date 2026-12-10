@@ -1,10 +1,12 @@
+import { nativeHeaders, nativeOriginAllowed, nativePreflight } from "@/lib/native/http";
 import { AuthApi } from "@/lib/db/auth";
 import { getPool } from "@/lib/db/pool";
 import { issueNativeToken } from "@/lib/native/session-token";
 
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
-  const headers = { "Cache-Control": "no-store" };
+  const headers = nativeHeaders(request);
+  if (!nativeOriginAllowed(request)) return Response.json({error:"Forbidden"},{status:403,headers});
   const reply = (error: string, status: number) => Response.json({error}, {status, headers});
   if (process.env.SEW_NATIVE_AUTH_ENABLED !== "1") return reply("Unavailable",404);
   try {
@@ -34,3 +36,5 @@ export async function POST(request: Request) {
     return Response.json({accessToken:access.token,refreshToken:refresh.token,accessExpiresAt:access.expiresAt,refreshExpiresAt:refresh.expiresAt},{headers});
   } catch { return reply("Unavailable",503); }
 }
+
+export const OPTIONS = nativePreflight;
