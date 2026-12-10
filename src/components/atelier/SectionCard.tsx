@@ -32,7 +32,7 @@ export function SectionCard({
       )}
     >
       {title && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 min-h-12 py-3 border-b border-[#E4DEDD]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 min-h-11 py-2.5 border-b border-[#E4DEDD]">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold tracking-tight text-slate-800">{title}</h3>
             {description && <p className="mt-1 text-xs leading-5 text-stone-500">{description}</p>}
@@ -40,7 +40,7 @@ export function SectionCard({
           {action}
         </div>
       )}
-      <div className={cn("p-4", bodyClassName)}>{children}</div>
+      <div className={cn("p-3 sm:p-4", bodyClassName)}>{children}</div>
     </div>
   );
 }
