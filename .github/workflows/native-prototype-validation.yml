@@ -61,14 +61,17 @@ jobs:
         run: |
           target=android/app/src/main/java/com/sewsiness/app
           test -f "$target/MainActivity.java"
-          cp native/android/SecureSessionPlugin.java native/android/MainActivity.java "$target/"
+          cp native/android/SecureSessionPlugin.java native/android/MainActivity.java native/android/BiometricCipher.java "$target/"
+          python3 native/android/install-permissions.py
       - name: Android debug build
         if: matrix.platform == 'android'
         working-directory: mobile/android
         run: bash gradlew assembleDebug
       - name: Register iOS secure storage
         if: matrix.platform == 'ios'
-        run: ruby native/ios/install.rb
+        run: |
+          ruby native/ios/install.rb
+          /usr/libexec/PlistBuddy -c 'Set :NSFaceIDUsageDescription Unlock your Sewsiness session securely using Face ID.' ios/App/App/Info.plist || /usr/libexec/PlistBuddy -c 'Add :NSFaceIDUsageDescription string Unlock your Sewsiness session securely using Face ID.' ios/App/App/Info.plist
       - name: iOS simulator build
         if: matrix.platform == 'ios'
         run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build
