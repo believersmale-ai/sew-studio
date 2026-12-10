@@ -1,4 +1,4 @@
-import { nativeHeaders, nativeOriginAllowed, nativePreflight } from "@/lib/native/http";
+import { nativeHeaders, nativeOriginAllowed, nativePreflight, readNativeJson } from "@/lib/native/http";
 import { AuthApi } from "@/lib/db/auth";
 import { getPool } from "@/lib/db/pool";
 import { issueNativeToken } from "@/lib/native/session-token";
@@ -10,7 +10,9 @@ export async function POST(request: Request) {
   const reply = (error: string, status: number) => Response.json({error}, {status, headers});
   if (process.env.SEW_NATIVE_AUTH_ENABLED !== "1") return reply("Unavailable",404);
   try {
-    const body = await request.json().catch(() => null);
+    const parsed = await readNativeJson(request);
+    if (!parsed.ok) return Response.json({error:"Invalid request"},{status:parsed.status,headers});
+    const body = parsed.body;
     if (!body || typeof body.email !== "string" || !body.email.trim() || body.email.length > 254 ||
         typeof body.password !== "string" || !body.password || body.password.length > 1024) return reply("Invalid request",400);
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || undefined;
