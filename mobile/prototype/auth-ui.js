@@ -53,10 +53,11 @@ try {
     entry.addEventListener("submit",event=>{
       event.preventDefault();if(busy||uncertain)return;
       const body=Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value.trim()]));
+      feedback.textContent="";
       if(!body.name){feedback.textContent="Enter the customer name.";return;}
       if(editing)body.id=customer.id;
       run(async()=>{
-        for(const control of entry.elements)if(control!==feedback)control.disabled=true;
+        for(const control of entry.elements)control.disabled=true;
         let saved=false;
         try{
           const token=await client.access();
@@ -69,18 +70,19 @@ try {
           if(response.status!==(editing?200:201)){
             if([400,401,403,404].includes(response.status))uncertain=false;
             feedback.textContent=response.status===403?"Your studio cannot save customers.":uncertain?"Save not confirmed. Return to the directory and check before retrying.":"Customer details could not be saved. Check your entries.";
-            return;
+            throw new Error("Customer save failed");
           }
           saved=true;save.remove();feedback.textContent="Customer saved.";
           const result=await response.json();
           if(typeof result.customer?.id!=="string")throw new Error("Invalid response");
           await showCustomerProfile(result.customer.id,search,offset);
-        }catch{
-          feedback.textContent=saved?"Customer saved. Return to the directory to view it.":uncertain?"Save not confirmed. Check the directory before retrying.":"Unable to authenticate. Try again.";
+        }catch(error){
+          if(!feedback.textContent)feedback.textContent=saved?"Customer saved. Return to the directory to view it.":uncertain?"Save not confirmed. Check the directory before retrying.":"Unable to authenticate. Try again.";
+          throw error;
         }finally{
           if(!saved&&!uncertain)for(const control of entry.elements)control.disabled=false;
         }
-      },"Customer request completed.");
+      },"Customer saved.");
     });
     workspace.replaceChildren(back,heading,entry);
   }
