@@ -73,6 +73,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "A valid order is required." }, { status: 400 });
   }
 
+  if (typeof body.garmentDesign !== "string" || !body.garmentDesign.trim()) {
+    return NextResponse.json({ error: "Garment design is required." }, { status: 400 });
+  }
+  for (const field of ["sellingPrice", "fabricCost", "labourCost", "otherCost", "markupPercent", "suggestedPrice"]) {
+    const value = body[field];
+    if (value == null || value === "") continue;
+    if ((typeof value !== "number" && typeof value !== "string") || !Number.isFinite(Number(value)) || Number(value) < 0) {
+      return NextResponse.json({ error: `Invalid ${field}: enter a non-negative amount.` }, { status: 400 });
+    }
+  }
+  for (const field of ["orderDate", "deliveryDate"]) {
+    if (body[field] && (typeof body[field] !== "string" || !Number.isFinite(Date.parse(body[field])))) {
+      return NextResponse.json({ error: `Invalid ${field}.` }, { status: 400 });
+    }
+  }
+
   const { data: customer } = await ctx.db
     .from("customers")
     .select("id")
@@ -91,7 +107,7 @@ export async function POST(req: NextRequest) {
   const data: Database["public"]["Tables"]["orders"]["Insert"] = {
     shop_id: ctx.shopId,
     customer_id: body.customerId,
-    garment_design: body.garmentDesign,
+    garment_design: body.garmentDesign.trim(),
     order_date: body.orderDate ? new Date(body.orderDate).toISOString() : new Date().toISOString(),
     delivery_date: body.deliveryDate ? new Date(body.deliveryDate).toISOString() : null,
     status: body.status || "Enquiry",
