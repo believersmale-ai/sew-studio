@@ -18,6 +18,10 @@ export function createSecureSession(plugin) {
     new RegExp("^" + prefix + "_[A-Za-z0-9_-]{43}$").test(token);
   return Object.freeze({
     getAccess: () => access,
+    biometricAvailability: () => serial(async () => {
+      const native = requirePlugin();
+      return typeof native.biometricAvailability === 'function' ? await native.biometricAvailability() : {available:false};
+    }),
     readRefresh: () => {
       const epoch = generation;
       return serial(async () => {
@@ -28,14 +32,14 @@ export function createSecureSession(plugin) {
       return result.token;
     });
     },
-    accept: (tokens) => {
+    accept: (tokens, enableBiometrics = false) => {
       const epoch = generation;
       return serial(async () => {
       if (epoch !== generation) throw new Error("Session cancelled");
       access = null;
       if (!valid(tokens?.accessToken,"sna") || !valid(tokens?.refreshToken,"snr"))
         throw new Error("Invalid session credentials");
-      await requirePlugin().write({token:tokens.refreshToken});
+      await requirePlugin().write({token:tokens.refreshToken, ...(enableBiometrics ? {enableBiometrics:true} : {})});
       if (epoch !== generation) throw new Error("Session cancelled");
       access = tokens.accessToken;
     });
