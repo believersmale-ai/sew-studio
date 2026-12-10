@@ -58,6 +58,11 @@ jobs:
         run: |
           if [ ! -d "${{ matrix.platform }}" ]; then npx cap add "${{ matrix.platform }}"; fi
           npx cap sync "${{ matrix.platform }}"
+      - name: Generate official Sewsiness launcher artwork
+        run: |
+          mkdir -p assets
+          cp ../public/icon-512.png assets/icon-only.png
+          npx --no-install capacitor-assets generate --${{ matrix.platform }} --iconBackgroundColor '#580F2B' --iconBackgroundColorDark '#580F2B' --splashBackgroundColor '#580F2B' --splashBackgroundColorDark '#580F2B'
       - name: Register Android secure storage
         if: matrix.platform == 'android'
         run: |
