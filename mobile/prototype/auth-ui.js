@@ -34,6 +34,56 @@ try {
   workspace.hidden = true;
   workspace.setAttribute("aria-label","Studio workspace");
   logout.before(workspace);
+  function showCustomerEditor(customer,search,offset){
+    if(busy)return;
+    const editing=Boolean(customer?.id);
+    const heading=document.createElement("h3");heading.textContent=editing?"Edit customer":"Add customer";
+    const back=document.createElement("button");back.type="button";back.textContent="Cancel";
+    back.addEventListener("click",()=>run(()=>editing?showCustomerProfile(customer.id,search,offset):showCustomers(search,offset),"Customers loaded."));
+    const entry=document.createElement("form");
+    const fields={};
+    for(const [key,label,type,max] of [["name","Full name","text",200],["phone","Phone","tel",40],["email","Email","email",254],["whatsapp","WhatsApp","tel",40],["city","City","text",120],["country","Country","text",120]]){
+      const wrapper=document.createElement("label");wrapper.textContent=label;
+      const input=document.createElement("input");input.type=type;input.maxLength=max;input.required=key==="name";input.value=String(customer?.[key]??"");
+      wrapper.append(input);entry.append(wrapper);fields[key]=input;
+    }
+    const feedback=document.createElement("p");feedback.setAttribute("role","status");
+    const save=document.createElement("button");save.type="submit";save.textContent="Save customer";entry.append(save,feedback);
+    let uncertain=false;
+    entry.addEventListener("submit",event=>{
+      event.preventDefault();if(busy||uncertain)return;
+      const body=Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value.trim()]));
+      if(!body.name){feedback.textContent="Enter the customer name.";return;}
+      if(editing)body.id=customer.id;
+      run(async()=>{
+        for(const control of entry.elements)if(control!==feedback)control.disabled=true;
+        let saved=false;
+        try{
+          const token=await client.access();
+          uncertain=true;
+          const response=await fetch("https://www.sewsiness.com/api/native/customer-save",{
+            method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
+            headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+            body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
+          });
+          if(response.status!==(editing?200:201)){
+            if([400,401,403,404].includes(response.status))uncertain=false;
+            feedback.textContent=response.status===403?"Your studio cannot save customers.":uncertain?"Save not confirmed. Return to the directory and check before retrying.":"Customer details could not be saved. Check your entries.";
+            return;
+          }
+          saved=true;save.remove();feedback.textContent="Customer saved.";
+          const result=await response.json();
+          if(typeof result.customer?.id!=="string")throw new Error("Invalid response");
+          await showCustomerProfile(result.customer.id,search,offset);
+        }catch{
+          feedback.textContent=saved?"Customer saved. Return to the directory to view it.":uncertain?"Save not confirmed. Check the directory before retrying.":"Unable to authenticate. Try again.";
+        }finally{
+          if(!saved&&!uncertain)for(const control of entry.elements)control.disabled=false;
+        }
+      },"Customer request completed.");
+    });
+    workspace.replaceChildren(back,heading,entry);
+  }
   function showQuickMeasurements(customerId,search,offset){
     if(busy) return;
     const heading=document.createElement("h3");heading.textContent="Quick Measurements";
@@ -155,7 +205,9 @@ try {
     }
     const add=document.createElement("button");add.type="button";add.textContent="Quick Measurements";
     add.addEventListener("click",()=>showQuickMeasurements(id,search,offset));
-    workspace.replaceChildren(back,heading,details,add,measurements);
+    const edit=document.createElement("button");edit.type="button";edit.textContent="Edit profile";
+    edit.addEventListener("click",()=>showCustomerEditor(data.customer,search,offset));
+    workspace.replaceChildren(back,heading,details,edit,add,measurements);
     if(Array.isArray(data.orders)) workspace.append(history("Order history",data.orders,row=>String(row.garment_design??"Garment")+" — "+String(row.order_date??"")));
   }
   async function showCustomers(search="",offset=0){
@@ -188,7 +240,9 @@ try {
     const controls=document.createElement("div");
     if(offset>0){const previous=document.createElement("button");previous.textContent="Previous";previous.addEventListener("click",()=>run(()=>showCustomers(search,Math.max(0,offset-50)),"Page loaded."));controls.append(previous);}
     if(Number.isSafeInteger(data.nextOffset)&&data.nextOffset>offset){const next=document.createElement("button");next.textContent="Next";next.addEventListener("click",()=>run(()=>showCustomers(search,data.nextOffset),"Page loaded."));controls.append(next);}
-    workspace.replaceChildren(back,heading,label,find,list,controls);
+    const add=document.createElement("button");add.type="button";add.textContent="Add customer";
+    add.addEventListener("click",()=>showCustomerEditor(null,search,offset));
+    workspace.replaceChildren(back,heading,add,label,find,list,controls);
   }
   async function signedIn(){
     const access = await client.access();
