@@ -1,7 +1,7 @@
 name: Native prototype validation
 on:
   push:
-    branches: [main]
+    branches: [main, feat/phase13-consolidated-security]
     paths:
       - 'mobile/**'
       - '.github/workflows/native-prototype-validation.yml'
@@ -47,6 +47,8 @@ jobs:
           test -s prototype/atelier-login.jpg
           test -s prototype/brand-icon.png
           node --check prototype/startup.js
+          node --experimental-default-type=module --check prototype/auth-ui.js
+          node --experimental-default-type=module --check prototype/session-client.js
           node -e 'const c=require("./capacitor.config.js"); if(c.webDir!=="prototype" || c.server.url) process.exit(1)'
       - name: Secure session regression tests
         run: node --experimental-default-type=module --test tests/secure-session.test.mjs
@@ -67,6 +69,20 @@ jobs:
         if: matrix.platform == 'android'
         working-directory: mobile/android
         run: bash gradlew assembleDebug
+      - name: Publish Android testing APK
+        if: matrix.platform == 'android'
+        run: |
+          mkdir -p apk-output
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/Sewsiness-testing.apk
+          cd apk-output
+          sha256sum Sewsiness-testing.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'android'
+        with:
+          name: Sewsiness-Android-testing
+          path: mobile/apk-output/
+          if-no-files-found: error
+          retention-days: 14
       - name: Register iOS secure storage
         if: matrix.platform == 'ios'
         run: |
