@@ -61,7 +61,36 @@ try {
     web.href="https://www.sewsiness.com/app";
     web.target="_blank";web.rel="noopener noreferrer";
     web.textContent="Open full studio in browser";
-    workspace.replaceChildren(heading,role,list,note,web);
+    const metrics=document.createElement("section");
+    metrics.setAttribute("aria-label","Studio statistics");
+    if(data.navigation.some(item=>item.key==="dashboard")){
+      try {
+        const result=await fetch("https://www.sewsiness.com/api/native/dashboard",{
+          method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
+          headers:{"Content-Type":"application/json",Authorization:"Bearer "+await client.access()},
+          body:"{}",signal:AbortSignal.timeout(15000)
+        });
+        if(!result.ok) throw new Error("Statistics unavailable");
+        const payload=await result.json();
+        if(!Array.isArray(payload.metrics)) throw new Error("Invalid statistics");
+        for(const metric of payload.metrics){
+          if(typeof metric.label!=="string" || !Number.isSafeInteger(metric.value) || metric.value<0) continue;
+          const card=document.createElement("article");
+          card.className="metric-card";
+          const label=document.createElement("p");
+          label.textContent=metric.label;
+          const value=document.createElement("strong");
+          value.textContent=metric.value.toLocaleString();
+          card.append(label,value);
+          metrics.append(card);
+        }
+      } catch {
+        const message=document.createElement("p");
+        message.textContent="Statistics unavailable. Sign in again to retry.";
+        metrics.append(message);
+      }
+    }
+    workspace.replaceChildren(heading,role,metrics,list,note,web);
     workspace.hidden=false;
     form.hidden=true;resume.hidden=true;logout.hidden=false;el("account-links").hidden=true;
   }
