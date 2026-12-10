@@ -48,6 +48,8 @@ jobs:
           test -s prototype/brand-icon.png
           node --check prototype/startup.js
           node -e 'const c=require("./capacitor.config.js"); if(c.webDir!=="prototype" || c.server.url) process.exit(1)'
+      - name: Secure session regression tests
+        run: node --experimental-default-type=module --test tests/secure-session.test.mjs
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Sync local application
