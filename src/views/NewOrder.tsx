@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Pencil, TrendingUp, User as UserIcon, Shirt, CalendarDays, Wallet, Users, Ruler } from "lucide-react";
@@ -121,7 +121,9 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const depositDue = Math.round(price * depositPercent) / 100;
   const balanceDue = price - depositDue;
 
+  const submissionLock = useRef(false);
   const createMut = useMutation({
+    retry: false,
     mutationFn: () => {
       const body: Record<string, unknown> = {
         customerId,
@@ -156,10 +158,18 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
       if (onCreated) onCreated(created.id);
       else go("order", { id: created.id });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      submissionLock.current = false;
+      toast.error(e.message);
+    },
   });
 
   const valid = !!customerId && !!garmentDesign.trim() && !!orderDate;
+  const submitOrder = () => {
+    if (!canCreate || !valid || submissionLock.current || createMut.isPending) return;
+    submissionLock.current = true;
+    createMut.mutate();
+  };
 
   // Safety-net guard: only owners can create orders. The nav hides this view
   // from non-owners, but if a trainee/staff reaches it directly we render an
@@ -177,8 +187,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
           eyebrow="New commission"
           eyebrowIcon={Pencil}
           title="New Custom Order"
-          subtitle="Capture every detail so production can begin."
-        />
+          />
         <SectionCard>
           <EmptyState
             icon={Lock}
@@ -530,7 +539,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               className="w-full"
               loading={createMut.isPending}
               disabled={!valid || createMut.isPending}
-              onClick={() => createMut.mutate()}
+              onClick={submitOrder}
             >
               {createMut.isPending ? "Saving…" : "Create Order"}
             </PremiumButton>
@@ -546,7 +555,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               className="w-full sm:w-auto"
               loading={createMut.isPending}
               disabled={!valid || createMut.isPending}
-              onClick={() => createMut.mutate()}
+              onClick={submitOrder}
             >
               {createMut.isPending ? "Saving…" : "Create Order"}
             </PremiumButton>
