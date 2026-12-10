@@ -24,7 +24,10 @@ export async function POST(
       .maybeSingle();
     if (!order) return Response.json({ error: "Order not found" }, { status: 404 });
 
-    const amount = Number(body.amount) || 0;
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return Response.json({ error: "Enter a valid positive payment amount." }, { status: 400 });
+    }
     const { data: payment, error } = await ctx.db
       .from("payments")
       .insert({
