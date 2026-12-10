@@ -69,7 +69,7 @@ export default function Projection() {
   if (!canSee) return (
     <div className="mx-auto w-full max-w-[820px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
       <PageHeader eyebrow="Money" eyebrowIcon={CircleDollarSign} title="Business Projection" />
-      <SectionCard><EmptyState icon={Lock} title="Projection is for the studio owner" description="Business figures are only shown to the owner." /></SectionCard>
+      <SectionCard><EmptyState icon={Lock} title="Projection is for the studio owner" /></SectionCard>
     </div>
   );
 
@@ -78,7 +78,7 @@ export default function Projection() {
 
   return (
     <div className="mx-auto w-full max-w-[1440px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
-      <PageHeader eyebrow="Financial overview" eyebrowIcon={CircleDollarSign} title="Business Projection" subtitle="A forward-looking view of booked work, money still due, production costs and what the studio may retain." />
+      <PageHeader eyebrow="Financial overview" eyebrowIcon={CircleDollarSign} title="Business Projection" />
 
       {isLoading || settingsLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 @min-[900px]:grid-cols-4">{[1,2,3,4].map((n) => <div key={n} className="h-28 animate-pulse rounded-2xl border border-[#EEDFE3] bg-white" />)}</div>
@@ -94,7 +94,7 @@ export default function Projection() {
           </div>
 
           <div className="mb-5 grid gap-4 @min-[900px]:grid-cols-[minmax(0,1.55fr)_minmax(300px,.85fr)]">
-            <SectionCard title="Expected revenue by delivery month" description="Booked order value grouped by its expected delivery month.">
+            <SectionCard title="Expected revenue by delivery month">
               {projection.chart.length ? (
                 <div className="h-[270px] w-full pt-3">
                   <ResponsiveContainer width="100%" height="100%">
@@ -140,7 +140,7 @@ export default function Projection() {
               </dl>
               <p className="mt-3 text-xs leading-5 text-stone-500">Monthly overhead configured in Settings: {fmt(projection.overhead)}. Allocated overhead is included in each order’s true cost.</p>
             </SectionCard>
-            <SectionCard title="Cash collection outlook" description="Track what has come in and what is still expected from active work.">
+            <SectionCard title="Cash collection outlook" description="Payments received and outstanding.">
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-[#F7F1F2] p-4"><Wallet className="size-4 text-[#800020]"/><p className="mt-3 text-xs text-stone-500">Received</p><p className="mt-1 text-lg font-semibold text-[#35121D]">{fmt(projection.collected)}</p></div>
                 <div className="rounded-xl bg-[#F7F1F2] p-4"><CalendarClock className="size-4 text-[#800020]"/><p className="mt-3 text-xs text-stone-500">Still expected</p><p className="mt-1 text-lg font-semibold text-[#35121D]">{fmt(projection.toCollect)}</p></div>
@@ -151,7 +151,7 @@ export default function Projection() {
             </SectionCard>
           </div>
 
-          <SectionCard title="Active order forecast" description="A quick view of the orders contributing to this projection.">
+          <SectionCard title="Active order forecast">
             {projection.active.length ? (
               <div className="overflow-x-auto" role="region" aria-label="Active orders in the projection" tabIndex={0}>
                 <table className="w-full min-w-[680px] text-left text-sm">
@@ -162,7 +162,7 @@ export default function Projection() {
                   })}</tbody>
                 </table>
               </div>
-            ) : <EmptyState icon={Banknote} title="No active orders yet" description="Once orders are confirmed, their projected revenue, costs and balances will appear here." action={<PremiumButton size="sm" onClick={() => useNav.getState().go("new-order")}>Add an order</PremiumButton>} />}
+            ) : <EmptyState icon={Banknote} title="No active orders yet" description="Confirmed orders appear here." action={<PremiumButton size="sm" onClick={() => useNav.getState().go("new-order")}>Add an order</PremiumButton>} />}
           </SectionCard>
           <p className="mt-4 text-xs leading-5 text-stone-500">This is a planning estimate, not a cash balance or guaranteed profit. It includes active orders only; actual results depend on final costs, delivery, collections and any new work.</p>
         </>
