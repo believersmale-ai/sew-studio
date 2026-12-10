@@ -583,13 +583,6 @@ function MainDashboard() {
             ? "Mentor's Workbench"
             : "Your Workbench"
         }
-        subtitle={
-          owner
-            ? "Review production deadlines, customer commitments and financial performance."
-            : trainer
-            ? "Your trainees, fittings and orders across the atelier."
-            : "Your orders, fittings and tasks across the studio — keep production moving today."
-        }
         actions={
           canCreateOrders() && !owner ? (
             <PremiumButton
@@ -645,6 +638,7 @@ function MainDashboard() {
         <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up motion-reduce:animate-none">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
+
               <h2 className="mt-1 font-display text-lg font-semibold text-[#3B0010]">Quick actions</h2>
             </div>
           </div>
@@ -661,16 +655,16 @@ function MainDashboard() {
                   go("order", { id: m.orders[0].id });
                 }
               };
-              const items: { key: string; label: string; detail: string; icon: typeof ShoppingBag; action: () => void; primary?: boolean }[] = [
-                { key: "orders", label: "New order", detail: noCustomers ? "Add a client first" : "Start a client order", icon: ShoppingBag, action: () => (noCustomers ? go("customers", { params: { add: "1" } }) : go("new-order")), primary: !noCustomers },
-                { key: "customers", label: "Add client", detail: "Save name and phone", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
-                { key: "fittings", label: "Book fitting", detail: noOrders ? "After your first order" : "From an order", icon: CalendarDays, action: bookFitting },
-                { key: "payments", label: "Payments", detail: "Review money received", icon: Wallet, action: () => go("payments") },
-                { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
-                { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
+              const items: { key: string; label: string; icon: typeof ShoppingBag; action: () => void; primary?: boolean }[] = [
+                { key: "orders", label: "New order", icon: ShoppingBag, action: () => (noCustomers ? go("customers", { params: { add: "1" } }) : go("new-order")), primary: !noCustomers },
+                { key: "customers", label: "Add client", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
+                { key: "fittings", label: "Book fitting", icon: CalendarDays, action: bookFitting },
+                { key: "payments", label: "Payments", icon: Wallet, action: () => go("payments") },
+                { key: "quote", label: "Price a job", icon: Coins, action: () => go("quote") },
+                { key: "accra-runs", label: "Plan a market trip", icon: Timer, action: () => go("accra-runs") },
               ];
               return items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
-            })().map(({ label, detail, icon: Icon, action, primary }) => (
+            })().map(({ label, icon: Icon, action, primary }) => (
               <button
                 key={label}
                 type="button"
@@ -682,12 +676,12 @@ function MainDashboard() {
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{label}</span>
-                  <span className={`mt-0.5 block text-[11px] leading-snug ${primary ? "text-white/70" : "text-[#80666D]"}`}>{detail}</span>
+
                 </span>
                 <ArrowRight className={`ml-auto hidden size-4 shrink-0 transition group-hover:translate-x-0.5 sm:block ${primary ? "text-white/70" : "text-[#865A1D]"}`} />
               </button>
             ))}
-            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span><span className="block text-[11px] text-[#80666D]">Add garments, stock and orders</span></span></a>
+            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[64px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span></span></a>
           </div>
         </section>
       )}
@@ -1502,7 +1496,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
         eyebrow="My apprenticeship"
         eyebrowIcon={GraduationCap}
         title="My Workbench"
-        subtitle="Your tasks, training and assigned work at the atelier — keep honing your craft today."
+        
       />
 
       {/* Hero metric — My Open Tasks */}

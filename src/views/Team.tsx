@@ -232,7 +232,7 @@ export default function Team() {
         eyebrow="Atelier people"
         eyebrowIcon={UsersRound}
         title="Team"
-        subtitle="Manage staff, trainers and the freelancers you commission."
+       
 
       />
 

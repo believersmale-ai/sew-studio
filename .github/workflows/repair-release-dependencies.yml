@@ -1,0 +1,50 @@
+name: Repair release dependencies
+on:
+  push:
+    branches: [fix/compact-dashboard-types]
+    paths: ['.github/workflows/repair-release-dependencies.yml']
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/compact-dashboard-types
+          fetch-depth: 0
+      - name: Synchronize main before validation
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git merge --no-edit origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm audit fix --package-lock-only --ignore-scripts
+        continue-on-error: true
+      - name: Verify unused NextAuth before removal
+        run: |
+          if git grep -n -i -E 'next-auth|nextauth|NEXTAUTH_' -- . ':!package.json' ':!package-lock.json' ':!**/package-lock.json' ':!.github/workflows/repair-release-dependencies.yml' ':!*.md'; then
+            echo "Review NextAuth references before removing dependency"
+            exit 1
+          fi
+          npm pkg delete dependencies.next-auth
+      - run: npm install --package-lock-only --ignore-scripts next@latest sharp@latest zod@latest react-syntax-highlighter@latest nodemailer@10.6.6 @mdxeditor/editor@4.6.2
+      - run: npm ci
+      - run: npx --no-install next typegen
+      - run: npx tsc --noEmit
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+      - run: node --experimental-strip-types --test tests/core-business.test.mjs
+      - run: node --test mobile/tests/config.test.cjs
+      - name: Commit validated dependency changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Repair vulnerable release dependencies"
+          fi
+          git push origin HEAD:fix/compact-dashboard-types

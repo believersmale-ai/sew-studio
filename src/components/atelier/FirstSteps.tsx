@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useState } from "react";
 import { Check, ChevronRight, UserPlus, ShoppingBag, Wallet, ArrowRightCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ViewKey } from "@/stores/nav";
@@ -28,10 +29,12 @@ export function FirstSteps({
   go: Go;
   className?: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
   const steps = [
     {
       title: "Add a customer",
-      note: "Save their name and phone number.",
+
       icon: UserPlus,
       done: customersCount > 0,
       cta: "Add customer",
@@ -39,7 +42,7 @@ export function FirstSteps({
     },
     {
       title: "Add an order",
-      note: "Choose the customer and describe the garment. The price comes from the cost.",
+
       icon: ShoppingBag,
       done: ordersCount > 0,
       cta: "Add order",
@@ -47,15 +50,15 @@ export function FirstSteps({
     },
     {
       title: "Record a payment",
-      note: "Open the order and record the deposit or any payment received.",
+
       icon: Wallet,
       done: hasPayment,
       cta: "Open order",
       run: () => (firstOrderId ? go("order", { id: firstOrderId }) : go("orders")),
     },
     {
-      title: "Move the order along",
-      note: "Change its status as the work goes from cutting to sewing to ready.",
+      title: "Update order status",
+
       icon: ArrowRightCircle,
       done: hasMovedOrder,
       cta: "Open board",
@@ -68,17 +71,16 @@ export function FirstSteps({
   return (
     <section
       aria-label="First steps"
-      className={cn("rounded-xl border border-[#E6D4D8] bg-white p-5 shadow-xs sm:p-6", className)}
+      className={cn("rounded-xl border border-[#E6D4D8] bg-white p-3 shadow-xs sm:p-4", className)}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <p className="text-xs font-medium text-stone-500">Getting started</p>
-          <h2 className="font-display text-xl font-semibold text-[#3B0010]">Four steps to your first finished order</h2>
+          <h2 className="font-display text-xl font-semibold text-[#3B0010]">Studio setup</h2>
         </div>
-        <p className="text-xs tabular-nums text-stone-500">{doneCount} of 4 done</p>
+        <div className="flex items-center gap-3"><p className="text-xs tabular-nums text-stone-500">{doneCount} of 4 done</p><button type="button" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(v => !v)} className="min-h-11 rounded-md px-2 text-sm font-semibold text-[#800020] focus-visible:ring-2 focus-visible:ring-[#800020]">{expanded ? "Hide" : "Show"}</button></div>
       </div>
 
-      <ol className="mt-4 grid gap-2.5">
+      <ol id={listId} hidden={!expanded} className={cn("mt-3 gap-2", expanded && "grid")}>
         {steps.map((s, i) => {
           const Icon = s.icon;
           const isCurrent = i === current;
@@ -86,7 +88,7 @@ export function FirstSteps({
             <li
               key={s.title}
               className={cn(
-                "flex items-center gap-3 rounded-lg border px-3.5 py-3 transition-colors",
+                "flex items-center gap-3 rounded-lg border px-3 py-2 transition-colors",
                 s.done
                   ? "border-emerald-200 bg-emerald-50/50"
                   : isCurrent
@@ -106,14 +108,14 @@ export function FirstSteps({
                 <span className={cn("block text-sm font-medium", s.done ? "text-stone-500 line-through decoration-stone-300" : "text-[#3B0010]")}>
                   {s.title}
                 </span>
-                {!s.done && <span className="block text-xs leading-relaxed text-stone-500">{s.note}</span>}
+
               </span>
               {!s.done && (
                 <button
                   type="button"
                   onClick={s.run}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                    "inline-flex shrink-0 items-center gap-1 rounded-md min-h-11 px-3 py-1.5 text-xs font-semibold transition-colors",
                     isCurrent ? "bg-[#800020] text-white hover:bg-[#650019]" : "border border-[#E6D4D8] text-[#3B0010] hover:bg-[#FCF8F9]"
                   )}
                 >
@@ -125,9 +127,6 @@ export function FirstSteps({
           );
         })}
       </ol>
-      <p className="mt-4 text-xs text-stone-500">
-        Everything else, such as fittings, quotes, True Costing and messages, is under <strong>More tools</strong> in the menu whenever you want it.
-      </p>
     </section>
   );
 }

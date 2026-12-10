@@ -59,7 +59,7 @@ export default function Assets(){
   };
   return <div className="mx-auto w-full max-w-[1350px] px-4 pb-8 pt-4 sm:px-6 lg:px-8 lg:pt-5">
     <div className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-3">
-      <p className="max-w-2xl text-sm text-stone-600">Manage fabrics, trims, embellishments and supplies. Machines and equipment belong in the separate Asset Register.</p>
+      <p className="max-w-2xl text-sm text-stone-600">For machines and equipment, use Asset Register.</p>
       <div className="flex w-full flex-wrap gap-2 sm:w-auto"><PremiumButton variant="outline" size="sm" onClick={exportCsv} disabled={isLoading||isError||!shown.length}>Export CSV</PremiumButton>{canEdit&&<PremiumButton onClick={()=>setShowForm(x=>!x)}><Plus className="size-4"/> Add stock item</PremiumButton>}</div>
     </div>
     {role==="madam"&&<ResourceRegister kind="remnant"/>}
