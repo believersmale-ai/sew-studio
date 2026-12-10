@@ -327,6 +327,7 @@ export default function CustomerProfile() {
   const sortedOrders = [...orders].sort(
     (a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()
   );
+  const filteredOrders = sortedOrders.filter(o=>(orderFilter==="all"||(orderFilter==="completed"?FINISHED.has(o.status):!FINISHED.has(o.status)))&&[o.garmentDesign,o.status,o.assignedStaff?.fullName].some(v=>(v||"").toLowerCase().includes(orderSearch.trim().toLowerCase())));
   const latestOrder = sortedOrders[0];
   const inProgress = orders.filter((o) => !FINISHED.has(o.status)).length;
   const bookedValue = orders.reduce((n, o) => n + (Number(o.sellingPrice) || 0), 0);
@@ -587,6 +588,13 @@ export default function CustomerProfile() {
 
         {/* Orders */}
         <TabsContent value="orders" className="mt-3">
+          <section aria-label="Customer order summary" className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white sm:p-5">
+            <p className="text-sm font-medium text-[#E5C488]">{canSeeMoney?"Total booked value":"Total orders"}</p>
+            <h3 className="mt-1 text-3xl font-semibold tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/20 pt-3">
+              {[{label:"All",value:orders.length,filter:"all"},{label:"Active",value:inProgress,filter:"active"},{label:"Completed",value:completedOrders,filter:"completed"}].map(item=><button key={item.filter} type="button" aria-pressed={orderFilter===item.filter} onClick={()=>setOrderFilter(item.filter)} className={cn("min-h-16 rounded-lg p-2 text-left",orderFilter===item.filter?"bg-white/20 ring-1 ring-[#E5C488]":"bg-white/10")}><span className="block text-xs text-white/90">{item.label}</span><span className="block text-xl font-semibold tabular-nums">{item.value}</span></button>)}
+            </div>
+          </section>
           <SectionCard
             title={`Orders · ${orders.length}`}
             bodyClassName="p-0"
@@ -613,8 +621,9 @@ export default function CustomerProfile() {
               />
             ) : (
               <div className="divide-y divide-[#EEDFE3]/70">
-                <div className="space-y-2 p-3"><input aria-label="Search customer orders" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="Search garment or status" className="min-h-11 w-full rounded-md border px-3 text-sm"/><div role="group" aria-label="Filter customer orders" className="flex flex-wrap gap-2">{["all","active","completed"].map(v=><button key={v} type="button" aria-pressed={orderFilter===v} onClick={()=>setOrderFilter(v)} className={cn("rounded-md px-3 py-2 text-xs capitalize",orderFilter===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div></div>
-                {sortedOrders.filter(o=>(orderFilter==="all"||(orderFilter==="completed"?FINISHED.has(o.status):!FINISHED.has(o.status)))&&[o.garmentDesign,o.status].some(v=>v.toLowerCase().includes(orderSearch.trim().toLowerCase()))).map((o) => (
+                <div className="space-y-2 p-3"><input aria-label="Search customer orders" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="Search garment, status or designer" className="min-h-11 w-full rounded-md border px-3 text-sm"/><div role="group" aria-label="Filter customer orders" className="flex flex-wrap gap-2">{["all","active","completed"].map(v=><button key={v} type="button" aria-pressed={orderFilter===v} onClick={()=>setOrderFilter(v)} className={cn("min-h-11 rounded-lg px-3 py-2 text-sm capitalize",orderFilter===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div></div>
+                {filteredOrders.length===0 && <div className="p-5 text-center text-sm text-stone-600">No matching orders. <button type="button" className="min-h-11 font-medium text-[#580F2B] underline" onClick={()=>{setOrderSearch("");setOrderFilter("all");}}>Clear filters</button></div>}
+                {filteredOrders.map((o) => (
                   <OrderRow key={o.id} o={o} showPrice={canSeeMoney} onOpen={openOrder} />
                 ))}
               </div>
@@ -881,6 +890,7 @@ const FINISHED = new Set<string>(["Collected/Delivered", "Completed"]);
 function OrderRow({ o, showPrice, onOpen }: { o: Order; showPrice: boolean; onOpen: (id: string) => void }) {
   return (
     <button
+      type="button"
       onClick={() => onOpen(o.id)}
       className={cn(
         "group grid w-full items-start gap-x-3 gap-y-1.5 px-4 py-3.5 text-left transition-all hover:bg-[#FCF8F9] focus:outline-none focus-visible:bg-[#FCF8F9] sm:px-5 sm:py-4",
@@ -894,7 +904,7 @@ function OrderRow({ o, showPrice, onOpen }: { o: Order; showPrice: boolean; onOp
           <ShoppingBag className="h-4 w-4" />
         )}
       </div>
-      <div className="col-start-2 row-start-1 min-w-0 self-center truncate font-medium text-[#2F151B]">{o.garmentDesign}</div>
+      <div className="col-start-2 row-start-1 min-w-0 self-center break-words font-medium text-[#2F151B]">{o.garmentDesign}</div>
       {showPrice && (
         <div className="col-start-3 row-start-1 self-center text-right text-sm font-semibold tabular-nums text-[#2F151B]">
           {formatCurrency(o.sellingPrice)}
