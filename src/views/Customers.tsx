@@ -216,7 +216,6 @@ export default function Customers() {
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1200px] mx-auto w-full">
       <PageHeader
         title="Customers"
-        subtitle={scopeToMine ? "Assigned customers" : undefined}
         actions={
           canCreate ? (
             <PremiumButton
