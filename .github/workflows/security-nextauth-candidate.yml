@@ -31,6 +31,7 @@ jobs:
           npm pkg delete dependencies.next-auth
           npm install --package-lock-only --ignore-scripts --save-exact next@^16.4.5 zod@^4.6.6 nodemailer@10.6.6 sharp@0.35.6 @mdxeditor/editor@4.6.2 react-syntax-highlighter@16.1.2
           npm install --package-lock-only --ignore-scripts --save-dev --save-exact eslint-config-next@^16.4.5
+          npm audit fix --package-lock-only --ignore-scripts --omit=dev
           npm ci
       - run: node --experimental-strip-types --test tests/core-business.test.mjs
       - run: node --test mobile/tests/config.test.cjs
