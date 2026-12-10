@@ -5,6 +5,16 @@ on:
       - 'src/lib/native/**'
       - 'tests/native-session-token.test.mjs'
       - '.github/workflows/native-session-validation.yml'
+      - 'tests/native-http.test.mjs'
+      - 'src/app/api/native/**'
+  push:
+    branches: [main]
+    paths:
+      - 'src/lib/native/**'
+      - 'src/app/api/native/**'
+      - 'tests/native-http.test.mjs'
+      - 'tests/native-session-token.test.mjs'
+      - '.github/workflows/native-session-validation.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,4 +26,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --experimental-strip-types --test tests/native-session-token.test.mjs
+      - run: node --experimental-strip-types --test tests/native-session-token.test.mjs tests/native-http.test.mjs
