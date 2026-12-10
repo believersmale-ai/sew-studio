@@ -548,14 +548,14 @@ export default function CustomerProfile() {
         {/* Customer 360: all ten sections at a glance, with direct navigation. */}
         <TabsContent value="overview" className="mt-4">
           <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4" aria-label="Customer command centre">
-            <div className="rounded-lg bg-[#4C0920] p-4 text-white"><p className="text-xs uppercase tracking-widest text-[#E5C488]">Customer workspace</p><h3 className="mt-2 font-display text-xl">{firstName} at a glance</h3><p className="mt-1 text-sm text-white/80">{inProgress} active orders · {upcomingFittings.length} upcoming fittings · {alterations.length} open alterations</p></div>
+            <div className="rounded-lg bg-[#4C0920] p-4 text-white"><h3 className="mt-2 font-display text-xl">{firstName} at a glance</h3><p className="mt-1 text-sm text-white/80">{inProgress} active orders · {upcomingFittings.length} upcoming fittings · {alterations.length} open alterations</p></div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Measurements",detail:latestMeasurements?shortDate(latestMeasurements.dateTaken):"Not recorded",tab:"measurements"},{label:"Orders",detail:inProgress+" active",tab:"orders"},{label:"Fittings",detail:upcomingFittings.length+" upcoming",tab:"fittings"},{label:"Style profile",detail:customer.preferredFit||"Review preferences",tab:"style"}].map(x=><button key={x.tab} type="button" onClick={()=>setTab(x.tab)} className="min-h-16 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#F8F0F2]"><span className="block text-sm font-semibold text-[#800020]">{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></button>)}</div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2"><div><h4 className="text-sm font-semibold">Next fitting</h4>{(()=>{const next=[...upcomingFittings].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];return next?<button type="button" onClick={()=>openOrder(next.orderId)} className="mt-2 w-full rounded-md border p-3 text-left text-sm"><span className="block font-medium">{next.garment}</span><span className="text-xs text-stone-500">{shortDate(next.date)} · {next.status}</span></button>:<p className="mt-2 text-xs text-stone-500">No upcoming fittings recorded.</p>})()}</div><div><h4 className="text-sm font-semibold">Recent activity</h4>{recentActivity.filter(a=>Date.parse(a.date)<=Date.now()).slice(0,3).map(a=><button key={a.id} type="button" onClick={()=>setTab(a.tab)} className="mt-1 flex w-full items-center justify-between gap-2 border-b py-2 text-left text-xs"><span>{a.title}</span><span className="shrink-0 text-stone-500">{shortDate(a.date)}</span></button>)}</div></div>
           </section>
           {owner && <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>}
           {owner && <><RemoteClientPreferences key={customer.id} customerId={customer.id}/><RemoteAppointments key={"appointments-"+customer.id} customerId={customer.id}/></>}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="font-display text-xl font-semibold text-[#351322]">Customer at a glance</h3><p className="text-xs text-stone-500">A connected summary of the information recorded for {firstName}.</p></div>
+            <div><h3 className="font-display text-xl font-semibold text-[#351322]">Customer at a glance</h3></div>
             
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -637,7 +637,7 @@ export default function CustomerProfile() {
               <EmptyState
                 icon={Sparkles}
                 title="No concepts yet — try Style Assist"
-                description="Generate AI-powered design concepts tailored to this customer's preferences."
+                description="Generate design concepts."
                 action={
                   <PremiumButton
                     variant="primary"
