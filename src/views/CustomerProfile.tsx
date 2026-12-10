@@ -1356,6 +1356,7 @@ function AddMeasurementDialog({
   const [form, setForm] = useState<MeasurementForm>(EMPTY_MEAS);
 
   const [quick, setQuick] = useState(false);
+  const [showHints, setShowHints] = useState(false);
   const [suggested, setSuggested] = useState<MeasurementKey[]>([]);
   const [reviewed, setReviewed] = useState(false);
   const [generatedQuick, setGeneratedQuick] = useState(false);
@@ -1410,7 +1411,9 @@ function AddMeasurementDialog({
   };
 
   const handleOpenChange = (v: boolean) => {
+    if (saving) return;
     if (!v) {
+      setShowHints(false);
       setForm(EMPTY_MEAS);
       setUnit("cm");
       setQuick(false); setSuggested([]); setReviewed(false); setGeneratedQuick(false); setOriginalEstimates({}); setHistorical([]); setUseHistory(false);
@@ -1420,7 +1423,7 @@ function AddMeasurementDialog({
 
   /** Start from the previous session so only what changed needs retyping. */
   const copyPrevious = () => {
-    if (!latest) return;
+    if (!latest || latest.customerId !== customerId) return;
     const next = { ...EMPTY_MEAS };
     for (const f of MEASUREMENT_FIELDS) {
       const raw = (latest as unknown as Record<string, number | null | undefined>)[f.key];
@@ -1433,7 +1436,7 @@ function AddMeasurementDialog({
     }
     next.posture = latest.posture ?? "";
     setForm(next);
-    setSuggested([]); setReviewed(false); setGeneratedQuick(false); setOriginalEstimates({});
+    setSuggested([]); setHistorical([]); setUseHistory(false); setReviewed(false); setGeneratedQuick(false); setOriginalEstimates({});
   };
 
   /** Switching unit converts what is already typed, so nothing is lost. */
@@ -1468,6 +1471,7 @@ function AddMeasurementDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (quick || (suggested.length > 0 && !reviewed)) { toast.error("Review and confirm suggested measurements first"); return; }
     if (filled === 0) {
       toast.error("Enter at least one measurement");
@@ -1497,7 +1501,7 @@ function AddMeasurementDialog({
         <DialogHeader className="border-b border-[#EEDFE3] px-4 py-4 text-left sm:px-6">
           <DialogTitle className="font-display text-xl text-[#2F151B]">New measurement session</DialogTitle>
           <DialogDescription className="text-stone-500">
-            ISO 8559-1 body dimensions. Saved in centimetres; enter in whichever unit you are reading off the tape.
+            Enter in cm or inches. Saved in cm.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -1529,7 +1533,13 @@ function AddMeasurementDialog({
           </div>
 
           <div className="px-4 py-3 sm:px-6">
-            <button type="button" className="min-h-12 w-full rounded-xl border border-[#EADDE0] bg-[#FAF0F2] px-3 text-left font-semibold text-[#800020]" onClick={()=>setQuick(v=>!v)}>{quick?"Open full measurement chart":"Quick Measurements — enter 14 essentials"}</button>
+            <div className="rounded-xl bg-[#580F2B] p-4 text-white">
+              <div className="flex items-center justify-between gap-2"><span className="text-sm text-[#E5C488]">Session progress</span><span className="text-sm font-semibold tabular-nums">{filled} / {MEASUREMENT_FIELDS.length}</span></div>
+              <div role="progressbar" aria-label="Recorded dimensions" aria-valuenow={filled} aria-valuemin={0} aria-valuemax={MEASUREMENT_FIELDS.length} className="mt-3 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-[#E5C488]" style={{width: `${filled / MEASUREMENT_FIELDS.length * 100}%`}}/></div>
+            </div>
+            <div role="group" aria-label="Measurement entry mode" className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-[#EADDE0] p-1">
+              {([true,false] as const).map(mode=><button key={String(mode)} type="button" disabled={saving} aria-pressed={quick===mode} onClick={()=>setQuick(mode)} className={`min-h-12 rounded-lg px-2 text-sm font-semibold ${quick===mode?"bg-[#580F2B] text-white":"text-[#580F2B]"}`}>{mode?"Quick (14)":"Full chart"}</button>)}
+            </div>
           </div>
           {quick ? <div className="space-y-4 px-4 pb-5 sm:px-6">
             <p className="text-sm text-stone-600">Enter actual measurements. Suggestions are unvalidated drafting estimates and must be checked before cutting.</p>
@@ -1541,6 +1551,7 @@ function AddMeasurementDialog({
           </div> : <div className="space-y-6 px-4 py-5 sm:px-6">
             {generatedQuick && <section className="rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-4" aria-label="Measurement completion"><h3 className="font-semibold text-[#580F2B]">Review measurement completion</h3><p className="mt-2 text-sm">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()!=="").length} of {MEASUREMENT_FIELDS.length} fields entered · {suggested.length} suggested</p><p className="mt-2 text-sm text-stone-600">The remaining fields require direct measurement or a garment preference. Complete those relevant to the garment; do not guess.</p><div className="mt-3 flex flex-wrap gap-2">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()==="").map(f=><button key={f.key} type="button" className="min-h-12 rounded-lg border border-[#EADDE0] bg-white px-3 text-left text-sm text-[#800020]" onClick={()=>document.getElementById(`m-${f.key}`)?.focus()}>{f.label}</button>)}</div></section>}
             {suggested.length>0 && <p className="text-sm text-amber-800">Suggested values are estimates. Verify them against the customer; weight, asymmetry and garment preferences require manual entry.</p>}
+            <button type="button" aria-pressed={showHints} onClick={()=>setShowHints(v=>!v)} className="min-h-11 rounded-lg border px-3 text-sm font-medium text-[#580F2B]">{showHints?"Hide measurement guidance":"Show measurement guidance"}</button>
             {FIELD_GROUPS.map((group) => (
               <fieldset key={group}>
                 <legend className="mb-2 w-full border-b border-[#2F151B] pb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2F151B]">
@@ -1577,7 +1588,7 @@ function AddMeasurementDialog({
                           </span>
                         </div>
                         <p id={`m-${f.key}-hint`} className={"mt-1 text-xs leading-snug " + (warn ? "text-amber-700" : "text-stone-400")}>
-                          {warn ?? f.how}
+                          {warn ?? (showHints ? f.how : "")}
                         </p>
                       </div>
                     );
@@ -1621,7 +1632,7 @@ function AddMeasurementDialog({
             <PremiumButton type="button" variant="outline" size="md" onClick={() => handleOpenChange(false)} disabled={saving}>
               Cancel
             </PremiumButton>
-            <PremiumButton type="submit" variant="primary" size="md" loading={saving} disabled={quick || (suggested.length>0 && !reviewed)}>
+            <PremiumButton type="submit" variant="primary" size="md" loading={saving} disabled={saving || filled===0 || quick || (suggested.length>0 && !reviewed)}>
               Save session
             </PremiumButton>
           </DialogFooter>
