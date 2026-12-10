@@ -2,7 +2,9 @@ import {createDeviceSession} from "./device-session.js";
 import {createSessionClient} from "./session-client.js";
 const el = id => document.getElementById(id);
 try {
-  const client = createSessionClient(createDeviceSession());
+  const storage = createDeviceSession();
+  const client = createSessionClient(storage);
+  storage.biometricAvailability().then(result=>{el('biometric-option').hidden=result.available!==true;}).catch(()=>{});
   const form = el("login"), status = el("auth-status"), resume = el("resume"), logout = el("logout");
   let busy = false;
   async function run(action, success) {
@@ -20,7 +22,7 @@ try {
   function signedIn(){form.hidden=true;resume.hidden=true;logout.hidden=false;}
   form.addEventListener("submit",event=>{
     event.preventDefault();
-    run(async()=>{await client.login(el("email").value,el("password").value);signedIn();},"Session authenticated. Studio features are not enabled in this preview.");
+    run(async()=>{await client.login(el("email").value,el("password").value, !el("biometric-option").hidden && el("biometric-consent").checked);signedIn();},"Session authenticated. Studio features are not enabled in this preview.");
   });
   resume.addEventListener("click",()=>run(async()=>{await client.access();signedIn();},"Session authenticated."));
   logout.addEventListener("click",()=>run(async()=>{
