@@ -71,7 +71,7 @@ export default function Payments() {
 
   return (
     <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1180px] mx-auto w-full">
-      <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Financial House" subtitle="Every payment received, and what customers still owe. Record a payment from the order itself." />
+      <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Financial House" subtitle="Record payments from an order." />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
         <MetricCard label="RECEIVED, ALL TIME" value={isLoading||isError?"—":formatCurrency(received, currency)} />
         <MetricCard label="RECEIVED THIS MONTH" value={isLoading||isError?"—":formatCurrency(month, currency)} accent />
