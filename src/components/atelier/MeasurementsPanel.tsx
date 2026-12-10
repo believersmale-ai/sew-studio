@@ -51,6 +51,7 @@ export function MeasurementsPanel({
   const [unit, setUnit] = useState<Unit>("cm");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [recordedOnly, setRecordedOnly] = useState(false);
 
   const sorted = useMemo(
     () => [...measurements].sort((a, b) => new Date(b.dateTaken).getTime() - new Date(a.dateTaken).getTime()),
@@ -78,13 +79,13 @@ export function MeasurementsPanel({
             <Ruler className="mx-auto size-6 text-stone-300 sm:mx-0" strokeWidth={1.5} />
             <h2 className="mt-4 font-display text-lg font-semibold text-[#2F151B]">No measurements on file</h2>
             <p className="mt-1.5 max-w-sm text-sm text-stone-500 mx-auto sm:mx-0">
-              Record a full set once and every future order for this client starts from it.
+              Add a measurement session.
             </p>
             {canUpdate && (
               <button
                 type="button"
                 onClick={onUpdate}
-                className="mt-6 h-10 rounded-md bg-[#800020] px-5 text-sm font-medium text-white transition-colors hover:bg-[#650019]"
+                className="mt-6 min-h-12 rounded-lg bg-[#580F2B] px-5 text-sm font-medium text-white transition-colors hover:bg-[#650019]"
               >
                 Record measurements
               </button>
@@ -100,14 +101,11 @@ export function MeasurementsPanel({
       {/* Header */}
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EEDFE3] px-5 py-4 sm:px-6">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-stone-400">
-            Body measurement record
-          </p>
           <h2 className="mt-1 font-display text-xl font-semibold leading-tight text-[#2F151B]">
             {isLatest ? "Current measurements" : `Measurements — ${formatDate(current.dateTaken)}`}
           </h2>
           <p className="mt-1 text-xs text-stone-500">
-            ISO 8559-1 body dimensions · stored in centimetres · {recorded} of {MEASUREMENT_FIELDS.length} recorded
+            {recorded} of {MEASUREMENT_FIELDS.length} recorded
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -119,7 +117,7 @@ export function MeasurementsPanel({
                 onClick={() => setUnit(u)}
                 aria-pressed={unit === u}
                 className={cn(
-                  "h-7 min-w-9 rounded px-2.5 font-medium transition-colors",
+                  "min-h-11 min-w-11 rounded px-2.5 font-medium transition-colors",
                   unit === u ? "bg-[#2F151B] text-white" : "text-stone-500 hover:text-[#2F151B]"
                 )}
               >
@@ -131,7 +129,7 @@ export function MeasurementsPanel({
             <button
               type="button"
               onClick={onUpdate}
-              className="h-9 rounded-md bg-[#800020] px-4 text-sm font-medium text-white transition-colors hover:bg-[#650019]"
+              className="min-h-11 rounded-lg bg-[#580F2B] px-4 text-sm font-medium text-white transition-colors hover:bg-[#650019]"
             >
               New session
             </button>
@@ -140,16 +138,15 @@ export function MeasurementsPanel({
       </header>
 
       {/* Session strip */}
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-[#EEDFE3] px-5 py-2.5 sm:px-6" role="tablist" aria-label="Measurement sessions">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-[#EEDFE3] px-5 py-2.5 sm:px-6" role="group" aria-label="Measurement sessions">
         {sorted.map((m, i) => (
           <button
             key={m.id}
-            role="tab"
-            aria-selected={i === index}
+            aria-pressed={i === index}
             type="button"
             onClick={() => setSelectedId(m.id)}
             className={cn(
-              "shrink-0 rounded-full border px-3 py-1 text-xs tabular-nums transition-colors",
+              "min-h-11 shrink-0 rounded-lg border px-3 py-1 text-xs tabular-nums transition-colors",
               i === index
                 ? "border-[#800020] bg-[#800020]/5 font-medium text-[#800020]"
                 : "border-[#EEDFE3] text-stone-500 hover:border-stone-300 hover:text-[#2F151B]"
@@ -159,6 +156,14 @@ export function MeasurementsPanel({
             {i === 0 && <span className="ml-1.5 text-[11px] uppercase tracking-wider text-stone-400">latest</span>}
           </button>
         ))}
+      </div>
+
+      <div className="mx-3 mt-3 rounded-xl bg-[#580F2B] p-4 text-white sm:mx-6">
+        <div className="flex items-center justify-between gap-2"><p className="text-sm font-medium text-[#E5C488]">{isLatest?"Latest session":"Selected session"}</p><p className="text-xs text-white/90">{formatDate(current.dateTaken)}</p></div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {([{key:"bust",label:"Bust / chest"},{key:"waist",label:"Waist"},{key:"hip",label:"Hip"}] as const).map(f=><div key={f.key} className="min-w-0 rounded-lg bg-white/10 p-2"><p className="text-xs text-white/90">{f.label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{formatValue(cmOf(current,f.key),unit)}{cmOf(current,f.key)!=null&&<span className="ml-1 text-xs font-normal">{unit}</span>}</p></div>)}
+        </div>
+        <p className="mt-3 text-xs text-white/90">{sorted.length} {sorted.length===1?"session":"sessions"} · {recorded} recorded dimensions</p>
       </div>
 
       {/* Summary facts */}
@@ -186,8 +191,13 @@ export function MeasurementsPanel({
         </div>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 sm:px-6">
+        <h3 className="text-sm font-semibold text-[#351322]">Measurement details</h3>
+        <button type="button" aria-pressed={recordedOnly} onClick={()=>setRecordedOnly(v=>!v)} className="min-h-11 rounded-lg border border-[#EEDFE3] px-3 text-sm font-medium text-[#580F2B]">{recordedOnly?"Show all dimensions":"Recorded only"}</button>
+      </div>
+      {recordedOnly&&recorded===0&&<p className="px-5 py-3 text-sm text-stone-500">No recorded dimensions in this session.</p>}
       {/* Diagram + dimensions by group */}
-      <div className="grid gap-x-8 gap-y-7 px-5 py-6 sm:px-6 md:grid-cols-[190px_1fr]">
+      <div className="grid gap-x-8 gap-y-7 px-3 py-4 sm:px-6 md:grid-cols-[190px_1fr]">
         <div className="hidden md:block">
           <div className="sticky top-4 rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4">
             <BodyDiagram variant={diagramVariant} />
@@ -199,7 +209,8 @@ export function MeasurementsPanel({
 
         <div className="grid gap-x-10 gap-y-7 md:grid-cols-2">
         {FIELD_GROUPS.map((group) => {
-          const fields = MEASUREMENT_FIELDS.filter((f) => f.group === group);
+          const fields = MEASUREMENT_FIELDS.filter((f) => f.group === group && (!recordedOnly || cmOf(current,f.key)!=null));
+          if (!fields.length) return null;
           return (
             <div key={group}>
               <h3 className="border-b border-[#2F151B] pb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2F151B]">
