@@ -77,7 +77,7 @@ export default function AccraRuns() {
 
   return (
     <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1000px] mx-auto w-full">
-      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market Runs" subtitle="Plan procurement trips, track purchases and reconcile actual spending." />
+      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market Runs" />
       {canEdit && (
         <div className="mb-5 flex flex-wrap items-end gap-3">
           <label className="text-xs font-medium text-stone-600">Trip date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${field} mt-1 block`} /></label>

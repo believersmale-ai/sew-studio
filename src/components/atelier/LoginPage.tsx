@@ -130,15 +130,11 @@ export function LoginPage() {
       <PhoneTabs mode={mode} onSwitch={switchMode} />
       {mode === "login" ? (
         <section key="login" id="panel-login" role="tabpanel" aria-labelledby="tab-login" className="animate-fade-in">
-          <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
-            Your studio, in good hands
-          </p>
+          
           <h2 className="font-serif text-[28px] font-medium tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-[42px]">
             Sign in
           </h2>
-          <p className="mt-1 text-[13px] leading-5 text-[#776267] max-sm:hidden sm:mt-2 sm:text-sm sm:leading-6">
-            Pick up where you left off. Your workroom is waiting.
-          </p>
+          
 
           <form onSubmit={submitLogin} className="mt-3 space-y-3 max-sm:space-y-3 [@media(max-height:700px)]:space-y-2.5 sm:mt-8 sm:space-y-5">
             <Field label="Email address" htmlFor="email" icon={Mail}>
@@ -200,7 +196,7 @@ export function LoginPage() {
 
           <div className="mt-4 border-t border-[#F3E7EA] pt-4 max-sm:border-0 max-sm:pt-0 max-sm:text-center sm:mt-8 sm:pt-6">
               <p className="text-[13px] leading-5 text-[#776267] max-sm:hidden sm:text-sm sm:leading-6">
-                New to Sewsiness? Create a shop account to set up your workspace.
+                New to Sewsiness?
               </p>
             <button
               type="button"
@@ -222,15 +218,11 @@ export function LoginPage() {
         </section>
       ) : (
         <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="animate-fade-in">
-          <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
-            Start creating
-          </p>
+          
           <h2 className="font-serif text-2xl font-medium tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-4xl">
             Create your studio account
           </h2>
-          <p className="mt-1 text-[13px] leading-5 text-[#776267] max-sm:hidden sm:mt-2 sm:text-sm sm:leading-6">
-            Set up your studio account to start adding customers and orders.
-          </p>
+          
 
           <form onSubmit={submitRegister} className="mt-3 space-y-2.5 [@media(max-height:700px)]:space-y-2 sm:mt-8 sm:space-y-5">
             <Field label="Shop name" htmlFor="shopName" required icon={Store}>

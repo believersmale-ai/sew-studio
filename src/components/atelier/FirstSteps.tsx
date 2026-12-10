@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useState } from "react";
 import { Check, ChevronRight, UserPlus, ShoppingBag, Wallet, ArrowRightCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ViewKey } from "@/stores/nav";
@@ -28,6 +29,8 @@ export function FirstSteps({
   go: Go;
   className?: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
   const steps = [
     {
       title: "Add a customer",
@@ -74,10 +77,10 @@ export function FirstSteps({
         <div>
           <h2 className="font-display text-xl font-semibold text-[#3B0010]">Studio setup</h2>
         </div>
-        <p className="text-xs tabular-nums text-stone-500">{doneCount} of 4 done</p>
+        <div className="flex items-center gap-3"><p className="text-xs tabular-nums text-stone-500">{doneCount} of 4 done</p><button type="button" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(v => !v)} className="min-h-11 rounded-md px-2 text-sm font-semibold text-[#800020] focus-visible:ring-2 focus-visible:ring-[#800020]">{expanded ? "Hide" : "Show"}</button></div>
       </div>
 
-      <ol className="mt-3 grid gap-2">
+      <ol id={listId} hidden={!expanded} className={cn("mt-3 gap-2", expanded && "grid")}>
         {steps.map((s, i) => {
           const Icon = s.icon;
           const isCurrent = i === current;

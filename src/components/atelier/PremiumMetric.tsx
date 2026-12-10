@@ -48,7 +48,7 @@ export function PremiumMetric({
         className
       )}
     >
-      <div className="relative flex items-center gap-3">
+      <div className="relative flex items-center gap-2 sm:gap-3">
         {Icon && (
           <span
             className={cn(
@@ -61,10 +61,10 @@ export function PremiumMetric({
         )}
         <span className="text-xs font-medium leading-tight text-slate-600 @[8.5rem]:text-[13px]">{label}</span>
       </div>
-      <div className="relative mt-3 flex flex-wrap items-end gap-x-2 gap-y-1.5">
+      <div className="relative mt-2 sm:mt-3 flex flex-wrap items-end gap-x-2 gap-y-1.5">
         <div
           className={cn(
-            "min-w-0 break-words font-sans font-semibold leading-tight tabular-nums",
+            "min-w-0 max-w-full break-words font-sans font-semibold leading-tight tabular-nums",
             "text-[#30272A]"
           )}
           style={{ fontSize: "clamp(18px, 9cqw, 30px)" }}
@@ -86,7 +86,7 @@ export function PremiumMetric({
           </span>
         )}
       </div>
-      {sub && <p className="relative mt-2 text-xs leading-snug text-stone-500">{sub}</p>}
+      {sub && <p className="relative mt-1.5 text-xs leading-snug text-stone-500">{sub}</p>}
       {spark && spark.length > 1 && <Sparkline data={spark} accent={accent || !!tone} />}
     </div>
   );

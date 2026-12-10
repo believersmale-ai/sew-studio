@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { Sparkles } from "lucide-react";
 import { BrandLogo, BrandMark } from "@/components/atelier/BrandMark";
 import { LoginPage } from "@/components/atelier/LoginPage";
 import { usePlatformSettings } from "@/components/atelier/PlatformExperience";
@@ -59,10 +58,6 @@ export function PlatformLogin({
                   <p className="text-xs text-white/75">{subtitle ?? "Atelier management"}</p>
                 </div>
               </div>
-              <span className="hidden items-center gap-1.5 rounded-full border border-white/25 bg-black/15 px-3 py-1.5 text-xs text-white/90 backdrop-blur sm:inline-flex">
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                Version {settings.appVersion}
-              </span>
             </header>
 
             <div className="hidden max-w-[540px] pt-10 sm:block">
@@ -83,7 +78,7 @@ export function PlatformLogin({
           </div>
         </aside>
 
-        <section className="flex min-h-0 overflow-hidden px-5 pb-3 pt-3 text-white sm:px-8 sm:py-5 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
+        <section className="flex min-h-0 overflow-y-auto px-5 pb-3 pt-3 text-white sm:px-8 sm:py-5 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
           <div className="my-auto w-full max-w-[480px] py-1">
             <div className="mb-3 hidden sm:block">
               <BrandLogo width={168} />
@@ -91,11 +86,6 @@ export function PlatformLogin({
             {children ?? <LoginPage />}
             <footer className="mt-3 text-center text-xs leading-relaxed text-white/70 [@media(max-height:700px)]:hidden sm:mt-4 sm:text-[#6F565D]">
               <p>{settings.loginFooter}</p>
-              {settings.releaseNotes && (
-                <p className="mx-auto mt-2 hidden max-w-[360px] sm:block" aria-label="Latest release notes">
-                  Version {settings.appVersion}: {settings.releaseNotes}
-                </p>
-              )}
             </footer>
           </div>
         </section>

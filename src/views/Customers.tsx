@@ -214,11 +214,7 @@ export default function Customers() {
         eyebrow={scopeToMine ? "My clients" : "Client roster"}
         eyebrowIcon={Users}
         title="Customers"
-        subtitle={
-          scopeToMine
-            ? "Clients whose garments you're working on in the studio."
-            : "Everyone who's sat in your chair."
-        }
+        subtitle={scopeToMine ? "Assigned customers" : undefined}
         actions={
           canCreate ? (
             <PremiumButton

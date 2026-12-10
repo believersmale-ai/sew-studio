@@ -199,7 +199,6 @@ function TraineeProgress({ traineeId }: { traineeId: string }) {
         eyebrow="My apprenticeship"
         eyebrowIcon={GraduationCap}
         title="My Progress"
-        subtitle="Your skill journey at the atelier."
       />
       <LearningTabs current="progress" />
       <ApprenticeAssessments trainer={false} traineeId={traineeId}/>
@@ -242,7 +241,6 @@ function OwnerProgress() {
         eyebrow="Apprenticeship"
         eyebrowIcon={GraduationCap}
         title="Trainee Progress"
-        subtitle="Review your trainees' skill journeys."
         actions={
           user ? (
             <div className="hidden md:flex items-center gap-2 rounded-full border border-[#EEDFE3] bg-white pl-2 pr-3 py-1.5 elevate-sm">
