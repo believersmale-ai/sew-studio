@@ -12,7 +12,7 @@ export function createSessionClient(storage, request = globalThis.fetch) {
       headers:{"Content-Type":"application/json", ...(access ? {Authorization:"Bearer "+access}: {})},
       body:JSON.stringify(body), signal
     });
-    if (!response.ok) throw new Error("Authentication request failed");
+    if (!response.ok) { const error = new Error("Authentication request failed"); error.status = response.status; throw error; }
     return response.json();
   }
   async function exchange(path, body, current, enableBiometrics = false) {
