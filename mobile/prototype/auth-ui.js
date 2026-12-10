@@ -7,15 +7,25 @@ try {
   storage.biometricAvailability().then(result=>{el('biometric-option').hidden=result.available!==true;}).catch(()=>{});
   const form = el("login"), status = el("auth-status"), resume = el("resume"), logout = el("logout");
   let busy = false;
+  const toggle = el("password-toggle"), password = el("password");
+  toggle.addEventListener("click",()=>{
+    const visible = password.type === "password";
+    password.type = visible ? "text" : "password";
+    toggle.textContent = visible ? "Hide" : "Show";
+    toggle.setAttribute("aria-pressed",String(visible));
+  });
   async function run(action, success) {
     if(busy) return;
     busy = true;
-    status.textContent = "";
+    status.textContent = "Please wait…";
+    el("auth").setAttribute("aria-busy","true");
     for(const button of el("auth").querySelectorAll("button")) button.disabled=true;
     try { await action(); status.textContent=success; }
     catch(error) { status.textContent = [404,503].includes(error.status) ? "Mobile sign-in is currently unavailable. Please use the Sewsiness website." : error.status === 429 ? "Too many attempts. Please try again later." : error.status === 401 ? "Sign-in unsuccessful. Check your credentials or sign in again." : "Unable to complete sign-in. Check your connection or use your password."; }
     finally {
       busy=false;
+      el("auth").setAttribute("aria-busy","false");
+      password.type="password"; toggle.textContent="Show"; toggle.setAttribute("aria-pressed","false");
       el("password").value="";
       for(const button of el("auth").querySelectorAll("button")) button.disabled=false;
     }
