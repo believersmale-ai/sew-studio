@@ -17,8 +17,13 @@ jobs:
           node-version: '22'
       - run: npm audit fix --package-lock-only --ignore-scripts
         continue-on-error: true
-      - run: npm install --package-lock-only --ignore-scripts next@latest nodemailer@latest sharp@latest zod@latest react-syntax-highlighter@latest next-auth@latest
+      - name: Inspect authentication integration
+        run: |
+          git grep -n -E 'next-auth|nodemailer' -- '*.ts' '*.tsx' '*.js' '*.mjs' || true
+      - run: npm install --package-lock-only --ignore-scripts next@latest sharp@latest zod@latest react-syntax-highlighter@latest next-auth@latest
+      - run: npx --yes npm-check-updates --filter nodemailer --target latest
       - run: npm ci
+      - run: npx --no-install next typegen
       - run: npx tsc --noEmit
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
