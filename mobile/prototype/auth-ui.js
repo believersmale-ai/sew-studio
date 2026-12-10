@@ -246,6 +246,41 @@ try {
     add.addEventListener("click",()=>showCustomerEditor(null,search,offset));
     workspace.replaceChildren(back,heading,add,label,find,list,controls);
   }
+  async function showOrders(search="",offset=0){
+    const response=await fetch("https://www.sewsiness.com/api/native/orders",{
+      method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+await client.access()},
+      body:JSON.stringify({search,offset}),signal:AbortSignal.timeout(15000)
+    });
+    if(!response.ok){const error=new Error("Orders unavailable");error.status=response.status;throw error;}
+    const data=await response.json();
+    if(!Array.isArray(data.orders))throw new Error("Invalid order directory");
+    const heading=document.createElement("h3");heading.textContent="Orders";
+    const back=document.createElement("button");back.type="button";back.textContent="Back to dashboard";
+    back.addEventListener("click",()=>run(signedIn,"Workspace loaded."));
+    const filter=document.createElement("form");
+    const label=document.createElement("label");label.textContent="Search by customer or garment";
+    const input=document.createElement("input");input.type="search";input.maxLength=100;input.value=search;label.append(input);
+    const find=document.createElement("button");find.type="submit";find.textContent="Search";
+    filter.append(label,find);filter.addEventListener("submit",event=>{event.preventDefault();run(()=>showOrders(input.value,0),"Orders loaded.");});
+    const list=document.createElement("section");
+    for(const order of data.orders){
+      const card=document.createElement("article");card.className="order-card";
+      const title=document.createElement("h4");title.textContent=String(order.garment_design??"Garment");
+      const customer=document.createElement("p");customer.textContent=String(order.customer_name??"Customer");
+      const details=document.createElement("dl");
+      for(const [key,label] of Object.entries({status:"Status",priority:"Priority",order_date:"Order date",delivery_date:"Delivery date"})){
+        const dt=document.createElement("dt");dt.textContent=label;
+        const dd=document.createElement("dd");dd.textContent=String(order[key]??"Not set");details.append(dt,dd);
+      }
+      card.append(title,customer,details);list.append(card);
+    }
+    if(!data.orders.length){const empty=document.createElement("p");empty.textContent="No matching orders.";list.append(empty);}
+    const controls=document.createElement("div");
+    if(offset>0){const previous=document.createElement("button");previous.type="button";previous.textContent="Previous";previous.addEventListener("click",()=>run(()=>showOrders(search,Math.max(0,offset-50)),"Orders loaded."));controls.append(previous);}
+    if(Number.isSafeInteger(data.nextOffset)&&data.nextOffset>offset){const next=document.createElement("button");next.type="button";next.textContent="Next";next.addEventListener("click",()=>run(()=>showOrders(search,data.nextOffset),"Orders loaded."));controls.append(next);}
+    workspace.replaceChildren(back,heading,filter,list,controls);
+  }
   async function signedIn(){
     const access = await client.access();
     const response = await fetch("https://www.sewsiness.com/api/native/workspace", {
@@ -268,6 +303,10 @@ try {
         const button=document.createElement("button");
         button.type="button";button.textContent="Customers";
         button.addEventListener("click",()=>run(()=>showCustomers(),"Customer directory loaded."));
+        entry.append(button);
+      } else if(item.key==="orders"){
+        const button=document.createElement("button");button.type="button";button.textContent="Orders";
+        button.addEventListener("click",()=>run(()=>showOrders(),"Orders loaded."));
         entry.append(button);
       } else entry.textContent=item.label;
       list.append(entry);
