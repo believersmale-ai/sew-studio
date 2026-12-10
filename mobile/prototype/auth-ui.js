@@ -10,9 +10,10 @@ try {
   async function run(action, success) {
     if(busy) return;
     busy = true;
+    status.textContent = "";
     for(const button of el("auth").querySelectorAll("button")) button.disabled=true;
     try { await action(); status.textContent=success; }
-    catch { status.textContent="Unable to complete authentication. Please sign in again or check your connection."; }
+    catch(error) { status.textContent = [404,503].includes(error.status) ? "Mobile sign-in is currently unavailable. Please use the Sewsiness website." : error.status === 429 ? "Too many attempts. Please try again later." : error.status === 401 ? "Sign-in unsuccessful. Check your credentials or sign in again." : "Unable to complete sign-in. Check your connection or use your password."; }
     finally {
       busy=false;
       el("password").value="";
