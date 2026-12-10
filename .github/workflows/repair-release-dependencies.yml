@@ -17,16 +17,21 @@ jobs:
           node-version: '22'
       - run: npm audit fix --package-lock-only --ignore-scripts
         continue-on-error: true
-      - name: Inspect authentication integration
+      - name: Verify unused NextAuth before removal
         run: |
-          git grep -n -E 'next-auth|nodemailer' -- '*.ts' '*.tsx' '*.js' '*.mjs' || true
-      - run: npm install --package-lock-only --ignore-scripts next@latest sharp@latest zod@latest react-syntax-highlighter@latest next-auth@latest
-      - run: npx --yes npm-check-updates --filter nodemailer --target latest
+          if git grep -n -i -E 'next-auth|nextauth|NEXTAUTH_' -- . ':!package.json' ':!package-lock.json' ':!**/package-lock.json' ':!.github/workflows/repair-release-dependencies.yml' ':!*.md'; then
+            echo "Review NextAuth references before removing dependency"
+            exit 1
+          fi
+          npm pkg delete dependencies.next-auth
+      - run: npm install --package-lock-only --ignore-scripts next@latest sharp@latest zod@latest react-syntax-highlighter@latest nodemailer@10.6.6 @mdxeditor/editor@4.6.2
       - run: npm ci
       - run: npx --no-install next typegen
       - run: npx tsc --noEmit
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
+      - run: node --experimental-strip-types --test tests/core-business.test.mjs
+      - run: node --test mobile/tests/config.test.cjs
       - name: Commit validated dependency changes
         run: |
           git config user.name "github-actions[bot]"
