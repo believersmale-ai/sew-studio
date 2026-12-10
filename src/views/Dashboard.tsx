@@ -666,8 +666,8 @@ function MainDashboard() {
                 { key: "customers", label: "Add client", detail: "Save name and phone", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
                 { key: "fittings", label: "Book fitting", detail: noOrders ? "After your first order" : "From an order", icon: CalendarDays, action: bookFitting },
                 { key: "payments", label: "Payments", detail: "Review money received", icon: Wallet, action: () => go("payments") },
-                { key: "quote", label: "Price a job", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
-                { key: "accra-runs", label: "Plan a market trip", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
+                { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
+                { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
               ];
               return items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
             })().map(({ label, detail, icon: Icon, action, primary }) => (
@@ -695,15 +695,16 @@ function MainDashboard() {
       {owner && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
         <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div>
-            <h3 className="font-semibold text-[#351823]">Find anything in your studio</h3>
-            <label className="sr-only" htmlFor="workspace-search">Search customers and orders</label>
-            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} placeholder="Customer, phone, garment or order ID" className="mt-2 min-h-12 w-full rounded-xl border border-[#EADDE0] px-3 text-base"/>
+            <h3 className="font-semibold text-[#351823]">Studio search</h3>
+            <label className="sr-only" htmlFor="workspace-search">Search customers, orders and tools</label>
+            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} type="search" maxLength={120} placeholder="Customer, order or tool" className="mt-2 min-h-12 w-full rounded-xl border border-[#EADDE0] px-3 text-base"/>
             {workspaceSearch.trim() ? <div className="mt-2 max-h-72 overflow-y-auto divide-y" aria-live="polite">
-              {(()=>{const q=workspaceSearch.trim().toLowerCase();const results=[
+              {(()=>{const q=workspaceSearch.trim().toLowerCase();const tools = ([["customers","Customers"],["orders","Orders"],["quote","Quick Quotes"],["payments","Payments"],["costing","True Costing"],["fittings","Fittings"],["tasks","Tasks"],["board","Production Board"],["accra-runs","Market Runs"],["assets","Inventory"],["team","Team"],["settings","Settings"]] as const).filter(([key,label])=>enabledMenus?.[key]!==false && label.toLowerCase().includes(q)).map(([key,label])=>({id:key,label,detail:"Tool",action:()=>go(key)}));const results=[
+                ...tools,
                 ...(enabledMenus?.customers===false?[]:m.customers.filter(c=>[c.name,c.phone,c.email].some(v=>v?.toLowerCase().includes(q))).map(c=>({id:c.id,label:c.name,detail:"Customer",action:()=>go("customer",{id:c.id})}))),
                 ...(enabledMenus?.orders===false?[]:m.orders.filter(o=>[o.id,o.garmentDesign,o.customer?.name].some(v=>v?.toLowerCase().includes(q))).map(o=>({id:o.id,label:o.garmentDesign||"Order",detail:o.status,action:()=>go("order",{id:o.id})})))
-              ].slice(0,12);return results.length?results.map(x=><button key={x.detail+x.id} type="button" onClick={x.action} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm"><span>{x.label}</span><span className="text-xs text-stone-500">{x.detail}</span></button>):<p className="py-3 text-sm text-stone-500">No matching customers or orders.</p>})()}
-            </div>:<p className="mt-2 text-xs text-stone-500">Search your existing studio records without leaving the dashboard.</p>}
+              ].slice(0,12);return results.length?results.map(x=><button key={x.detail+x.id} type="button" onClick={x.action} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm"><span>{x.label}</span><span className="text-xs text-stone-500">{x.detail}</span></button>):<p className="py-3 text-sm text-stone-500">No matching records or tools.</p>})()}
+            </div>:<p className="mt-2 text-xs text-stone-500"></p>}
           </div>
           <div>
             <h3 className="font-semibold text-[#351823]">Order activity</h3>
@@ -764,7 +765,7 @@ function MainDashboard() {
         </div>
       )}
 
-      {owner && <SectionCard title="Management priorities" className="mb-4"><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[{label:"Overdue deliveries",count:m.overdueOrdersCount,key:"orders" as const},{label:"Due within 7 days",count:m.dueSoonCount,key:"orders" as const},{label:"Upcoming fittings",count:m.upcomingFittingsCount,key:"fittings" as const},{label:"Overdue tasks",count:m.overdueTaskCount,key:"tasks" as const}].map(item=><button key={item.label} disabled={enabledMenus?.[item.key]===false} onClick={()=>go(item.key)} className="min-w-0 rounded-lg border border-[#EEDFE3] p-3 text-left disabled:opacity-50"><span className="block text-xs text-stone-500">{item.label}</span><span className="text-2xl font-semibold text-[#800020]">{item.count}</span></button>)}</div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500"><span>Updated {new Date(dataUpdatedAt).toLocaleTimeString()}</span><button disabled={isFetching} onClick={()=>void refetch()} className="underline text-[#800020]">{isFetching?"Refreshing…":"Refresh dashboard"}</button></div></SectionCard>}
+      {owner && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500"><span>Updated {new Date(dataUpdatedAt).toLocaleTimeString()}</span><button type="button" disabled={isFetching} onClick={()=>void refetch()} className="min-h-11 px-2 font-medium text-[#800020]">{isFetching?"Refreshing…":"Refresh dashboard"}</button></div>}
       {/* ---------- Work + People grid ---------- */}
       <div className="grid grid-cols-1 xl:grid-cols-3 xl:items-start gap-4 mb-4">
         {/* Left 2/3 column — stack of section cards */}
