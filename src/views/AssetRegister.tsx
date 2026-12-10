@@ -73,7 +73,7 @@ export default function AssetRegister() {
 
   return (
     <div className="mx-auto w-full max-w-[1100px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
-      <PageHeader eyebrow="Studio equipment" eyebrowIcon={Wrench} title="Asset Register" subtitle="Every machine, tool and piece of equipment, with its condition and maintenance history."
+      <PageHeader eyebrow="Studio equipment" eyebrowIcon={Wrench} title="Asset Register"
         actions={canEdit ? <PremiumButton onClick={() => setOpen({ id: null })}><Plus className="size-4" /> Add Asset</PremiumButton> : undefined} />
 
       {!isLoading&&!isError&&(overdue.length > 0 || needsAttention.length > 0 || dueSoon.length > 0) && (
@@ -102,7 +102,7 @@ export default function AssetRegister() {
       <SectionCard title={`${shown.length} asset${shown.length === 1 ? "" : "s"}`}>
         {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p>
           : isError ? <p role="alert" className="p-6 text-sm text-red-700">Could not load the register. <button className="underline" onClick={()=>void refetch()}>Retry</button></p>
-          : !assets.length ? <EmptyState icon={Wrench} title="No assets yet" description="Add your machines, mannequins and equipment to track their condition and servicing." action={canEdit ? <PremiumButton size="sm" onClick={() => setOpen({ id: null })}><Plus className="size-4" /> Add Asset</PremiumButton> : undefined} />
+          : !assets.length ? <EmptyState icon={Wrench} title="No assets yet" description="Track equipment condition and servicing." action={canEdit ? <PremiumButton size="sm" onClick={() => setOpen({ id: null })}><Plus className="size-4" /> Add Asset</PremiumButton> : undefined} />
           : !shown.length ? <p className="p-6 text-sm text-stone-500">No assets match these filters.</p>
           : (
             <ul>
