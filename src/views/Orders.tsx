@@ -177,11 +177,7 @@ export default function Orders() {
         eyebrow={scopeToMine ? "My work" : "Production"}
         eyebrowIcon={ShoppingBag}
         title="Orders"
-        subtitle={
-          scopeToMine
-            ? "Garments assigned to you in the studio."
-            : "Every garment, from enquiry to collection."
-        }
+        subtitle={scopeToMine ? "Assigned orders" : undefined}
         actions={
           canCreate ? (
             <PremiumButton onClick={() => (formMode === "popup" ? setNewOpen(true) : go("new-order"))}>
