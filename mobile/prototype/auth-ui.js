@@ -34,6 +34,66 @@ try {
   workspace.hidden = true;
   workspace.setAttribute("aria-label","Studio workspace");
   logout.before(workspace);
+  function showQuickMeasurements(customerId,search,offset){
+    if(busy) return;
+    const heading=document.createElement("h3");heading.textContent="Quick Measurements";
+    const back=document.createElement("button");back.type="button";back.textContent="Cancel";
+    back.addEventListener("click",()=>run(()=>showCustomerProfile(customerId,search,offset),"Customer profile loaded."));
+    const entry=document.createElement("form");
+    const unit=document.createElement("select");
+    for(const [value,name] of [["cm","Centimetres"],["in","Inches"]]){
+      const option=document.createElement("option");option.value=value;option.textContent=name;unit.append(option);
+    }
+    const unitLabel=document.createElement("label");unitLabel.textContent="Measurement unit";unitLabel.append(unit);entry.append(unitLabel);
+    const fields={};
+    for(const [key,name] of Object.entries({bust:"Bust",waist:"Waist",hip:"Hip",shoulder:"Shoulder",length:"Garment length",sleeve:"Sleeve",inseam:"Inseam",neck:"Neck",height:"Height",acrossBack:"Across back",upperArm:"Upper arm",wrist:"Wrist",thigh:"Thigh",outseam:"Outseam"})){
+      const label=document.createElement("label");label.textContent=name;
+      const input=document.createElement("input");input.type="number";input.inputMode="decimal";input.min="0.01";input.step="any";input.max="1000";label.append(input);entry.append(label);fields[key]=input;
+    }
+    let previousUnit="cm";
+    unit.addEventListener("change",()=>{
+      for(const input of Object.values(fields)){
+        if(input.value!=="" && Number.isFinite(input.valueAsNumber)) input.value=String(Math.round(input.valueAsNumber*(previousUnit==="cm"?1/2.54:2.54)*10000)/10000);
+        input.max=unit.value==="cm"?"1000":"393.700787";
+      }
+      previousUnit=unit.value;
+    });
+    const notesLabel=document.createElement("label");notesLabel.textContent="Notes";
+    const notes=document.createElement("textarea");notes.maxLength=1000;notesLabel.append(notes);entry.append(notesLabel);
+    const save=document.createElement("button");save.type="submit";save.textContent="Save draft measurements";entry.append(save);
+    const feedback=document.createElement("p");feedback.setAttribute("role","status");entry.append(feedback);
+    entry.addEventListener("submit",event=>{
+      event.preventDefault();if(busy)return;
+      const body={customerId,unit:"cm",notes:notes.value};
+      for(const [key,input] of Object.entries(fields)){
+        if(input.value==="")continue;
+        const value=input.valueAsNumber*(unit.value==="in"?2.54:1);
+        if(!Number.isFinite(value)||value<=0||value>1000){feedback.textContent="Check "+key+" measurement.";return;}
+        body[key]=Math.round(value*10000)/10000;
+      }
+      if(!Object.keys(fields).some(key=>key in body)){feedback.textContent="Enter at least one measurement.";return;}
+      run(async()=>{
+        for(const control of entry.elements)control.disabled=true;
+        let saved=false;
+        try{
+          const response=await fetch("https://www.sewsiness.com/api/native/measurement-create",{
+            method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
+            headers:{"Content-Type":"application/json",Authorization:"Bearer "+await client.access()},
+            body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
+          });
+          if(response.status!==201){feedback.textContent=response.status===403?"Saving is not permitted for this studio.":"Save not confirmed. Check measurement history before retrying.";throw new Error("Save not confirmed");}
+          saved=true;
+          feedback.textContent="Draft saved.";
+          save.remove();
+          await showCustomerProfile(customerId,search,offset);
+        }catch(error){
+          if(!saved)feedback.textContent=feedback.textContent||"Save not confirmed. Check history before retrying.";
+          throw error;
+        }finally{if(!saved)for(const control of entry.elements)control.disabled=false;}
+      },"Draft measurement saved.");
+    });
+    workspace.replaceChildren(back,heading,entry);
+  }
   async function showMeasurement(id,customerId,search,offset){
     const response=await fetch("https://www.sewsiness.com/api/native/measurement-detail",{
       method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
@@ -93,7 +153,9 @@ try {
       button.addEventListener("click",()=>run(()=>showMeasurement(row.id,id,search,offset),"Measurement loaded."));
       li.append(button);measurementList.append(li);
     }
-    workspace.replaceChildren(back,heading,details,measurements);
+    const add=document.createElement("button");add.type="button";add.textContent="Quick Measurements";
+    add.addEventListener("click",()=>showQuickMeasurements(id,search,offset));
+    workspace.replaceChildren(back,heading,details,add,measurements);
     if(Array.isArray(data.orders)) workspace.append(history("Order history",data.orders,row=>String(row.garment_design??"Garment")+" — "+String(row.order_date??"")));
   }
   async function showCustomers(search="",offset=0){
