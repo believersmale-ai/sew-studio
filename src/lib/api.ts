@@ -13,6 +13,8 @@ export function setOnSessionExpired(cb: () => void) {
 // indefinitely with no way out except a page refresh. 20s is generous for
 // a slow connection but still finite.
 const DEFAULT_TIMEOUT_MS = 20_000;
+const CONNECTION_ERROR = "Couldn’t reach the server. Check your connection and try again.";
+const TIMEOUT_ERROR = "Request timed out. Check your connection and try again.";
 
 // Older mobile WebViews may not implement AbortSignal.timeout.
 function timeoutSignal(ms: number): AbortSignal {
@@ -39,14 +41,10 @@ export async function api<T>(
     });
   } catch (err) {
     if (err instanceof Error && err.name === "TimeoutError") {
-      throw new Error(
-        "That's taking too long — check your connection and try again."
-      );
+      throw new Error(TIMEOUT_ERROR);
     }
     if (err instanceof Error && err.name === "AbortError") throw err;
-    throw new Error(
-      "Couldn't reach the server. Check your connection and try again."
-    );
+    throw new Error(CONNECTION_ERROR);
   }
 
   if (!res.ok) {
@@ -57,6 +55,7 @@ export async function api<T>(
     const text = await res.text().catch(() => "");
     throw new Error(`${res.status} ${res.statusText} — ${text}`);
   }
+  if (res.status === 204 || res.status === 205) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -77,11 +76,12 @@ export const apiDelete = <T = { ok: boolean }>(path: string) =>
  */
 export function apiErrorMessage(err: unknown, fallback = "Something went wrong. Please try again."): string {
   const raw = err instanceof Error ? err.message : "";
+  if (raw === CONNECTION_ERROR || raw === TIMEOUT_ERROR) return raw;
   const start = raw.indexOf("{");
   if (start >= 0) {
     try {
       const parsed = JSON.parse(raw.slice(start));
-      if (parsed?.error) return String(parsed.error);
+      if (typeof parsed?.error === "string" && parsed.error.trim()) return parsed.error;
     } catch {
       /* not JSON */
     }
