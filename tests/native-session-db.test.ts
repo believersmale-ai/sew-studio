@@ -38,6 +38,24 @@ async function main() {
   assert.equal(await rotateNativeRefresh(b.refresh.token),null);
   const c = await session(true);
   assert.equal(await rotateNativeRefresh(c.refresh.token),null);
+  const concurrent = await session();
+  const outcomes = await Promise.all([
+    rotateNativeRefresh(concurrent.refresh.token),
+    rotateNativeRefresh(concurrent.refresh.token)
+  ]);
+  const winners = outcomes.filter(x => x !== null);
+  assert.equal(winners.length,1,"Only one concurrent rotation may succeed");
+  assert.equal(await rotateNativeRefresh(winners[0]!.refreshToken),null,"Replay must revoke replacement credentials");
+
+  const isolated = await session();
+  await revokeNativeSession(isolated.id,randomUUID());
+  assert.ok(await rotateNativeRefresh(isolated.refresh.token),"Unrelated user cannot revoke another user's session");
+
+  const mismatched = await session();
+  const otherShop = await getPool().query("insert into public.shops(name,slug) values ($1,$2) returning id",["Other native test",randomUUID()]);
+  await getPool().query("update private.native_device_sessions set shop_id=$1 where id=$2",[otherShop.rows[0].id,mismatched.id]);
+  assert.equal(await rotateNativeRefresh(mismatched.refresh.token),null,"Session cannot renew for an unrelated studio");
+
   const d = await session();
   await getPool().query("update public.profiles set is_active=false where id=$1",[fixture.userId]);
   assert.equal(await rotateNativeRefresh(d.refresh.token),null);
