@@ -34,6 +34,34 @@ try {
   workspace.hidden = true;
   workspace.setAttribute("aria-label","Studio workspace");
   logout.before(workspace);
+  async function showCustomers(search="",offset=0){
+    const response=await fetch("https://www.sewsiness.com/api/native/customers",{
+      method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+await client.access()},
+      body:JSON.stringify({search,offset}),signal:AbortSignal.timeout(15000)
+    });
+    if(!response.ok){const error=new Error("Directory unavailable");error.status=response.status;throw error;}
+    const data=await response.json();
+    if(!Array.isArray(data.customers)) throw new Error("Invalid directory");
+    const heading=document.createElement("h3");heading.textContent="Customers";
+    const back=document.createElement("button");back.type="button";back.textContent="Back to dashboard";
+    back.addEventListener("click",()=>run(signedIn,"Workspace loaded."));
+    const label=document.createElement("label");label.textContent="Search customers";
+    const input=document.createElement("input");input.type="search";input.maxLength=100;input.value=search;label.append(input);
+    const find=document.createElement("button");find.type="button";find.textContent="Search";
+    find.addEventListener("click",()=>run(()=>showCustomers(input.value,0),"Search complete."));
+    const list=document.createElement("ul");
+    for(const customer of data.customers){
+      const row=document.createElement("li");
+      row.textContent=String(customer.name??"")+" — "+String(customer.status??"");
+      list.append(row);
+    }
+    if(!data.customers.length){const empty=document.createElement("li");empty.textContent="No customers found.";list.append(empty);}
+    const controls=document.createElement("div");
+    if(offset>0){const previous=document.createElement("button");previous.textContent="Previous";previous.addEventListener("click",()=>run(()=>showCustomers(search,Math.max(0,offset-50)),"Page loaded."));controls.append(previous);}
+    if(Number.isSafeInteger(data.nextOffset)&&data.nextOffset>offset){const next=document.createElement("button");next.textContent="Next";next.addEventListener("click",()=>run(()=>showCustomers(search,data.nextOffset),"Page loaded."));controls.append(next);}
+    workspace.replaceChildren(back,heading,label,find,list,controls);
+  }
   async function signedIn(){
     const access = await client.access();
     const response = await fetch("https://www.sewsiness.com/api/native/workspace", {
@@ -52,7 +80,12 @@ try {
     for(const item of data.navigation){
       if(typeof item.label!=="string") continue;
       const entry=document.createElement("li");
-      entry.textContent=item.label;
+      if(item.key==="customers" && data.role==="madam"){
+        const button=document.createElement("button");
+        button.type="button";button.textContent="Customers";
+        button.addEventListener("click",()=>run(()=>showCustomers(),"Customer directory loaded."));
+        entry.append(button);
+      } else entry.textContent=item.label;
       list.append(entry);
     }
     const note=document.createElement("p");
