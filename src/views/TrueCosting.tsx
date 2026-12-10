@@ -116,7 +116,7 @@ export default function TrueCosting() {
         eyebrow="Pricing"
         eyebrowIcon={Calculator}
         title="True Costing"
-        subtitle="Compare each order’s current selling price with recorded costs, allocated overhead and estimated profit or loss."
+        subtitle="Profit estimates include recorded costs and allocated overhead."
         actions={
           <div className="flex flex-wrap gap-2">
             <PremiumButton variant="outline" size="md" onClick={() => go("settings")}>
