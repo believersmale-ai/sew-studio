@@ -140,16 +140,6 @@ export default function CustomerProfile() {
   const [orderSearch,setOrderSearch]=useState("");
   const [showAllConcepts, setShowAllConcepts] = useState(false);
 
-  const portalInvite = useMutation({
-    mutationFn: async (customerId: string) => {
-      const response = await fetch("/api/customer-portal/invitations", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"invite",customerId})});
-      const result = await response.json().catch(()=>({}));
-      if (!response.ok) throw new Error(response.status===404?"Customer portal is not enabled.":result.message || "Unable to send invitation");
-    },
-    onSuccess:()=>toast.success("Invitation sent"),
-    onError:(error:Error)=>toast.error(error.message),
-  });
-
   const deleteMut = useMutation({
     mutationFn: () => apiDelete(`/api/customers/${selectedId}`),
     onSuccess: () => {
@@ -557,23 +547,27 @@ export default function CustomerProfile() {
 
         {/* Customer 360: all ten sections at a glance, with direct navigation. */}
         <TabsContent value="overview" className="mt-4">
-          {owner && <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h3 className="text-sm font-semibold text-[#580F2B]">Customer portal</h3><p className="text-xs text-stone-500">Optional online access</p></div>
-              <button type="button" disabled={!customer.email?.trim() || portalInvite.isPending} onClick={()=>portalInvite.mutate(customer.id)} className="min-h-11 rounded-lg border border-[#580F2B] px-3 text-sm font-medium text-[#580F2B] disabled:opacity-50">{portalInvite.isPending?"Sending…":"Send invitation"}</button>
-            </div>
-            {!customer.email?.trim() && <p className="mt-2 text-xs text-stone-500">Add an email address only if the customer wants online access.</p>}
-          </section>}
-
           <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4" aria-label="Customer command centre">
-            <div className="rounded-lg bg-[#4C0920] p-4 text-white"><p className="text-xs uppercase tracking-widest text-[#E5C488]">Customer workspace</p><h3 className="mt-2 font-display text-xl">{firstName} at a glance</h3><p className="mt-1 text-sm text-white/80">{inProgress} active orders · {upcomingFittings.length} upcoming fittings · {alterations.length} open alterations</p></div>
+            <div className="rounded-xl bg-[#580F2B] p-4 sm:p-5 text-white">
+              <p className="text-sm font-medium text-[#E5C488]">{canSeeMoney?"Total booked value":"Customer orders"}</p>
+              <h3 className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
+              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
+                <div><p className="text-xs text-white/80">Active orders</p><p className="text-xl font-semibold">{inProgress}</p></div>
+                <div><p className="text-xs text-white/80">Completed orders</p><p className="text-xl font-semibold">{completedOrders}</p></div>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {canCreate && <button type="button" onClick={newOrder} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#580F2B] px-3 text-sm font-medium text-white"><Plus className="size-4"/>New order</button>}
+              {owner && <button type="button" onClick={()=>setMeasureOpen(true)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[#580F2B] px-3 text-sm font-medium text-[#580F2B]"><Ruler className="size-4"/>Measurements</button>}
+              {customer.phone && <a href={`tel:${customer.phone.replace(/[^\d+]/g,"")}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium"><Phone className="size-4"/>Call</a>}
+            </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Measurements",detail:latestMeasurements?shortDate(latestMeasurements.dateTaken):"Not recorded",tab:"measurements"},{label:"Orders",detail:inProgress+" active",tab:"orders"},{label:"Fittings",detail:upcomingFittings.length+" upcoming",tab:"fittings"},{label:"Style profile",detail:customer.preferredFit||"Review preferences",tab:"style"}].map(x=><button key={x.tab} type="button" onClick={()=>setTab(x.tab)} className="min-h-16 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#F8F0F2]"><span className="block text-sm font-semibold text-[#800020]">{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></button>)}</div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2"><div><h4 className="text-sm font-semibold">Next fitting</h4>{(()=>{const next=[...upcomingFittings].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];return next?<button type="button" onClick={()=>openOrder(next.orderId)} className="mt-2 w-full rounded-md border p-3 text-left text-sm"><span className="block font-medium">{next.garment}</span><span className="text-xs text-stone-500">{shortDate(next.date)} · {next.status}</span></button>:<p className="mt-2 text-xs text-stone-500">No upcoming fittings recorded.</p>})()}</div><div><h4 className="text-sm font-semibold">Recent activity</h4>{recentActivity.filter(a=>Date.parse(a.date)<=Date.now()).slice(0,3).map(a=><button key={a.id} type="button" onClick={()=>setTab(a.tab)} className="mt-1 flex w-full items-center justify-between gap-2 border-b py-2 text-left text-xs"><span>{a.title}</span><span className="shrink-0 text-stone-500">{shortDate(a.date)}</span></button>)}</div></div>
           </section>
           {owner && <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>}
           {owner && <><RemoteClientPreferences key={customer.id} customerId={customer.id}/><RemoteAppointments key={"appointments-"+customer.id} customerId={customer.id}/></>}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="font-display text-xl font-semibold text-[#351322]">Customer at a glance</h3><p className="text-xs text-stone-500">A connected summary of the information recorded for {firstName}.</p></div>
+            <div><h3 className="text-base font-semibold text-[#351322]">Profile details</h3></div>
             
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
