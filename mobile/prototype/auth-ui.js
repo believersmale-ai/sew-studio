@@ -30,15 +30,49 @@ try {
       for(const button of el("auth").querySelectorAll("button")) button.disabled=false;
     }
   }
-  function signedIn(){form.hidden=true;resume.hidden=true;logout.hidden=false;el("account-links").hidden=true;}
+  const workspace = document.createElement("section");
+  workspace.hidden = true;
+  workspace.setAttribute("aria-label","Studio workspace");
+  logout.before(workspace);
+  async function signedIn(){
+    const access = await client.access();
+    const response = await fetch("https://www.sewsiness.com/api/native/workspace", {
+      method:"POST", credentials:"omit", cache:"no-store", redirect:"error",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},
+      body:"{}",signal:AbortSignal.timeout(15000)
+    });
+    if(!response.ok){const error=new Error("Workspace unavailable");error.status=response.status;throw error;}
+    const data=await response.json();
+    if(!Array.isArray(data.navigation)) throw new Error("Invalid workspace");
+    const heading=document.createElement("h3");
+    heading.textContent="Your studio";
+    const role=document.createElement("p");
+    role.textContent="Signed in as "+({madam:"Studio owner",staff:"Staff",trainer:"Trainer",trainee:"Apprentice"}[data.role] || "Studio member");
+    const list=document.createElement("ul");
+    for(const item of data.navigation){
+      if(typeof item.label!=="string") continue;
+      const entry=document.createElement("li");
+      entry.textContent=item.label;
+      list.append(entry);
+    }
+    const note=document.createElement("p");
+    note.textContent="Your permitted tools are listed above. Business screens are still being integrated.";
+    const web=document.createElement("a");
+    web.href="https://www.sewsiness.com/app";
+    web.target="_blank";web.rel="noopener noreferrer";
+    web.textContent="Open full studio in browser";
+    workspace.replaceChildren(heading,role,list,note,web);
+    workspace.hidden=false;
+    form.hidden=true;resume.hidden=true;logout.hidden=false;el("account-links").hidden=true;
+  }
   form.addEventListener("submit",event=>{
     event.preventDefault();
-    run(async()=>{await client.login(el("email").value,el("password").value, !el("biometric-option").hidden && el("biometric-consent").checked);signedIn();},"Session authenticated. Studio features are not enabled in this preview.");
+    run(async()=>{await client.login(el("email").value,el("password").value, !el("biometric-option").hidden && el("biometric-consent").checked);await signedIn();},"Workspace loaded.");
   });
-  resume.addEventListener("click",()=>run(async()=>{await client.access();signedIn();},"Session authenticated."));
+  resume.addEventListener("click",()=>run(async()=>{await client.access();await signedIn();},"Session authenticated."));
   logout.addEventListener("click",()=>run(async()=>{
     const result=await client.logout();
-    form.hidden=false;resume.hidden=false;logout.hidden=true;el("account-links").hidden=false;
+    workspace.hidden=true;workspace.replaceChildren();form.hidden=false;resume.hidden=false;logout.hidden=true;el("account-links").hidden=false;
     if(!result.remote) throw new Error("Remote revocation unconfirmed");
   },"Signed out."));
   el("auth").hidden=false;
