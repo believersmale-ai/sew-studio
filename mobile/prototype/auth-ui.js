@@ -34,6 +34,29 @@ try {
   workspace.hidden = true;
   workspace.setAttribute("aria-label","Studio workspace");
   logout.before(workspace);
+  async function showMeasurement(id,customerId,search,offset){
+    const response=await fetch("https://www.sewsiness.com/api/native/measurement-detail",{
+      method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+await client.access()},
+      body:JSON.stringify({id,customerId}),signal:AbortSignal.timeout(15000)
+    });
+    if(!response.ok){const error=new Error("Measurement unavailable");error.status=response.status;throw error;}
+    const {measurement}=await response.json();
+    if(!measurement || typeof measurement!=="object") throw new Error("Invalid measurement");
+    const back=document.createElement("button");back.type="button";back.textContent="Back to customer";
+    back.addEventListener("click",()=>run(()=>showCustomerProfile(customerId,search,offset),"Customer profile loaded."));
+    const heading=document.createElement("h3");heading.textContent="Measurement details";
+    const details=document.createElement("dl");
+    for(const [key,label] of Object.entries({bust:"Bust",waist:"Waist",hip:"Hip",shoulder:"Shoulder",length:"Length",sleeve:"Sleeve",inseam:"Inseam",neck:"Neck",height:"Height",acrossBack:"Across back",upperArm:"Upper arm",wrist:"Wrist",thigh:"Thigh",outseam:"Outseam"})){
+      const value=measurement[key];
+      if(value===null || value===undefined || value==="") continue;
+      const dt=document.createElement("dt");dt.textContent=label;
+      const dd=document.createElement("dd");dd.textContent=String(value)+" "+(measurement.unit==="cm"?"cm":measurement.unit==="in"?"in":"");
+      details.append(dt,dd);
+    }
+    if(!details.children.length){const empty=document.createElement("p");empty.textContent="No core measurements recorded.";workspace.replaceChildren(back,heading,empty);}
+    else workspace.replaceChildren(back,heading,details);
+  }
   async function showCustomerProfile(id,search,offset){
     const response=await fetch("https://www.sewsiness.com/api/native/customer-profile",{
       method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
@@ -60,7 +83,17 @@ try {
       if(!rows.length){const li=document.createElement("li");li.textContent="No records found.";list.append(li);}
       section.append(list);return section;
     }
-    workspace.replaceChildren(back,heading,details,history("Measurement history",data.measurements,row=>String(row.date_taken??"Date not recorded")));
+    const measurements=history("Measurement history",[],()=> "");
+    const measurementList=measurements.querySelector("ul");
+    if(data.measurements.length) measurementList.replaceChildren();
+    for(const row of data.measurements){
+      const li=document.createElement("li");
+      const button=document.createElement("button");button.type="button";
+      button.textContent=String(row.date_taken??"Measurement");
+      button.addEventListener("click",()=>run(()=>showMeasurement(row.id,id,search,offset),"Measurement loaded."));
+      li.append(button);measurementList.append(li);
+    }
+    workspace.replaceChildren(back,heading,details,measurements);
     if(Array.isArray(data.orders)) workspace.append(history("Order history",data.orders,row=>String(row.garment_design??"Garment")+" — "+String(row.order_date??"")));
   }
   async function showCustomers(search="",offset=0){
