@@ -76,7 +76,7 @@ export default function Contacts() {
   const noun = kind === "suppliers" ? "Supplier" : "Artisan";
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
-      <PageHeader eyebrow="Who you buy from & who fixes things" eyebrowIcon={BookUser} title="Contacts" subtitle="Suppliers you buy materials from, and artisans who service your equipment." />
+      <PageHeader eyebrow="Studio" eyebrowIcon={BookUser} title="Contacts" />
 
       <div role="tablist" aria-label="Contact type" className="mb-4 inline-flex rounded-lg bg-[#F4ECEE] p-1">
         {(["suppliers", "artisans"] as const).map((k) => (
@@ -100,7 +100,7 @@ export default function Contacts() {
         {active.isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p>
           : active.isError ? <p role="alert" className="p-6 text-sm text-red-700">Could not load {kind}. Please refresh.</p>
           : !list.length ? (
-            <EmptyState icon={BookUser} title={`No ${kind} yet`} description={kind === "suppliers" ? "Save the shops and markets you buy fabric, trims and beads from, so the next trip is quicker." : "Keep the machine repairers and electricians you trust, with what they charge."}
+            <EmptyState icon={BookUser} title={`No ${kind} yet`} description={kind === "suppliers" ? "Add your material suppliers." : "Add your equipment service providers."}
               action={canEdit ? <PremiumButton size="sm" onClick={() => setEditing({ ...EMPTY })}><Plus className="size-4" /> Add {noun}</PremiumButton> : undefined} />
           ) : !shown.length ? <p className="p-6 text-sm text-stone-500">Nothing matches “{search}”.</p>
           : (
