@@ -624,6 +624,24 @@ export default function CustomerProfile() {
 
         {/* Measurements: fixed layout, same for every customer */}
         <TabsContent value="measurements" className="mt-3">
+          <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4" aria-label="Proportions and fit">
+            <div className="rounded-xl bg-[#580F2B] p-4 text-white">
+              <p className="text-sm font-medium text-[#E5C488]">Proportions &amp; fit</p>
+              <h3 className="mt-1 text-xl font-semibold">{customer.preferredFit || "Fit not recorded"}</h3>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
+                <div><p className="text-xs text-white/80">Posture</p><p className="mt-1 break-words text-sm font-medium">{latestMeasurements?.posture || "Not recorded"}</p></div>
+                <div><p className="text-xs text-white/80">Last measured</p><p className="mt-1 text-sm font-medium">{latestMeasurements ? shortDate(latestMeasurements.dateTaken) : "Not recorded"}</p></div>
+              </div>
+            </div>
+            <dl className="mt-3 space-y-3 text-sm">
+              <div><dt className="font-medium text-[#580F2B]">Fitting notes</dt><dd className="mt-1 whitespace-pre-wrap break-words text-stone-600">{latestMeasurements?.notes || "No fitting notes"}</dd></div>
+              <div><dt className="font-medium text-[#580F2B]">Style preferences</dt><dd className="mt-1 whitespace-pre-wrap break-words text-stone-600">{customer.styleNotes || "Not recorded"}</dd></div>
+            </dl>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" onClick={()=>setTab("fittings")} className="min-h-12 rounded-lg border border-[#EADDE0] p-3 text-left text-sm font-medium text-[#580F2B]">Fittings <span className="block text-xs font-normal text-stone-600">{upcomingFittings.length} upcoming</span></button>
+              <button type="button" onClick={()=>setTab("alterations")} className="min-h-12 rounded-lg border border-[#EADDE0] p-3 text-left text-sm font-medium text-[#580F2B]">Alterations <span className="block text-xs font-normal text-stone-600">{owner || canCreate ? alterations.length+" open" : "View history"}</span></button>
+            </div>
+          </section>
           <MeasurementsPanel
             measurements={measurements}
             onUpdate={() => setMeasureOpen(true)}
@@ -830,7 +848,7 @@ export default function CustomerProfile() {
         onOpenChange={setMeasureOpen}
         customerId={selectedId}
         customerGender={customer.gender}
-        latest={measurements[0]}
+        latest={latestMeasurements}
         onSaved={handleMeasurementSaved}
       />
     </div>
