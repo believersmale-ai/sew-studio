@@ -60,3 +60,22 @@ export async function rotateNativeRefresh(token: unknown) {
     throw error;
   } finally { client.release(); }
 }
+
+export async function revokeNativeRefresh(token: unknown) {
+  const digest = digestNativeToken(token, "refresh");
+  if (!digest) return false;
+  const client = await getPool().connect();
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [digest]);
+    await client.query(
+      `update private.native_device_sessions set revoked_at=coalesce(revoked_at,now())
+       where refresh_digest=$1 or id in
+       (select session_id from private.native_consumed_refresh_tokens where digest=$1)`, [digest]);
+    await client.query("commit");
+    return true;
+  } catch(error) {
+    await client.query("rollback").catch(()=>{});
+    throw error;
+  } finally { client.release(); }
+}
