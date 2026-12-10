@@ -550,7 +550,7 @@ function MainDashboard() {
           eyebrow={`Welcome · ${today}`}
           eyebrowIcon={CalendarDays}
           title={data?.settings?.studioName || user?.shop?.name || "Your Studio"}
-          subtitle="Start with these four steps. The rest of the tools are there when you need them."
+          subtitle="Set up your studio."
         />
         <FirstSteps {...firstStepsProps} className="animate-fade-in-up motion-reduce:animate-none" />
       </div>
@@ -583,6 +583,13 @@ function MainDashboard() {
             ? "Mentor's Workbench"
             : "Your Workbench"
         }
+        subtitle={
+          owner
+            ? "Review production deadlines, customer commitments and financial performance."
+            : trainer
+            ? "Your trainees, fittings and orders across the atelier."
+            : "Your orders, fittings and tasks across the studio — keep production moving today."
+        }
         actions={
           canCreateOrders() && !owner ? (
             <PremiumButton
@@ -602,12 +609,35 @@ function MainDashboard() {
       )}
 
       {owner && (
-        <div className="mb-4 rounded-2xl bg-[#580F2B] p-4 text-white sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Your studio today</p>
-          <h2 className="mt-2 font-display text-2xl">Your studio at a glance</h2>
-          <p className="mt-2 text-sm text-white/80">{m.overdueOrdersCount} overdue deliveries · {m.dueSoonCount} due this week · {m.upcomingFittingsCount} upcoming fittings</p>
-          {enabledMenus?.orders !== false && <button type="button" onClick={()=>go("orders")} className="mt-4 min-h-12 rounded-xl bg-[#E5C488] px-4 py-2.5 text-sm font-semibold text-[#4C0920]">Review orders</button>}
-        </div>
+        <section aria-label="Business overview" className="mb-4 rounded-2xl bg-[#580F2B] p-5 text-white sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#E5C488]">Payments received this month</p>
+            <span className="rounded-full border border-white/25 px-3 py-1 text-xs">{m.healthStatus}</span>
+          </div>
+          <p className="mt-2 break-words text-3xl font-semibold tabular-nums sm:text-4xl">{formatCurrency(m.receivedThisMonth)}</p>
+          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/20 pt-4">
+            <div className="min-w-0"><p className="text-xs text-[#E5C488]">Outstanding balance</p><p className="mt-1 break-words text-lg font-semibold tabular-nums">{formatCurrency(m.outstanding)}</p></div>
+            <div className="min-w-0"><p className="text-xs text-[#E5C488]">Active orders</p><p className="mt-1 text-lg font-semibold tabular-nums">{m.activeOrders.length}</p></div>
+          </div>
+        </section>
+      )}
+      {owner && (
+        <section aria-label="Action centre" className="mb-4 rounded-2xl border border-[#EADDE0] bg-white p-4">
+          <h2 className="mb-3 font-semibold text-[#351823]">Action centre</h2>
+          <div className="grid gap-2">
+            {([
+              {key:"orders",label:"Overdue deliveries",count:m.overdueOrdersCount,icon:AlertCircle},
+              {key:"orders",label:"Due within 7 days",count:m.dueSoonCount,icon:Timer},
+              {key:"fittings",label:"Upcoming fittings",count:m.upcomingFittingsCount,icon:CalendarDays},
+              {key:"tasks",label:"Overdue tasks",count:m.overdueTaskCount,icon:ClipboardList},
+            ] as const).filter(item=>enabledMenus?.[item.key]!==false).map(({key,label,count,icon:Icon})=>(
+              <button key={label} type="button" onClick={()=>go(key)} className="flex min-h-12 items-center gap-3 rounded-xl bg-[#FCF8F9] px-3 text-left text-sm text-[#351823] focus-visible:ring-2 focus-visible:ring-[#C9972B]">
+                <Icon className="size-5 shrink-0 text-[#580F2B]" aria-hidden="true"/>
+                <span className="flex-1">{label}</span><span className="font-semibold tabular-nums">{count}</span><ChevronRight className="size-4 shrink-0" aria-hidden="true"/>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* ---------- Atelier quick actions ---------- */}
@@ -615,7 +645,6 @@ function MainDashboard() {
         <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up motion-reduce:animate-none">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-
               <h2 className="mt-1 font-display text-lg font-semibold text-[#3B0010]">Quick actions</h2>
             </div>
           </div>
@@ -632,16 +661,16 @@ function MainDashboard() {
                   go("order", { id: m.orders[0].id });
                 }
               };
-              const items: { key: string; label: string; icon: typeof ShoppingBag; action: () => void; primary?: boolean }[] = [
-                { key: "orders", label: "New order", icon: ShoppingBag, action: () => (noCustomers ? go("customers", { params: { add: "1" } }) : go("new-order")), primary: !noCustomers },
-                { key: "customers", label: "Add client", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
-                { key: "fittings", label: "Book fitting", icon: CalendarDays, action: bookFitting },
-                { key: "payments", label: "Payments", icon: Wallet, action: () => go("payments") },
-                { key: "quote", label: "Price a job", icon: Coins, action: () => go("quote") },
-                { key: "accra-runs", label: "Plan a market trip", icon: Timer, action: () => go("accra-runs") },
+              const items: { key: string; label: string; detail: string; icon: typeof ShoppingBag; action: () => void; primary?: boolean }[] = [
+                { key: "orders", label: "New order", detail: noCustomers ? "Add a client first" : "Start a client order", icon: ShoppingBag, action: () => (noCustomers ? go("customers", { params: { add: "1" } }) : go("new-order")), primary: !noCustomers },
+                { key: "customers", label: "Add client", detail: "Save name and phone", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
+                { key: "fittings", label: "Book fitting", detail: noOrders ? "After your first order" : "From an order", icon: CalendarDays, action: bookFitting },
+                { key: "payments", label: "Payments", detail: "Review money received", icon: Wallet, action: () => go("payments") },
+                { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
+                { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
               ];
               return items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
-            })().map(({ label, icon: Icon, action, primary }) => (
+            })().map(({ label, detail, icon: Icon, action, primary }) => (
               <button
                 key={label}
                 type="button"
@@ -653,12 +682,12 @@ function MainDashboard() {
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{label}</span>
-
+                  
                 </span>
                 <ArrowRight className={`ml-auto hidden size-4 shrink-0 transition group-hover:translate-x-0.5 sm:block ${primary ? "text-white/70" : "text-[#865A1D]"}`} />
               </button>
             ))}
-            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[64px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span></span></a>
+            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span><span className="block text-[11px] text-[#80666D]">Add garments, stock and orders</span></span></a>
           </div>
         </section>
       )}
@@ -666,15 +695,16 @@ function MainDashboard() {
       {owner && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
         <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div>
-            <h3 className="font-semibold text-[#351823]">Find anything in your studio</h3>
-            <label className="sr-only" htmlFor="workspace-search">Search customers and orders</label>
-            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} placeholder="Customer, phone, garment or order ID" className="mt-2 min-h-12 w-full rounded-xl border border-[#EADDE0] px-3 text-base"/>
+            <h3 className="font-semibold text-[#351823]">Studio search</h3>
+            <label className="sr-only" htmlFor="workspace-search">Search customers, orders and tools</label>
+            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} type="search" maxLength={120} placeholder="Customer, order or tool" className="mt-2 min-h-12 w-full rounded-xl border border-[#EADDE0] px-3 text-base"/>
             {workspaceSearch.trim() ? <div className="mt-2 max-h-72 overflow-y-auto divide-y" aria-live="polite">
-              {(()=>{const q=workspaceSearch.trim().toLowerCase();const results=[
+              {(()=>{const q=workspaceSearch.trim().toLowerCase();const tools = ([["customers","Customers"],["orders","Orders"],["quote","Quick Quotes"],["payments","Payments"],["costing","True Costing"],["fittings","Fittings"],["tasks","Tasks"],["board","Production Board"],["accra-runs","Market Runs"],["assets","Inventory"],["team","Team"],["settings","Settings"]] as const).filter(([key,label])=>enabledMenus?.[key]!==false && label.toLowerCase().includes(q)).map(([key,label])=>({id:key,label,detail:"Tool",action:()=>go(key)}));const results=[
+                ...tools,
                 ...(enabledMenus?.customers===false?[]:m.customers.filter(c=>[c.name,c.phone,c.email].some(v=>v?.toLowerCase().includes(q))).map(c=>({id:c.id,label:c.name,detail:"Customer",action:()=>go("customer",{id:c.id})}))),
                 ...(enabledMenus?.orders===false?[]:m.orders.filter(o=>[o.id,o.garmentDesign,o.customer?.name].some(v=>v?.toLowerCase().includes(q))).map(o=>({id:o.id,label:o.garmentDesign||"Order",detail:o.status,action:()=>go("order",{id:o.id})})))
-              ].slice(0,12);return results.length?results.map(x=><button key={x.detail+x.id} type="button" onClick={x.action} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm"><span>{x.label}</span><span className="text-xs text-stone-500">{x.detail}</span></button>):<p className="py-3 text-sm text-stone-500">No matching customers or orders.</p>})()}
-            </div>:<p className="mt-2 text-xs text-stone-500">Search your existing studio records without leaving the dashboard.</p>}
+              ].slice(0,12);return results.length?results.map(x=><button key={x.detail+x.id} type="button" onClick={x.action} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm"><span>{x.label}</span><span className="text-xs text-stone-500">{x.detail}</span></button>):<p className="py-3 text-sm text-stone-500">No matching records or tools.</p>})()}
+            </div>:<p className="mt-2 text-xs text-stone-500"></p>}
           </div>
           <div>
             <h3 className="font-semibold text-[#351823]">Order activity</h3>
@@ -735,7 +765,7 @@ function MainDashboard() {
         </div>
       )}
 
-      {owner && <SectionCard title="Management priorities" className="mb-4"><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[{label:"Overdue deliveries",count:m.overdueOrdersCount,key:"orders" as const},{label:"Due within 7 days",count:m.dueSoonCount,key:"orders" as const},{label:"Upcoming fittings",count:m.upcomingFittingsCount,key:"fittings" as const},{label:"Overdue tasks",count:m.overdueTaskCount,key:"tasks" as const}].map(item=><button key={item.label} disabled={enabledMenus?.[item.key]===false} onClick={()=>go(item.key)} className="min-w-0 rounded-lg border border-[#EEDFE3] p-3 text-left disabled:opacity-50"><span className="block text-xs text-stone-500">{item.label}</span><span className="text-2xl font-semibold text-[#800020]">{item.count}</span></button>)}</div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500"><span>Updated {new Date(dataUpdatedAt).toLocaleTimeString()}</span><button disabled={isFetching} onClick={()=>void refetch()} className="underline text-[#800020]">{isFetching?"Refreshing…":"Refresh dashboard"}</button></div></SectionCard>}
+      {owner && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500"><span>Updated {new Date(dataUpdatedAt).toLocaleTimeString()}</span><button type="button" disabled={isFetching} onClick={()=>void refetch()} className="min-h-11 px-2 font-medium text-[#800020]">{isFetching?"Refreshing…":"Refresh dashboard"}</button></div>}
       {/* ---------- Work + People grid ---------- */}
       <div className="grid grid-cols-1 xl:grid-cols-3 xl:items-start gap-4 mb-4">
         {/* Left 2/3 column — stack of section cards */}
