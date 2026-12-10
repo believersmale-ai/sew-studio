@@ -30,7 +30,7 @@ try {
       for(const button of el("auth").querySelectorAll("button")) button.disabled=false;
     }
   }
-  function signedIn(){form.hidden=true;resume.hidden=true;logout.hidden=false;}
+  function signedIn(){form.hidden=true;resume.hidden=true;logout.hidden=false;el("account-links").hidden=true;}
   form.addEventListener("submit",event=>{
     event.preventDefault();
     run(async()=>{await client.login(el("email").value,el("password").value, !el("biometric-option").hidden && el("biometric-consent").checked);signedIn();},"Session authenticated. Studio features are not enabled in this preview.");
@@ -38,8 +38,8 @@ try {
   resume.addEventListener("click",()=>run(async()=>{await client.access();signedIn();},"Session authenticated."));
   logout.addEventListener("click",()=>run(async()=>{
     const result=await client.logout();
-    form.hidden=false;resume.hidden=false;logout.hidden=true;
+    form.hidden=false;resume.hidden=false;logout.hidden=true;el("account-links").hidden=false;
     if(!result.remote) throw new Error("Remote revocation unconfirmed");
   },"Signed out."));
   el("auth").hidden=false;
-} catch { /* Native storage is required; never fall back to web storage. */ }
+} catch { el("auth").hidden=false; el("login").hidden=true; el("resume").hidden=true; el("auth-status").textContent="Secure mobile sign-in is unavailable on this device. Use the account options below."; }
