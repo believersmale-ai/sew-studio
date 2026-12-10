@@ -27,6 +27,24 @@ export async function rotateNativeRefresh(token: unknown) {
     const found = await client.query("select id, user_id, shop_id, refresh_expires_at from private.native_device_sessions where refresh_digest = $1 and revoked_at is null and refresh_expires_at > now() for update", [digest]);
     const session = found.rows[0];
     if (!session) { await client.query("commit"); return null; }
+    const eligible = await client.query(
+      `select p.id from public.profiles p
+       join public.shops sh on sh.id=p.shop_id
+       join public.studio_memberships m on m.user_id=p.id and m.shop_id=p.shop_id
+       join auth.users u on u.id=p.id
+       join private.credentials c on c.user_id=p.id
+       where p.id=$1 and p.shop_id=$2 and p.is_active is true
+       and sh.suspended_at is null and m.status='active' and m.role=p.role
+       and p.role in ('madam','staff','trainer','trainee')
+       and c.must_change_password is false
+       and (u.banned_until is null or u.banned_until<=now())`,
+      [session.user_id, session.shop_id]
+    );
+    if (eligible.rows.length !== 1) {
+      await client.query("update private.native_device_sessions set revoked_at=now() where id=$1", [session.id]);
+      await client.query("commit");
+      return null;
+    }
     const now = Date.now();
     const access = issueNativeToken("access", now);
     const refresh = issueNativeToken("refresh", now);
