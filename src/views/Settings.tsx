@@ -309,7 +309,6 @@ export default function Settings() {
       <PageHeader
         eyebrow="Admin"
         title="Studio Settings"
-        subtitle="Studio identity, cost, and alert settings applied across the atelier."
         eyebrowIcon={SettingsIcon}
       />
 

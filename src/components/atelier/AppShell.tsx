@@ -663,7 +663,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="min-w-0">
             <h1 className="font-display text-lg font-semibold leading-tight text-[#2F151B] truncate">{activeMeta.label}</h1>
             <p className="text-xs text-stone-500 truncate">
-              {shopDisplayName} · {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+              {shopDisplayName}
             </p>
             </div>
           </div>

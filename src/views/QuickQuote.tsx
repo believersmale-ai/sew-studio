@@ -488,7 +488,7 @@ export default function QuickQuote() {
             {extras.filter(x => x.accepted).map(x => <LineItem key={x.id} label={"Extra cost · " + x.name} value={x.cost} />)}
             <LineItem label="Allocated overhead" value={calc.overhead} />
             <LineItem label="TRUE COST" value={calc.trueCost} emphasized />
-            <p className="text-xs text-stone-500">Labour is included in True Cost. Overhead follows studio settings.</p>
+            <p className="text-xs text-stone-500">True Cost includes labour and overhead.</p>
             <LineItem label={`Settings mark-up (${calc.markup}%)`} value={(calc.trueCost - calc.extrasCost) * calc.markup / 100} />
             <Separator />
 
