@@ -61,13 +61,16 @@ export function createSessionClient(storage, request = globalThis.fetch) {
       const access = storage.getAccess();
       expiry = 0;
       controller?.abort();
-      const clearing = storage.clear();
       return serial(async()=>{
-        await clearing;
-        if(access) {
+        let refreshToken;
+        try { refreshToken = await storage.readRefresh(); }
+        finally { await storage.clear(); }
+        if (!refreshToken && !access) return {local:true,remote:false};
+        try {
           const signal = AbortSignal.timeout(10000);
-          await post("logout",{},signal,access);
-        }
+          await post("logout",refreshToken ? {refreshToken} : {},signal,refreshToken ? undefined : access);
+          return {local:true,remote:true};
+        } catch { return {local:true,remote:false}; }
       });
     }
   });
