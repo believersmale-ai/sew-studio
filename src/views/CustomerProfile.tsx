@@ -230,7 +230,7 @@ export default function CustomerProfile() {
 
   if (!selectedId) {
     return (
-      <div className="p-4 sm:p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
         <SectionCard bodyClassName="p-0">
           <EmptyState
             icon={Users}
@@ -253,7 +253,7 @@ export default function CustomerProfile() {
 
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
         <div className="h-4 w-32 bg-stone-100 rounded shimmer mb-4" />
         <div className="rounded-xl surface-premium border border-[#EEDFE3] p-6 mb-6 flex gap-5 elevate-sm">
           <div className="w-16 h-16 rounded-full shimmer" />
@@ -262,7 +262,7 @@ export default function CustomerProfile() {
             <div className="h-4 w-80 shimmer rounded" />
           </div>
         </div>
-        <div className="grid lg:grid-cols-2 gap-4">
+        <div className="grid @min-[760px]:grid-cols-2 gap-4">
           <SkeletonCard />
           <SkeletonCard />
         </div>
@@ -275,10 +275,10 @@ export default function CustomerProfile() {
 
   if (isError || !data) {
     return (
-      <div className="p-4 sm:p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
         <button
           onClick={() => go("customers")}
-          className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-[#800020] mb-4 transition-colors"
+          className="inline-flex min-h-12 items-center gap-1.5 text-sm text-stone-500 hover:text-[#800020] mb-4 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Customers
         </button>
@@ -394,11 +394,11 @@ export default function CustomerProfile() {
     "grid size-10 shrink-0 place-items-center rounded-lg border border-[#E6D4D8] bg-white text-[#650019] transition-colors hover:bg-[#FBF1F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45]";
 
   return (
-    <div className="p-4 sm:p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+    <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
       {/* Back link */}
       <button
         onClick={() => go("customers")}
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-stone-500 transition-colors hover:text-[#800020]"
+        className="mb-3 inline-flex min-h-12 items-center gap-1.5 text-sm text-stone-500 transition-colors hover:text-[#800020]"
       >
         <ArrowLeft className="w-4 h-4" /> Customers
       </button>
@@ -566,7 +566,7 @@ export default function CustomerProfile() {
                 <div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-lg bg-[#800020]/10 text-[#800020]"><Icon className="size-4.5" /></span><h4 className="text-sm font-semibold text-[#351322]">{card.title}</h4><ChevronRight className="ml-auto size-4 text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-[#800020]"/></div>
                 <p className="mt-3 line-clamp-2 text-sm font-medium text-[#493A40]">{card.summary}</p>
                 <div className="mt-1 space-y-0.5">{card.lines.slice(0,3).map((line,i) => <p key={i} className="break-words text-xs text-stone-600">{line}</p>)}</div>
-                {card.key === "gallery" && gallery.length > 0 && <div className="mt-2 flex gap-1.5">{gallery.slice(0,3).map((image) => <img key={image.id} src={image.url} alt={image.title} loading="lazy" className="size-11 rounded-md border border-[#EEDFE3] object-cover"/>)}</div>}
+                {card.key === "gallery" && gallery.length > 0 && <div className="mt-2 flex gap-1.5">{gallery.slice(0,3).map((image) => <img decoding="async" key={image.id} src={image.url} alt={image.title} loading="lazy" className="size-11 rounded-md border border-[#EEDFE3] object-cover"/>)}</div>}
                 <span className="mt-auto pt-3 text-xs font-semibold text-[#800020]">{card.action} →</span>
               </button>;
             })}
@@ -660,7 +660,7 @@ export default function CustomerProfile() {
                   >
                     {c.imageUrl && (
                       <div className="aspect-[3/4] w-full bg-[#FAF0F2] border-b border-[#EEDFE3]">
-                        <img
+                        <img decoding="async" loading="lazy"
                           src={c.imageUrl}
                           alt={c.conceptName}
                           className="w-full h-full object-cover"
@@ -744,14 +744,19 @@ export default function CustomerProfile() {
           <span className="text-xs text-stone-500">Status</span>{(owner||canCreate) ? <select aria-label={`Status for ${a.garment}`} value={a.status} disabled={updateAlteration.isPending} onChange={(e)=>updateAlteration.mutate({id:a.id,status:e.target.value})} className="rounded-md border border-[#EEDFE3] bg-white px-2 py-1.5 text-xs">{["Requested","Assigned","In Progress","Ready","Completed","Cancelled"].map((v)=><option key={v}>{v}</option>)}</select> : <span className="text-xs font-medium text-[#800020]">{a.status}</span>}</div></div>)}</div> : <p className="text-sm text-stone-500">No alteration requests recorded.</p>}
         </SectionCard></TabsContent>
         <TabsContent value="gallery" className="mt-3"><SectionCard title={`Saved images · ${gallery.length}`}>
-          {gallery.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{gallery.map((item) => <div key={item.id} className="overflow-hidden rounded-lg border border-[#EEDFE3]"><img src={item.url} alt={item.title} loading="lazy" className="aspect-square w-full object-cover"/><p className="truncate p-2 text-xs text-stone-600">{item.title}</p></div>)}</div> : <p className="text-sm text-stone-500">No garment or concept images have been saved.</p>}
+          {gallery.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{gallery.map((item) => <div key={item.id} className="overflow-hidden rounded-lg border border-[#EEDFE3]"><img decoding="async" src={item.url} alt={item.title} loading="lazy" className="aspect-square w-full object-cover"/><p className="truncate p-2 text-xs text-stone-600">{item.title}</p></div>)}</div> : <p className="text-sm text-stone-500">No garment or concept images have been saved.</p>}
         </SectionCard></TabsContent>
         <TabsContent value="documents" className="mt-3"><SectionCard title="Customer documents">
           {(owner || canCreate) && <div className="mb-5 space-y-3 rounded-lg border border-[#EEDFE3] bg-[#FDF9FA] p-4">
             <p className="text-sm font-semibold text-[#351322]">Upload a document</p>
             <label className="block text-xs text-stone-600">Category<select value={documentCategory} onChange={(e) => setDocumentCategory(e.target.value)} className="mt-1 block h-10 w-full rounded-lg border border-[#EEDFE3] bg-white px-3 text-sm"><option value="sketch">Sketch</option><option value="invoice">Invoice</option><option value="quotation">Quotation</option><option value="fitting_photo">Fitting photograph</option><option value="other">Other</option></select></label>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" aria-label="Choose customer document" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} className="block w-full text-xs text-stone-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#F2E4E8] file:px-3 file:py-2 file:text-[#800020]"/>
-            <button type="button" disabled={!documentFile || documentUploading} onClick={uploadDocument} className="rounded-lg bg-[#800020] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{documentUploading ? "Uploading…" : "Upload document"}</button>
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" aria-label="Choose customer document" disabled={documentUploading} onChange={(e) => { setDocumentFile(e.target.files?.[0] ?? null); e.currentTarget.value = ""; }} className="block min-h-12 w-full text-base text-stone-600 file:mr-3 file:min-h-12 file:rounded-lg file:border-0 file:bg-[#F2E4E8] file:px-3 file:text-[#800020]"/>
+            <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-[#EEDFE3] bg-white px-3 text-sm font-medium text-[#800020] focus-within:ring-2 focus-within:ring-[#800020]/30">
+              Take a photograph
+              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" aria-label="Take customer document photograph" disabled={documentUploading} className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) setDocumentFile(file); e.currentTarget.value = ""; }} />
+            </label>
+            {documentFile && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EEDFE3] bg-white p-3"><div className="min-w-0 flex-1" role="status"><p className="break-all text-sm font-medium">{documentFile.name}</p><p className="text-xs text-stone-500">{(documentFile.size / 1024 / 1024).toFixed(2)} MB</p></div><button type="button" disabled={documentUploading} onClick={() => setDocumentFile(null)} className="min-h-12 px-3 text-sm text-[#800020] underline disabled:opacity-50">Remove</button></div>}
+            <button type="button" disabled={!documentFile || documentUploading} onClick={uploadDocument} aria-busy={documentUploading} className="min-h-12 w-full rounded-xl bg-[#800020] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{documentUploading ? "Uploading…" : "Upload document"}</button>
             <p className="text-xs text-stone-500">PDF, JPG, PNG or WebP · maximum 8 MB. Accessible only to signed-in studio members.</p>
           </div>}
           {customerDocuments.length > 0 && <div className="divide-y divide-[#EEDFE3]">{customerDocuments.map((d) => <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-3 py-3 hover:text-[#800020]"><span><span className="block break-all text-sm font-medium">{d.name}</span><span className="text-xs text-stone-500">{d.category.replace(/_/g," ")} · {shortDate(d.createdAt)}</span></span><ChevronRight className="size-4 shrink-0"/></a>)}</div>}
@@ -835,7 +840,7 @@ function OrderRow({ o, showPrice, onOpen }: { o: Order; showPrice: boolean; onOp
     >
       <div className="col-start-1 row-span-2 row-start-1 flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] text-[#800020]">
         {o.designImage ? (
-          <img src={o.designImage} alt={`${o.garmentDesign} style`} loading="lazy" className="h-full w-full object-cover" />
+          <img decoding="async" src={o.designImage} alt={`${o.garmentDesign} style`} loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <ShoppingBag className="h-4 w-4" />
         )}
@@ -1147,7 +1152,7 @@ function EditPersonalDialog({
               required
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
-              className="h-10 rounded-md"
+              className="min-h-12 rounded-xl text-base"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1159,7 +1164,7 @@ function EditPersonalDialog({
                 id="e-phone"
                 value={form.phone}
                 onChange={(e) => set("phone", e.target.value)}
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
             <div className="grid gap-2">
@@ -1171,7 +1176,7 @@ function EditPersonalDialog({
                 type="email"
                 value={form.email}
                 onChange={(e) => set("email", e.target.value)}
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           </div>
@@ -1202,7 +1207,7 @@ function EditPersonalDialog({
                 id="e-city"
                 value={form.city}
                 onChange={(e) => set("city", e.target.value)}
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           </div>
@@ -1253,7 +1258,7 @@ function EditPersonalDialog({
                 id="e-referred"
                 value={form.referredBy}
                 onChange={(e) => set("referredBy", e.target.value)}
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           )}
@@ -1266,7 +1271,7 @@ function EditPersonalDialog({
               value={form.preferredStyles}
               onChange={(e) => set("preferredStyles", e.target.value)}
               placeholder="e.g. Classic, Elegant"
-              className="h-10 rounded-md"
+              className="min-h-12 rounded-xl text-base"
             />
             <p className="text-xs text-stone-400">
               Comma-separated. Suggestions: {PREFERRED_STYLES.join(", ")}
@@ -1341,9 +1346,15 @@ function AddMeasurementDialog({
   const [quick, setQuick] = useState(false);
   const [suggested, setSuggested] = useState<MeasurementKey[]>([]);
   const [reviewed, setReviewed] = useState(false);
+  const [generatedQuick, setGeneratedQuick] = useState(false);
+  const [useHistory, setUseHistory] = useState(false);
+  const [historical, setHistorical] = useState<MeasurementKey[]>([]);
+  const [originalEstimates, setOriginalEstimates] = useState<Partial<Record<MeasurementKey, number>>>({});
+  const eligibleHistory = latest?.customerId === customerId && latest.status === "Confirmed" && latest.customerApproval === "Approved" && !/Quick Measurements/i.test(latest.notes ?? "");
   const set = (key: keyof MeasurementForm, value: string) => {
     setForm(f => ({...f,[key]:value}));
     setSuggested(old => old.filter(k => k !== key));
+    setHistorical(old => old.filter(k => k !== key));
     setReviewed(false);
   };
   const generate = () => {
@@ -1352,13 +1363,37 @@ function AddMeasurementDialog({
       const estimates = suggestQuickMeasurements(inputs);
       const next = {...form};
       const keys: MeasurementKey[] = [];
+      const personalized: MeasurementKey[] = [];
+      if (useHistory && eligibleHistory && latest) {
+        // Only reuse confirmed, approved customer history, with explicit opt-in.
+        // Do not carry over garment preferences, weight or old estimated sessions.
+        const excluded = new Set<MeasurementKey>(["length","dressLength","skirtLength","topLength","trouserLength","frontNeckDepth","backNeckDepth","weight"]);
+        const prior = Object.fromEntries(QUICK_MEASUREMENT_KEYS.map(k=>[k,toCm(latest[k],latest.unit) ?? 0])) as Record<QuickMeasurementKey,number>;
+        try {
+          const baseline = suggestQuickMeasurements(prior);
+          for (const f of MEASUREMENT_FIELDS) {
+            const k = f.key;
+            if (excluded.has(k) || (QUICK_MEASUREMENT_KEYS as readonly string[]).includes(k)) continue;
+            const old = toCm(latest[k],latest.unit), base = baseline[k], current = estimates[k];
+            if (old == null || base == null || current == null || !Number.isFinite(old) || old <= 0 || base <= 0) continue;
+            const ratio = old / base;
+            const adjusted = current * ratio;
+            if (ratio < .8 || ratio > 1.2 || !Number.isFinite(adjusted) || checkRange(f,adjusted)) continue;
+            if (next[k] !== "" && !suggested.includes(k)) continue;
+            estimates[k] = adjusted;
+            personalized.push(k);
+          }
+        } catch { /* Incomplete historical essentials: retain general estimates. */ }
+      }
+      setHistorical(personalized);
       for (const [key,value] of Object.entries(estimates)) {
         const k = key as MeasurementKey;
         if (next[k] !== "" && !suggested.includes(k)) continue;
         next[k] = String(fromCm(value,unit));
         keys.push(k);
       }
-      setForm(next); setSuggested(keys); setQuick(false); setReviewed(false);
+      setOriginalEstimates(previous => ({...previous, ...Object.fromEntries(keys.map(k=>[k,inputToCm(next[k],unit) ?? estimates[k]]))}));
+      setForm(next); setSuggested(keys); setQuick(false); setReviewed(false); setGeneratedQuick(true);
     } catch(e) { toast.error(e instanceof Error ? e.message : "Check measurements"); }
   };
 
@@ -1366,7 +1401,7 @@ function AddMeasurementDialog({
     if (!v) {
       setForm(EMPTY_MEAS);
       setUnit("cm");
-      setQuick(false); setSuggested([]); setReviewed(false);
+      setQuick(false); setSuggested([]); setReviewed(false); setGeneratedQuick(false); setOriginalEstimates({}); setHistorical([]); setUseHistory(false);
     }
     onOpenChange(v);
   };
@@ -1386,7 +1421,7 @@ function AddMeasurementDialog({
     }
     next.posture = latest.posture ?? "";
     setForm(next);
-    setSuggested([]); setReviewed(false);
+    setSuggested([]); setReviewed(false); setGeneratedQuick(false); setOriginalEstimates({});
   };
 
   /** Switching unit converts what is already typed, so nothing is lost. */
@@ -1410,6 +1445,13 @@ function AddMeasurementDialog({
       ? form[f.key] === "" ? null : Number(form[f.key])
       : inputToCm(form[f.key], unit);
 
+  const corrections = MEASUREMENT_FIELDS.flatMap(f => {
+    const original = originalEstimates[f.key];
+    const entered = toCmValue(f);
+    if (original == null || entered == null || !Number.isFinite(entered) || entered <= 0 || suggested.includes(f.key)) return [];
+    const difference = Math.round((entered-original)*10)/10;
+    return Math.abs(difference) >= .2 ? [{key:f.key,label:f.label,original,entered,difference}] : [];
+  });
   const filled = MEASUREMENT_FIELDS.filter((f) => form[f.key] !== "").length;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1424,9 +1466,9 @@ function AddMeasurementDialog({
       const payload: Record<string, unknown> = { customerId };
       for (const f of MEASUREMENT_FIELDS) payload[f.key] = toCmValue(f);
       payload.posture = form.posture || null;
-      payload.notes = [form.notes.trim(), suggested.length ? "Quick Measurements — reviewed drafting estimates: " + suggested.map(k=>FIELD_BY_KEY[k].label).join(", ") : ""].filter(Boolean).join("\n") || null;
+      payload.notes = [form.notes.trim(), suggested.length ? "Quick Measurements — reviewed drafting estimates: " + suggested.map(k=>FIELD_BY_KEY[k].label + (historical.includes(k) ? " (history-based)" : "")).join(", ") : "", corrections.length ? "Quick Measurements — designer corrections (cm; not independently verified): " + corrections.map(c=>`${c.key}: ${c.original.toFixed(1)} → ${c.entered.toFixed(1)} (${c.difference>0?"+":""}${c.difference.toFixed(1)})`).join("; ") : ""].filter(Boolean).join("\n") || null;
       await apiPost("/api/measurements", payload);
-      setForm(EMPTY_MEAS); setSuggested([]); setReviewed(false); setQuick(false);
+      setForm(EMPTY_MEAS); setSuggested([]); setReviewed(false); setQuick(false); setOriginalEstimates({}); setHistorical([]); setGeneratedQuick(false); setUseHistory(false);
       onSaved();
     } catch (err) {
       toast.error("Failed to save measurements", {
@@ -1456,7 +1498,7 @@ function AddMeasurementDialog({
                   onClick={() => switchUnit(u)}
                   aria-pressed={unit === u}
                   className={
-                    "h-7 min-w-9 rounded px-2.5 font-medium transition-colors " +
+                     "min-h-12 min-w-12 rounded-lg px-3 font-medium transition-colors " +
                     (unit === u ? "bg-[#2F151B] text-white" : "text-stone-500 hover:text-[#2F151B]")
                   }
                 >
@@ -1467,7 +1509,7 @@ function AddMeasurementDialog({
             <div className="flex items-center gap-4 text-xs">
               <span className="tabular-nums text-stone-500">{filled} of {MEASUREMENT_FIELDS.length} entered</span>
               {latest && (
-                <button type="button" onClick={copyPrevious} className="font-medium text-[#800020] hover:underline">
+                <button type="button" onClick={copyPrevious} className="min-h-12 font-medium text-[#800020] hover:underline">
                   Start from previous session
                 </button>
               )}
@@ -1475,15 +1517,17 @@ function AddMeasurementDialog({
           </div>
 
           <div className="px-4 py-3 sm:px-6">
-            <button type="button" className="font-semibold text-[#800020]" onClick={()=>setQuick(v=>!v)}>{quick?"Open full measurement chart":"Quick Measurements — enter 14 essentials"}</button>
+            <button type="button" className="min-h-12 w-full rounded-xl border border-[#EADDE0] bg-[#FAF0F2] px-3 text-left font-semibold text-[#800020]" onClick={()=>setQuick(v=>!v)}>{quick?"Open full measurement chart":"Quick Measurements — enter 14 essentials"}</button>
           </div>
           {quick ? <div className="space-y-4 px-4 pb-5 sm:px-6">
             <p className="text-sm text-stone-600">Enter actual measurements. Suggestions are unvalidated drafting estimates and must be checked before cutting.</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {QUICK_MEASUREMENT_KEYS.map(k=><label key={k} className="text-sm">{FIELD_BY_KEY[k].label} ({unit})<Input type="number" min="0.1" step="0.1" value={form[k]} onChange={e=>set(k,e.target.value)}/></label>)}
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+              {QUICK_MEASUREMENT_KEYS.map(k=><label key={k} className="grid gap-2 rounded-xl border border-[#EADDE0] p-3 text-sm font-medium">{FIELD_BY_KEY[k].label} ({unit})<Input className="min-h-12 text-base tabular-nums" inputMode="decimal" type="number" min="0.1" step="0.1" value={form[k]} onChange={e=>set(k,e.target.value)}/></label>)}
             </div>
-            <PremiumButton type="button" variant="primary" size="md" onClick={generate}>Generate suggestions and review</PremiumButton>
+            {eligibleHistory && <label className="flex min-h-12 items-center gap-3 rounded-xl border border-[#EADDE0] p-3 text-sm"><input type="checkbox" checked={useHistory} onChange={e=>setUseHistory(e.target.checked)}/> Personalize estimates using the last confirmed and approved measurement session</label>}
+            <PremiumButton type="button" variant="primary" size="md" className="min-h-12 w-full" onClick={generate}>Generate suggestions and review</PremiumButton>
           </div> : <div className="space-y-6 px-4 py-5 sm:px-6">
+            {generatedQuick && <section className="rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-4" aria-label="Measurement completion"><h3 className="font-semibold text-[#580F2B]">Review measurement completion</h3><p className="mt-2 text-sm">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()!=="").length} of {MEASUREMENT_FIELDS.length} fields entered · {suggested.length} suggested</p><p className="mt-2 text-sm text-stone-600">The remaining fields require direct measurement or a garment preference. Complete those relevant to the garment; do not guess.</p><div className="mt-3 flex flex-wrap gap-2">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()==="").map(f=><button key={f.key} type="button" className="min-h-12 rounded-lg border border-[#EADDE0] bg-white px-3 text-left text-sm text-[#800020]" onClick={()=>document.getElementById(`m-${f.key}`)?.focus()}>{f.label}</button>)}</div></section>}
             {suggested.length>0 && <p className="text-sm text-amber-800">Suggested values are estimates. Verify them against the customer; weight, asymmetry and garment preferences require manual entry.</p>}
             {FIELD_GROUPS.map((group) => (
               <fieldset key={group}>
@@ -1499,7 +1543,7 @@ function AddMeasurementDialog({
                       <div key={f.key}>
                         <Label htmlFor={`m-${f.key}`} className="flex items-baseline justify-between text-xs text-stone-600">
                           <span className={f.core ? "font-medium text-[#2F151B]" : undefined}>{f.label}</span>
-                          {suggested.includes(f.key) && <span className="text-amber-700">Suggested</span>}
+                          {suggested.includes(f.key) ? <span className="text-amber-700">{historical.includes(f.key) ? "History-based estimate" : "Suggested"}</span> : generatedQuick && form[f.key].trim()==="" ? <span className="text-[#800020]">Manual entry</span> : null}
                         </Label>
                         <div className="relative mt-1">
                           <Input
@@ -1512,7 +1556,7 @@ function AddMeasurementDialog({
                             onChange={(e) => set(f.key, e.target.value)}
                             aria-describedby={`m-${f.key}-hint`}
                             className={
-                              "h-10 rounded-md pr-10 tabular-nums " +
+                               "min-h-12 rounded-xl pr-10 text-base tabular-nums " +
                               (warn ? "border-amber-400 focus-visible:ring-amber-300/40" : "")
                             }
                           />
@@ -1537,7 +1581,7 @@ function AddMeasurementDialog({
                   id="m-posture"
                   value={form.posture}
                   onChange={(e) => set("posture", e.target.value)}
-                  className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/20"
+                  className="mt-1 min-h-12 w-full rounded-xl border border-input bg-white px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/20"
                 >
                   <option value="">Not noted</option>
                   {POSTURES.map((p) => (
@@ -1557,6 +1601,7 @@ function AddMeasurementDialog({
                 />
               </div>
             </div>
+            {corrections.length > 0 && <section aria-label="Designer corrections" className="rounded-xl border border-[#EADDE0] p-3"><h3 className="font-semibold text-[#580F2B]">Designer corrections ({corrections.length})</h3><p className="mt-1 text-xs text-stone-600">Changes from generated estimates, not verified fitting accuracy.</p><div className="mt-2 divide-y">{corrections.map(c=><div key={c.key} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{c.label}</span><span className="tabular-nums">{fromCm(c.original,unit)} → {fromCm(c.entered,unit)} {unit}</span></div>)}</div></section>}
             {suggested.length>0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>I have reviewed the suggested values and will verify them before cutting.</label>}
           </div>}
 

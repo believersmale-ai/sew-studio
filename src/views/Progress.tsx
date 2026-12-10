@@ -194,7 +194,7 @@ export default function Progress() {
 
 function TraineeProgress({ traineeId }: { traineeId: string }) {
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1100px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1100px] mx-auto w-full">
       <PageHeader
         eyebrow="My apprenticeship"
         eyebrowIcon={GraduationCap}
@@ -236,7 +236,7 @@ function OwnerProgress() {
   const activeTraineeId = selectedTrainee ? selectedTrainee.id : null;
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1100px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1100px] mx-auto w-full">
       <PageHeader
         eyebrow="Apprenticeship"
         eyebrowIcon={GraduationCap}
@@ -405,7 +405,7 @@ function SelectedTraineeHeader({
   onClear: () => void;
 }) {
   return (
-    <div className="surface-premium border border-[#EEDFE3] rounded-lg elevate-sm lift p-5 mb-6 flex items-center gap-4 animate-fade-in-up">
+    <div className="surface-premium border border-[#EEDFE3] rounded-lg elevate-sm lift p-5 mb-6 flex items-center gap-4 animate-fade-in-up motion-reduce:animate-none">
       <div
         className={cn(
           "w-14 h-14 rounded-full bg-gradient-to-br flex items-center justify-center text-white font-display font-semibold text-xl shrink-0 shadow-sm",
@@ -593,7 +593,7 @@ function ProgressBody({
   return (
     <>
       {/* Apprenticeship card + Overall average (school-portal hero) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6 animate-fade-in-up">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
         <MentorTrainingCard
           traineeName={traineeUser?.fullName ?? ""}
           mentorName={mentorName}
@@ -610,7 +610,7 @@ function ProgressBody({
       </div>
 
       {/* Download portfolio */}
-      <div className="mb-6 flex justify-end animate-fade-in-up">
+      <div className="mb-6 flex justify-end animate-fade-in-up motion-reduce:animate-none">
         <a
           href={`/api/portfolio/${traineeId}/pdf`}
           className="inline-flex items-center gap-2 rounded-lg border border-[#800020]/30 bg-[#800020]/5 px-4 py-2 text-sm font-medium text-[#800020] hover:bg-[#800020]/10 transition"
@@ -769,7 +769,7 @@ function SkillMasteryCard({
             return (
               <li
                 key={group.skill}
-                className="flex items-center gap-4 px-5 py-4 hover:bg-[#FCF8F9] transition-colors animate-fade-in-up"
+                className="flex items-center gap-4 px-5 py-4 hover:bg-[#FCF8F9] transition-colors animate-fade-in-up motion-reduce:animate-none"
                 style={{ animationDelay: `${Math.min(idx, 8) * 50}ms` }}
               >
                 <div className="flex-1 min-w-0">
@@ -850,7 +850,7 @@ function TrainingLogRow({
 
   return (
     <div
-      className="group px-5 py-4 hover:bg-[#FCF8F9] transition-colors animate-fade-in-up"
+      className="group px-5 py-4 hover:bg-[#FCF8F9] transition-colors animate-fade-in-up motion-reduce:animate-none"
       style={{ animationDelay: `${Math.min(index, 10) * 60}ms` }}
     >
       <div className="flex items-start gap-4">
@@ -1551,7 +1551,7 @@ function AssignmentRow({
 
   return (
     <li
-      className="px-5 py-4 hover:bg-[#FCF8F9] transition-colors animate-fade-in-up"
+      className="px-5 py-4 hover:bg-[#FCF8F9] transition-colors animate-fade-in-up motion-reduce:animate-none"
       style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
     >
       {/* Header row: title + meta badges */}

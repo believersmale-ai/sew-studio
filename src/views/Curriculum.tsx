@@ -130,7 +130,7 @@ function Bar({ value, label, tone = "blue" }: { value: number; label: string; to
       className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
     >
       <div
-        className={cn("h-full rounded-full transition-[width] duration-500", tone === "green" ? "bg-emerald-500" : "bg-[#800020]")}
+        className={cn("h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none", tone === "green" ? "bg-emerald-500" : "bg-[#800020]")}
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -188,7 +188,7 @@ export default function Curriculum() {
   const canManage = role.isOwner() || role.isTrainer();
 
   return (
-    <div className="p-5 md:p-8 max-w-[1100px] mx-auto w-full">
+    <div className="@container p-3 sm:p-5 max-w-[1100px] mx-auto w-full">
       <PageHeader
         eyebrow={canManage ? "Academy curriculum" : "My training"}
         eyebrowIcon={BookOpen}

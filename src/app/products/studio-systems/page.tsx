@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { loadWebsiteContent } from "@/lib/website-content.server";
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Studio systems and templates | Sewsiness" };
 const packages = [
  {name:"Madam’s Studio Starter",match:"Madam's Studio Starter",price:"Free",href:"https://selar.com/4vq13ws36g",audience:"Growing studios",description:"A 14-section introduction to organised studio operations.",items:["Studio self-assessment","Studio setup and equipment register","Daily tasks and production tracking","Stock-taking and reorder watchlist","Apprentice learning snapshot","Rent and overhead snapshot","Monthly review"]},

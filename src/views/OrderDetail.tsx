@@ -305,7 +305,7 @@ export default function OrderDetail() {
 
   if (!selectedId) {
     return (
-      <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1300px] mx-auto w-full">
         <SectionCard>
           <EmptyState
             icon={AlertCircle}
@@ -319,10 +319,10 @@ export default function OrderDetail() {
 
   if (isError) {
     return (
-      <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1300px] mx-auto w-full">
         <button
           onClick={() => go("orders")}
-          className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-[#800020] transition mb-4"
+          className="inline-flex min-h-12 items-center gap-1.5 text-sm text-stone-500 hover:text-[#800020] transition mb-4"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to orders
         </button>
@@ -348,16 +348,16 @@ export default function OrderDetail() {
 
   if (isLoading || !order) {
     return (
-      <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
+      <div className="@container p-3 sm:p-5 max-w-[1300px] mx-auto w-full">
         <button
           onClick={() => go("orders")}
-          className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-[#800020] transition mb-4"
+          className="inline-flex min-h-12 items-center gap-1.5 text-sm text-stone-500 hover:text-[#800020] transition mb-4"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to orders
         </button>
         <div className="h-28 w-full rounded-xl bg-[#FCF8F9] border border-[#EEDFE3] shimmer mb-6" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 space-y-4">
+        <div className="grid grid-cols-1 @min-[900px]:grid-cols-3 gap-4">
+          <div className="@min-[900px]:col-span-2 space-y-4">
             <SkeletonCard />
             <SkeletonCard />
             <SkeletonCard />
@@ -570,11 +570,11 @@ export default function OrderDetail() {
   );
 
   return (
-    <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
+    <div className="@container p-3 sm:p-5 max-w-[1300px] mx-auto w-full">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4 print:hidden">
         <button
           onClick={() => go("orders")}
-          className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-[#800020] transition"
+          className="inline-flex min-h-12 items-center gap-1.5 text-sm text-stone-500 hover:text-[#800020] transition"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to orders
         </button>
@@ -811,8 +811,8 @@ export default function OrderDetail() {
         />
       </SectionCard>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 space-y-4 min-w-0">
+          <div className="grid grid-cols-1 @min-[900px]:grid-cols-3 gap-4">
+            <div className="@min-[900px]:col-span-2 space-y-4 min-w-0">
               {!canSeeMoney && financialsBlock}
           {/* Fittings */}
           <SectionCard

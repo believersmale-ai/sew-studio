@@ -259,7 +259,7 @@ export default function ProductionBoard() {
   const activeOrder = activeId ? flatOrders.get(activeId) : null;
 
   return (
-    <div className="w-full px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
+    <div className="@container w-full min-w-0 px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
       <PageHeader
         eyebrow="Live workflow"
         eyebrowIcon={LayoutGrid}
@@ -273,7 +273,7 @@ export default function ProductionBoard() {
           canFilterByStaff ? (
             <div className="w-full md:w-56">
               <Select value={staffFilter} onValueChange={setStaffFilter}>
-                <SelectTrigger aria-label="Filter by staff member" className="rounded-md w-full bg-white">
+                <SelectTrigger aria-label="Filter by staff member" className="rounded-xl min-h-12 w-full bg-white">
                   <SelectValue placeholder="All staff" />
                 </SelectTrigger>
                 <SelectContent>
@@ -290,17 +290,17 @@ export default function ProductionBoard() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3"><input aria-label="Search production orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm"/><button type="button" onClick={()=>{setSearch("");setStaffFilter("all");setPriorityFilter("all")}} className="min-h-11 text-sm text-[#800020] underline">Reset filters</button></div>
+      <div className="mb-4 flex flex-wrap items-center gap-3"><input aria-label="Search production orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-12 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm"/><button type="button" onClick={()=>{setSearch("");setStaffFilter("all");setPriorityFilter("all")}} className="min-h-12 text-sm text-[#800020] underline">Reset filters</button></div>
       {!isLoading&&!ordersError&&<p role="status" className="mb-3 text-sm text-stone-600">{columns.reduce((n,c)=>n+c.cards.length,0)} matching orders · Overview totals include all accessible orders</p>}
       {!isLoading&&!ordersError&&<section className="mb-4 rounded-xl border bg-white p-4" aria-label="Production priorities">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold text-[#35121D]">Focus your workflow</h2>
-          <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list"] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-md px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
+          <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list"] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
         </div>
-        <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-md border px-3 py-2 text-xs font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>matchesPriority(o,f.key)).length}</button>)}</div>
+        <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-xl min-h-12 border px-3 py-2 text-sm font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>matchesPriority(o,f.key)).length}</button>)}</div>
       </section>}
       {/* Operational snapshot */}
-      {!isLoading&&!ordersError&&<div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {!isLoading&&!ordersError&&<div className="mb-5 grid grid-cols-2 gap-3 @min-[900px]:grid-cols-4">
         <div className="flex items-center gap-3 rounded-lg border border-[#E4DEDD] bg-white p-3.5">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F8EDF0] text-[#800020]"><ClipboardCheck className="size-5"/></span>
           <div><p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500">Active orders</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-[#35121D]">{(orders || []).filter((o) => !["Collected/Delivered", "Completed"].includes(o.status)).length}</p></div>

@@ -22,7 +22,7 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+          keys.filter((k) => k.startsWith("madam-studio-shell-") && k !== CACHE_NAME).map((k) => caches.delete(k))
         )
       )
       .then(() => self.clients.claim())
@@ -36,7 +36,7 @@ self.addEventListener("fetch", (event) => {
   // (API calls, assets) go straight to the network untouched.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match(OFFLINE_URL))
+      fetch(request).catch(async () => (await caches.open(CACHE_NAME)).match(OFFLINE_URL).then(response => response ?? new Response("You are offline. Reconnect to access your studio.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } })))
     );
   }
 });

@@ -64,6 +64,28 @@ async function recordFailure(keys: string[]) {
   }
 }
 
+// Reserve attempts atomically before expensive password verification.
+async function reserveNativeAttempt(keys: {key:string;max:number}[]): Promise<boolean> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    for (const item of [...keys].sort((a,b)=>a.key.localeCompare(b.key))) {
+      const result = await client.query(
+        `insert into private.login_attempts(key,failures,reset_at)
+         values ($1,1,now()+($2 || ' milliseconds')::interval)
+         on conflict(key) do update set
+           failures=case when private.login_attempts.reset_at<=now() then 1 else private.login_attempts.failures+1 end,
+           reset_at=case when private.login_attempts.reset_at<=now() then now()+($2 || ' milliseconds')::interval else private.login_attempts.reset_at end
+         where private.login_attempts.reset_at<=now() or private.login_attempts.failures<$3
+         returning key`,[item.key,String(LOGIN_WINDOW_MS),item.max]);
+      if(result.rowCount!==1){await client.query("ROLLBACK");return false;}
+    }
+    await client.query("COMMIT");
+    return true;
+  } catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+
 async function clearAttempts(key: string) {
   await getPool().query(`delete from private.login_attempts where key = $1`, [key]).catch(() => {});
 }
@@ -79,7 +101,7 @@ export class AuthApi {
 
   constructor(
     private cookies: CookieAdapter | null,
-    private opts: { rememberMe?: boolean; ip?: string } = {}
+    private opts: { rememberMe?: boolean; ip?: string; verifyOnly?: boolean; onVerifiedCredential?: (hash: string) => void } = {}
   ) {}
 
   // ----- sessions -----
@@ -125,7 +147,7 @@ export class AuthApi {
     const ipKey = this.opts.ip ? `ip:${this.opts.ip}` : null;
     const limits = [{ key: acctKey, max: LOGIN_LIMITS.account }];
     if (ipKey) limits.push({ key: ipKey, max: LOGIN_LIMITS.ip });
-    if (await isThrottled(limits)) {
+    if (this.opts.verifyOnly ? !(await reserveNativeAttempt(limits)) : await isThrottled(limits)) {
       return fail("Too many attempts. Please wait a few minutes and try again.", 429);
     }
     const failKeys = ipKey ? [acctKey, ipKey] : [acctKey];
@@ -140,18 +162,22 @@ export class AuthApi {
     if (!row) {
       console.error(`[auth] sign-in failed for ${email}: no user with a stored password (account or credentials row missing)`);
       await argonVerify(await getDummy(), password).catch(() => false);
-      await recordFailure(failKeys);
+      if (!this.opts.verifyOnly) await recordFailure(failKeys);
       return fail();
     }
     const ok = await argonVerify(row.password_hash, password).catch(() => false);
     if (!ok) {
       console.error(`[auth] sign-in failed for ${email}: password does not match the stored hash`);
-      await recordFailure(failKeys);
+      if (!this.opts.verifyOnly) await recordFailure(failKeys);
       return fail();
     }
     if (row.banned_until && new Date(row.banned_until) > new Date()) return fail("This account has been deactivated.", 400);
 
-    await clearAttempts(acctKey);
+    if (!this.opts.verifyOnly) await clearAttempts(acctKey);
+    if (this.opts.verifyOnly) {
+      this.opts.onVerifiedCredential?.(row.password_hash);
+      return { data: { user: { id: row.id, email: row.email }, session: null }, error: null };
+    }
     const remember = this.opts.rememberMe === true;
     await this.createSession(row.id, remember ? 30 * DAY : DAY, remember);
     this.onUser?.(row.id);
