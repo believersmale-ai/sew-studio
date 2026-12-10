@@ -43,16 +43,20 @@ public class SecureSessionPlugin: CAPPlugin, CAPBridgedPlugin {
                       let control = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, &error) else {
                     call.reject("Biometric protection unavailable"); return
                 }
-                let status = SecItemUpdate(self.query as CFDictionary, [
-                    kSecValueData as String: Data(token.utf8),
-                    kSecAttrAccessControl as String: control
-                ] as CFDictionary)
-                if status == errSecItemNotFound {
-                    let attributes: [String: Any] = [kSecValueData as String: Data(token.utf8), kSecAttrAccessControl as String: control]
-                    if SecItemAdd(self.query.merging(attributes) { _, new in new } as CFDictionary, nil) == errSecSuccess { call.resolve(); return }
+                // Enrollment follows a fresh password login and credential clearance.
+                // Never attempt to change an existing item's access-control policy.
+                context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Enable biometric protection for Sewsiness") { success, _ in
+                    self.queue.async {
+                        guard success else { call.reject("Biometric enrollment cancelled"); return }
+                        let attributes: [String: Any] = [
+                            kSecValueData as String: Data(token.utf8),
+                            kSecAttrAccessControl as String: control
+                        ]
+                        let status = SecItemAdd(self.query.merging(attributes) { _, new in new } as CFDictionary, nil)
+                        if status == errSecSuccess { call.resolve() }
+                        else { call.reject("Biometric enrollment failed") }
+                    }
                 }
-                if status == errSecSuccess { call.resolve() }
-                else { call.reject("Biometric enrollment failed") }
                 return
             }
             let attributes: [String: Any] = [kSecValueData as String: Data(token.utf8)]
