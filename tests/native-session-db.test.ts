@@ -69,10 +69,18 @@ async function main() {
   assert.equal(accepted.data.user?.id,fixture.userId);
   assert.equal(accepted.data.session,null);
 
+  let verifiedHash: string | undefined;
+  const verified = await new AuthApi(null,{verifyOnly:true,onVerifiedCredential:hash=>{verifiedHash=hash;}}).signInWithPassword({email,password:"Test-only-password-123!"});
+  assert.ifError(verified.error);
+  assert.ok(verifiedHash);
   const credentialSession = await session();
   await getPool().query("update private.credentials set must_change_password=true where user_id=$1",[fixture.userId]);
   await getPool().query("update private.credentials set must_change_password=false where user_id=$1",[fixture.userId]);
   assert.equal(await rotateNativeRefresh(credentialSession.refresh.token),null,"Credential reset must permanently revoke existing native sessions");
+  // Simulate a password change after verification, before session issuance.
+  await getPool().query("update private.credentials set password_hash=$2 where user_id=$1",[fixture.userId,"invalid-test-hash-"+randomUUID()]);
+  const stale = await getPool().query("select user_id from private.credentials where user_id=$1 and password_hash=$2 and must_change_password is false for update",[fixture.userId,verifiedHash]);
+  assert.equal(stale.rowCount,0,"A previously verified credential cannot authorize a new session after a password change");
 
   const d = await session();
   await getPool().query("update public.profiles set is_active=false where id=$1",[fixture.userId]);
