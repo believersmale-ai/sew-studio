@@ -116,6 +116,7 @@ interface CustomerDetail {
   measurements: MeasurementSet[];
   feedback: CustomerFeedback[];
   styleConcepts: StyleConcept[];
+  paymentHistory?: {id:string;orderId:string;amount:number;method:string|null;date:string}[] | null;
   quotes?: { id: string; garment: string; total: number; createdAt: string; validUntil?: string | null }[];
 }
 
@@ -588,6 +589,8 @@ export default function CustomerProfile() {
 
         {/* Orders */}
         <TabsContent value="orders" className="mt-3">
+          {owner && canSeeMoney && <CustomerFinanceSummary orders={orders} payments={data.paymentHistory} onOpen={openOrder} onRetry={()=>void refetch()}/>}
+
           <section aria-label="Customer order summary" className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white sm:p-5">
             <p className="text-sm font-medium text-[#E5C488]">{canSeeMoney?"Total booked value":"Total orders"}</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
@@ -1687,4 +1690,41 @@ function AddMeasurementDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Amounts are calculated per order, so credits never hide another order's debt. */
+function CustomerFinanceSummary({orders,payments,onOpen,onRetry}: {
+  orders:Order[];
+  payments:CustomerDetail["paymentHistory"];
+  onOpen:(id:string)=>void;
+  onRetry:()=>void;
+}) {
+  const [showAll,setShowAll]=useState(false);
+  if (!Array.isArray(payments) || payments.some(p=>!Number.isFinite(p.amount)) || orders.some(o=>!Number.isFinite(Number(o.sellingPrice)))) return <section className="mb-4 rounded-xl border p-4 text-sm">Payment summary unavailable. <button type="button" onClick={onRetry} className="min-h-11 font-medium text-[#580F2B] underline">Retry</button></section>;
+  const byOrder=new Map(orders.map(o=>[o.id,o]));
+  const totals=new Map<string,number>();
+  const history=payments.filter(p=>byOrder.has(p.orderId)).sort((a,b)=>new Date(b.date).getTime()-new Date(a.date).getTime());
+  for(const p of history) totals.set(p.orderId,(totals.get(p.orderId)??0)+Math.round(p.amount*100));
+  let booked=0,received=0,due=0,credit=0;
+  for(const o of orders){
+    const price=Math.round(Number(o.sellingPrice)*100), paid=totals.get(o.id)??0;
+    booked+=price; received+=paid; due+=Math.max(0,price-paid); credit+=Math.max(0,paid-price);
+  }
+  const money=(cents:number)=>formatCurrency(cents/100);
+  return <section aria-label="Customer finances" className="mb-4 space-y-3">
+    <div className="rounded-xl bg-[#580F2B] p-4 text-white">
+      <p className="text-sm text-[#E5C488]">Outstanding on recorded orders</p>
+      <h3 className="mt-1 text-3xl font-semibold tabular-nums">{money(due)}</h3>
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
+        <div><p className="text-xs text-white/80">Booked value</p><p className="font-semibold tabular-nums">{money(booked)}</p></div>
+        <div><p className="text-xs text-white/80">Payments received</p><p className="font-semibold tabular-nums">{money(received)}</p></div>
+      </div>
+      {credit>0 && <p className="mt-3 text-sm text-[#E5C488]">Order overpayments: {money(credit)}</p>}
+    </div>
+    <div className="rounded-xl border border-[#EADDE0] bg-white p-3">
+      <h3 className="mb-2 text-sm font-semibold text-[#580F2B]">Payment history</h3>
+      {history.length===0 ? <p className="py-3 text-sm text-stone-500">No recorded payments</p> : <div className="divide-y divide-[#EADDE0]">{(showAll?history:history.slice(0,5)).map(p=><button type="button" key={p.id} onClick={()=>onOpen(p.orderId)} className="flex min-h-14 w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block break-words text-sm font-medium">{byOrder.get(p.orderId)?.garmentDesign}</span><span className="block text-xs text-stone-500">{p.method||"Method not recorded"} · {shortDate(p.date)}</span></span><span className="shrink-0 text-sm font-semibold tabular-nums text-[#580F2B]">{formatCurrency(p.amount)}</span></button>)}</div>}
+      {history.length>5 && <button type="button" onClick={()=>setShowAll(v=>!v)} className="min-h-11 w-full rounded-lg border text-sm font-medium text-[#580F2B]">{showAll?"Show fewer":"Show all payments"}</button>}
+    </div>
+  </section>;
 }
