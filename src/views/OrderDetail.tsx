@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -234,6 +234,7 @@ export default function OrderDetail() {
 
   // Payment mutation
   const payMut = useMutation({
+    retry: false,
     mutationFn: (body: { amount: number; method?: string; note?: string }) =>
       apiPost(`/api/orders/${selectedId}/payments`, body),
     onSuccess: async () => {
@@ -392,7 +393,7 @@ export default function OrderDetail() {
           {canSeeMoney ? (
           <SectionCard
             title="Financials"
-            action={<PaymentDialog onConfirm={(b) => payMut.mutate(b)} />}
+            action={<PaymentDialog onConfirm={(b) => payMut.mutateAsync(b)} disabled={payMut.isPending} />}
           >
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
               <Stat
@@ -650,7 +651,7 @@ export default function OrderDetail() {
             order={order}
             settings={settings}
             currency={currency}
-            paymentAction={<PaymentDialog onConfirm={(b) => payMut.mutate(b)} />}
+            paymentAction={<PaymentDialog onConfirm={(b) => payMut.mutateAsync(b)} disabled={payMut.isPending} />}
           />
         </div>
       )}
@@ -1215,9 +1216,13 @@ function NotesEditor({
 
 function PaymentDialog({
   onConfirm,
+  disabled = false,
 }: {
-  onConfirm: (b: { amount: number; method?: string; note?: string }) => void;
+  onConfirm: (b: { amount: number; method?: string; note?: string }) => Promise<unknown>;
+  disabled?: boolean;
 }) {
+  const lock = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("Cash");
@@ -1227,6 +1232,7 @@ function PaymentDialog({
     <Dialog
       open={open}
       onOpenChange={(v) => {
+        if (lock.current) return;
         setOpen(v);
         if (!v) {
           setAmount("");
@@ -1236,7 +1242,7 @@ function PaymentDialog({
       }}
     >
       <DialogTrigger asChild>
-        <PremiumButton size="sm">
+        <PremiumButton size="sm" disabled={disabled || saving}>
           <Plus className="w-3.5 h-3.5" /> Record Payment
         </PremiumButton>
       </DialogTrigger>
@@ -1249,6 +1255,8 @@ function PaymentDialog({
             <Label>Amount (GHS) *</Label>
             <Input
               type="number"
+              min="0.01"
+              step="0.01"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0"
@@ -1284,19 +1292,34 @@ function PaymentDialog({
         <DialogFooter>
           <PremiumButton
             variant="outline"
+            disabled={saving}
             onClick={() => setOpen(false)}
           >
             Cancel
           </PremiumButton>
           <PremiumButton
-            disabled={!amount || Number(amount) <= 0}
-            onClick={() => {
-              onConfirm({
+            loading={saving}
+            disabled={disabled || saving || !Number.isFinite(Number(amount)) || Number(amount) <= 0}
+            onClick={async () => {
+              if (lock.current || disabled || !Number.isFinite(Number(amount)) || Number(amount) <= 0) return;
+              lock.current = true;
+              setSaving(true);
+              try {
+                await onConfirm({
                 amount: Number(amount),
                 method,
                 note: note || undefined,
-              });
-              setOpen(false);
+                });
+                setOpen(false);
+                setAmount("");
+                setNote("");
+                setMethod("Cash");
+              } catch {
+                // Mutation reports the error; retain entered values.
+              } finally {
+                lock.current = false;
+                setSaving(false);
+              }
             }}
           >
             Save payment
