@@ -251,7 +251,8 @@ const SECTIONS: Record<Role, NavSection[]> = {
 const SHORT_LABEL: Partial<Record<ViewKey, string>> = {
   dashboard: "Home",
   "ready-to-wear": "Shop",
-  customers: "Clients",
+  customers: "Customers",
+  payments: "Finance",
   "my-jobs": "Jobs",
   community: "Community",
   progress: "Progress",
@@ -260,7 +261,7 @@ const SHORT_LABEL: Partial<Record<ViewKey, string>> = {
 // Mobile: top 5 priority items per role (rest in a "More" sheet)
 const MOBILE_PRIORITY: Record<Role, ViewKey[]> = {
   // Owners start with the everyday four; every other tool is under "More".
-  madam: ["dashboard", "customers", "orders", "ready-to-wear"],
+  madam: ["dashboard", "customers", "orders", "payments"],
   trainer: ["dashboard", "orders", "progress", "community", "board"],
   staff: ["dashboard", "orders", "board", "tasks", "community"],
   trainee: ["dashboard", "orders", "progress", "tasks", "community"],
@@ -505,9 +506,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Nav sections */}
         <nav
           aria-label="Primary"
-          className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-3"
+          className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-5"
         >
-          <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" type="search" value={navSearch} onChange={e=>setNavSearch(e.target.value)} placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none focus-visible:ring-1 focus-visible:ring-white/60 placeholder:text-white/60"/></label>
+          <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" value={navSearch} onChange={e=>setNavSearch(e.target.value)} type="search" placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-white/60"/></label>
           {(() => {
             const BASICS = ["dashboard", "customers", "orders", "board"] as ViewKey[];
             const collapse = false; // every destination stays visible, grouped by section
@@ -531,7 +532,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group relative w-full flex items-center justify-center md:justify-start gap-3 min-h-11 md:px-3.5 rounded-xl text-[13px] transition-all duration-200",
+                    "group relative w-full flex items-center justify-center md:justify-start gap-3 min-h-12 md:px-3.5 rounded-xl text-[13px] transition-all duration-200",
                     active
                       ? "bg-gradient-to-r from-[#8b1835] to-[#a33b53] text-white font-semibold shadow-[0_5px_16px_rgba(20,0,7,.18)] ring-1 ring-white/10"
                       : "text-sidebar-foreground/65 hover:text-white hover:bg-white/[.07]"
@@ -544,7 +545,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             };
 
             const renderSection = (section: NavSection, si: number) => (
-              <div key={section.label} className={cn(si > 0 && "mt-3 md:mt-4")}>
+              <div key={section.label} className={cn(si > 0 && "mt-4 md:mt-[18px]")}>
                 {si > 0 && <div className="md:hidden h-px bg-sidebar-border mx-3 mb-3" aria-hidden="true" />}
                 <p className="hidden md:block text-xs font-medium text-slate-400 px-3 mb-1.5">{section.label}</p>
                 <div className="space-y-0.5">{section.items.map(renderItem)}</div>
@@ -627,7 +628,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ─── Mobile top bar ──────────────────────────────────────── */}
-      <header className="md:hidden sticky top-0 z-30 pt-safe pl-safe pr-safe border-b border-[#EEDFE3] bg-white">
+      <header className="md:hidden sticky top-0 z-30 pt-safe pl-safe pr-safe border-b border-[#EEDFE3] bg-white shadow-sm">
         {/* Logo on the left, page title in the middle, profile avatar on the
             right. The two outer columns are equal so the title stays centred. */}
         <div className="grid grid-cols-[4.75rem_minmax(0,1fr)_auto] items-center gap-2 px-4 h-14">
@@ -645,7 +646,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => go("profile")}
             className="w-11 h-11 rounded-full bg-[#FCF8F9] text-[#800020] flex items-center justify-center text-sm font-semibold shrink-0 ring-2 justify-self-end"
             style={{ ["--tw-ring-color" as string]: roleAccent }}
-            aria-label="My profile"
             title={`${user?.fullName} · My profile`}
           >
             {(user?.fullName || "?").charAt(0).toUpperCase()}
@@ -714,7 +714,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <span className="flex items-center gap-2">
               <Crown className="size-4 shrink-0" />
-              Trial ended. Your data is safe and available to view or export. Upgrade to resume editing.
+              Trial ended. Your studio is view-only. Upgrade to add or edit records.
             </span>
             {user?.role === "madam" ? (
               <span className="flex shrink-0 flex-wrap items-center gap-3">
@@ -733,7 +733,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Clock3 className="size-4 shrink-0" />
               {planAccess.daysRemaining === 0
                 ? "Your trial ends today."
-                : `${planAccess.daysRemaining} ${planAccess.daysRemaining === 1 ? "day" : "days"} left in your trial.`}
+                : `${planAccess.daysRemaining} ${planAccess.daysRemaining === 1 ? "day" : "days"} left in your trial. Choose Pro or Enterprise to keep going.`}
             </span>
             {user?.role === "madam" && (
               <button onClick={() => go("settings")} className="shrink-0 text-left font-semibold underline underline-offset-2">
@@ -748,7 +748,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="mx-4 mt-4 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 md:mx-8"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            Unable to load menu availability.
+            Some tools are unavailable.
           </div>
         )}
         <div key={view} className="w-full max-w-[1480px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in motion-reduce:animate-none">
@@ -757,7 +757,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* ─── Phone + tablet bottom navigation (priority + More) ── */}
-      <nav aria-label="Primary mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe pl-safe pr-safe border-t border-[#EEDFE3] bg-white">
+      <nav aria-label="Primary mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe pl-safe pr-safe border-t border-[#EEDFE3] bg-white shadow-[0_-4px_20px_rgba(88,15,43,0.06)]">
         <div className="flex items-center justify-around h-14">
           {mobileItems.map(({ to, label, icon: Icon }) => {
             const active = isActive(to);
@@ -774,7 +774,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="absolute top-0 w-8 h-0.5 bg-[#800020] rounded-full" />
                 )}
                 <Icon
-                  className={cn("w-5 h-5 transition-colors shrink-0", active ? "text-[#800020]" : "text-stone-600")}
+                  className={cn("w-5 h-5 transition-colors shrink-0", active ? "text-[#580F2B]" : "text-stone-600")}
                   strokeWidth={active ? 2 : 1.5}
                 />
                 <span
@@ -802,7 +802,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn("w-5 h-5 shrink-0", moreOpen || moreItems.some(item => isActive(item.to)) ? "text-[#800020]" : "text-stone-400")}
                 strokeWidth={1.5}
               />
-              <span className={cn("text-[11px] leading-tight", moreOpen || moreItems.some(item => isActive(item.to)) ? "font-semibold text-[#800020]" : "text-stone-400")}>Menu</span>
+              <span className={cn("text-[11px] leading-tight", moreOpen || moreItems.some(item => isActive(item.to)) ? "font-semibold text-[#800020]" : "text-stone-400")}>More</span>
             </button>
           )}
         </div>
