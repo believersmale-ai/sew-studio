@@ -1,0 +1,74 @@
+// Prototype only. No browser storage or cookie authentication.
+export function createSessionClient(storage, request = globalThis.fetch) {
+  let epoch = 0, expiry = 0, pending = Promise.resolve(), controller;
+  const serial = fn => {
+    const result = pending.then(fn);
+    pending = result.catch(()=>{});
+    return result;
+  };
+  async function post(path, body, signal, access) {
+    const response = await request("https://www.sewsiness.com/api/native/"+path,{
+      method:"POST", credentials:"omit", cache:"no-store", redirect:"error",
+      headers:{"Content-Type":"application/json", ...(access ? {Authorization:"Bearer "+access}: {})},
+      body:JSON.stringify(body), signal
+    });
+    if (!response.ok) throw new Error("Authentication request failed");
+    return response.json();
+  }
+  async function exchange(path, body, current) {
+    if (current !== epoch) throw new Error("Session cancelled");
+    controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),15000);
+    try {
+      const tokens = await post(path,body,controller.signal);
+      const deadline = Date.parse(tokens.accessExpiresAt);
+      const refreshDeadline = Date.parse(tokens.refreshExpiresAt);
+      if (current !== epoch || !Number.isFinite(deadline) || deadline <= Date.now() ||
+          !Number.isFinite(refreshDeadline) || refreshDeadline < deadline) throw new Error("Invalid session");
+      await storage.accept(tokens);
+      if (current !== epoch) throw new Error("Session cancelled");
+      expiry = deadline;
+      return storage.getAccess();
+    } catch(error) {
+      expiry = 0;
+      await storage.clear();
+      throw error;
+    } finally { clearTimeout(timer); controller = undefined; }
+  }
+  return Object.freeze({
+    login(email,password) {
+      const current = epoch;
+      return serial(async()=>{
+        if(current !== epoch) throw new Error("Session cancelled");
+        expiry = 0;
+        await storage.clear();
+        return exchange("login",{email,password},current);
+      });
+    },
+    access() {
+      const current = epoch;
+      return serial(async()=>{
+        if(current !== epoch) throw new Error("Session cancelled");
+        const access = storage.getAccess();
+        if(access && expiry > Date.now()+30000) return access;
+        const refreshToken = await storage.readRefresh();
+        if(!refreshToken || current !== epoch) throw new Error("Sign in required");
+        return exchange("refresh",{refreshToken},current);
+      });
+    },
+    logout() {
+      epoch++;
+      const access = storage.getAccess();
+      expiry = 0;
+      controller?.abort();
+      const clearing = storage.clear();
+      return serial(async()=>{
+        await clearing;
+        if(access) {
+          const signal = AbortSignal.timeout(10000);
+          await post("logout",{},signal,access);
+        }
+      });
+    }
+  });
+}
