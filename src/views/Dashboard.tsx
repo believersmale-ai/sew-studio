@@ -632,7 +632,7 @@ function MainDashboard() {
                   go("order", { id: m.orders[0].id });
                 }
               };
-              const items: { key: string; label: string; detail: string; icon: typeof ShoppingBag; action: () => void; primary?: boolean }[] = [
+              const items: { key: string; label: string; icon: typeof ShoppingBag; action: () => void; primary?: boolean }[] = [
                 { key: "orders", label: "New order", icon: ShoppingBag, action: () => (noCustomers ? go("customers", { params: { add: "1" } }) : go("new-order")), primary: !noCustomers },
                 { key: "customers", label: "Add client", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
                 { key: "fittings", label: "Book fitting", icon: CalendarDays, action: bookFitting },
