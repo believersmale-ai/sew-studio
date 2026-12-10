@@ -136,7 +136,7 @@ export default function Fittings() {
   }, [fittings]);
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1100px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1100px] mx-auto w-full">
       <PageHeader
         eyebrow="Atelier calendar"
         eyebrowIcon={CalendarClock}
@@ -147,7 +147,7 @@ export default function Fittings() {
             onValueChange={(v) => setStatusFilter(v as StatusFilter)}
           >
             <SelectTrigger
-              className="w-full sm:w-[180px] h-9 bg-white"
+              className="w-full sm:w-[180px] min-h-12 bg-white"
               aria-label="Filter by status"
             >
               <SelectValue />
@@ -163,7 +163,7 @@ export default function Fittings() {
         }
       />
 
-      <div className="mb-4 space-y-2"><input aria-label="Search fittings" className="w-full min-h-11 rounded-md border bg-white px-3 text-sm" placeholder="Search customer or garment" value={search} onChange={e=>{setSearch(e.target.value);setLimit(15);}}/><div className="flex items-center justify-between gap-2 text-xs text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching appointments`}</span><button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setSearch("");setLimit(15)}}>Clear search</button></div></div>
+      <div className="mb-4 space-y-2"><input aria-label="Search fittings" className="w-full min-h-12 rounded-md border bg-white px-3 text-sm" placeholder="Search customer or garment" value={search} onChange={e=>{setSearch(e.target.value);setLimit(15);}}/><div className="flex items-center justify-between gap-2 text-xs text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching appointments`}</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setLimit(15)}}>Clear search</button></div></div>
       {/* Premium stat strip */}
       <div data-keep-cols className="grid grid-cols-3 gap-2.5 sm:gap-4 mb-6">
         <PremiumMetric
@@ -344,7 +344,7 @@ function FittingRow({
           </div>
         </div>
 
-        <div className="hidden sm:flex flex-col items-end gap-1 min-w-[140px]">
+        <div className="hidden @min-[560px]:flex flex-col items-end gap-1 min-w-[140px]">
           <span
             className={cn(
               "text-xs text-stone-500",
@@ -361,7 +361,7 @@ function FittingRow({
           )}
         </div>
 
-        {overdue&&<span className="sm:hidden text-xs text-amber-700">Overdue</span>}
+        {overdue&&<span className="@min-[560px]:hidden text-xs text-amber-700">Overdue</span>}
         <StatusBadge status={fitting.status} />
 
         <ChevronRight className="w-4 h-4 text-stone-300 group-hover:text-stone-500 transition shrink-0" />

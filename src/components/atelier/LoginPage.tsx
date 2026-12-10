@@ -39,12 +39,12 @@ export function extractApiError(err: unknown, fallback: string): string {
 }
 
 export const inputClass =
-  "h-12 w-full rounded-xl border border-[#ECDEE1] bg-white px-4 text-base text-[#2F151B] outline-none transition placeholder:text-[#7A6268] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:h-[52px] sm:text-sm " +
-  // phones: white pill with an icon on the left, as in the reference design
-  "max-sm:rounded-full max-sm:border-0 max-sm:pl-12 max-sm:shadow-[0_6px_16px_rgba(49,10,19,0.22)] max-sm:placeholder:text-[#7A6268] max-sm:focus:ring-white/35";
+  "h-[52px] w-full rounded-xl border border-[#ECDEE1] bg-white px-4 text-base text-[#2F151B] outline-none transition placeholder:text-[#7A6268] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:h-[52px] sm:text-sm " +
+  // Phones: generous touch fields with a leading icon.
+  "max-sm:rounded-2xl max-sm:border-0 max-sm:pl-12 max-sm:shadow-none max-sm:placeholder:text-[#7A6268] max-sm:focus:ring-white/35";
 
 export const phoneButton =
-  "max-sm:rounded-full max-sm:bg-white max-sm:text-[#5C1626] max-sm:shadow-[0_8px_20px_rgba(49,10,19,0.3)] max-sm:hover:bg-[#FAF0F2] max-sm:focus-visible:ring-white/60 max-sm:focus-visible:ring-offset-[#5C1626]";
+  "max-sm:rounded-2xl max-sm:bg-[#F2D49A] max-sm:text-[#580F2B] max-sm:shadow-[0_8px_20px_rgba(49,10,19,0.3)] max-sm:hover:bg-[#FAF0F2] max-sm:focus-visible:ring-white/60 max-sm:focus-visible:ring-offset-[#5C1626]";
 
 export function LoginPage() {
   const { login, register, hydrate, status } = useAuth();
@@ -129,9 +129,11 @@ export function LoginPage() {
     <>
       <PhoneTabs mode={mode} onSwitch={switchMode} />
       {mode === "login" ? (
-        <section key="login" id="panel-login" role="tabpanel" aria-labelledby="tab-login" className="animate-fade-in">
-          
-          <h2 className="font-serif text-[28px] font-medium tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-[42px]">
+        <section key="login" id="panel-login" role="tabpanel" aria-labelledby="tab-login" className="animate-fade-in motion-reduce:animate-none">
+          <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
+            Your studio, in good hands
+          </p>
+          <h2 className="font-serif text-[28px] font-medium tracking-tight text-[#2F151B] max-sm:text-white! sm:mt-3 sm:text-[42px]">
             Sign in
           </h2>
           
@@ -165,7 +167,7 @@ export function LoginPage() {
             </Field>
 
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 pt-0.5 text-xs">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[#776267] max-sm:text-white/90!">
+              <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-[#776267] max-sm:text-white/90!">
                 <input
                   type="checkbox"
                   checked={rememberMe}
@@ -176,7 +178,7 @@ export function LoginPage() {
               </label>
               <a
                 href="/forgot-password"
-                className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white"
+                className="inline-flex min-h-12 items-center font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white!"
               >
                 Forgot password?
               </a>
@@ -188,7 +190,7 @@ export function LoginPage() {
               type="submit"
               size="lg"
               loading={submitting}
-              className={cn("h-12 w-full rounded-xl bg-[#800020] text-white shadow-[0_8px_18px_rgba(131,33,56,0.2)] hover:bg-[#650019] sm:h-[52px]", phoneButton)}
+              className={cn("h-[52px] w-full rounded-xl bg-[#800020] text-white shadow-[0_8px_18px_rgba(131,33,56,0.2)] hover:bg-[#650019] sm:h-[52px]", phoneButton)}
             >
               {submitting ? "Signing in…" : "Sign in"}
             </PremiumButton>
@@ -205,11 +207,11 @@ export function LoginPage() {
             >
               Create a shop account <span aria-hidden="true">→</span>
             </button>
-            <p className="mt-2.5 text-[13px] leading-5 text-[#776267] max-sm:mt-0 max-sm:text-white/85 sm:mt-5 sm:text-sm sm:leading-6">
+            <p className="mt-2.5 text-[13px] leading-5 text-[#776267] max-sm:mt-0 max-sm:text-white/90! sm:mt-5 sm:text-sm sm:leading-6">
               Work with studios as a freelancer?{" "}
               <a
                 href="/freelancer"
-                className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white max-sm:underline"
+                className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white! max-sm:underline"
               >
                 Freelancer sign in
               </a>
@@ -217,9 +219,11 @@ export function LoginPage() {
           </div>
         </section>
       ) : (
-        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="animate-fade-in">
-          
-          <h2 className="font-serif text-2xl font-medium tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-4xl">
+        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="animate-fade-in motion-reduce:animate-none">
+          <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
+            Start creating
+          </p>
+          <h2 className="font-serif text-2xl font-medium tracking-tight text-[#2F151B] max-sm:text-white! sm:mt-3 sm:text-4xl">
             Create your studio account
           </h2>
           
@@ -288,7 +292,7 @@ export function LoginPage() {
               <Select value={gender} onValueChange={setGender}>
                 <SelectTrigger
                   id="gender"
-                  className="h-12 w-full rounded-xl border-[#ECDEE1] bg-white text-base font-normal data-[size=default]:h-12 sm:h-[52px] sm:data-[size=default]:h-[52px] text-[#2F151B] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:text-sm max-sm:rounded-full max-sm:border-0 max-sm:pl-12 max-sm:shadow-[0_6px_16px_rgba(49,10,19,0.22)]"
+                  className="h-[52px] w-full rounded-xl border-[#ECDEE1] bg-white text-base font-normal data-[size=default]:h-12 sm:h-[52px] sm:data-[size=default]:h-[52px] text-[#2F151B] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:text-sm max-sm:rounded-2xl max-sm:border-0 max-sm:pl-12 max-sm:shadow-[0_6px_16px_rgba(49,10,19,0.22)]"
                 >
                   <SelectValue placeholder="Select gender" />
                 </SelectTrigger>
@@ -306,7 +310,7 @@ export function LoginPage() {
               type="submit"
               size="lg"
               loading={submitting}
-              className={cn("h-12 w-full rounded-xl bg-[#800020] text-white shadow-[0_8px_18px_rgba(131,33,56,0.2)] hover:bg-[#650019] sm:h-[52px]", phoneButton)}
+              className={cn("h-[52px] w-full rounded-xl bg-[#800020] text-white shadow-[0_8px_18px_rgba(131,33,56,0.2)] hover:bg-[#650019] sm:h-[52px]", phoneButton)}
             >
               {submitting ? "Creating your shop…" : "Create shop"}
             </PremiumButton>
@@ -347,10 +351,10 @@ export function Field({
 }) {
   return (
     <div>
-      {/* On phones the placeholder and icon carry the label; screen readers still get it */}
-      <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-semibold text-[#4F3138] max-sm:sr-only sm:mb-2">
+      {/* Keep labels visible while users enter values. */}
+      <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-semibold text-[#4F3138] max-sm:text-white! sm:mb-2">
         {label}
-        {required && <span className="ml-0.5 text-[#800020]" aria-hidden="true">*</span>}
+        {required && <span className="ml-0.5 text-[#800020] max-sm:text-[#F2D49A]!" aria-hidden="true">*</span>}
       </label>
       <div className="relative">
         {Icon && (
@@ -390,13 +394,13 @@ export function PasswordInput({
         autoComplete={autoComplete}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={inputClass + " pr-11"}
+        className={inputClass + " pr-14"}
         placeholder="Password"
       />
       <button
         type="button"
         onClick={onToggle}
-        className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#86696F] transition-colors hover:bg-[#F9F1F3] hover:text-[#5F464C] max-sm:rounded-full max-sm:text-[#7A6268]"
+        className="absolute right-1 top-1/2 flex size-12 -translate-y-1/2 items-center justify-center rounded-lg text-[#86696F] transition-colors hover:bg-[#F9F1F3] hover:text-[#5F464C] max-sm:rounded-2xl max-sm:text-[#7A6268]"
         aria-label={show ? "Hide password" : "Show password"}
       >
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -424,7 +428,7 @@ export function PhoneTabs({ mode, onSwitch }: { mode: Mode; onSwitch: (m: Mode) 
       aria-controls={`panel-${m}`}
       onClick={() => onSwitch(m)}
       className={cn(
-        "relative pb-1.5 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#5C1626]",
+        "relative min-h-12 flex-1 pb-1.5 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#5C1626]",
         mode === m ? "font-semibold text-white" : "font-medium text-white/75"
       )}
     >
@@ -439,7 +443,7 @@ export function PhoneTabs({ mode, onSwitch }: { mode: Mode; onSwitch: (m: Mode) 
     </button>
   );
   return (
-    <div role="tablist" aria-label="Account" className="mb-3.5 mt-1 flex items-end justify-between px-1 sm:hidden">
+    <div role="tablist" aria-label="Account" className="mb-3 mt-0 flex items-end justify-between px-1 sm:hidden">
       {tab("login", "Sign in")}
       {tab("register", "Sign up")}
     </div>

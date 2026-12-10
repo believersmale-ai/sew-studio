@@ -209,7 +209,7 @@ export default function Customers() {
   };
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1200px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1200px] mx-auto w-full">
       <PageHeader
         eyebrow={scopeToMine ? "My clients" : "Client roster"}
         eyebrowIcon={Users}
@@ -234,7 +234,7 @@ export default function Customers() {
 
       {/* Premium stat strip */}
       {!rosterLoading && !rosterError && enriched.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6 animate-fade-in-up">
+        <div className="grid grid-cols-2 @min-[900px]:grid-cols-4 gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
           <PremiumMetric
             label="Total Clients"
             value={stats.total}
@@ -261,19 +261,19 @@ export default function Customers() {
 
       {/* Search + filter bar */}
       <SectionCard bodyClassName="p-4" className="mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 @min-[680px]:grid-cols-3 gap-3">
           <div className="relative md:col-span-1">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
             <Input
               placeholder="Name, phone, email, city or style…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-11 bg-white border-[#EEDFE3] rounded-md"
+              className="pl-9 min-h-12 bg-white border-[#EEDFE3] rounded-md"
               aria-label="Search customers"
             />
           </div>
           <Select value={sourceFilter} onValueChange={setSourceFilter}>
-            <SelectTrigger aria-label="Filter by entry source" className="w-full h-11 bg-white border-[#EEDFE3] rounded-md">
+            <SelectTrigger aria-label="Filter by entry source" className="w-full min-h-12 bg-white border-[#EEDFE3] rounded-md">
               <SelectValue placeholder="Entry source" />
             </SelectTrigger>
             <SelectContent>
@@ -286,7 +286,7 @@ export default function Customers() {
             </SelectContent>
           </Select>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger aria-label="Filter by client type" className="w-full h-11 bg-white border-[#EEDFE3] rounded-md">
+            <SelectTrigger aria-label="Filter by client type" className="w-full min-h-12 bg-white border-[#EEDFE3] rounded-md">
               <SelectValue placeholder="Client type" />
             </SelectTrigger>
             <SelectContent>
@@ -299,7 +299,7 @@ export default function Customers() {
             </SelectContent>
           </Select>
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2"><select aria-label="Customer order segment" className="rounded-md border p-2 text-sm" value={segment} onChange={e=>setSegment(e.target.value)}><option value="all">All customers</option><option value="repeat">Repeat customers (2+ orders)</option><option value="first">One order</option><option value="none">No orders yet</option></select><select aria-label="Sort customers" className="rounded-md border p-2 text-sm" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Name A–Z</option><option value="recent">Newest customers</option><option value="orders">Most orders</option></select></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>{rosterLoading||rosterError?"—":`${filtered.length} of ${enriched.length} customers`}{!rosterLoading&&!rosterError&&enriched.every(c=>c._orderCount!==undefined)&&` · ${stats.repeat} repeat customers`}</span><button type="button" className="font-medium underline text-[#800020]" onClick={()=>{setSearch("");setSourceFilter("all");setTypeFilter("all");setSegment("all");setSort("name");}}>Reset filters</button></div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2"><select aria-label="Customer order segment" className="min-h-12 rounded-xl border p-2 text-base" value={segment} onChange={e=>setSegment(e.target.value)}><option value="all">All customers</option><option value="repeat">Repeat customers (2+ orders)</option><option value="first">One order</option><option value="none">No orders yet</option></select><select aria-label="Sort customers" className="min-h-12 rounded-xl border p-2 text-base" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Name A–Z</option><option value="recent">Newest customers</option><option value="orders">Most orders</option></select></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>{rosterLoading||rosterError?"—":`${filtered.length} of ${enriched.length} customers`}{!rosterLoading&&!rosterError&&enriched.every(c=>c._orderCount!==undefined)&&` · ${stats.repeat} repeat customers`}</span><button type="button" className="min-h-12 font-medium underline text-[#800020]" onClick={()=>{setSearch("");setSourceFilter("all");setTypeFilter("all");setSegment("all");setSort("name");}}>Reset filters</button></div>
       </SectionCard>
       {!scopeToMine&&ordersError&&<p role="alert" className="mb-4 text-sm">Some order counts may be unavailable. <button className="underline" onClick={()=>void retryOrders()}>Retry</button></p>}
       {/* Client sources breakdown */}
@@ -390,7 +390,7 @@ export default function Customers() {
               <button
                 key={c.id}
                 onClick={() => go("customer", { id: c.id })}
-                className="group w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-[#FCF8F9] transition-all focus:outline-none focus-visible:bg-[#FCF8F9]"
+                className="group w-full flex items-center gap-3 px-3 py-4 text-left sm:px-5 hover:bg-[#FCF8F9] transition-all focus:outline-none focus-visible:bg-[#FCF8F9]"
               >
                 <div
                   className="w-11 h-11 rounded-full bg-[#800020] flex items-center justify-center text-white font-display font-semibold text-lg shrink-0 shadow-sm"
@@ -423,7 +423,7 @@ export default function Customers() {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 sm:gap-3">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF0F2] border border-[#EEDFE3] px-2.5 py-1 text-xs text-stone-600">
                     <span className="font-semibold tabular-nums text-[#2F151B]">
                       {c._orderCount ?? "—"}
@@ -533,7 +533,7 @@ function AddCustomerDialog({
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
               placeholder="e.g. Ama Mensah"
-              className="h-10 rounded-md"
+              className="min-h-12 rounded-xl text-base"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -547,7 +547,7 @@ function AddCustomerDialog({
                 value={form.phone}
                 onChange={(e) => set("phone", e.target.value)}
                 placeholder="+233…"
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
             <div className="grid gap-2">
@@ -560,7 +560,7 @@ function AddCustomerDialog({
                 value={form.email}
                 onChange={(e) => set("email", e.target.value)}
                 placeholder="name@email.com"
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           </div>
@@ -571,7 +571,7 @@ function AddCustomerDialog({
                 value={form.gender || undefined}
                 onValueChange={(v) => set("gender", v)}
               >
-                <SelectTrigger className="w-full h-10 rounded-md">
+                <SelectTrigger className="w-full min-h-12 rounded-xl text-base">
                   <SelectValue placeholder="Select" />
                 </SelectTrigger>
                 <SelectContent>
@@ -592,7 +592,7 @@ function AddCustomerDialog({
                 value={form.city}
                 onChange={(e) => set("city", e.target.value)}
                 placeholder="Accra"
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           </div>
@@ -603,7 +603,7 @@ function AddCustomerDialog({
                 value={form.entrySource || undefined}
                 onValueChange={(v) => set("entrySource", v)}
               >
-                <SelectTrigger className="w-full h-10 rounded-md">
+                <SelectTrigger className="w-full min-h-12 rounded-xl text-base">
                   <SelectValue placeholder="Select" />
                 </SelectTrigger>
                 <SelectContent>
@@ -621,7 +621,7 @@ function AddCustomerDialog({
                 value={form.customerType || undefined}
                 onValueChange={(v) => set("customerType", v)}
               >
-                <SelectTrigger className="w-full h-10 rounded-md">
+                <SelectTrigger className="w-full min-h-12 rounded-xl text-base">
                   <SelectValue placeholder="Select" />
                 </SelectTrigger>
                 <SelectContent>
@@ -644,7 +644,7 @@ function AddCustomerDialog({
                 value={form.referredBy}
                 onChange={(e) => set("referredBy", e.target.value)}
                 placeholder="Referrer name"
-                className="h-10 rounded-md"
+                className="min-h-12 rounded-xl text-base"
               />
             </div>
           )}
@@ -674,7 +674,7 @@ function AddCustomerDialog({
               value={form.preferredStyles}
               onChange={(e) => set("preferredStyles", e.target.value)}
               placeholder="Or type comma-separated styles"
-              className="h-10 rounded-md mt-1"
+              className="min-h-12 rounded-xl text-base mt-1"
               aria-label={ALL_STYLES}
             />
           </div>

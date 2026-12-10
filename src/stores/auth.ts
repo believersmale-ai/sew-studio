@@ -69,12 +69,19 @@ const syncRoleStore = (user: AuthUser) => {
   }
 };
 
-export const useAuth = create<AuthState>((set) => ({
+// Share only an in-flight startup request; never persist session responses.
+let hydration: Promise<void> | null = null;
+
+export const useAuth = create<AuthState>((set, get) => ({
   user: null,
   status: "loading",
-  hydrate: async () => {
+  hydrate: () => {
+    if (hydration) return hydration;
+    const initial = get();
+    hydration = (async () => {
     try {
       const res = await apiGet<{ user: AuthUser | null }>("/api/auth/me");
+      if (get().user !== initial.user || get().status !== initial.status) return;
       if (res.user) {
         set({ user: res.user, status: "authenticated" });
         syncRoleStore(res.user);
@@ -82,8 +89,12 @@ export const useAuth = create<AuthState>((set) => ({
         set({ user: null, status: "unauthenticated" });
       }
     } catch {
-      set({ user: null, status: "unauthenticated" });
+      if (get().user === initial.user && get().status === initial.status) {
+        set({ user: null, status: "unauthenticated" });
+      }
     }
+    })().finally(() => { hydration = null; });
+    return hydration;
   },
   login: async (email, password, rememberMe = false) => {
     const res = await apiPost<{ user: AuthUser }>("/api/auth/login", { email, password, rememberMe });

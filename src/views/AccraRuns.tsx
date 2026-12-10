@@ -17,7 +17,7 @@ type Item = { id: string; description: string; obtained: boolean; plannedCost: n
 type Supplier = { id: string; name: string; phone: string | null; location: string | null; notes: string | null };
 type Trip = { id: string; tripDate: string; status: "Planned" | "Logged"; notes: string; items: Item[] };
 
-const field = "min-h-11 min-w-0 rounded-md border border-[#D2B9BF] bg-white px-3 text-sm outline-none focus:border-[#650019] focus:ring-2 focus:ring-[#650019]/20";
+const field = "min-h-12 min-w-0 rounded-md border border-[#D2B9BF] bg-white px-3 text-sm outline-none focus:border-[#650019] focus:ring-2 focus:ring-[#650019]/20";
 
 /** Market Runs: plan a buying trip, tick items off, and record what was actually spent. */
 export default function AccraRuns() {
@@ -76,8 +76,8 @@ export default function AccraRuns() {
   const addTrip = useMutation({ mutationFn: () => apiPost("/api/accra-runs", { tripDate: date }), onSuccess: () => { toast.success("Trip planned"); refresh(); }, onError });
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1000px] mx-auto w-full">
-      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market Runs" />
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1000px] mx-auto w-full">
+      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market Runs" subtitle="Plan procurement trips, track purchases and reconcile actual spending." />
       {canEdit && (
         <div className="mb-5 flex flex-wrap items-end gap-3">
           <label className="text-xs font-medium text-stone-600">Trip date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${field} mt-1 block`} /></label>
@@ -112,7 +112,7 @@ export default function AccraRuns() {
         </div>}
       </SectionCard>
       {!isLoading && !!trips?.length && <div className="mb-5 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-3">
           <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Planned purchases</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(plannedTotal,currency)}</p></div>
           <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Actual spending</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(spentTotal,currency)}</p></div>
           <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Difference (plan − actual)</p><p className={`text-xl font-semibold tabular-nums ${spentTotal>plannedTotal?"text-red-700":"text-emerald-700"}`}>{formatCurrency(plannedTotal-spentTotal,currency)}</p></div>
@@ -198,7 +198,7 @@ function TripCard({ trip, currency, canEdit, suppliers, onChange, onError }: { t
                   <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={uploadingItem !== null} onChange={e=>{void uploadReceipt(i.id,e.target.files?.[0]);e.target.value="";}} />
                 </label>}
               </div>
-              <input key={i.actualCost} type="number" min={0} step="0.01" disabled={!canEdit} defaultValue={i.actualCost || ""} placeholder="Spent" aria-label="Amount spent"
+              <input key={i.actualCost} type="number" inputMode="decimal" min={0} step="0.01" disabled={!canEdit} defaultValue={i.actualCost || ""} placeholder="Spent" aria-label="Amount spent"
                 onBlur={(e) => { const v = Number(e.target.value) || 0; if (v !== i.actualCost) patchItem.mutate({ id: i.id, body: { actualCost: v } }); }} className={`${field} h-9 w-full min-w-0 text-right sm:col-start-1`} />
               {canEdit && <button type="button" aria-label="Remove item" onClick={() => delItem.mutate(i.id)} className="grid size-9 place-items-center text-stone-400 hover:text-red-700 sm:col-start-2 sm:row-start-2"><Trash2 className="size-4" /></button>}
             </div>
@@ -209,7 +209,7 @@ function TripCard({ trip, currency, canEdit, suppliers, onChange, onError }: { t
       {canEdit && (
         <form className="flex flex-wrap gap-2 border-t border-[#EEDFE3] p-4" onSubmit={(e) => { e.preventDefault(); if (desc.trim()) addItem.mutate(); }}>
           <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What to buy (e.g. 6 yards lace)" maxLength={200} className={`${field} min-w-0 flex-1`} />
-          <input type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="Planned cost" className={`${field} w-32`} />
+          <input type="number" inputMode="decimal" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="Planned cost" className={`${field} w-32`} />
           <input list={`market-suppliers-${trip.id}`} value={supplier} onChange={e=>setSupplier(e.target.value)} maxLength={200} placeholder="Supplier (optional)" aria-label="Supplier for new item" className={`${field} w-40`} />
           <datalist id={`market-suppliers-${trip.id}`}>{suppliers.map(x=><option key={x.id} value={x.name}/>)}</datalist>
           <input value={receipt} onChange={e=>setReceipt(e.target.value)} maxLength={200} placeholder="Receipt reference" aria-label="Receipt for new item" className={`${field} w-40`} />

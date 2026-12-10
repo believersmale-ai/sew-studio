@@ -2,10 +2,8 @@
 
 import { useEffect } from "react";
 import dynamic from "next/dynamic";
-import { AppShell } from "@/components/atelier/AppShell";
 import { Providers } from "@/components/Providers";
 import { PlatformExperience } from "@/components/atelier/PlatformExperience";
-import { PlatformLogin } from "@/components/atelier/PlatformLogin";
 import { useAuth } from "@/stores/auth";
 import { useNav } from "@/stores/nav";
 import { setOnSessionExpired } from "@/lib/api";
@@ -17,6 +15,10 @@ import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
 import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
+
+// Load only the shell required by the verified session state.
+const AppShell = dynamic(() => import("@/components/atelier/AppShell").then((m) => m.AppShell), { ssr: false, loading: FullScreenLoader });
+const PlatformLogin = dynamic(() => import("@/components/atelier/PlatformLogin").then((m) => m.PlatformLogin), { ssr: false, loading: FullScreenLoader });
 
 // Load all views lazily so each is a separate client bundle.
 const Dashboard = dynamic(() => import("@/views/Dashboard").then((m) => m.default), { ssr: false });
@@ -189,9 +191,20 @@ function GuardView({ view, children }: { view: "orders" | "board"; children: Rea
 
 function FullScreenLoader() {
   return (
-    <div role="status" aria-label="Loading" className="min-h-dvh flex flex-col items-center justify-center bg-[#FCF8F5]">
-      <BrandMark size={64} />
-      <div className="mt-6 h-0.5 w-24 overflow-hidden rounded-full bg-[#EADDE0]"><div className="h-full w-1/2 animate-[loader-slide_1.1s_ease-in-out_infinite] rounded-full bg-[#800020]" /></div>
+    <div role="status" aria-label="Preparing your studio" className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#580F2B] px-6 py-12 text-white">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(59,0,16,.76),rgba(48,8,24,.92)),url(/atelier-login.jpg)] bg-cover bg-center" />
+      <div className="relative flex flex-col items-center text-center">
+        <div className="grid size-28 place-items-center rounded-full border border-[#D9B77D]/60 bg-[#FCF8F5] sm:size-36">
+          <BrandMark size={72} />
+        </div>
+        <p className="mt-7 font-display text-4xl tracking-tight text-white! sm:text-5xl">Sewsiness</p>
+        <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#F2D49A] sm:text-xs">Fashion Atelier Management</p>
+        <p className="mt-3 text-sm text-[#F5E4D2]">Design · Manage · Grow</p>
+        <div aria-hidden="true" className="mt-10 h-1 w-24 overflow-hidden rounded-full bg-white/20">
+          <div className="h-full w-1/2 animate-[loader-slide_1.1s_ease-in-out_infinite] rounded-full bg-[#D9B77D] motion-reduce:animate-none" />
+        </div>
+        <p className="mt-4 text-xs text-[#F5E4D2]">Preparing your studio</p>
+      </div>
     </div>
   );
 }
@@ -207,28 +220,14 @@ function AuthGate() {
   useEffect(() => {
     setOnSessionExpired(() => {
       const current = useAuth.getState();
-      if (current.status === "authenticated") return;
-      hydrate();
+      if (current.status !== "authenticated") return;
+      // A protected API rejected the session. Hide protected views immediately.
+      useAuth.setState({ user: null, status: "unauthenticated" });
     });
   }, [hydrate]);
 
-  useEffect(() => {
-    if (status !== "authenticated") return;
-    const warm = () => {
-      void import("@/views/Orders");
-      void import("@/views/Customers");
-      void import("@/views/CustomerProfile");
-      void import("@/views/ProductionBoard");
-      void import("@/views/Tasks");
-    };
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(warm, { timeout: 4000 });
-      return () => window.cancelIdleCallback?.(id);
-    }
-    const t = setTimeout(warm, 2500);
-    return () => clearTimeout(t);
-  }, [status]);
+  // Load only the active view. Background module downloads compete with the
+  // dashboard on mobile connections; navigation retains its lazy imports.
 
   if (status === "loading") return <FullScreenLoader />;
   if (status === "unauthenticated") return <PlatformLogin />;

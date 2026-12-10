@@ -14,6 +14,14 @@ export function setOnSessionExpired(cb: () => void) {
 // a slow connection but still finite.
 const DEFAULT_TIMEOUT_MS = 20_000;
 
+// Older mobile WebViews may not implement AbortSignal.timeout.
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), ms);
+  return controller.signal;
+}
+
 export async function api<T>(
   path: string,
   init?: RequestInit
@@ -22,7 +30,7 @@ export async function api<T>(
   try {
     res = await fetch(path, {
       ...init,
-      signal: init?.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+      signal: init?.signal ?? timeoutSignal(DEFAULT_TIMEOUT_MS),
       credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
