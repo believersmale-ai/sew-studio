@@ -468,6 +468,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return { sections, allItems, mobileItems, moreItems };
   }, [role, enabled, roleAccess, canAccessBoard, canAccessOrders]);
 
+  const mobileSearchSections = useMemo(() => {
+    const query = moreSearch.trim().toLowerCase();
+    return sections.map(section => ({
+      ...section,
+      items: section.items.filter(item =>
+        (item.label + " " + section.label).toLowerCase().includes(query)
+      ),
+    })).filter(section => section.items.length > 0);
+  }, [sections, moreSearch]);
+
   const isActive = (to: ViewKey) => {
     if (to === "dashboard") return view === "dashboard";
     if (to === "customers") return view === "customers" || view === "customer";
@@ -753,7 +763,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="mx-4 mt-4 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 md:mx-8"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            Unable to load menu availability.
+            <span className="flex-1">Unable to load menu availability.</span>
+            <button type="button" onClick={() => void loadMenuSettings()} className="shrink-0 min-h-11 px-2 font-semibold underline underline-offset-2">Retry</button>
           </div>
         )}
         <div key={view} className="w-full max-w-[1480px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in motion-reduce:animate-none">
@@ -840,9 +851,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="grid grid-cols-2 gap-2">{(["orders","customers","quote","board","fittings","payments"] as ViewKey[]).map(key=>allItems.find(item=>item.to===key)).filter((item):item is NavItem=>!!item).slice(0,4).map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] bg-[#FCF8F9] px-2.5 text-left text-xs font-semibold text-[#800020]"><Icon className="size-4 shrink-0"/><span className="min-w-0">{label}</span></button>)}</div>
             </div>}
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
-              {sections.map(section=>{
-                const items=section.items.filter(item=>(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase()));
-                if(!items.length)return null;
+              {mobileSearchSections.map(section=>{
+                const items=section.items;
                 return <section key={section.label} className="border-b border-[#f0e9ea] py-3 last:border-0">
                   <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-stone-500">{section.label==="Money"?"Finance":section.label==="Admin"?"Administration":section.label}</h3>
                   {items.map(({to,label,icon:Icon})=>{
@@ -854,7 +864,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   })}
                 </section>
               })}
-              {moreSearch.trim()&&!allItems.some(item=>sections.some(section=>section.items.includes(item)&&(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase())))&&<p className="px-3 py-8 text-sm text-stone-600">No matching pages.</p>}
+              {moreSearch.trim()&&mobileSearchSections.length===0&&<p className="px-3 py-8 text-sm text-stone-600">No matching pages.</p>}
             </nav>
             <div className="shrink-0 border-t border-[#eee5e6] bg-[#faf8f8] px-3 py-2">
               <div className="flex items-center gap-1">
