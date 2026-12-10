@@ -1,0 +1,36 @@
+import { AuthApi } from "@/lib/db/auth";
+import { getPool } from "@/lib/db/pool";
+import { issueNativeToken } from "@/lib/native/session-token";
+
+export const dynamic = "force-dynamic";
+export async function POST(request: Request) {
+  const headers = { "Cache-Control": "no-store" };
+  const reply = (error: string, status: number) => Response.json({error}, {status, headers});
+  if (process.env.SEW_NATIVE_AUTH_ENABLED !== "1") return reply("Unavailable",404);
+  try {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body.email !== "string" || !body.email.trim() || body.email.length > 254 ||
+        typeof body.password !== "string" || !body.password || body.password.length > 1024) return reply("Invalid request",400);
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || undefined;
+    const auth = new AuthApi(null, {verifyOnly:true, ip});
+    const {data,error} = await auth.signInWithPassword({email:body.email,password:body.password});
+    if (error || !data.user) return reply("Sign-in unsuccessful",error?.status === 429 ? 429 : 401);
+    const access = issueNativeToken("access");
+    const refresh = issueNativeToken("refresh");
+    const {rows} = await getPool().query(
+      `insert into private.native_device_sessions(user_id,shop_id,access_digest,refresh_digest,access_expires_at,refresh_expires_at)
+       select p.id,p.shop_id,$2,$3,$4,$5 from public.profiles p
+       join public.shops sh on sh.id=p.shop_id
+       join public.studio_memberships m on m.user_id=p.id and m.shop_id=p.shop_id
+       join auth.users u on u.id=p.id
+       join private.credentials c on c.user_id=p.id
+       where p.id=$1 and p.is_active is true and sh.suspended_at is null
+       and m.status='active' and m.role=p.role and p.role in ('madam','staff','trainer','trainee')
+       and c.must_change_password is false and (u.banned_until is null or u.banned_until<=now())
+       returning id`,
+      [data.user.id,access.digest,refresh.digest,access.expiresAt,refresh.expiresAt]
+    );
+    if(rows.length !== 1) return reply("Studio access unavailable",403);
+    return Response.json({accessToken:access.token,refreshToken:refresh.token,accessExpiresAt:access.expiresAt,refreshExpiresAt:refresh.expiresAt},{headers});
+  } catch { return reply("Unavailable",503); }
+}

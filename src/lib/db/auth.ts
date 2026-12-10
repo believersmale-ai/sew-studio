@@ -79,7 +79,7 @@ export class AuthApi {
 
   constructor(
     private cookies: CookieAdapter | null,
-    private opts: { rememberMe?: boolean; ip?: string } = {}
+    private opts: { rememberMe?: boolean; ip?: string; verifyOnly?: boolean } = {}
   ) {}
 
   // ----- sessions -----
@@ -152,6 +152,7 @@ export class AuthApi {
     if (row.banned_until && new Date(row.banned_until) > new Date()) return fail("This account has been deactivated.", 400);
 
     await clearAttempts(acctKey);
+    if (this.opts.verifyOnly) return { data: { user: { id: row.id, email: row.email }, session: null }, error: null };
     const remember = this.opts.rememberMe === true;
     await this.createSession(row.id, remember ? 30 * DAY : DAY, remember);
     this.onUser?.(row.id);
