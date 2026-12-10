@@ -21,7 +21,7 @@ try {
     el("auth").setAttribute("aria-busy","true");
     for(const button of el("auth").querySelectorAll("button")) button.disabled=true;
     try { await action(); status.textContent=success; }
-    catch(error) { status.textContent = [404,503].includes(error.status) ? "Mobile sign-in is currently unavailable. Please use the Sewsiness website." : error.status === 429 ? "Too many attempts. Please try again later." : error.status === 401 ? "Sign-in unsuccessful. Check your credentials or sign in again." : "Unable to complete sign-in. Check your connection or use your password."; }
+    catch(error) { if(error.status===401)clearWorkspace(); status.textContent = [404,503].includes(error.status) ? "Mobile sign-in is currently unavailable. Please use the Sewsiness website." : error.status === 429 ? "Too many attempts. Please try again later." : error.status === 401 ? "Sign-in unsuccessful. Check your credentials or sign in again." : "Unable to complete sign-in. Check your connection or use your password."; }
     finally {
       busy=false;
       el("auth").setAttribute("aria-busy","false");
@@ -31,9 +31,46 @@ try {
     }
   }
   const workspace = document.createElement("section");
+  workspace.id = "workspace";
   workspace.hidden = true;
   workspace.setAttribute("aria-label","Studio workspace");
   logout.before(workspace);
+  const nav=document.createElement("nav");
+  nav.setAttribute("aria-label","Main navigation");
+  nav.className="workspace-nav";
+  nav.hidden=true;
+  logout.after(nav);
+  function clearWorkspace(){
+    nav.hidden=true;nav.replaceChildren();
+    workspace.hidden=true;workspace.replaceChildren();
+    form.hidden=false;resume.hidden=false;logout.hidden=true;el("account-links").hidden=false;
+  }
+  function configureNavigation(data){
+    const allowed=key=>data.navigation.some(item=>item.key===key);
+    const tabs=[["Home",signedIn]];
+    if(allowed("customers")&&data.role==="madam")tabs.push(["Customers",()=>showCustomers()]);
+    if(allowed("orders"))tabs.push(["Orders",()=>showOrders()]);
+    tabs.push(["More",()=>showMore(data)]);
+    nav.replaceChildren();
+    for(const [label,action] of tabs){
+      const button=document.createElement("button");
+      button.type="button";button.textContent=label;
+      button.addEventListener("click",()=>run(action,""));
+      nav.append(button);
+    }
+    nav.hidden=false;
+  }
+  function showMore(data){
+    const heading=document.createElement("h3");heading.textContent="More";
+    const list=document.createElement("ul");
+    for(const item of data.navigation){
+      if(typeof item.label!=="string")continue;
+      const li=document.createElement("li");li.textContent=item.label;list.append(li);
+    }
+    const link=document.createElement("a");link.href="https://www.sewsiness.com/app";
+    link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open full studio in browser";
+    workspace.replaceChildren(heading,list,link);
+  }
   function showCustomerEditor(customer,search,offset){
     if(busy)return;
     const editing=Boolean(customer?.id);
@@ -311,8 +348,6 @@ try {
       } else entry.textContent=item.label;
       list.append(entry);
     }
-    const note=document.createElement("p");
-    note.textContent="Your permitted tools are listed above. Business screens are still being integrated.";
     const web=document.createElement("a");
     web.href="https://www.sewsiness.com/app";
     web.target="_blank";web.rel="noopener noreferrer";
@@ -346,7 +381,8 @@ try {
         metrics.append(message);
       }
     }
-    workspace.replaceChildren(heading,role,metrics,list,note,web);
+    workspace.replaceChildren(heading,role,metrics,list,web);
+    configureNavigation(data);
     workspace.hidden=false;
     form.hidden=true;resume.hidden=true;logout.hidden=false;el("account-links").hidden=true;
   }
@@ -356,8 +392,8 @@ try {
   });
   resume.addEventListener("click",()=>run(async()=>{await client.access();await signedIn();},"Session authenticated."));
   logout.addEventListener("click",()=>run(async()=>{
+    clearWorkspace();
     const result=await client.logout();
-    workspace.hidden=true;workspace.replaceChildren();form.hidden=false;resume.hidden=false;logout.hidden=true;el("account-links").hidden=false;
     if(!result.remote) throw new Error("Remote revocation unconfirmed");
   },"Signed out."));
   el("auth").hidden=false;
