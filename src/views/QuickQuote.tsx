@@ -388,7 +388,7 @@ export default function QuickQuote() {
 
           <div className="grid gap-2 rounded-lg border border-[#EEDFE3] p-3">
             <p className="font-semibold text-sm">Labour costing</p>
-            <p className="text-xs text-stone-500">Labour cost = base labour rate × selected complexity multiplier. Included in True Cost, not profit.</p>
+            <p className="text-xs text-stone-500">Labour = base rate × complexity.</p>
             <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
               <div className="grid gap-1"><Label htmlFor="qq-labour-base">Base labour  (studio currency)</Label><Input id="qq-labour-base" type="number" min={0} value={labourBaseOverride ?? garmentDefault} onChange={e=>setLabourBaseOverride(Math.max(0,Number(e.target.value)||0))} /></div>
               <div className="grid gap-1"><Label htmlFor="qq-complexity-multiplier">Complexity multiplier ×</Label><Input id="qq-complexity-multiplier" type="number" min={0.01} max={100} step={0.05} value={complexityMultiplier} onChange={e=>setComplexityMultiplierOverride(Math.min(100,Math.max(0.01,Number(e.target.value)||0.01)))} /></div>
@@ -423,7 +423,7 @@ export default function QuickQuote() {
           <Separator />
           <div className="grid gap-2">
             <h3 className="font-semibold">Other production items</h3>
-            <p className="text-xs text-stone-500">Choose a studio-saved item or starter suggestion, then enter its actual cost before adding.</p>
+            <p className="text-xs text-stone-500">Select an item and enter its actual cost.</p>
             <select aria-label="Choose production item" className="w-full min-w-0 min-h-11 border rounded-md bg-white px-3 py-2" value="" onChange={e => { const x=itemPresets.find(x=>x.name===e.target.value); if(x){setItemName(x.name);setItemCost(x.unitCost);} }}><option value="">Choose a production item…</option><optgroup label="Your saved items">{itemPresets.filter(x=>!STARTER_ITEMS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.unitCost)}</option>)}</optgroup><optgroup label="Starter suggestions">{itemPresets.filter(x=>STARTER_ITEMS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.unitCost)}</option>)}</optgroup></select>
             <Label htmlFor="qq-item-name">Item name</Label><Input id="qq-item-name" placeholder="Zip, buttons, thread…" value={itemName} onChange={e=>setItemName(e.target.value)} />
             <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2"><div><Label htmlFor="qq-item-qty">Quantity</Label><Input id="qq-item-qty" type="number" min={0} value={itemQty} onChange={e=>setItemQty(Math.max(0,Number(e.target.value)||0))} /></div><div><Label htmlFor="qq-item-cost">Unit cost  (studio currency)</Label><Input id="qq-item-cost" type="number" min={0} value={itemCost} onChange={e=>setItemCost(Math.max(0,Number(e.target.value)||0))} /></div></div>
@@ -433,7 +433,7 @@ export default function QuickQuote() {
           <Separator />
           <div className="grid gap-2">
             <h3 className="font-semibold">Optional extras</h3>
-            <p className="text-xs text-stone-500">Choose a studio-saved extra or starter suggestion, then set its price and cost. Only accepted extras affect the total and profit.</p>
+            <p className="text-xs text-stone-500">Only accepted extras affect price and profit.</p>
             <select aria-label="Choose optional extra" className="w-full min-w-0 min-h-11 border rounded-md bg-white px-3 py-2" value="" onChange={e=>{const x=extraPresets.find(x=>x.name===e.target.value);if(x){setExtraName(x.name);setExtraPrice(x.price);setExtraCost(x.cost);}}}><option value="">Choose an optional extra…</option><optgroup label="Your saved extras">{extraPresets.filter(x=>!STARTER_EXTRAS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.price)}</option>)}</optgroup><optgroup label="Starter suggestions">{extraPresets.filter(x=>STARTER_EXTRAS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.price)}</option>)}</optgroup></select>
             <Label htmlFor="qq-extra-name">Extra name</Label><Input id="qq-extra-name" placeholder="Laundry, lining, fitting…" value={extraName} onChange={e=>setExtraName(e.target.value)} />
             <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2"><div><Label htmlFor="qq-extra-price">Client price  (studio currency)</Label><Input id="qq-extra-price" type="number" min={0} value={extraPrice} onChange={e=>setExtraPrice(Math.max(0,Number(e.target.value)||0))} /></div><div><Label htmlFor="qq-extra-cost">Production cost  (studio currency)</Label><Input id="qq-extra-cost" type="number" min={0} value={extraCost} onChange={e=>setExtraCost(Math.max(0,Number(e.target.value)||0))} /></div></div>
@@ -488,7 +488,7 @@ export default function QuickQuote() {
             {extras.filter(x => x.accepted).map(x => <LineItem key={x.id} label={"Extra cost · " + x.name} value={x.cost} />)}
             <LineItem label="Allocated overhead" value={calc.overhead} />
             <LineItem label="TRUE COST" value={calc.trueCost} emphasized />
-            <p className="text-xs text-stone-500">Labour is included in True Cost. Overhead follows studio settings.</p>
+            <p className="text-xs text-stone-500">True Cost includes labour and overhead.</p>
             <LineItem label={`Settings mark-up (${calc.markup}%)`} value={(calc.trueCost - calc.extrasCost) * calc.markup / 100} />
             <Separator />
 
