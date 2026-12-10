@@ -235,7 +235,7 @@ export default function OrderDetail() {
   // Payment mutation
   const payMut = useMutation({
     retry: false,
-    mutationFn: (body: { amount: number; method?: string; note?: string }) =>
+    mutationFn: (body: { amount: number; method?: string; note?: string; requestId: string }) =>
       apiPost(`/api/orders/${selectedId}/payments`, body),
     onSuccess: async () => {
       toast.success("Payment recorded");
@@ -1218,10 +1218,11 @@ function PaymentDialog({
   onConfirm,
   disabled = false,
 }: {
-  onConfirm: (b: { amount: number; method?: string; note?: string }) => Promise<unknown>;
+  onConfirm: (b: { amount: number; method?: string; note?: string; requestId: string }) => Promise<unknown>;
   disabled?: boolean;
 }) {
   const lock = useRef(false);
+  const request = useRef<{ fingerprint: string; id: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -1305,11 +1306,17 @@ function PaymentDialog({
               lock.current = true;
               setSaving(true);
               try {
+                const fingerprint = JSON.stringify([Number(amount), method, note]);
+                if (request.current?.fingerprint !== fingerprint) {
+                  request.current = { fingerprint, id: crypto.randomUUID() };
+                }
                 await onConfirm({
+                requestId: request.current.id,
                 amount: Number(amount),
                 method,
                 note: note || undefined,
                 });
+                request.current = null;
                 setOpen(false);
                 setAmount("");
                 setNote("");
