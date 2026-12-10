@@ -64,6 +64,9 @@ jobs:
         if: matrix.platform == 'android'
         working-directory: mobile/android
         run: bash gradlew assembleDebug
+      - name: Register iOS secure storage
+        if: matrix.platform == 'ios'
+        run: ruby native/ios/install.rb
       - name: iOS simulator build
         if: matrix.platform == 'ios'
         run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build
