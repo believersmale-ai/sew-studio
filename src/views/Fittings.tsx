@@ -141,7 +141,6 @@ export default function Fittings() {
         eyebrow="Atelier calendar"
         eyebrowIcon={CalendarClock}
         title="Fittings"
-        subtitle="Scheduled and completed fitting appointments."
         actions={
           <Select
             value={statusFilter}
