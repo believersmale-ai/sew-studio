@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Verify successful candidate and download exact artifact
         env:
           GH_TOKEN: ${{ github.token }}
@@ -24,6 +26,7 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npx --no-install next typegen && npx --no-install tsc --noEmit
+      - run: node --experimental-strip-types --test tests/core-business.test.mjs
       - run: npm run build
       - name: Commit to review branch only
         run: |

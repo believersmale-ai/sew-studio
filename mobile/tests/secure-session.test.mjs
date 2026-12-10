@@ -34,3 +34,24 @@ test("invalid refresh credentials are rejected",async()=>{
   await assert.rejects(session.readRefresh());
   await assert.rejects(session.accept({accessToken,refreshToken:"bad"}));
 });
+
+test("logout invalidates an in-flight credential write", async()=>{
+  let release, started;
+  const writing = new Promise(resolve=>{started=resolve;});
+  const gate = new Promise(resolve=>{release=resolve;});
+  let stored;
+  const session=createSecureSession({
+    read:async()=>({token:stored}),
+    write:async({token})=>{started(); await gate; stored=token;},
+    clear:async()=>{stored=undefined;}
+  });
+  const pending=session.accept({accessToken,refreshToken});
+  const rejected=assert.rejects(pending,/Session cancelled/);
+  await writing;
+  const clearing=session.clear();
+  release();
+  await rejected;
+  assert.equal(session.getAccess(),null);
+  await clearing;
+  assert.equal(await session.readRefresh(),null);
+});
