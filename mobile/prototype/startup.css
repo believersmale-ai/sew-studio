@@ -37,3 +37,8 @@ body:has(#workspace:not([hidden])) #auth{background:transparent;border-radius:0;
 #workspace button{min-height:48px;border-radius:12px;white-space:normal}
 #workspace :focus-visible{outline:3px solid #bc8b3c;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.workspace-nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,760px);display:flex;gap:4px;background:#fff;border-top:1px solid #e9e1e4;padding:8px 12px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px #30151e0a}
+.workspace-nav button{flex:1;min-width:0;background:transparent;color:var(--burgundy);font-size:12px;padding:4px;min-height:48px}
+.workspace-nav button:active{background:#f3e8ec}
+body:has(#workspace:not([hidden])) #auth{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
