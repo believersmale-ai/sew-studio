@@ -534,22 +534,6 @@ function MainDashboard() {
     firstStepsProps.hasPayment &&
     firstStepsProps.hasMovedOrder;
 
-  // A studio with no orders yet sees only the basics. The full dashboard
-  // appears as soon as the first order exists.
-  if (owner && m.orders.length === 0) {
-    return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[860px] mx-auto w-full">
-        <PageHeader
-          eyebrow={`Welcome · ${today}`}
-          eyebrowIcon={CalendarDays}
-          title={data?.settings?.studioName || user?.shop?.name || "Your Studio"}
-          subtitle="Start with these four steps. The rest of the tools are there when you need them."
-        />
-        <FirstSteps {...firstStepsProps} className="animate-fade-in-up" />
-      </div>
-    );
-  }
-
   const healthPillClass =
     m.healthStatus === "On Track"
       ? "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -576,13 +560,6 @@ function MainDashboard() {
             ? "Mentor's Workbench"
             : "Your Workbench"
         }
-        subtitle={
-          owner
-            ? "Review production deadlines, customer commitments and financial performance."
-            : trainer
-            ? "Your trainees, fittings and orders across the atelier."
-            : "Your orders, fittings and tasks across the studio — keep production moving today."
-        }
         actions={
           canCreateOrders() && !owner ? (
             <PremiumButton
@@ -606,12 +583,9 @@ function MainDashboard() {
         <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#865A1D]">Keep your studio moving</p>
+
               <h2 className="mt-1 font-display text-lg font-semibold text-[#3B0010]">Quick actions</h2>
             </div>
-            <span className="hidden rounded-full bg-[#FBF3DC] px-3 py-1 text-xs font-medium text-[#805B17] sm:inline-flex">
-              Your atelier, one place
-            </span>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {(() => {
@@ -627,40 +601,40 @@ function MainDashboard() {
                 }
               };
               const items: { key: string; label: string; detail: string; icon: typeof ShoppingBag; action: () => void; primary?: boolean }[] = [
-                { key: "orders", label: "New order", detail: noCustomers ? "Add a client first" : "Start a client order", icon: ShoppingBag, action: () => (noCustomers ? go("customers", { params: { add: "1" } }) : go("new-order")), primary: !noCustomers },
-                { key: "customers", label: "Add client", detail: "Save name and phone", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
-                { key: "fittings", label: "Book fitting", detail: noOrders ? "After your first order" : "From an order", icon: CalendarDays, action: bookFitting },
-                { key: "payments", label: "Payments", detail: "Review money received", icon: Wallet, action: () => go("payments") },
-                { key: "quote", label: "Price a job", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
-                { key: "accra-runs", label: "Plan a market trip", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
+                { key: "orders", label: "New order", icon: ShoppingBag, action: () => (noCustomers ? go("customers", { params: { add: "1" } }) : go("new-order")), primary: !noCustomers },
+                { key: "customers", label: "Add client", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
+                { key: "fittings", label: "Book fitting", icon: CalendarDays, action: bookFitting },
+                { key: "payments", label: "Payments", icon: Wallet, action: () => go("payments") },
+                { key: "quote", label: "Price a job", icon: Coins, action: () => go("quote") },
+                { key: "accra-runs", label: "Plan a market trip", icon: Timer, action: () => go("accra-runs") },
               ];
               return items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
-            })().map(({ label, detail, icon: Icon, action, primary }) => (
+            })().map(({ label, icon: Icon, action, primary }) => (
               <button
                 key={label}
                 type="button"
                 onClick={action}
-                className={`group flex min-h-[88px] items-center gap-3 rounded-xl border p-3 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
+                className={`group flex min-h-[64px] items-center gap-3 rounded-xl border p-3 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
               >
                 <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${primary ? "bg-white/12 text-[#F6D98A]" : "bg-[#F5E8EB] text-[#800020]"}`}>
                   <Icon className="size-5" strokeWidth={1.8} />
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{label}</span>
-                  <span className={`mt-0.5 block text-[11px] leading-snug ${primary ? "text-white/70" : "text-[#80666D]"}`}>{detail}</span>
+
                 </span>
                 <ArrowRight className={`ml-auto hidden size-4 shrink-0 transition group-hover:translate-x-0.5 sm:block ${primary ? "text-white/70" : "text-[#865A1D]"}`} />
               </button>
             ))}
-            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span><span className="block text-[11px] text-[#80666D]">Add garments, stock and orders</span></span></a>
+            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[64px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span></span></a>
           </div>
         </section>
       )}
 
       {owner && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
         <div className="rounded-lg bg-[#4C0920] p-5 text-white">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Your studio today</p>
-          <h2 className="mt-2 font-display text-2xl">Make something beautiful. Stay in control.</h2>
+
+          <h2 className="mt-2 font-display text-2xl">Studio overview</h2>
           <p className="mt-2 text-sm text-white/80">{m.overdueOrdersCount} overdue deliveries · {m.dueSoonCount} due this week · {m.upcomingFittingsCount} upcoming fittings</p>
           {enabledMenus?.orders !== false && <button type="button" onClick={()=>go("orders")} className="mt-4 rounded-md bg-[#E5C488] px-4 py-2.5 text-sm font-semibold text-[#4C0920]">Review orders</button>}
         </div>
@@ -1472,7 +1446,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
         eyebrow="My apprenticeship"
         eyebrowIcon={GraduationCap}
         title="My Workbench"
-        subtitle="Your tasks, training and assigned work at the atelier — keep honing your craft today."
+        
       />
 
       {/* Hero metric — My Open Tasks */}
