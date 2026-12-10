@@ -561,7 +561,7 @@ export default function CustomerProfile() {
               {owner && <button type="button" onClick={()=>setMeasureOpen(true)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[#580F2B] px-3 text-sm font-medium text-[#580F2B]"><Ruler className="size-4"/>Measurements</button>}
               {customer.phone && <a href={`tel:${customer.phone.replace(/[^\d+]/g,"")}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium"><Phone className="size-4"/>Call</a>}
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Measurements",detail:latestMeasurements?shortDate(latestMeasurements.dateTaken):"Not recorded",tab:"measurements"},{label:"Orders",detail:inProgress+" active",tab:"orders"},{label:"Fittings",detail:upcomingFittings.length+" upcoming",tab:"fittings"},{label:"Style profile",detail:customer.preferredFit||"Review preferences",tab:"style"}].map(x=><button key={x.tab} type="button" onClick={()=>setTab(x.tab)} className="min-h-16 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#F8F0F2]"><span className="block text-sm font-semibold text-[#800020]">{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></button>)}</div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Measurements",detail:latestMeasurements?shortDate(latestMeasurements.dateTaken):"Not recorded",tab:"measurements"},{label:"Orders",detail:inProgress+" active",tab:"orders"},{label:"Fittings",detail:upcomingFittings.length+" upcoming",tab:"fittings"},{label:"Style profile",detail:customer.preferredStyles||"Review preferences",tab:"style"}].map(x=><button key={x.tab} type="button" onClick={()=>setTab(x.tab)} className="min-h-16 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#F8F0F2]"><span className="block text-sm font-semibold text-[#800020]">{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></button>)}</div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2"><div><h4 className="text-sm font-semibold">Next fitting</h4>{(()=>{const next=[...upcomingFittings].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];return next?<button type="button" onClick={()=>openOrder(next.orderId)} className="mt-2 w-full rounded-md border p-3 text-left text-sm"><span className="block font-medium">{next.garment}</span><span className="text-xs text-stone-500">{shortDate(next.date)} · {next.status}</span></button>:<p className="mt-2 text-xs text-stone-500">No upcoming fittings recorded.</p>})()}</div><div><h4 className="text-sm font-semibold">Recent activity</h4>{recentActivity.filter(a=>Date.parse(a.date)<=Date.now()).slice(0,3).map(a=><button key={a.id} type="button" onClick={()=>setTab(a.tab)} className="mt-1 flex w-full items-center justify-between gap-2 border-b py-2 text-left text-xs"><span>{a.title}</span><span className="shrink-0 text-stone-500">{shortDate(a.date)}</span></button>)}</div></div>
           </section>
           {owner && <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>}
@@ -651,6 +651,25 @@ export default function CustomerProfile() {
 
         {/* Style */}
         <TabsContent value="style" className="mt-3">
+          <section aria-label="Customer style preferences" className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4">
+            <div className="rounded-xl bg-[#580F2B] p-4 text-white">
+              <p className="text-sm font-medium text-[#E5C488]">Style profile</p>
+              <h3 className="mt-1 break-words text-xl font-semibold">{customer.preferredStyles || "Style not recorded"}</h3>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
+                <div><p className="text-xs text-white/80">Preferred fit</p><p className="mt-1 break-words text-sm font-medium">{customer.preferredFit || "Not recorded"}</p></div>
+                <div><p className="text-xs text-white/80">Saved concepts</p><p className="mt-1 text-xl font-semibold tabular-nums">{styleConcepts.length}</p></div>
+              </div>
+            </div>
+            <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {[
+                {label:"Favourite colours",value:customer.favouriteColours},
+                {label:"Colours to avoid",value:customer.coloursToAvoid},
+                {label:"Favourite fabrics",value:customer.favouriteFabrics},
+                {label:"Design preferences",value:customer.designPreferences},
+                {label:"Style notes",value:customer.styleNotes},
+              ].map(item=><div key={item.label} className="min-w-0 rounded-lg border border-[#EADDE0] p-3"><dt className="text-xs font-medium text-[#580F2B]">{item.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-stone-700">{item.value || "Not recorded"}</dd></div>)}
+            </dl>
+          </section>
           <SectionCard
             title="Saved Concepts"
             action={
@@ -666,7 +685,7 @@ export default function CustomerProfile() {
             {styleConcepts.length === 0 ? (
               <EmptyState
                 icon={Sparkles}
-                title="No concepts yet — try Style Assist"
+                title="No saved concepts"
                 description="Generate AI-powered design concepts tailored to this customer's preferences."
                 action={
                   <PremiumButton
