@@ -140,6 +140,16 @@ export default function CustomerProfile() {
   const [orderSearch,setOrderSearch]=useState("");
   const [showAllConcepts, setShowAllConcepts] = useState(false);
 
+  const portalInvite = useMutation({
+    mutationFn: async (customerId: string) => {
+      const response = await fetch("/api/customer-portal/invitations", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"invite",customerId})});
+      const result = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(response.status===404?"Customer portal is not enabled.":result.message || "Unable to send invitation");
+    },
+    onSuccess:()=>toast.success("Invitation sent"),
+    onError:(error:Error)=>toast.error(error.message),
+  });
+
   const deleteMut = useMutation({
     mutationFn: () => apiDelete(`/api/customers/${selectedId}`),
     onSuccess: () => {
@@ -547,6 +557,14 @@ export default function CustomerProfile() {
 
         {/* Customer 360: all ten sections at a glance, with direct navigation. */}
         <TabsContent value="overview" className="mt-4">
+          {owner && <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h3 className="text-sm font-semibold text-[#580F2B]">Customer portal</h3><p className="text-xs text-stone-500">Optional online access</p></div>
+              <button type="button" disabled={!customer.email?.trim() || portalInvite.isPending} onClick={()=>portalInvite.mutate(customer.id)} className="min-h-11 rounded-lg border border-[#580F2B] px-3 text-sm font-medium text-[#580F2B] disabled:opacity-50">{portalInvite.isPending?"Sending…":"Send invitation"}</button>
+            </div>
+            {!customer.email?.trim() && <p className="mt-2 text-xs text-stone-500">Add an email address only if the customer wants online access.</p>}
+          </section>}
+
           <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4" aria-label="Customer command centre">
             <div className="rounded-lg bg-[#4C0920] p-4 text-white"><p className="text-xs uppercase tracking-widest text-[#E5C488]">Customer workspace</p><h3 className="mt-2 font-display text-xl">{firstName} at a glance</h3><p className="mt-1 text-sm text-white/80">{inProgress} active orders · {upcomingFittings.length} upcoming fittings · {alterations.length} open alterations</p></div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Measurements",detail:latestMeasurements?shortDate(latestMeasurements.dateTaken):"Not recorded",tab:"measurements"},{label:"Orders",detail:inProgress+" active",tab:"orders"},{label:"Fittings",detail:upcomingFittings.length+" upcoming",tab:"fittings"},{label:"Style profile",detail:customer.preferredFit||"Review preferences",tab:"style"}].map(x=><button key={x.tab} type="button" onClick={()=>setTab(x.tab)} className="min-h-16 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#F8F0F2]"><span className="block text-sm font-semibold text-[#800020]">{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></button>)}</div>
