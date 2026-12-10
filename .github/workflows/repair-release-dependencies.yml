@@ -26,7 +26,7 @@ jobs:
         continue-on-error: true
       - name: Verify unused NextAuth before removal
         run: |
-          if git grep -n -i -E 'next-auth|nextauth|NEXTAUTH_' -- . ':!package.json' ':!package-lock.json' ':!**/package-lock.json' ':!.github/workflows/repair-release-dependencies.yml' ':!*.md'; then
+          if git grep -n -i -E 'next-auth|nextauth|NEXTAUTH_|getServerSession|SessionProvider' -- . ':!package.json' ':!package-lock.json' ':!**/package-lock.json' ':!.github/workflows/**' ':!*.md'; then
             echo "Review NextAuth references before removing dependency"
             exit 1
           fi
