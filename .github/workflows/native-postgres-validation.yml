@@ -43,4 +43,4 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: node scripts/migrate.mjs
-      - run: npx --no-install tsx tests/native-session-db.test.ts
+      - run: npm exec --yes --package=tsx@4.23.15 -- tsx tests/native-session-db.test.ts
