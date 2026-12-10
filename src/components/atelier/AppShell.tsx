@@ -1,7 +1,7 @@
 "use client";
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -417,51 +417,56 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const roleAccent = ROLE_ACCENT[role] || ROLE_ACCENT.staff;
   const activeMeta = VIEW_META[view] || VIEW_META.dashboard;
 
-  // Trainee access to Orders + Board is gated by trainer-granted permissions.
-  // Default trainee sees only Tasks in the Studio section; permitted trainees see the granted items.
-  const traineeStudioItems: NavItem[] = [{ to: "tasks", label: "Tasks", icon: CheckSquare }];
-  if (user?.canAccessBoard) {
-    traineeStudioItems.unshift({ to: "board", label: "Board", icon: LayoutGrid });
-  }
-  if (user?.canAccessOrders) {
-    traineeStudioItems.unshift({ to: "orders", label: "Orders", icon: ShoppingBag });
-  }
-
-  // Build the effective sections for the current role.
-  const baseSections = SECTIONS[role] || SECTIONS.staff;
-  const roleSections: NavSection[] =
-    role === "trainee"
-      ? baseSections.map((s) =>
-          s.label === "Studio" ? { ...s, items: traineeStudioItems } : s
-        )
-      : baseSections;
-  const visibleSections = roleSections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => {
-        const key = menuForView(item.to);
-        return !key || (enabled?.[key] !== false && roleAccess?.access[key]?.view !== false);
-      }),
-    }))
-    .filter((section) => section.items.length > 0);
-  // Tools an admin has explicitly opened up to this role, beyond its usual menu.
-  const shownKeys = new Set(roleSections.flatMap((s) => s.items.map((i) => menuForView(i.to))));
-  const grantedItems: NavItem[] = (roleAccess?.granted ?? [])
-    .filter((k) => !shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
-    .map((k) => ({ to: k as ViewKey, label: VIEW_META[k as ViewKey].label, icon: VIEW_META[k as ViewKey].icon }));
-  const sections = grantedItems.length ? [...visibleSections, { label: "Additional tools", items: grantedItems }] : visibleSections;
-
-  const allItems = sections.flatMap((s) => s.items);
-
-  // Mobile priority: filter the default list to only items the trainee can access.
-  const basePriority = MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
-  const priorityKeys = basePriority.filter((k) =>
-    allItems.some((i) => i.to === k)
-  );
-  const mobileItems = priorityKeys
-    .map((k) => allItems.find((i) => i.to === k))
-    .filter(Boolean) as NavItem[];
-  const moreItems = allItems.filter((i) => !priorityKeys.includes(i.to));
+  const canAccessBoard = user?.canAccessBoard;
+  const canAccessOrders = user?.canAccessOrders;
+  const { sections, allItems, mobileItems, moreItems } = useMemo(() => {
+    // Trainee access to Orders + Board is gated by trainer-granted permissions.
+    // Default trainee sees only Tasks in the Studio section; permitted trainees see the granted items.
+    const traineeStudioItems: NavItem[] = [{ to: "tasks", label: "Tasks", icon: CheckSquare }];
+    if (canAccessBoard) {
+      traineeStudioItems.unshift({ to: "board", label: "Board", icon: LayoutGrid });
+    }
+    if (canAccessOrders) {
+      traineeStudioItems.unshift({ to: "orders", label: "Orders", icon: ShoppingBag });
+    }
+  
+    // Build the effective sections for the current role.
+    const baseSections = SECTIONS[role] || SECTIONS.staff;
+    const roleSections: NavSection[] =
+      role === "trainee"
+        ? baseSections.map((s) =>
+            s.label === "Studio" ? { ...s, items: traineeStudioItems } : s
+          )
+        : baseSections;
+    const visibleSections = roleSections
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => {
+          const key = menuForView(item.to);
+          return !key || (enabled?.[key] !== false && roleAccess?.access[key]?.view !== false);
+        }),
+      }))
+      .filter((section) => section.items.length > 0);
+    // Tools an admin has explicitly opened up to this role, beyond its usual menu.
+    const shownKeys = new Set(roleSections.flatMap((s) => s.items.map((i) => menuForView(i.to))));
+    const grantedItems: NavItem[] = (roleAccess?.granted ?? [])
+      .filter((k) => !shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
+      .map((k) => ({ to: k as ViewKey, label: VIEW_META[k as ViewKey].label, icon: VIEW_META[k as ViewKey].icon }));
+    const sections = grantedItems.length ? [...visibleSections, { label: "Additional tools", items: grantedItems }] : visibleSections;
+  
+    const allItems = sections.flatMap((s) => s.items);
+  
+    // Mobile priority: filter the default list to only items the trainee can access.
+    const basePriority = MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
+    const priorityKeys = basePriority.filter((k) =>
+      allItems.some((i) => i.to === k)
+    );
+    const mobileItems = priorityKeys
+      .map((k) => allItems.find((i) => i.to === k))
+      .filter(Boolean) as NavItem[];
+    const moreItems = allItems.filter((i) => !priorityKeys.includes(i.to));
+    return { sections, allItems, mobileItems, moreItems };
+  }, [role, enabled, roleAccess, canAccessBoard, canAccessOrders]);
 
   const isActive = (to: ViewKey) => {
     if (to === "dashboard") return view === "dashboard";
