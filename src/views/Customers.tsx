@@ -157,11 +157,15 @@ export default function Customers() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const digits = q.replace(/[^0-9]/g, "");
+    const phoneSearch = /^[+0-9()\s-]+$/.test(q) && digits.length >= 3;
+    const normalizePhone = (value: string) => value.replace(/[^0-9]/g, "").replace(/^233(?=\d{9}$)/, "0");
     return enriched.filter((c) => {
       const matchesSearch =
         !q ||
         (c.name || "").toLowerCase().includes(q) ||
         (c.phone || "").toLowerCase().includes(q) ||
+        (phoneSearch && normalizePhone(c.phone || "").includes(normalizePhone(digits))) ||
         (c.email || "").toLowerCase().includes(q) || (c.city || "").toLowerCase().includes(q) || (c.preferredStyles || "").toLowerCase().includes(q);
       const matchesSource =
         sourceFilter === "all" || (c.entrySource || "Other") === sourceFilter;
@@ -205,20 +209,13 @@ export default function Customers() {
     qc.invalidateQueries({ queryKey: ["customers"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     setAddOpen(false);
-    toast.success("Customer added to your roster");
+    toast.success("Customer added");
   };
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1200px] mx-auto w-full">
       <PageHeader
-        eyebrow={scopeToMine ? "My clients" : "Client roster"}
-        eyebrowIcon={Users}
         title="Customers"
-        subtitle={
-          scopeToMine
-            ? "Clients whose garments you're working on in the studio."
-            : "Everyone who's sat in your chair."
-        }
         actions={
           canCreate ? (
             <PremiumButton
@@ -234,13 +231,13 @@ export default function Customers() {
       />
 
       {/* The form lives on the page (desktop) or in a pop-up (phone/tablet). It must never sit inside the button. */}
-      <AddCustomerDialog open={addOpen} onOpenChange={setAddOpen} onCreated={handleCreated} />
+      {canCreate && <AddCustomerDialog open={addOpen} onOpenChange={setAddOpen} onCreated={handleCreated} />}
 
       {/* Premium stat strip */}
       {!rosterLoading && !rosterError && enriched.length > 0 && (
         <div className="grid grid-cols-2 @min-[900px]:grid-cols-4 gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
           <PremiumMetric
-            label="Total Clients"
+            label="Customers"
             value={stats.total}
             icon={Users}
             accent
@@ -251,8 +248,8 @@ export default function Customers() {
             icon={Crown}
           />
           <PremiumMetric
-            label="Bridal"
-            value={stats.bridal}
+            label="Repeat customers"
+            value={stats.repeat}
             icon={Heart}
           />
           <PremiumMetric
