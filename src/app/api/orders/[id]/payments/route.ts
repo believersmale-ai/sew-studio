@@ -28,9 +28,14 @@ export async function POST(
     if (!Number.isFinite(amount) || amount <= 0) {
       return Response.json({ error: "Enter a valid positive payment amount." }, { status: 400 });
     }
+    const requestId = body.requestId;
+    if (requestId !== undefined && (typeof requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))) {
+      return Response.json({ error: "Invalid payment request ID." }, { status: 400 });
+    }
     const { data: payment, error } = await ctx.db
       .from("payments")
       .insert({
+        ...(requestId ? { id: requestId } : {}),
         order_id: id,
         amount,
         method: body.method ? String(body.method) : null,
@@ -39,7 +44,18 @@ export async function POST(
       })
       .select("*")
       .single();
-    if (error) throw error;
+    if (error) {
+      if (requestId) {
+        const { data: existing } = await ctx.db.from("payments").select("*").eq("id", requestId).eq("order_id", id).maybeSingle();
+        if (existing) {
+          if (Number(existing.amount) !== amount || (existing.method ?? null) !== (body.method ? String(body.method) : null) || (existing.note ?? null) !== (body.note ? String(body.note) : null)) {
+            return Response.json({ error: "Payment request already used with different details." }, { status: 409 });
+          }
+          return Response.json(serializePayment(existing));
+        }
+      }
+      throw error;
+    }
 
     await notifyCustomer(ctx.db, {
       shopId: ctx.shopId,
