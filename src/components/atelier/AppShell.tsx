@@ -251,7 +251,8 @@ const SECTIONS: Record<Role, NavSection[]> = {
 const SHORT_LABEL: Partial<Record<ViewKey, string>> = {
   dashboard: "Home",
   "ready-to-wear": "Shop",
-  customers: "Clients",
+  customers: "Customers",
+  payments: "Finance",
   "my-jobs": "Jobs",
   community: "Community",
   progress: "Progress",
@@ -260,7 +261,7 @@ const SHORT_LABEL: Partial<Record<ViewKey, string>> = {
 // Mobile: top 5 priority items per role (rest in a "More" sheet)
 const MOBILE_PRIORITY: Record<Role, ViewKey[]> = {
   // Owners start with the everyday four; every other tool is under "More".
-  madam: ["dashboard", "customers", "orders", "ready-to-wear"],
+  madam: ["dashboard", "customers", "orders", "payments"],
   trainer: ["dashboard", "orders", "progress", "community", "board"],
   staff: ["dashboard", "orders", "board", "tasks", "community"],
   trainee: ["dashboard", "orders", "progress", "tasks", "community"],
@@ -627,7 +628,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ─── Mobile top bar ──────────────────────────────────────── */}
-      <header className="md:hidden sticky top-0 z-30 pt-safe pl-safe pr-safe border-b border-[#EEDFE3] bg-white">
+      <header className="md:hidden sticky top-0 z-30 pt-safe pl-safe pr-safe border-b border-[#EEDFE3] bg-white shadow-sm">
         {/* Logo on the left, page title in the middle, profile avatar on the
             right. The two outer columns are equal so the title stays centred. */}
         <div className="grid grid-cols-[4.75rem_minmax(0,1fr)_auto] items-center gap-2 px-4 h-14">
@@ -713,7 +714,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <span className="flex items-center gap-2">
               <Crown className="size-4 shrink-0" />
-              Your two-month trial has ended. Your studio is view-only: everything you entered is kept and you can still open and export it. Choose Pro or Enterprise to add new entries again.
+              Trial ended. Your studio is view-only. Upgrade to add or edit records.
             </span>
             {user?.role === "madam" ? (
               <span className="flex shrink-0 flex-wrap items-center gap-3">
@@ -747,7 +748,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="mx-4 mt-4 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 md:mx-8"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            Menu availability could not be loaded. Some features may be unavailable.
+            Some tools are unavailable.
           </div>
         )}
         <div key={view} className="w-full max-w-[1480px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in motion-reduce:animate-none">
@@ -756,7 +757,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* ─── Phone + tablet bottom navigation (priority + More) ── */}
-      <nav aria-label="Primary mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe pl-safe pr-safe border-t border-[#EEDFE3] bg-white">
+      <nav aria-label="Primary mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe pl-safe pr-safe border-t border-[#EEDFE3] bg-white shadow-[0_-4px_20px_rgba(88,15,43,0.06)]">
         <div className="flex items-center justify-around h-14">
           {mobileItems.map(({ to, label, icon: Icon }) => {
             const active = isActive(to);
@@ -773,7 +774,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="absolute top-0 w-8 h-0.5 bg-[#800020] rounded-full" />
                 )}
                 <Icon
-                  className={cn("w-5 h-5 transition-colors shrink-0", active ? "text-[#800020]" : "text-stone-600")}
+                  className={cn("w-5 h-5 transition-colors shrink-0", active ? "text-[#580F2B]" : "text-stone-600")}
                   strokeWidth={active ? 2 : 1.5}
                 />
                 <span
@@ -801,7 +802,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn("w-5 h-5 shrink-0", moreOpen || moreItems.some(item => isActive(item.to)) ? "text-[#800020]" : "text-stone-400")}
                 strokeWidth={1.5}
               />
-              <span className={cn("text-[11px] leading-tight", moreOpen || moreItems.some(item => isActive(item.to)) ? "font-semibold text-[#800020]" : "text-stone-400")}>Menu</span>
+              <span className={cn("text-[11px] leading-tight", moreOpen || moreItems.some(item => isActive(item.to)) ? "font-semibold text-[#800020]" : "text-stone-400")}>More</span>
             </button>
           )}
         </div>
