@@ -231,7 +231,7 @@ export default function Customers() {
       />
 
       {/* The form lives on the page (desktop) or in a pop-up (phone/tablet). It must never sit inside the button. */}
-      {canCreate && <AddCustomerDialog open={addOpen} onOpenChange={setAddOpen} onCreated={handleCreated} />}
+      {canCreate && <AddCustomerDialog open={addOpen} onOpenChange={setAddOpen} onCreated={handleCreated} existingCustomers={enriched} onOpenCustomer={(id)=>{setAddOpen(false);go("customer",{id});}} />}
 
       {/* Premium stat strip */}
       {!rosterLoading && !rosterError && enriched.length > 0 && (
@@ -451,18 +451,27 @@ function AddCustomerDialog({
   open,
   onOpenChange,
   onCreated,
+  existingCustomers,
+  onOpenCustomer,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onCreated: () => void;
+  existingCustomers: CustomerWithCount[];
+  onOpenCustomer: (id:string)=>void;
 }) {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<CustomerForm>(EMPTY_FORM);
 
-  const reset = () => setForm(EMPTY_FORM);
+  const [confirmedDuplicate,setConfirmedDuplicate]=useState(false);
+  const normalizePhone=(value:string)=>value.replace(/[^0-9]/g,"").replace(/^233(?=\d{9}$)/,"0");
+  const phone=normalizePhone(form.phone);
+  const email=form.email.trim().toLowerCase();
+  const matches=existingCustomers.filter(c=>(phone.length>=7 && normalizePhone(c.phone||"")===phone)||(email && (c.email||"").trim().toLowerCase()===email));
+  const reset = () => {setForm(EMPTY_FORM);setConfirmedDuplicate(false);};
 
   const set = <K extends keyof CustomerForm>(key: K, value: CustomerForm[K]) =>
-    setForm((f) => ({ ...f, [key]: value }));
+    {setConfirmedDuplicate(false);setForm((f) => ({ ...f, [key]: value }));}
 
   const handleOpenChange = (v: boolean) => {
     if (saving) return;
@@ -493,6 +502,7 @@ function AddCustomerDialog({
       toast.error("Name is required");
       return;
     }
+    if(matches.length && !confirmedDuplicate){toast.error("Review possible duplicate customers first");return;}
     setSaving(true);
     try {
       const body: Record<string, unknown> = {
@@ -522,7 +532,7 @@ function AddCustomerDialog({
   };
 
   return (
-    <ResponsiveForm open={open} onOpenChange={handleOpenChange} title="Add New Customer" description="Capture essential details for this client.">
+    <ResponsiveForm open={open} onOpenChange={handleOpenChange} title="Add Customer" description="Only the name is required.">
         <form onSubmit={handleSubmit} className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="c-name" className="text-xs text-stone-600">
@@ -692,6 +702,11 @@ function AddCustomerDialog({
               className="rounded-md"
             />
           </div>
+          {matches.length>0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800">
+            <h3 className="font-semibold">Possible duplicate in this studio</h3>
+            {matches.slice(0,5).map(c=><button key={c.id} type="button" disabled={saving} onClick={()=>{reset();onOpenCustomer(c.id);}} className="block min-h-11 w-full text-left underline">{c.name}</button>)}
+            <label className="flex items-center gap-2 py-2"><input type="checkbox" checked={confirmedDuplicate} onChange={e=>setConfirmedDuplicate(e.target.checked)}/> Add as a separate customer</label>
+          </section>}
           <DialogFooter className="gap-2">
             <PremiumButton
               type="button"
@@ -707,6 +722,7 @@ function AddCustomerDialog({
               variant="primary"
               size="md"
               loading={saving}
+              disabled={saving || (matches.length>0 && !confirmedDuplicate)}
             >
               Save Customer
             </PremiumButton>
