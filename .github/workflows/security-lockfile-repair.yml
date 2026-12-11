@@ -1,0 +1,34 @@
+name: Security lockfile repair
+on:
+  push:
+    branches: [fix/production-dependency-security]
+    paths: [.github/workflows/security-lockfile-repair.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  repair:
+    if: github.ref == 'refs/heads/fix/production-dependency-security'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --package-lock-only --ignore-scripts
+      - run: npm ci
+      - name: Commit regenerated lockfile
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'fix: regenerate dependency lockfile'
+            git push origin HEAD:fix/production-dependency-security
+          fi
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx --no-install next typegen
+      - run: npx --no-install tsc --noEmit --incremental false
+      - run: npm run build
+      - run: node --experimental-strip-types --test tests/core-business.test.mjs
+      - run: node --test mobile/tests/config.test.cjs
