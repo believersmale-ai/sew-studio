@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Providers } from "@/components/Providers";
 import { PlatformExperience } from "@/components/atelier/PlatformExperience";
@@ -8,7 +8,7 @@ import { useAuth } from "@/stores/auth";
 import { useNav } from "@/stores/nav";
 import { setOnSessionExpired } from "@/lib/api";
 import { useIdleLogout } from "@/hooks/useIdleLogout";
-import { Lock, Crown, Eye } from "lucide-react";
+import { Lock, Crown, Eye, Scissors, LayoutDashboard, TrendingUp } from "lucide-react";
 import { BrandMark } from "@/components/atelier/BrandMark";
 import { menuForView, MENU_DEFINITIONS } from "@/lib/menu-config";
 import { useMenuSettings } from "@/stores/menu-settings";
@@ -209,8 +209,51 @@ function FullScreenLoader() {
   );
 }
 
+const INTRO_SLIDES = [
+  { title: "Design", description: "Bring your creativity to life", Icon: Scissors, background: "#580F2B" },
+  { title: "Manage", description: "Your studio. In one place.", Icon: LayoutDashboard, background: "#800020" },
+  { title: "Grow", description: "Build a profitable fashion business", Icon: TrendingUp, background: "#35121D" },
+];
+
+function StudioIntro({ onContinue }: { onContinue: () => void }) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setIndex(value => (value + 1) % INTRO_SLIDES.length), 3000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const slide = INTRO_SLIDES[index];
+  const Icon = slide.Icon;
+  return (
+    <button type="button" onClick={onContinue} aria-label="Continue to sign in" style={{ backgroundColor: slide.background }}
+      className="relative flex min-h-dvh w-full flex-col items-center justify-between overflow-hidden px-6 py-12 text-center text-white transition-colors duration-500 motion-reduce:transition-none focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#E6C58D]">
+      <span className="flex flex-col items-center gap-3">
+        <span className="grid size-16 place-items-center rounded-2xl bg-[#FCF8F5]"><BrandMark size={48} /></span>
+        <span className="text-xs font-semibold tracking-[0.22em] text-[#E6C58D]">SEWSINESS</span>
+      </span>
+      <span className="flex flex-col items-center gap-5">
+        <Icon aria-hidden="true" className="size-20 text-[#E6C58D]" strokeWidth={1.25} />
+        <span className="font-display text-5xl font-semibold text-white">{slide.title}</span>
+        <span className="max-w-xs text-base text-[#F5E4D2]">{slide.description}</span>
+      </span>
+      <span className="flex flex-col items-center gap-5 pb-4">
+        <span aria-hidden="true" className="flex gap-2">{INTRO_SLIDES.map((item, i) => <span key={item.title} className={i === index ? "h-1.5 w-6 rounded-full bg-[#E6C58D]" : "size-1.5 rounded-full bg-white/40"} />)}</span>
+        <span className="rounded-full bg-[#E6C58D] px-8 py-3 text-sm font-semibold text-[#35121D]">Tap to sign in</span>
+      </span>
+    </button>
+  );
+}
+
 function AuthGate() {
   const { status, hydrate } = useAuth();
+  const [introDismissed, setIntroDismissed] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
+  useEffect(() => {
+    setShowIntro(window.location.pathname.replace(/\/$/, "") === "/app");
+  }, []);
+  useEffect(() => {
+    if (status === "authenticated") setIntroDismissed(true);
+  }, [status]);
   useIdleLogout(status === "authenticated");
 
   useEffect(() => {
@@ -230,7 +273,7 @@ function AuthGate() {
   // dashboard on mobile connections; navigation retains its lazy imports.
 
   if (status === "loading") return <FullScreenLoader />;
-  if (status === "unauthenticated") return <PlatformLogin />;
+  if (status === "unauthenticated") return showIntro && !introDismissed ? <StudioIntro onContinue={() => setIntroDismissed(true)} /> : <PlatformLogin />;
   return <AppShell><CurrentView /></AppShell>;
 }
 

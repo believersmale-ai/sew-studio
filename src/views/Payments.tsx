@@ -71,14 +71,16 @@ export default function Payments() {
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1180px] mx-auto w-full">
-      <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Financial House" subtitle="Every payment received, and what customers still owe. Record a payment from the order itself." />
-      <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-4 mb-5">
-        <MetricCard label="RECEIVED, ALL TIME" value={isLoading||isError?"—":formatCurrency(received, currency)} />
-        <MetricCard label="RECEIVED THIS MONTH" value={isLoading||isError?"—":formatCurrency(month, currency)} accent />
-        <MetricCard label="STILL OWED" value={isLoading||isError?"—":formatCurrency(outstanding, currency)} sub={isLoading||isError?"Unavailable":`${owing.length} order${owing.length === 1 ? "" : "s"} with a balance`} />
-      </div>
-
-      {!isLoading&&!isError&&settings&&<SectionCard title="Receipt trends and collection priorities" description="Recorded bespoke order payments in the current studio currency. Select a month to filter the receipt history." className="mb-5">
+      <PageHeader title="Financial House" />
+      <section aria-label="Payment overview" className="mb-5 rounded-3xl bg-[#580F2B] p-5 text-white shadow-lg sm:p-6">
+        <p className="text-sm font-medium text-[#E5C488]">Received this month</p>
+        <p className="mt-2 break-words text-3xl font-semibold tabular-nums sm:text-4xl">{isLoading||isError?"—":formatCurrency(month,currency)}</p>
+        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/20 pt-4">
+          <div className="min-w-0"><p className="text-xs text-[#E5C488]">Received, all time</p><p className="mt-1 break-words text-lg font-semibold tabular-nums">{isLoading||isError?"—":formatCurrency(received,currency)}</p></div>
+          <div className="min-w-0"><p className="text-xs text-[#E5C488]">Still owed</p><p className="mt-1 break-words text-lg font-semibold tabular-nums">{isLoading||isError?"—":formatCurrency(outstanding,currency)}</p><p className="mt-1 text-xs text-white/80">{isLoading||isError?"Unavailable":owing.length+" orders with a balance"}</p></div>
+        </div>
+      </section>
+      {!isLoading&&!isError&&settings&&<SectionCard title="Receipt trends" className="mb-5">
         <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Last six months</h3><button type="button" onClick={()=>{setReceiptMonth("all");setPeriod("all");setLimit(50)}} className="inline-flex min-h-11 items-center text-sm text-[#580F2B] underline">All receipts</button></div>
             <div className="grid min-w-0 grid-cols-6 gap-1 sm:gap-2 items-end">{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} aria-label={t.label+": "+formatCurrency(t.amount,currency)} onClick={()=>{setReceiptMonth(t.key);setPeriod("all");setLimit(50)}} className="min-w-0 rounded-md p-1 hover:bg-[#F8F0F2]"><div className="flex h-28 items-end justify-center"><div className={`w-full max-w-10 rounded-t ${receiptMonth===t.key?"bg-[#800020]":"bg-[#D8B5C2]"}`} style={{height:Math.max(2,Math.max(0,t.amount)/Math.max(1,...trend.map(x=>x.amount))*100)+"%"}}/></div><span className="mt-1 block break-words text-[10px] text-stone-600">{t.label}</span></button>)}</div>
@@ -110,7 +112,7 @@ export default function Payments() {
             </ul>
           )}
         </SectionCard>
-        <SectionCard title="Payments received">
+        <SectionCard title="Payment history">
           {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p> : isError ? <p role="alert" className="p-5 text-sm">Could not load payments. <button className="underline" onClick={()=>void refetch()}>Retry</button></p> : filtered.length === 0 ? (
             <EmptyState icon={Wallet} title={payments.length?"No matching payments":"No payments yet"} description={payments.length?"Adjust your filters.":"Open an order and record the deposit to see it here."}
               action={<PremiumButton size="sm" onClick={() => go("orders")}>Open orders</PremiumButton>} />

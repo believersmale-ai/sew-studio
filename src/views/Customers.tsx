@@ -235,7 +235,7 @@ export default function Customers() {
 
       {/* Premium stat strip */}
       {!rosterLoading && !rosterError && enriched.length > 0 && (
-        <div className="grid grid-cols-2 @min-[900px]:grid-cols-4 gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
+        <div className="grid grid-cols-2 @min-[900px]:grid-cols-4 gap-2 sm:gap-4 mb-4 animate-fade-in-up motion-reduce:animate-none">
           <PremiumMetric
             label="Customers"
             value={stats.total}
@@ -266,7 +266,7 @@ export default function Customers() {
           <div className="relative md:col-span-1">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
             <Input
-              placeholder="Name, phone, email, city or style…"
+              placeholder="Search customers"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 min-h-12 bg-white border-[#EEDFE3] rounded-md"
@@ -305,16 +305,17 @@ export default function Customers() {
       {!scopeToMine&&ordersError&&<p role="alert" className="mb-4 text-sm">Some order counts may be unavailable. <button className="underline" onClick={()=>void retryOrders()}>Retry</button></p>}
       {/* Client sources breakdown */}
       {!rosterLoading&&!rosterError&&sourceBreakdown.length > 0 && (
-        <SectionCard title="Client Sources" className="mb-6" bodyClassName="p-4">
+        <SectionCard title="Client Sources" className="mb-4" bodyClassName="p-4">
           <div className="flex flex-wrap gap-2">
             {sourceBreakdown.map(([src, count]) => (
               <button
                 key={src}
+                aria-pressed={sourceFilter === src}
                 onClick={() =>
                   setSourceFilter((cur) => (cur === src ? "all" : src))
                 }
                 className={
-                  "rounded-lg border px-3 py-2 text-xs flex items-center gap-2 transition-all lift " +
+                  "rounded-xl border min-h-11 px-3 py-2 text-xs flex items-center gap-2 transition-all lift " +
                   (sourceFilter === src
                     ? "border-[#800020]/40 bg-[#800020]/5"
                     : "border-[#EEDFE3] bg-white hover:border-[#800020]/30")
