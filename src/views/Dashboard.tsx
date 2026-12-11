@@ -583,13 +583,6 @@ function MainDashboard() {
             ? "Mentor's Workbench"
             : "Your Workbench"
         }
-        subtitle={
-          owner
-            ? "Review production deadlines, customer commitments and financial performance."
-            : trainer
-            ? "Your trainees, fittings and orders across the atelier."
-            : "Your orders, fittings and tasks across the studio — keep production moving today."
-        }
         actions={
           canCreateOrders() && !owner ? (
             <PremiumButton
@@ -609,12 +602,13 @@ function MainDashboard() {
       )}
 
       {owner && (
-        <section aria-label="Business overview" className="mb-4 rounded-2xl bg-[#580F2B] p-5 text-white sm:p-6">
+        <section aria-label="Business overview" className="mb-4 rounded-3xl bg-[#580F2B] p-5 text-white shadow-lg sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#E5C488]">Payments received this month</p>
             <span className="rounded-full border border-white/25 px-3 py-1 text-xs">{m.healthStatus}</span>
           </div>
           <p className="mt-2 break-words text-3xl font-semibold tabular-nums sm:text-4xl">{formatCurrency(m.receivedThisMonth)}</p>
+          {enabledMenus?.payments !== false && <button type="button" onClick={()=>go("payments")} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#F6D98A]">View payments <ChevronRight className="size-4" aria-hidden="true"/></button>}
           <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/20 pt-4">
             <div className="min-w-0"><p className="text-xs text-[#E5C488]">Outstanding balance</p><p className="mt-1 break-words text-lg font-semibold tabular-nums">{formatCurrency(m.outstanding)}</p></div>
             <div className="min-w-0"><p className="text-xs text-[#E5C488]">Active orders</p><p className="mt-1 text-lg font-semibold tabular-nums">{m.activeOrders.length}</p></div>
@@ -648,7 +642,7 @@ function MainDashboard() {
               <h2 className="mt-1 font-display text-lg font-semibold text-[#3B0010]">Quick actions</h2>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 @min-[620px]:grid-cols-3">
+          <div className="grid grid-cols-3 gap-2 @min-[620px]:grid-cols-4">
             {(() => {
               // The highlighted action is the next sensible step for this studio.
               const noCustomers = m.customers.length === 0;
@@ -670,24 +664,24 @@ function MainDashboard() {
                 { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
               ];
               return items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
-            })().map(({ label, detail, icon: Icon, action, primary }) => (
+            })().map(({ label, icon: Icon, action, primary }) => (
               <button
                 key={label}
                 type="button"
                 onClick={action}
-                className={`group flex min-h-[88px] min-w-0 flex-col items-start gap-2 rounded-xl border p-3 @min-[620px]:flex-row @min-[620px]:items-center text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
+                className={`group flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl border p-2 text-center transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
               >
                 <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${primary ? "bg-white/12 text-[#F6D98A]" : "bg-[#F5E8EB] text-[#800020]"}`}>
                   <Icon className="size-5" strokeWidth={1.8} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="block text-xs font-semibold leading-tight">{label}</span>
                   
                 </span>
-                <ArrowRight className={`ml-auto hidden size-4 shrink-0 transition group-hover:translate-x-0.5 sm:block ${primary ? "text-white/70" : "text-[#865A1D]"}`} />
+                <ArrowRight className={`hidden size-4 shrink-0 ${primary ? "text-white/70" : "text-[#865A1D]"}`} />
               </button>
             ))}
-            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span><span className="block text-[11px] text-[#80666D]">Add garments, stock and orders</span></span></a>
+            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span></span></a>
           </div>
         </section>
       )}
