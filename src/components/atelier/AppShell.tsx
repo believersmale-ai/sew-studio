@@ -771,10 +771,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 h-full relative min-w-0 flex-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]"
               >
                 {active && (
-                  <span className="absolute top-0 w-8 h-0.5 bg-[#800020] rounded-full" />
+                  <span aria-hidden="true" className="absolute top-0.5 h-1 w-8 rounded-full bg-[#C9972B]" />
                 )}
                 <Icon
-                  className={cn("w-5 h-5 transition-colors shrink-0", active ? "text-[#580F2B]" : "text-stone-600")}
+                  className={cn("w-5 h-5 transition-colors shrink-0 relative", active ? "text-[#800020]" : "text-stone-600")}
                   strokeWidth={active ? 2 : 1.5}
                 />
                 <span
@@ -812,9 +812,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-[#210b13]/45 md:hidden" onClick={() => setMoreOpen(false)}>
           <div ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="workspace-menu-title"
-            className="absolute inset-y-0 left-0 flex w-[min(100%,360px)] flex-col bg-white outline-none shadow-xl pt-safe pb-safe pl-safe"
+            className="absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-3xl bg-white outline-none shadow-xl pb-safe pl-safe pr-safe"
             onClick={e => e.stopPropagation()}>
-            <div className="shrink-0 bg-[#350b19] px-5 pb-5 pt-4 text-white">
+            <div className="shrink-0 bg-[#350b19] px-5 pb-4 pt-2 text-white"><div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/40" />
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="grid size-10 shrink-0 place-items-center rounded-md bg-white"><BrandMark size={28}/></div>
