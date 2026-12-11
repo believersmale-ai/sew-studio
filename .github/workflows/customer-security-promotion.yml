@@ -1,0 +1,42 @@
+name: Promote customer security candidate
+on:
+  push:
+    branches: [feat/customer-management-release]
+    paths: ['.github/workflows/customer-security-promotion.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  promote:
+    if: github.repository == 'believersmale-ai/sew-studio' && github.ref == 'refs/heads/feat/customer-management-release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify and retrieve exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/48674644237 --jq .conclusion)" = success
+          git diff --exit-code 5c6fa71df69c8b192565b124244b141c5b92293e HEAD -- package.json package-lock.json
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16469453561/zip > /tmp/candidate.zip
+          echo '1483a1bd44a9d0dc33b13c5036e2bbf529467b96d6e81751c8593da12aef72f3  /tmp/candidate.zip' | sha256sum -c -
+          unzip -p /tmp/candidate.zip package.json > package.json
+          unzip -p /tmp/candidate.zip package-lock.json > package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx --no-install next typegen && npx --no-install tsc --noEmit
+      - run: node --experimental-strip-types --test tests/core-business.test.mjs
+      - run: npm run build
+      - name: Commit validated files to release branch
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json
+          git commit -m 'Apply validated security dependency candidate'
+          git push origin HEAD:refs/heads/feat/customer-management-release

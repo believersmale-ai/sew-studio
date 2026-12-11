@@ -354,11 +354,11 @@ export default function QuickQuote() {
             </p>
           </div>
 
-          <div className="grid gap-1"><Label htmlFor="qq-fabric-rate">Actual fabric cost per yard</Label><Input className="min-h-12 text-base" id="qq-fabric-rate" type="number" inputMode="decimal" min={0} step="0.01" disabled={clientFabric} value={calc.fabricBase} onChange={e=>setFabricRate(Math.max(0,Number(e.target.value)||0))}/>{fabricRate !== null && <button type="button" className="text-left text-xs underline text-[#800020]" onClick={()=>setFabricRate(null)}>Restore suggested fabric rate</button>}</div>
-          <div className="grid grid-cols-1 @min-[440px]:grid-cols-2 gap-3">
+          <div className="grid gap-1"><Label htmlFor="qq-fabric-rate">Actual fabric cost per yard</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-fabric-rate" type="number" inputMode="decimal" min={0} step="0.01" disabled={clientFabric} value={calc.fabricBase} onChange={e=>setFabricRate(Math.max(0,Number(e.target.value)||0))}/>{fabricRate !== null && <button type="button" className="text-left text-xs underline text-[#800020]" onClick={()=>setFabricRate(null)}>Restore suggested fabric rate</button>}</div>
+          <div className="grid min-w-0 grid-cols-1 @min-[440px]:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="qq-yards">Yards</Label>
-              <Input className="min-h-12 text-base"
+              <Input className="w-full min-w-0 min-h-12 text-base"
                 id="qq-yards"
                 type="number" inputMode="decimal"
                 min={0}
@@ -389,9 +389,9 @@ export default function QuickQuote() {
           <div className="grid gap-2 rounded-lg border border-[#EEDFE3] p-3">
             <p className="font-semibold text-sm">Labour costing</p>
             <p className="text-xs text-stone-500">Labour cost = base labour rate × selected complexity multiplier. Included in True Cost, not profit.</p>
-            <div className="grid grid-cols-1 @min-[440px]:grid-cols-2 gap-3">
-              <div className="grid gap-1"><Label htmlFor="qq-labour-base">Base labour  (studio currency)</Label><Input className="min-h-12 text-base" id="qq-labour-base" type="number" inputMode="decimal" min={0} value={labourBaseOverride ?? garmentDefault} onChange={e=>setLabourBaseOverride(Math.max(0,Number(e.target.value)||0))} /></div>
-              <div className="grid gap-1"><Label htmlFor="qq-complexity-multiplier">Complexity multiplier ×</Label><Input className="min-h-12 text-base" id="qq-complexity-multiplier" type="number" inputMode="decimal" min={0.01} max={100} step={0.05} value={complexityMultiplier} onChange={e=>setComplexityMultiplierOverride(Math.min(100,Math.max(0.01,Number(e.target.value)||0.01)))} /></div>
+            <div className="grid min-w-0 grid-cols-1 @min-[440px]:grid-cols-2 gap-3">
+              <div className="grid gap-1"><Label htmlFor="qq-labour-base">Base labour  (studio currency)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-labour-base" type="number" inputMode="decimal" min={0} value={labourBaseOverride ?? garmentDefault} onChange={e=>setLabourBaseOverride(Math.max(0,Number(e.target.value)||0))} /></div>
+              <div className="grid gap-1"><Label htmlFor="qq-complexity-multiplier">Complexity multiplier ×</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-complexity-multiplier" type="number" inputMode="decimal" min={0.01} max={100} step={0.05} value={complexityMultiplier} onChange={e=>setComplexityMultiplierOverride(Math.min(100,Math.max(0.01,Number(e.target.value)||0.01)))} /></div>
             </div>
             <p className="text-sm font-medium">Calculated labour: {formatCurrency(calc.labour)}</p>
             {(labourBaseOverride !== null || complexityMultiplierOverride !== null) && <button type="button" className="text-xs text-[#800020] underline text-left" onClick={()=>{setLabourBaseOverride(null);setComplexityMultiplierOverride(null);}}>Restore studio labour defaults</button>}
@@ -418,15 +418,15 @@ export default function QuickQuote() {
             </Select>
           </div>
 
-          <div className="flex items-center justify-between gap-3"><div><Label htmlFor="qq-client-fabric">Client's own fabric</Label><p className="text-xs text-stone-500">Fabric cost becomes zero.</p></div><Switch id="qq-client-fabric" checked={clientFabric} onCheckedChange={setClientFabric} /></div>
-          {clientFabric && <div className="grid gap-1"><Label htmlFor="qq-handling">Handling allowance  (studio currency)</Label><Input className="min-h-12 text-base" id="qq-handling" type="number" inputMode="decimal" min={0} value={handlingCost} onChange={e => setHandlingCost(Math.max(0,Number(e.target.value)||0))} /></div>}
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><Label htmlFor="qq-client-fabric">Client's own fabric</Label><p className="text-xs text-stone-500">Fabric cost becomes zero.</p></div><Switch id="qq-client-fabric" checked={clientFabric} onCheckedChange={setClientFabric} /></div>
+          {clientFabric && <div className="grid gap-1"><Label htmlFor="qq-handling">Handling allowance  (studio currency)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-handling" type="number" inputMode="decimal" min={0} value={handlingCost} onChange={e => setHandlingCost(Math.max(0,Number(e.target.value)||0))} /></div>}
           <Separator />
           <div className="grid gap-2">
             <h3 className="font-semibold">Other production items</h3>
             <p className="text-xs text-stone-500">Choose a studio-saved item or starter suggestion, then enter its actual cost before adding.</p>
             <select aria-label="Choose production item" className="w-full min-w-0 min-h-12 border rounded-xl bg-white px-3 py-2" value="" onChange={e => { const x=itemPresets.find(x=>x.name===e.target.value); if(x){setItemName(x.name);setItemCost(x.unitCost);} }}><option value="">Choose a production item…</option><optgroup label="Your saved items">{itemPresets.filter(x=>!STARTER_ITEMS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.unitCost)}</option>)}</optgroup><optgroup label="Starter suggestions">{itemPresets.filter(x=>STARTER_ITEMS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.unitCost)}</option>)}</optgroup></select>
-            <Label htmlFor="qq-item-name">Item name</Label><Input className="min-h-12 text-base" id="qq-item-name" placeholder="Zip, buttons, thread…" value={itemName} onChange={e=>setItemName(e.target.value)} />
-            <div className="grid grid-cols-1 @min-[440px]:grid-cols-2 gap-2"><div><Label htmlFor="qq-item-qty">Quantity</Label><Input className="min-h-12 text-base" id="qq-item-qty" type="number" inputMode="decimal" min={0} value={itemQty} onChange={e=>setItemQty(Math.max(0,Number(e.target.value)||0))} /></div><div><Label htmlFor="qq-item-cost">Unit cost  (studio currency)</Label><Input className="min-h-12 text-base" id="qq-item-cost" type="number" inputMode="decimal" min={0} value={itemCost} onChange={e=>setItemCost(Math.max(0,Number(e.target.value)||0))} /></div></div>
+            <Label htmlFor="qq-item-name">Item name</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-item-name" placeholder="Zip, buttons, thread…" value={itemName} onChange={e=>setItemName(e.target.value)} />
+            <div className="grid min-w-0 grid-cols-1 @min-[440px]:grid-cols-2 gap-2"><div><Label htmlFor="qq-item-qty">Quantity</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-item-qty" type="number" inputMode="decimal" min={0} value={itemQty} onChange={e=>setItemQty(Math.max(0,Number(e.target.value)||0))} /></div><div><Label htmlFor="qq-item-cost">Unit cost  (studio currency)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-item-cost" type="number" inputMode="decimal" min={0} value={itemCost} onChange={e=>setItemCost(Math.max(0,Number(e.target.value)||0))} /></div></div>
             <div className="flex flex-wrap gap-2"><button type="button" onClick={addItem} className="min-h-12 rounded-xl border px-3 py-2 font-medium">+ Add item</button>{canManagePresets && itemPresets.some(x=>x.name.toLowerCase()===itemName.trim().toLowerCase() && !STARTER_ITEMS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())) && <button type="button" onClick={removeSavedItem} className="rounded-md border border-red-200 px-3 py-2 text-sm text-red-700">Remove saved suggestion</button>}</div>
             {items.map(x=><div key={x.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"><span>{x.name} × {x.quantity} · {formatCurrency(x.quantity*x.unitCost)}</span><button type="button" className="min-h-12 px-2 text-red-700 underline" onClick={()=>setItems(v=>v.filter(y=>y.id!==x.id))}>Remove</button></div>)}
           </div>
@@ -435,17 +435,17 @@ export default function QuickQuote() {
             <h3 className="font-semibold">Optional extras</h3>
             <p className="text-xs text-stone-500">Choose a studio-saved extra or starter suggestion, then set its price and cost. Only accepted extras affect the total and profit.</p>
             <select aria-label="Choose optional extra" className="w-full min-w-0 min-h-12 border rounded-xl bg-white px-3 py-2" value="" onChange={e=>{const x=extraPresets.find(x=>x.name===e.target.value);if(x){setExtraName(x.name);setExtraPrice(x.price);setExtraCost(x.cost);}}}><option value="">Choose an optional extra…</option><optgroup label="Your saved extras">{extraPresets.filter(x=>!STARTER_EXTRAS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.price)}</option>)}</optgroup><optgroup label="Starter suggestions">{extraPresets.filter(x=>STARTER_EXTRAS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.price)}</option>)}</optgroup></select>
-            <Label htmlFor="qq-extra-name">Extra name</Label><Input className="min-h-12 text-base" id="qq-extra-name" placeholder="Laundry, lining, fitting…" value={extraName} onChange={e=>setExtraName(e.target.value)} />
-            <div className="grid grid-cols-1 @min-[440px]:grid-cols-2 gap-2"><div><Label htmlFor="qq-extra-price">Client price  (studio currency)</Label><Input className="min-h-12 text-base" id="qq-extra-price" type="number" inputMode="decimal" min={0} value={extraPrice} onChange={e=>setExtraPrice(Math.max(0,Number(e.target.value)||0))} /></div><div><Label htmlFor="qq-extra-cost">Production cost  (studio currency)</Label><Input className="min-h-12 text-base" id="qq-extra-cost" type="number" inputMode="decimal" min={0} value={extraCost} onChange={e=>setExtraCost(Math.max(0,Number(e.target.value)||0))} /></div></div>
+            <Label htmlFor="qq-extra-name">Extra name</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-extra-name" placeholder="Laundry, lining, fitting…" value={extraName} onChange={e=>setExtraName(e.target.value)} />
+            <div className="grid min-w-0 grid-cols-1 @min-[440px]:grid-cols-2 gap-2"><div><Label htmlFor="qq-extra-price">Client price  (studio currency)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-extra-price" type="number" inputMode="decimal" min={0} value={extraPrice} onChange={e=>setExtraPrice(Math.max(0,Number(e.target.value)||0))} /></div><div><Label htmlFor="qq-extra-cost">Production cost  (studio currency)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-extra-cost" type="number" inputMode="decimal" min={0} value={extraCost} onChange={e=>setExtraCost(Math.max(0,Number(e.target.value)||0))} /></div></div>
             <div className="flex flex-wrap gap-2"><button type="button" onClick={addExtra} className="min-h-12 rounded-xl border px-3 py-2 font-medium">+ Add extra</button>{canManagePresets && extraPresets.some(x=>x.name.toLowerCase()===extraName.trim().toLowerCase() && !STARTER_EXTRAS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())) && <button type="button" onClick={removeSavedExtra} className="rounded-md border border-red-200 px-3 py-2 text-sm text-red-700">Remove saved suggestion</button>}</div>
             {extras.map(x=><div key={x.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"><label className="flex min-w-0 flex-wrap items-center gap-2 break-words"><input type="checkbox" checked={x.accepted} onChange={e=>setExtras(v=>v.map(y=>y.id===x.id?{...y,accepted:e.target.checked}:y))} />{x.name} · {formatCurrency(x.price)}</label><button type="button" className="min-h-12 px-2 text-red-700 underline" onClick={()=>setExtras(v=>v.filter(y=>y.id!==x.id))}>Remove</button></div>)}
           </div>
           <Separator />
 
-          <div className="grid gap-1.5"><Label htmlFor="qq-rush-rate">Rush premium %</Label><Input className="min-h-12 text-base" id="qq-rush-rate" type="number" inputMode="decimal" min={0} value={rushPercentOverride ?? pricingSettings?.rushFeePercent ?? 25} onChange={e=>setRushPercentOverride(Math.max(0,Number(e.target.value)||0))} /><p className="text-xs text-stone-500">Applied to fabric, labour and embellishment before the selling-price discount.</p></div>
+          <div className="grid gap-1.5"><Label htmlFor="qq-rush-rate">Rush premium %</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-rush-rate" type="number" inputMode="decimal" min={0} value={rushPercentOverride ?? pricingSettings?.rushFeePercent ?? 25} onChange={e=>setRushPercentOverride(Math.max(0,Number(e.target.value)||0))} /><p className="text-xs text-stone-500">Applied to fabric, labour and embellishment before the selling-price discount.</p></div>
           <Separator />
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="grid gap-0.5">
               <Label htmlFor="qq-rush" className="text-[#2F151B]">
                 2-Week Rush
@@ -503,13 +503,13 @@ export default function QuickQuote() {
               />
             )}
 
-            <div className="grid grid-cols-1 @min-[440px]:grid-cols-2 gap-3">
-              <div className="grid gap-1"><Label htmlFor="qq-wastage">Wastage %</Label><Input className="min-h-12 text-base" id="qq-wastage" type="number" inputMode="decimal" min={0} value={wastagePct} onChange={e => setWastagePct(Math.max(0, Number(e.target.value) || 0))} /></div>
-              <div className="grid gap-1"><Label htmlFor="qq-other">Other costs  (studio currency)</Label><Input className="min-h-12 text-base" id="qq-other" type="number" inputMode="decimal" min={0} value={otherCosts} onChange={e => setOtherCosts(Math.max(0, Number(e.target.value) || 0))} /></div>
-              <div className="grid gap-1"><Label htmlFor="qq-markup">Mark-up %</Label><Input className="min-h-12 text-base" id="qq-markup" type="number" inputMode="decimal" min={0} value={calc.markup} onChange={e => setMarkupOverride(Math.max(0, Number(e.target.value) || 0))} /></div>
-              <div className="grid gap-1"><Label htmlFor="qq-deposit">Deposit %</Label><Input className="min-h-12 text-base" id="qq-deposit" type="number" inputMode="decimal" min={0} max={100} value={calc.depositPct} onChange={e => setDepositOverride(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} /></div>
-              <div className="grid gap-1"><Label htmlFor="qq-final">Base final price (studio currency, excluding extras)</Label><Input className="min-h-12 text-base" id="qq-final" type="number" inputMode="decimal" min={0} value={calc.finalPrice - calc.extrasPrice} onChange={e => setFinalOverride(Math.max(0, Number(e.target.value) || 0))} /></div>
-              <div className="grid gap-1"><Label htmlFor="qq-discount">Discount %</Label><Input className="min-h-12 text-base" id="qq-discount" type="number" inputMode="decimal" min={0} max={100} value={discountPct} onChange={e => setDiscountPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} /></div>
+            <div className="grid min-w-0 grid-cols-1 @min-[440px]:grid-cols-2 gap-3">
+              <div className="grid gap-1"><Label htmlFor="qq-wastage">Wastage %</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-wastage" type="number" inputMode="decimal" min={0} value={wastagePct} onChange={e => setWastagePct(Math.max(0, Number(e.target.value) || 0))} /></div>
+              <div className="grid gap-1"><Label htmlFor="qq-other">Other costs  (studio currency)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-other" type="number" inputMode="decimal" min={0} value={otherCosts} onChange={e => setOtherCosts(Math.max(0, Number(e.target.value) || 0))} /></div>
+              <div className="grid gap-1"><Label htmlFor="qq-markup">Mark-up %</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-markup" type="number" inputMode="decimal" min={0} value={calc.markup} onChange={e => setMarkupOverride(Math.max(0, Number(e.target.value) || 0))} /></div>
+              <div className="grid gap-1"><Label htmlFor="qq-deposit">Deposit %</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-deposit" type="number" inputMode="decimal" min={0} max={100} value={calc.depositPct} onChange={e => setDepositOverride(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} /></div>
+              <div className="grid gap-1"><Label htmlFor="qq-final">Base final price (studio currency, excluding extras)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-final" type="number" inputMode="decimal" min={0} value={calc.finalPrice - calc.extrasPrice} onChange={e => setFinalOverride(Math.max(0, Number(e.target.value) || 0))} /></div>
+              <div className="grid gap-1"><Label htmlFor="qq-discount">Discount %</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-discount" type="number" inputMode="decimal" min={0} max={100} value={discountPct} onChange={e => setDiscountPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} /></div>
             </div>
             {calc.discount > 0 && <LineItem label="Discount" value={-calc.discount} />}
             <Separator />
@@ -611,7 +611,7 @@ function LineItem({
   accent?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <span
         className={cn(
           "text-sm",

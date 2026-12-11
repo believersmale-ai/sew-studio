@@ -26,21 +26,21 @@ export function SectionCard({
   return (
     <div
       className={cn(
-        "rounded-lg border border-[#E4DEDD] bg-white",
+        "min-w-0 rounded-lg border border-[#E4DEDD] bg-white",
         accent && "border-l-2 border-l-[#650019]",
         className
       )}
     >
       {title && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 min-h-11 py-2.5 border-b border-[#E4DEDD]">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 basis-40 break-words">
             <h3 className="text-sm font-semibold tracking-tight text-slate-800">{title}</h3>
             {description && <p className="mt-1 text-xs leading-5 text-stone-500">{description}</p>}
           </div>
           {action}
         </div>
       )}
-      <div className={cn("p-3 sm:p-4", bodyClassName)}>{children}</div>
+      <div className={cn("min-w-0 p-3 sm:p-4", bodyClassName)}>{children}</div>
     </div>
   );
 }

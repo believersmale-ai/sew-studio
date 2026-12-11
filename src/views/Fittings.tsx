@@ -163,9 +163,9 @@ export default function Fittings() {
         }
       />
 
-      <div className="mb-4 space-y-2"><input aria-label="Search fittings" className="w-full min-h-12 rounded-md border bg-white px-3 text-sm" placeholder="Search customer or garment" value={search} onChange={e=>{setSearch(e.target.value);setLimit(15);}}/><div className="flex items-center justify-between gap-2 text-xs text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching appointments`}</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setLimit(15)}}>Clear search</button></div></div>
+      <div className="mb-4 space-y-2"><input aria-label="Search fittings" className="w-full min-w-0 min-h-12 rounded-md border bg-white px-3 text-base" placeholder="Search customer or garment" value={search} onChange={e=>{setSearch(e.target.value);setLimit(15);}}/><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching appointments`}</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setLimit(15)}}>Clear search</button></div></div>
       {/* Premium stat strip */}
-      <div data-keep-cols className="grid grid-cols-3 gap-2.5 sm:gap-4 mb-6">
+      <div data-keep-cols className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 @min-[480px]:grid-cols-3 gap-2.5 sm:gap-4 mb-6">
         <PremiumMetric
           label="Upcoming"
           value={isLoading||isError?"—":<AnimatedNumber value={stats.scheduled} />}

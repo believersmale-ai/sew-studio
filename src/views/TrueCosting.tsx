@@ -162,7 +162,7 @@ export default function TrueCosting() {
           <div className="flex flex-wrap items-baseline gap-3"><strong className="text-2xl text-[#800020]">{accuracy?.accuracyPercent==null?"—":`${accuracy.accuracyPercent}%`}</strong><span className="text-sm text-stone-600">of reconciled orders were within 10% of their original estimated cost ({accuracy?.accurate??0} of {accuracy?.total??0})</span></div>
           {!!accuracy?.trend.length && <div className="space-y-2">
             <h3 className="text-sm font-semibold text-[#35121d]">Quote accuracy over time</h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{accuracy.trend.map(month=><div key={month.month} className="rounded-xl border border-[#EADDE0] p-3">
+            <div className="grid min-w-0 gap-3 @min-[440px]:grid-cols-2 @min-[760px]:grid-cols-3">{accuracy.trend.map(month=><div key={month.month} className="min-w-0 break-words rounded-xl border border-[#EADDE0] p-3">
               <p className="text-xs font-semibold text-stone-500">{month.month} · {month.total} reconciled</p>
               <p className="mt-1 text-xl font-semibold text-[#800020]">{month.accuracyPercent}% within 10%</p>
               <p className="mt-1 text-xs text-stone-600">Final profit: {formatCurrency(month.profit,currency)}</p>
@@ -172,7 +172,7 @@ export default function TrueCosting() {
         </div>
       </SectionCard>}
       <SectionCard title="Orders: cost vs price and estimated profit">
-        <div className="grid gap-2 p-3 sm:grid-cols-2"><input aria-label="Search costed orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 min-h-12 rounded-xl border p-2 text-base"/><select aria-label="Profitability filter" value={filter} onChange={e=>setFilter(e.target.value)} className="min-h-12 rounded-xl border p-2 text-base"><option value="all">All orders</option><option value="profit">Profitable</option><option value="loss">Loss-making</option><option value="even">Break-even</option></select></div>
+        <div className="grid gap-2 p-3 sm:grid-cols-2"><input aria-label="Search costed orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 min-h-12 rounded-xl border p-2 text-base"/><select aria-label="Profitability filter" value={filter} onChange={e=>setFilter(e.target.value)} className="w-full min-w-0 min-h-12 rounded-xl border p-2 text-base"><option value="all">All orders</option><option value="profit">Profitable</option><option value="loss">Loss-making</option><option value="even">Break-even</option></select></div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 text-sm text-stone-600"><span role="status">{shown.length} of {rows.length} costed orders</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setFilter("all")}}>Reset filters</button></div>
         {rows.length > 0 && shown.length === 0 && <p className="p-3 text-sm text-stone-500">No orders match these filters.</p>}
         {isLoading ? (
