@@ -795,14 +795,14 @@ function MainDashboard() {
                 />
               ) : (
                 <div
-                  className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1"
+                  className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 -mx-1 px-1"
                   style={{ scrollbarWidth: "thin" }}
                 >
                   {m.activeOrders.slice(0, 10).map((o) => (
                     <button
                       key={o.id}
                       onClick={() => go("order", { id: o.id })}
-                      className="text-left shrink-0 w-60 rounded-lg border border-[#EEDFE3] p-4 lift hover:border-[#800020]/30 transition group bg-white"
+                      className="text-left snap-start shrink-0 w-60 rounded-xl border border-[#EEDFE3] p-4 lift hover:border-[#800020]/30 transition group bg-white"
                     >
                       <p className="text-sm font-medium text-[#2F151B] leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-[#800020]">
                         {o.garmentDesign || "Untitled garment"}
@@ -821,25 +821,24 @@ function MainDashboard() {
           </div>
 
           {/* Status Pipeline */}
-          <SectionCard title="Status Pipeline">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2.5">
-              {m.statusCounts.map(({ status, count }) => (
-                <div
-                  key={status}
-                  className="rounded-lg border border-[#EEDFE3] px-3.5 py-3 hover:border-[#800020]/30 transition-colors bg-[#FFFFFF]"
-                >
-                  <div
-                    className={`font-display text-2xl font-semibold leading-none tabular-nums ${
-                      STATUS_CATEGORY_COLOR[status] || "text-stone-700"
-                    }`}
-                  >
-                    {count}
+          <SectionCard title="Production overview">
+            <div className="space-y-3">
+              {m.statusCounts.map(({ status, count }) => {
+                const total = m.statusCounts.reduce((sum, item) => sum + item.count, 0);
+                const share = total > 0 ? Math.round(count / total * 100) : 0;
+                return (
+                  <div key={status} className="rounded-xl border border-[#EEDFE3] bg-white p-3">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <span className="text-sm font-medium text-[#2F151B]">{status}</span>
+                      <span className="text-sm font-semibold tabular-nums text-[#800020]">{count}</span>
+                    </div>
+                    <div role="progressbar" aria-label={status + " share of orders"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} className="h-2 overflow-hidden rounded-full bg-[#F5E8EB]">
+                      <div className="h-full rounded-full bg-[#800020]" style={{width: share + "%"}} />
+                    </div>
                   </div>
-                  <div className="text-[12px] text-stone-500 mt-2 leading-tight break-words">
-                    {status.replace("/", "/\u200b")}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
+              {enabledMenus?.orders !== false && <button type="button" onClick={() => go("orders")} className="flex min-h-11 w-full items-center justify-between rounded-xl bg-[#FAF0F2] px-3 text-sm font-semibold text-[#800020]">View orders <ChevronRight className="size-4" aria-hidden="true"/></button>}
             </div>
           </SectionCard>
 
@@ -974,7 +973,7 @@ function MainDashboard() {
                         className={`h-full rounded-full ${
                           overCapacity ? "bg-[#8E3232]" : "bg-[#800020]"
                         }`}
-                        style={{ width: `${Math.max(4, capacityPct)}%` }}
+                        style={{ width: `${Math.min(100, Math.max(0, capacityPct))}%` }}
                       />
                     </div>
                   </div>
