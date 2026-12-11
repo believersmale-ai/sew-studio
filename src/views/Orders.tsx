@@ -195,7 +195,7 @@ export default function Orders() {
       )}
 
       {/* Premium stat strip */}
-      <div className="mb-6 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 sm:gap-4 @min-[900px]:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-4 @min-[900px]:grid-cols-4">
         <PremiumMetric
           label="Total Orders"
           value={isLoading || isError ? "—" : stats.total}
@@ -213,13 +213,13 @@ export default function Orders() {
           icon={CheckCircle2}
         />
         <PremiumMetric
-          label="Completed · booked this month"
+          label="Completed (booked this month)"
           value={isLoading || isError ? "—" : stats.completedThisMonth}
           icon={CheckCircle2}
         />
       </div>
 
-      {!isLoading && !isError && <div className="mb-4 grid grid-cols-2 gap-3"><button type="button" onClick={()=>setDeadline(deadline==="late"?"all":"late")} aria-pressed={deadline==="late"} className="rounded-xl border border-[#EEDFE3] bg-white p-3 text-left"><span className="block text-xs text-stone-500">Overdue deliveries</span><strong className="text-xl text-[#800020]">{stats.overdue}</strong></button><button type="button" onClick={()=>setDeadline(deadline==="soon"?"all":"soon")} aria-pressed={deadline==="soon"} className="rounded-xl border border-[#EEDFE3] bg-white p-3 text-left"><span className="block text-xs text-stone-500">Due within 7 days</span><strong className="text-xl">{stats.upcoming}</strong></button></div>}
+      {!isLoading && !isError && <div className="mb-4 grid grid-cols-2 gap-3"><button type="button" onClick={()=>setDeadline(deadline==="late"?"all":"late")} aria-pressed={deadline==="late"} className={cn("rounded-xl border p-3 text-left min-h-16",deadline==="late"?"border-[#800020] bg-[#FAF0F2]":"border-[#EEDFE3] bg-white")}><span className="block text-xs text-stone-500">Overdue deliveries</span><strong className="text-xl text-[#800020]">{stats.overdue}</strong></button><button type="button" onClick={()=>setDeadline(deadline==="soon"?"all":"soon")} aria-pressed={deadline==="soon"} className={cn("rounded-xl border p-3 text-left min-h-16",deadline==="soon"?"border-[#800020] bg-[#FAF0F2]":"border-[#EEDFE3] bg-white")}><span className="block text-xs text-stone-500">Due within 7 days</span><strong className="text-xl">{stats.upcoming}</strong></button></div>}
       {/* Filter bar */}
       <SectionCard className="mb-6" bodyClassName="py-3">
         <div className="flex flex-col @min-[680px]:flex-row @min-[680px]:items-center gap-3">
@@ -227,7 +227,7 @@ export default function Orders() {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
             <Input
               aria-label="Search orders"
-              placeholder="Search garment, customer or invoice…"
+              placeholder="Search orders"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 rounded-xl min-h-12 bg-white"
