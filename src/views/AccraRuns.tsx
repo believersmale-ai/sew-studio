@@ -188,10 +188,10 @@ function TripCard({ trip, currency, canEdit, suppliers, onChange, onError }: { t
               <p className={`whitespace-pre-wrap break-words text-sm leading-6 ${i.obtained ? "text-stone-400 line-through" : "text-[#2F151B]"}`}>{i.description}</p>
               <p className="mt-1 text-xs text-stone-500">Planned {formatCurrency(i.plannedCost, currency)}</p>
             </div>
-            <div className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2 border-t border-[#F2E8EA] pt-3 sm:col-span-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:border-0 sm:pt-0">
-              <div className="min-w-0 space-y-2 sm:col-span-2">
-                <input key={i.id + "-supplier"} type="text" maxLength={200} disabled={!canEdit} defaultValue={i.supplierName ?? ""} placeholder="Supplier" aria-label="Supplier name" onBlur={e=>{const v=e.target.value.trim();if(v!==(i.supplierName??""))patchItem.mutate({id:i.id,body:{supplierName:v}});}} className={`${field} h-9 w-full min-w-0`} />
-                <input key={i.id + "-receipt"} type="text" maxLength={200} disabled={!canEdit} defaultValue={i.receiptReference ?? ""} placeholder="Receipt reference" aria-label="Receipt reference" onBlur={e=>{const v=e.target.value.trim();if(v!==(i.receiptReference??""))patchItem.mutate({id:i.id,body:{receiptReference:v}});}} className={`${field} h-9 w-full min-w-0`} />
+            <div className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-start gap-2 border-t border-[#F2E8EA] pt-3 sm:col-span-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:border-0 sm:pt-0">
+              <div className="min-w-0 space-y-2 col-span-2">
+                <input key={i.id + "-supplier"} type="text" maxLength={200} disabled={!canEdit} defaultValue={i.supplierName ?? ""} placeholder="Supplier" aria-label="Supplier name" onBlur={e=>{const v=e.target.value.trim();if(v!==(i.supplierName??""))patchItem.mutate({id:i.id,body:{supplierName:v}});}} className={`${field} min-h-12 w-full min-w-0`} />
+                <input key={i.id + "-receipt"} type="text" maxLength={200} disabled={!canEdit} defaultValue={i.receiptReference ?? ""} placeholder="Receipt reference" aria-label="Receipt reference" onBlur={e=>{const v=e.target.value.trim();if(v!==(i.receiptReference??""))patchItem.mutate({id:i.id,body:{receiptReference:v}});}} className={`${field} min-h-12 w-full min-w-0`} />
                 {i.receiptImageUrl && <a href={i.receiptImageUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-[#650019] underline">View receipt image</a>}
                 {canEdit && <label className="block cursor-pointer text-xs text-[#650019] underline">
                   {uploadingItem === i.id ? "Uploading…" : i.receiptImageUrl ? "Replace receipt image" : "Attach receipt image"}
@@ -199,8 +199,8 @@ function TripCard({ trip, currency, canEdit, suppliers, onChange, onError }: { t
                 </label>}
               </div>
               <input key={i.actualCost} type="number" inputMode="decimal" min={0} step="0.01" disabled={!canEdit} defaultValue={i.actualCost || ""} placeholder="Spent" aria-label="Amount spent"
-                onBlur={(e) => { const v = Number(e.target.value) || 0; if (v !== i.actualCost) patchItem.mutate({ id: i.id, body: { actualCost: v } }); }} className={`${field} h-9 w-full min-w-0 text-right sm:col-start-1`} />
-              {canEdit && <button type="button" aria-label="Remove item" onClick={() => delItem.mutate(i.id)} className="grid size-9 place-items-center text-stone-400 hover:text-red-700 sm:col-start-2 sm:row-start-2"><Trash2 className="size-4" /></button>}
+                onBlur={(e) => { const v = Number(e.target.value) || 0; if (v !== i.actualCost) patchItem.mutate({ id: i.id, body: { actualCost: v } }); }} className={`${field} min-h-12 w-full min-w-0 text-right sm:col-start-1`} />
+              {canEdit && <button type="button" aria-label="Remove item" onClick={() => delItem.mutate(i.id)} className="grid size-11 place-items-center text-stone-400 hover:text-red-700 sm:col-start-2 sm:row-start-2"><Trash2 className="size-4" /></button>}
             </div>
           </li>
         ))}

@@ -697,12 +697,12 @@ export default function Settings() {
             </div>
         {canManageQuotePricing && <SectionCard title="Garment labour prices" action={<Scissors className="size-4 text-stone-400" />}>
           <div className="space-y-3 p-1">
-            <p className="text-xs text-stone-500">Studio-wide base labour defaults for new quotes. Each quote can still override its labour without changing these prices.</p>
+            <p className="text-xs text-stone-500">Default labour prices for new quotes.</p>
             {garmentLabour.map((item, index) => (
-              <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(90px,130px)_auto] items-end gap-2">
+              <div key={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-end gap-3 rounded-lg border border-[#EEDFE3] p-3 [&>div:first-child]:col-span-2">
                 <div className="min-w-0"><Label htmlFor={`garment-name-${index}`}>Garment</Label><Input id={`garment-name-${index}`} maxLength={80} value={item.name} onChange={e=>setGarmentLabour(prev=>prev.map((x,i)=>i===index?{...x,name:e.target.value}:x))} /></div>
                 <div className="min-w-0"><Label htmlFor={`garment-price-${index}`}>Base labour ({currency})</Label><Input id={`garment-price-${index}`} type="number" min={0} max={10000000} step="0.01" value={item.baseLabour} onChange={e=>setGarmentLabour(prev=>prev.map((x,i)=>i===index?{...x,baseLabour:Number(e.target.value)}:x))} /></div>
-                <button type="button" aria-label={`Remove ${item.name}`} disabled={garmentLabour.length <= 1} onClick={()=>setGarmentLabour(prev=>prev.filter((_,i)=>i!==index))} className="grid size-10 place-items-center rounded-lg border border-[#EEDFE3] text-stone-500 disabled:opacity-40"><X className="size-4" /></button>
+                <button type="button" aria-label={`Remove ${item.name}`} disabled={garmentLabour.length <= 1} onClick={()=>setGarmentLabour(prev=>prev.filter((_,i)=>i!==index))} className="grid size-11 place-items-center rounded-lg border border-[#EEDFE3] text-stone-500 disabled:opacity-40"><X className="size-4" /></button>
               </div>
             ))}
             <div className="flex flex-wrap gap-2"><Input className="min-w-0 flex-1" maxLength={80} placeholder="New garment type" aria-label="New garment type" value={newGarmentName} onChange={e=>setNewGarmentName(e.target.value)} /><PremiumButton type="button" variant="outline" size="sm" onClick={()=>{const name=newGarmentName.trim();if(!name)return;setGarmentLabour(prev=>[...prev,{name,baseLabour:0}]);setNewGarmentName("");}}><Plus className="size-4"/> Add garment</PremiumButton></div>
@@ -710,12 +710,12 @@ export default function Settings() {
         </SectionCard>}
         {canManageQuotePricing && <SectionCard title="Complexity levels" action={<Percent className="size-4 text-stone-400" />}>
           <div className="space-y-3 p-1">
-            <p className="text-xs text-stone-500">Rename, add or remove levels and set the labour multiplier used by new quotes. Example: 1.3 means 130% of base labour.</p>
+            <p className="text-xs text-stone-500">Labour multiplier for new quotes (1.3 = 130%).</p>
             {complexityLevels.map((item,index)=>(
-              <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(90px,130px)_auto] items-end gap-2">
+              <div key={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-end gap-3 rounded-lg border border-[#EEDFE3] p-3 [&>div:first-child]:col-span-2">
                 <div className="min-w-0"><Label htmlFor={`complexity-name-${index}`}>Level</Label><Input id={`complexity-name-${index}`} maxLength={80} value={item.name} onChange={e=>setComplexityLevels(prev=>prev.map((x,i)=>i===index?{...x,name:e.target.value}:x))}/></div>
                 <div className="min-w-0"><Label htmlFor={`complexity-multiplier-${index}`}>Multiplier ×</Label><Input id={`complexity-multiplier-${index}`} type="number" min={0.01} max={100} step={0.01} value={item.multiplier} onChange={e=>setComplexityLevels(prev=>prev.map((x,i)=>i===index?{...x,multiplier:Number(e.target.value)}:x))}/></div>
-                <button type="button" aria-label={`Remove ${item.name}`} disabled={complexityLevels.length<=1} onClick={()=>setComplexityLevels(prev=>prev.filter((_,i)=>i!==index))} className="grid size-10 place-items-center rounded-lg border border-[#EEDFE3] text-stone-500 disabled:opacity-40"><X className="size-4"/></button>
+                <button type="button" aria-label={`Remove ${item.name}`} disabled={complexityLevels.length<=1} onClick={()=>setComplexityLevels(prev=>prev.filter((_,i)=>i!==index))} className="grid size-11 place-items-center rounded-lg border border-[#EEDFE3] text-stone-500 disabled:opacity-40"><X className="size-4"/></button>
               </div>
             ))}
             <div className="flex flex-wrap gap-2"><Input className="min-w-0 flex-1" maxLength={80} placeholder="New complexity level" aria-label="New complexity level" value={newComplexityName} onChange={e=>setNewComplexityName(e.target.value)} /><PremiumButton type="button" variant="outline" size="sm" onClick={()=>{const name=newComplexityName.trim();if(!name)return;setComplexityLevels(prev=>[...prev,{name,multiplier:1}]);setNewComplexityName("");}}><Plus className="size-4"/> Add level</PremiumButton></div>
@@ -855,8 +855,8 @@ export default function Settings() {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3 rounded-lg border border-[#E4DEDD] bg-white px-3 py-2 sm:px-4 sm:py-3 sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 z-20">
-          <p role="status" className="mr-auto text-xs text-stone-500">{saveMutation.isPending ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}</p>
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-[#E4DEDD] bg-white p-2 sm:px-4 sm:py-3 md:sticky md:bottom-4 z-20">
+          <p role="status" className="mr-auto min-w-0 text-xs text-stone-500">{saveMutation.isPending ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}</p>
           <PremiumButton type="submit" disabled={!dirty || !formReady} loading={saveMutation.isPending} size="lg">
             <Save className="w-4 h-4" />
             Save settings
