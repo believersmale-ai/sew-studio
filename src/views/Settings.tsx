@@ -124,8 +124,11 @@ export default function Settings() {
   const [newItemName, setNewItemName] = useState("");
   const [newItemAmount, setNewItemAmount] = useState("");
   const [overheadAmount, setOverheadAmount] = useState<number>(0);
-  const [overheadAllocationMethod,setOverheadAllocationMethod]=useState<'material'|'revenue'>('material');
+  const [overheadAllocationMethod,setOverheadAllocationMethod]=useState<'material'|'revenue'>('revenue');
   const [overheadRevenueBasis,setOverheadRevenueBasis]=useState(0);
+  const [normalOrders,setNormalOrders]=useState("");
+  const [averageOrderPrice,setAverageOrderPrice]=useState("");
+  const updateSalesEstimate=(orders:string,price:string)=>{if(orders!==""&&price!==""){const total=Number(orders)*Number(price);if(Number.isFinite(total)&&total>=0&&total<=100000000)setOverheadRevenueBasis(total);}};
   const [overheadRecoveryBasis, setOverheadRecoveryBasis] = useState<number>(0);
   const [selfPayout, setSelfPayout] = useState<number>(0);
   const [defaultMarkupPercent, setDefaultMarkupPercent] = useState<number>(30);
@@ -473,12 +476,10 @@ export default function Settings() {
               <h2 className="font-sans font-semibold text-[#30272A] text-lg leading-tight">Costing & overhead</h2>
               <p className="text-sm text-stone-500 mt-1 max-w-xl">Monthly overheads and the selected recovery method for new orders.</p>
             </div>
-        <SectionCard title="Overhead breakdown" action={<Coins className="w-4 h-4 text-stone-400" />}>
+        <SectionCard title="1. What do you pay each month to keep the shop running?" action={<Coins className="w-4 h-4 text-stone-400" />}>
           <div className="grid gap-4 p-1">
             <p className="text-xs text-stone-500 -mt-1">
-              List your monthly studio overhead items — rent, electricity, data, transport, maintenance…
-              While at least one item is listed, their total replaces the flat amount below and is added
-              to every order&apos;s True Cost.
+              Rent, electricity, data, transport and maintenance.
             </p>
 
             {overheadItems.length > 0 && (
@@ -549,7 +550,7 @@ export default function Settings() {
 
             <div className="rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4 grid gap-3">
               <div>
-                <p className="text-sm font-semibold text-[#2F151B]">Overhead recovery rate</p><label className="block text-sm">Allocation method<select className="block w-full rounded-md border p-3" value={overheadAllocationMethod} onChange={e=>setOverheadAllocationMethod(e.target.value==="revenue"?"revenue":"material")}><option value="material">Material-based</option><option value="revenue">Revenue-based</option></select></label>
+                <p className="text-sm font-semibold text-[#2F151B]">2. How much do you expect to sell?</p><details open={overheadAllocationMethod==="material"}><summary className="cursor-pointer py-2 text-xs font-medium">Advanced: allocation method</summary><label className="block text-sm">Allocation method<select className="block w-full rounded-md border p-3" value={overheadAllocationMethod} onChange={e=>setOverheadAllocationMethod(e.target.value==="revenue"?"revenue":"material")}><option value="revenue">Revenue-based</option><option value="material">Material-based</option></select></label></details>
                 <p className="text-xs text-stone-500 mt-0.5">
                   {overheadAllocationMethod==="revenue" ? "Monthly overhead divided by expected monthly sales revenue. Applied to the order’s price before overhead (materials, labour, other costs and mark-up)." : "Best when most orders use fabric and materials you buy."}
                 </p>
@@ -557,9 +558,9 @@ export default function Settings() {
               {overheadAllocationMethod === "revenue" ? (
                 <div className="grid gap-1.5">
                   <p className="text-xs text-stone-500">Best when clients often bring their own fabric, or when your work is mostly skill and time.</p>
-                  <Label htmlFor="revenue-basis">Expected average monthly sales revenue ({currency})</Label>
+                  <div className="grid grid-cols-2 gap-3"><div className="grid gap-1"><Label htmlFor="normal-orders">Orders in a normal month</Label><Input id="normal-orders" type="number" min={0} step={1} value={normalOrders} onChange={e=>{setNormalOrders(e.target.value);updateSalesEstimate(e.target.value,averageOrderPrice);}} placeholder="Optional"/></div><div className="grid gap-1"><Label htmlFor="average-order-price">Average price of an order ({currency})</Label><Input id="average-order-price" type="number" min={0} step="0.01" value={averageOrderPrice} onChange={e=>{setAverageOrderPrice(e.target.value);updateSalesEstimate(normalOrders,e.target.value);}} placeholder="Optional"/></div></div><Label htmlFor="revenue-basis">Expected monthly sales ({currency})</Label>
                   <p id="revenue-basis-help" className="text-xs text-stone-600">The total money you expect customers to pay you in a month, with all orders added together.</p>
-                  <Input id="revenue-basis" aria-describedby="revenue-basis-help" type="number" min={0} step="0.01" value={overheadRevenueBasis || ""} onChange={e => setOverheadRevenueBasis(Math.max(0, Number(e.target.value) || 0))} />
+                  <Input id="revenue-basis" aria-describedby="revenue-basis-help" type="number" min={0} step="0.01" value={overheadRevenueBasis || ""} onChange={e => {setNormalOrders("");setAverageOrderPrice("");setOverheadRevenueBasis(Math.max(0, Number(e.target.value) || 0));}} />
                 </div>
               ) : (
                 <div className="grid gap-1.5">
@@ -568,10 +569,10 @@ export default function Settings() {
                   <Input id="recovery-basis" aria-describedby="recovery-basis-help" type="number" min={0} step="0.01" value={overheadRecoveryBasis} onChange={e => setOverheadRecoveryBasis(Math.max(0, Number(e.target.value) || 0))} />
                 </div>
               )}
-              <div className="rounded-md bg-white border border-[#EEDFE3] px-3 py-3 space-y-2" aria-live="polite">
+              <div className="rounded-xl bg-white border border-[#EEDFE3] px-4 py-4 space-y-2" aria-live="polite"><h3 className="text-sm font-semibold">3. Your share on each order</h3>
                 {(overheadAllocationMethod === "revenue" ? overheadRevenueBasis : overheadRecoveryBasis) > 0 ? (
                   <>
-                    <p className="text-sm font-semibold text-[#800020] tabular-nums">
+                    <p className="text-xl font-semibold text-[#800020]">Each example order carries about {formatCurrency((overheadAllocationMethod==="revenue" ? 2600 : 400)*recoveryRate/100,currency)} of running costs.</p><p className="text-xs text-stone-600 tabular-nums">
                       Overhead recovery rate: {recoveryRate.toFixed(1)}% <span className="font-normal text-stone-600">({formatCurrency(effectiveOverheadPerOrder, currency)} ÷ {formatCurrency(overheadAllocationMethod === "revenue" ? overheadRevenueBasis : overheadRecoveryBasis, currency)})</span>
                     </p>
                     <p className="text-xs text-stone-600">
