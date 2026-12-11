@@ -820,7 +820,7 @@ function MainDashboard() {
             </SectionCard>
           </div>
 
-          {/* Status Pipeline */}
+          <details className="group rounded-xl border border-[#EEDFE3] bg-white mb-3"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-[#35121D] [&::-webkit-details-marker]:hidden"><span>Production overview</span><span className="flex items-center gap-2 text-xs font-normal text-stone-600">{m.activeOrders.length} active<ChevronRight className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" /></span></summary><div className="px-2 pb-2 sm:px-3">{/* Status Pipeline */}
           <SectionCard title="Production overview">
             <div className="space-y-3">
               {m.statusCounts.map(({ status, count }) => {
@@ -842,6 +842,7 @@ function MainDashboard() {
             </div>
           </SectionCard>
 
+          </div></details>
           {/* Upcoming Fittings */}
           <SectionCard
             title="Upcoming Fittings"
@@ -994,7 +995,7 @@ function MainDashboard() {
       {/* ---------- Madam-only premium sections ---------- */}
       {owner && (
         <>
-          {/* Income Trend */}
+          <details className="group rounded-xl border border-[#EEDFE3] bg-white mb-3"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-[#35121D] [&::-webkit-details-marker]:hidden"><span>Income trends</span><span className="flex items-center gap-2 text-xs font-normal text-stone-600">Last 6 months<ChevronRight className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" /></span></summary><div className="px-2 pb-2 sm:px-3">{/* Income Trend */}
           <div className="mb-4">
             <SectionCard
               title="Income Trend"
@@ -1080,6 +1081,7 @@ function MainDashboard() {
             </SectionCard>
           </div>
 
+          </div></details>
           {/* Business Health + Needs Attention */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
             <SectionCard title="Business Health">
@@ -1140,7 +1142,7 @@ function MainDashboard() {
             </SectionCard>
           </div>
 
-          {/* AI Trend Suggestions */}
+          <details className="group rounded-xl border border-[#EEDFE3] bg-white mb-3"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-[#35121D] [&::-webkit-details-marker]:hidden"><span>AI insights</span><span className="flex items-center gap-2 text-xs font-normal text-stone-600">Explore<ChevronRight className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" /></span></summary><div className="px-2 pb-2 sm:px-3">{/* AI Trend Suggestions */}
           <div className="mb-4">
             <SectionCard
               title="AI Trend Suggestions"
@@ -1195,7 +1197,8 @@ function MainDashboard() {
               </div>
             </SectionCard>
           </div>
-        </>
+        </div></details>
+          </>
       )}
 
       {/* ---------- Mobile floating New Order (owners use the Quick actions panel) ---------- */}
