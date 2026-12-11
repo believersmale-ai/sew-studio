@@ -8,7 +8,7 @@ import { useAuth } from "@/stores/auth";
 import { useNav } from "@/stores/nav";
 import { setOnSessionExpired } from "@/lib/api";
 import { useIdleLogout } from "@/hooks/useIdleLogout";
-import { Lock, Crown, Eye, Scissors, LayoutDashboard, TrendingUp } from "lucide-react";
+import { Lock, Crown, Eye } from "lucide-react";
 import { BrandMark } from "@/components/atelier/BrandMark";
 import { menuForView, MENU_DEFINITIONS } from "@/lib/menu-config";
 import { useMenuSettings } from "@/stores/menu-settings";
@@ -210,35 +210,37 @@ function FullScreenLoader() {
 }
 
 const INTRO_SLIDES = [
-  { title: "Design", description: "Bring your creativity to life", Icon: Scissors, background: "#580F2B" },
-  { title: "Manage", description: "Your studio. In one place.", Icon: LayoutDashboard, background: "#800020" },
-  { title: "Grow", description: "Build a profitable fashion business", Icon: TrendingUp, background: "#35121D" },
+  { title: "Manage every order", description: "Customers, measurements, fittings and production.", image: "/site/seamstress.webp" },
+  { title: "Price with confidence", description: "Know your true costs, create quotes and protect your profit.", image: "/site/gown.webp" },
+  { title: "Grow your studio", description: "Track payments, manage your team and build your business.", image: "/site/hero.webp" },
 ];
 
 function StudioIntro({ onContinue }: { onContinue: () => void }) {
   const [index, setIndex] = useState(0);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setIndex(value => (value + 1) % INTRO_SLIDES.length), 3000);
+    const timer = window.setInterval(() => setIndex(value => (value + 1) % INTRO_SLIDES.length), 4500);
     return () => window.clearInterval(timer);
   }, []);
   const slide = INTRO_SLIDES[index];
-  const Icon = slide.Icon;
   return (
-    <button type="button" onClick={onContinue} aria-label="Continue to sign in" style={{ backgroundColor: slide.background }}
-      className="relative flex min-h-dvh w-full flex-col items-center justify-between overflow-hidden px-6 py-12 text-center text-white transition-colors duration-500 motion-reduce:transition-none focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#E6C58D]">
+    <button type="button" onClick={onContinue} aria-label="Continue to sign in"
+      className="relative isolate flex min-h-dvh w-full flex-col items-center justify-between overflow-hidden bg-[#580F2B] px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-center text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#E6C58D]">
+      {INTRO_SLIDES.map((item, i) => (
+        <img key={item.image} src={item.image} alt="" aria-hidden="true" loading="eager" decoding="async"
+          className={"pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center transition-opacity duration-700 motion-reduce:transition-none " + (i === index ? "opacity-100" : "opacity-0")} />
+      ))}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-[#280813]/85 via-[#280813]/20 to-[#280813]/95" />
       <span className="flex flex-col items-center gap-3">
-        <span className="grid size-16 place-items-center rounded-2xl bg-[#FCF8F5]"><BrandMark size={48} /></span>
+        <span className="grid size-14 place-items-center rounded-2xl bg-[#FCF8F5]"><BrandMark size={42} /></span>
         <span className="text-xs font-semibold tracking-[0.22em] text-[#E6C58D]">SEWSINESS</span>
       </span>
-      <span className="flex flex-col items-center gap-5">
-        <Icon aria-hidden="true" className="size-20 text-[#E6C58D]" strokeWidth={1.25} />
-        <span className="font-display text-5xl font-semibold text-white">{slide.title}</span>
-        <span className="max-w-xs text-base text-[#F5E4D2]">{slide.description}</span>
-      </span>
-      <span className="flex flex-col items-center gap-5 pb-4">
-        <span aria-hidden="true" className="flex gap-2">{INTRO_SLIDES.map((item, i) => <span key={item.title} className={i === index ? "h-1.5 w-6 rounded-full bg-[#E6C58D]" : "size-1.5 rounded-full bg-white/40"} />)}</span>
-        <span className="rounded-full bg-[#E6C58D] px-8 py-3 text-sm font-semibold text-[#35121D]">Tap to sign in</span>
+      <span className="mt-auto flex w-full max-w-md flex-col items-center gap-4 pt-24">
+        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E6C58D]">Design · Manage · Grow</span>
+        <span className="font-display text-4xl font-semibold leading-tight text-white sm:text-5xl">{slide.title}</span>
+        <span className="max-w-xs text-base leading-relaxed text-white">{slide.description}</span>
+        <span aria-hidden="true" className="mt-3 flex gap-2">{INTRO_SLIDES.map((item, i) => <span key={item.title} className={i === index ? "h-1.5 w-6 rounded-full bg-[#E6C58D]" : "size-1.5 rounded-full bg-white/50"} />)}</span>
+        <span className="mt-2 w-full max-w-xs rounded-full bg-[#E6C58D] px-8 py-4 text-sm font-semibold text-[#35121D]">Tap to sign in</span>
       </span>
     </button>
   );
