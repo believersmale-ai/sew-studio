@@ -330,8 +330,9 @@ export default function Settings() {
         }}
         className="mt-6"
       >
-        <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
-          <nav aria-label="Settings sections" className="lg:sticky lg:top-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
+        <div className="grid gap-3 lg:gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
+          <div className="lg:hidden"><label htmlFor="settings-section" className="mb-1 block text-xs font-semibold text-stone-600">Settings section</label><select id="settings-section" value={tab} onChange={e=>{const next=SETTINGS_TABS.find(t=>t.key===e.target.value);if(next)setTab(next.key);}} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{SETTINGS_TABS.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select></div>
+          <nav aria-label="Settings sections" className="hidden lg:sticky lg:top-6 lg:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
             {SETTINGS_TABS.map((t) => (
               <button
                 key={t.key}
@@ -696,7 +697,7 @@ export default function Settings() {
               <h2 className="font-sans font-semibold text-[#30272A] text-lg leading-tight">Pricing policies & terms</h2>
               <p className="text-sm text-stone-500 mt-1 max-w-xl">Deposits, rush fees, fittings and the client-facing terms shown on quotes and invoices.</p>
             </div>
-        {canManageQuotePricing && <SectionCard title="Garment labour prices" action={<Scissors className="size-4 text-stone-400" />}>
+        {canManageQuotePricing && <details className="rounded-xl border border-[#EEDFE3] bg-white"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Garment labour prices</summary><div className="px-2 pb-2"><SectionCard title="Garment labour prices" action={<Scissors className="size-4 text-stone-400" />}>
           <div className="space-y-3 p-1">
             <p className="text-xs text-stone-500">Default labour prices for new quotes.</p>
             {garmentLabour.map((item, index) => (
@@ -708,8 +709,8 @@ export default function Settings() {
             ))}
             <div className="flex flex-wrap gap-2"><Input className="min-w-0 flex-1" maxLength={80} placeholder="New garment type" aria-label="New garment type" value={newGarmentName} onChange={e=>setNewGarmentName(e.target.value)} /><PremiumButton type="button" variant="outline" size="sm" onClick={()=>{const name=newGarmentName.trim();if(!name)return;setGarmentLabour(prev=>[...prev,{name,baseLabour:0}]);setNewGarmentName("");}}><Plus className="size-4"/> Add garment</PremiumButton></div>
           </div>
-        </SectionCard>}
-        {canManageQuotePricing && <SectionCard title="Complexity levels" action={<Percent className="size-4 text-stone-400" />}>
+        </SectionCard></div></details>}
+        {canManageQuotePricing && <details className="rounded-xl border border-[#EEDFE3] bg-white"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Complexity levels</summary><div className="px-2 pb-2"><SectionCard title="Complexity levels" action={<Percent className="size-4 text-stone-400" />}>
           <div className="space-y-3 p-1">
             <p className="text-xs text-stone-500">Labour multiplier for new quotes (1.3 = 130%).</p>
             {complexityLevels.map((item,index)=>(
@@ -721,8 +722,8 @@ export default function Settings() {
             ))}
             <div className="flex flex-wrap gap-2"><Input className="min-w-0 flex-1" maxLength={80} placeholder="New complexity level" aria-label="New complexity level" value={newComplexityName} onChange={e=>setNewComplexityName(e.target.value)} /><PremiumButton type="button" variant="outline" size="sm" onClick={()=>{const name=newComplexityName.trim();if(!name)return;setComplexityLevels(prev=>[...prev,{name,multiplier:1}]);setNewComplexityName("");}}><Plus className="size-4"/> Add level</PremiumButton></div>
           </div>
-        </SectionCard>}
-        <SectionCard
+        </SectionCard></div></details>}
+        <details className="rounded-xl border border-[#EEDFE3] bg-white"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Money</summary><div className="px-2 pb-2"><SectionCard
           title="Money"
           action={<Percent className="w-4 h-4 text-stone-400" />}
         >
@@ -774,9 +775,9 @@ export default function Settings() {
               <Switch checked={fullBalanceBeforePickup} onCheckedChange={setFullBalanceBeforePickup} />
             </div>
           </div>
-        </SectionCard>
+        </SectionCard></div></details>
 
-        <SectionCard
+        <details className="rounded-xl border border-[#EEDFE3] bg-white"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Fittings & alterations</summary><div className="px-2 pb-2"><SectionCard
           title="Fittings & alterations"
           action={<Scissors className="w-4 h-4 text-stone-400" />}
         >
@@ -804,9 +805,9 @@ export default function Settings() {
               <p className="text-xs text-stone-500">Days after delivery to bring the garment back for adjustments.</p>
             </div>
           </div>
-        </SectionCard>
+        </SectionCard></div></details>
 
-        <SectionCard
+        <details className="rounded-xl border border-[#EEDFE3] bg-white"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Customer policy wording</summary><div className="px-2 pb-2"><SectionCard
           title="In your words"
           action={<MessagesSquare className="w-4 h-4 text-stone-400" />}
         >
@@ -851,7 +852,7 @@ export default function Settings() {
               />
             </div>
           </div>
-        </SectionCard>
+        </SectionCard></div></details>
           </div>
           </div>
         </div>
