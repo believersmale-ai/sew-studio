@@ -310,9 +310,9 @@ export default async function HomePage() {
 
       {/* ───────── Contact ───────── */}
       <section id="contact" className="scroll-mt-24 py-14 sm:py-20">
-        <div className={`${wrap} grid gap-14 lg:grid-cols-[.9fr_1.1fr]`}>
+        <div className={`${wrap} grid gap-6 lg:grid-cols-[.9fr_1.1fr]`}>
           <div>
-            <h2 className={h2}>{home.contactHeading}</h2>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#800020]">Contact and support</p><h2 className={h2}>{home.contactHeading}</h2>
             {home.contactText && <p className="mt-5 max-w-md text-base leading-8 text-[#6F565D]">{home.contactText}</p>}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               {contact.whatsappLink && <a href={contact.whatsappLink} className={`${pill} bg-[#800020] text-white hover:bg-[#650019]`}>
@@ -324,17 +324,17 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <dl className="divide-y divide-[#E3D3D3] border-y border-[#E3D3D3]">
+          <dl className="grid gap-3 sm:grid-cols-2">
             {[
               ["General", contact.generalEmail, `mailto:${contact.generalEmail}`],
               ["Help and support", contact.supportEmail, `mailto:${contact.supportEmail}`],
               ["WhatsApp", contact.whatsappDisplay, contact.whatsappLink],
               ["TikTok", contact.tiktokHandle || contact.tiktok, contact.tiktok],
             ].filter(([, v, href]) => v && href).map(([k, v, href]) => (
-              <div key={k} className="group flex items-center justify-between gap-4 py-5">
+              <div key={k} className="group flex min-w-0 flex-col gap-2 rounded-xl border border-[#EADDE0] bg-white p-4 shadow-sm">
                 <dt className="text-sm text-[#6F565D]">{k}</dt>
-                <dd className="min-w-0 text-right">
-                  <a href={href} className="inline-flex items-center gap-2 break-all text-base font-bold text-[#35121d] hover:text-[#800020] sm:text-lg">
+                <dd className="min-w-0">
+                  <a href={href} className="inline-flex items-center gap-2 break-all text-sm font-bold text-[#35121d] hover:text-[#800020]">
                     {v} <ArrowUpRight className="size-4 shrink-0 opacity-50" aria-hidden="true" />
                   </a>
                 </dd>
@@ -344,8 +344,9 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <nav aria-label="Customer support shortcuts" className={`${wrap} mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4`}>{[{href:"/academy/me",label:"My learning"},{href:"/academy/verify",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track an order"},{href:"/our-story",label:"Our story"}].map(item=><Link key={item.href} href={item.href} className="flex min-h-12 items-center justify-between gap-2 rounded-lg border border-[#EADDE0] bg-white px-3 py-2 text-sm font-semibold text-[#800020]">{item.label}<ArrowRight className="size-4 shrink-0"/></Link>)}</nav>
       {/* ───────── Closing ───────── */}
-      <section className={`${wrap} pb-24 sm:pb-32`}>
+      <section className={`${wrap} pb-12 sm:pb-20`}>
         <div className="relative overflow-hidden rounded-[2rem] bg-[#800020] px-7 py-16 text-white sm:px-14 sm:py-20">
           <img src={home.closingImage} loading="lazy" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-luminosity" />
           <RulerRule className="absolute inset-x-8 bottom-0 text-white/35" />
