@@ -610,7 +610,8 @@ function ProgressBody({
       </div>
 
       {/* Download portfolio */}
-      <div className="mb-6 flex justify-end animate-fade-in-up motion-reduce:animate-none">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2 animate-fade-in-up motion-reduce:animate-none">
+        <PremiumButton type="button" size="sm" onClick={()=>setLogOpen(true)}><Plus className="w-4 h-4"/>{viewerRole==="trainee"?"Log new learning":"Log for trainee"}</PremiumButton>
         <a
           href={`/api/portfolio/${traineeId}/pdf`}
           className="inline-flex items-center gap-2 rounded-lg border border-[#800020]/30 bg-[#800020]/5 px-4 py-2 text-sm font-medium text-[#800020] hover:bg-[#800020]/10 transition"
@@ -656,7 +657,7 @@ function ProgressBody({
         />
       </div>
 
-      {/* Skills mastery overview */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Skill mastery</span><span className="text-xs font-normal text-stone-600">{skillGroups.length} skills <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Skills mastery overview */}
       <div className="mb-6">
         <SkillMasteryCard
           skillGroups={skillGroups}
@@ -664,7 +665,8 @@ function ProgressBody({
         />
       </div>
 
-      {/* Training log timeline */}
+      </div></details>
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Training log</span><span className="text-xs font-normal text-stone-600">{stats.total} entries <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Training log timeline */}
       <div className="mb-6">
         <SectionCard
           title="Training log"
@@ -712,16 +714,19 @@ function ProgressBody({
         </SectionCard>
       </div>
 
-      {/* My tasks */}
+      </div></details>
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>My tasks</span><span className="text-xs font-normal text-stone-600">{myTasks.length} tasks <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* My tasks */}
       <div className="mb-6">
         <MyTasksCard tasks={myTasks} isLoading={tasksQ.isLoading} />
       </div>
 
-      {/* Orders contributed */}
+      </div></details>
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Orders contributed</span><span className="text-xs font-normal text-stone-600">{myOrders.length} recent <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Orders contributed */}
       <div className="mb-2">
         <OrdersContributedCard orders={myOrders} isLoading={ordersQ.isLoading} />
       </div>
 
+      </div></details>
       {/* Log dialog */}
       <LogDialog
         open={logOpen}
