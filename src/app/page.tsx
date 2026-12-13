@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight, ArrowUpRight, BookOpen, ClipboardList, Gem, Layers, LayoutTemplate,
-  MessageCircle, Package, PenTool, Ruler, Scissors, Shirt, Store, Users,
+  MessageCircle, Package, PenTool, Ruler, Scissors, Shirt, Store, Users, Target, Eye, Calculator, TrendingUp,
 } from "lucide-react";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { TrainingSessions } from "@/components/site/TrainingSessions";
@@ -100,14 +100,15 @@ export default async function HomePage() {
             <img
               src={home.whoImage} loading="lazy"
               alt={home.whoImageAlt}
-              className="aspect-[4/3] w-full rounded-[2rem] object-cover"
+              className="aspect-[4/3] w-full rounded-xl object-cover shadow-md"
             />
-            {home.whoBadge && <p className="absolute -bottom-5 -right-3 max-w-[13rem] rounded-2xl bg-[#800020] px-5 py-4 text-sm leading-6 text-white shadow-xl sm:-right-8">
+            {home.whoBadge && <p className="relative -mt-5 ml-4 mr-4 rounded-lg border-l-4 border-[#E6C58D] bg-[#800020] px-5 py-4 text-sm leading-6 text-white shadow-lg">
               {home.whoBadge}
             </p>}
           </div>
 
           <div>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#800020]">About Sewsiness</p>
             <h2 className={h2}>{home.whoHeading}</h2>
             <div className="mt-7 max-w-xl space-y-4 text-base leading-8 text-[#6F565D]">
               {home.whoParagraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
@@ -127,13 +128,15 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <div className={`${wrap} mt-10 grid gap-5 md:grid-cols-[1.15fr_.85fr]`}>
-          <article className="relative overflow-hidden rounded-[2rem] bg-[#800020] p-8 text-white sm:p-12">
+        <div className={`${wrap} mt-10 grid gap-4 md:grid-cols-2`}>
+          <article className="relative overflow-hidden rounded-xl bg-[#800020] p-6 text-white sm:p-9">
             <RulerRule className="absolute inset-x-8 top-0 text-white/30 sm:inset-x-12" />
+            <Target className="mb-4 size-8 text-[#E6C58D]" aria-hidden="true"/>
             <h3 className={`${heading} text-3xl font-semibold text-white sm:text-4xl`}>{home.missionTitle}</h3>
             <p className="mt-5 max-w-xl text-lg leading-8 text-white/90 sm:text-xl sm:leading-9">{home.mission}</p>
           </article>
-          <article className="rounded-[2rem] border-2 border-dashed border-[#C79A45]/70 p-8 sm:p-10">
+          <article className="rounded-xl border border-[#EADDE0] border-t-4 border-t-[#C79A45] bg-white p-6 sm:p-9">
+            <Eye className="mb-4 size-8 text-[#800020]" aria-hidden="true"/>
             <h3 className={`${heading} text-3xl font-semibold text-[#35121d] sm:text-4xl`}>{home.visionTitle}</h3>
             <p className="mt-5 text-base leading-8 text-[#6F565D]">{home.vision}</p>
           </article>
@@ -144,12 +147,12 @@ export default async function HomePage() {
       <section id="app" className="scroll-mt-24 bg-white py-14 sm:py-20">
         <div className={wrap}>
           <div className="grid items-end gap-6 lg:grid-cols-[1.1fr_.9fr]">
-            <h2 className={h2}>{home.appHeading}</h2>
+            <div><p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#800020]">Studio management platform</p><h2 className={h2}>{home.appHeading}</h2></div>
             <p className="max-w-md text-base leading-8 text-[#6F565D]">{home.appIntro}</p>
           </div>
 
           {/* True cost and profitability — three connected outcomes */}
-          <div className="mt-12 rounded-[2rem] border border-[#EADDE0] bg-[#FCF8F6] px-6 py-10 sm:px-10 sm:py-12">
+          <div className="mt-8 rounded-xl border border-[#EADDE0] bg-[#FCF8F6] px-4 py-6 sm:px-8 sm:py-9">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#800020]">Costing · Pricing · Profit</p>
             <h3 className={`${heading} mt-3 text-3xl font-semibold text-[#35121d] sm:text-4xl`}>From true cost to real profit.</h3>
             <p className="mt-4 max-w-2xl text-base leading-8 text-[#6F565D]">Make every pricing decision with a clearer picture of what goes into your work and what comes back to your studio.</p>
@@ -169,10 +172,10 @@ export default async function HomePage() {
             <p className={`${heading} mt-9 border-t border-[#EADDE0] pt-7 text-center text-2xl font-semibold text-[#800020] sm:text-3xl`}>Finish every order knowing whether you made money.</p>
           </div>
 
-          <div className="mt-14 grid gap-5 lg:grid-cols-6">
+          <div className="mt-8 grid gap-4 lg:grid-cols-6">
             <article className="flex flex-col rounded-[1.75rem] bg-[#F5ECE8] p-7 sm:p-9 lg:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className={`${heading} text-3xl font-semibold text-[#35121d] sm:text-4xl`}>{costing.name}</h3>
+                <h3 className={`${heading} flex items-center gap-3 text-3xl font-semibold text-[#35121d] sm:text-4xl`}><Calculator className="size-7 shrink-0 text-[#800020]" aria-hidden="true"/>{costing.name}</h3>
                 <ExampleNote>Example job</ExampleNote>
               </div>
               <p className="mt-3 max-w-xl text-[15px] leading-7 text-[#5b3e46]">{costing.text}</p>
@@ -183,21 +186,21 @@ export default async function HomePage() {
               </p>
             </article>
 
-            <article className="rounded-[1.75rem] border border-[#EADDE0] p-7 sm:p-8 lg:col-span-2">
-              <h3 className="text-lg font-bold leading-snug text-[#35121d]">{clients.name}</h3>
+            <article className="rounded-xl border border-[#EADDE0] border-t-4 border-t-[#800020] p-5 sm:p-7 lg:col-span-2">
+              <Users className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold leading-snug text-[#35121d]">{clients.name}</h3>
               <p className="mt-2 text-sm leading-7 text-[#6F565D]">{clients.text}</p>
               <StagePills />
             </article>
 
             <article className="rounded-[1.75rem] border border-[#EADDE0] p-7 sm:p-8 lg:col-span-2">
-              <h3 className="text-lg font-bold text-[#35121d]">{accra.name}</h3>
+              <ClipboardList className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold text-[#35121d]">{accra.name}</h3>
               <p className="mt-2 text-sm leading-7 text-[#6F565D]">{accra.text}</p>
               <ShoppingTicks />
             </article>
 
             <article className="rounded-[1.75rem] border border-[#EADDE0] p-7 sm:p-8 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-lg font-bold text-[#35121d]">{projection.name}</h3>
+                <h3 className="flex items-center gap-2 text-lg font-bold text-[#35121d]"><TrendingUp className="size-6 text-[#800020]" aria-hidden="true"/>{projection.name}</h3>
                 <ExampleNote>Example</ExampleNote>
               </div>
               <p className="mt-2 text-sm leading-7 text-[#6F565D]">{projection.text}</p>
@@ -205,7 +208,7 @@ export default async function HomePage() {
             </article>
 
             <article className="rounded-[1.75rem] border border-[#EADDE0] p-7 sm:p-8 lg:col-span-2">
-              <h3 className="text-lg font-bold text-[#35121d]">{inventory.name}</h3>
+              <Package className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold text-[#35121d]">{inventory.name}</h3>
               <p className="mt-2 text-sm leading-7 text-[#6F565D]">{inventory.text}</p>
               <StockGauges />
             </article>
