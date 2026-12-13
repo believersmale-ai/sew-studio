@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
 import { createAdminClient } from "@/lib/db/adminClient";
+import { getPool } from "@/lib/db/pool";
 import { trialEndDate } from "@/lib/plans";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -51,7 +52,9 @@ export async function GET(_req: Request, { params }: Ctx) {
       .maybeSingle(),
   ]);
 
+  const trialHistory = ctx.isSuper ? (await getPool().query("select id::text, admin_email as \"adminEmail\", previous_expiry as \"previousExpiry\", new_expiry as \"newExpiry\", days, reason, created_at as \"createdAt\" from private.trial_extension_history where shop_id = $1 order by created_at desc, id desc limit 100", [id])).rows : [];
   return NextResponse.json({
+    trialHistory,
     id: shop.id,
     name: shop.name,
     slug: shop.slug,
@@ -101,6 +104,29 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+  if (body && typeof body === "object" && "extendTrialDays" in body) {
+    if (!ctx.isSuper) return NextResponse.json({ error: "Only the system administrator can extend trials." }, { status: 403 });
+    const days = body.extendTrialDays;
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    if (!Number.isInteger(days) || days < 1 || days > 365 || !reason || reason.length > 500) return NextResponse.json({ error: "Choose 1–365 days and provide a reason of up to 500 characters." }, { status: 400 });
+    const client = await getPool().connect();
+    try {
+      await client.query("begin");
+      const current = await client.query("select trial_ends_at from public.shops where id = $1 and plan = 'trial' for update", [id]);
+      if (!current.rows.length) {
+        await client.query("rollback");
+        return NextResponse.json({ error: "Only existing trial studios can be extended." }, { status: 409 });
+      }
+      const { rows } = await client.query("update public.shops set trial_ends_at = greatest(coalesce(trial_ends_at, now()), now()) + ($2::integer * interval '1 day') where id = $1 returning trial_ends_at", [id, days]);
+      const audit = await client.query('insert into private.trial_extension_history (shop_id, admin_id, admin_email, previous_expiry, new_expiry, days, reason) values ($1,$2,$3,$4,$5,$6,$7) returning id::text, admin_email as "adminEmail", previous_expiry as "previousExpiry", new_expiry as "newExpiry", days, reason, created_at as "createdAt"', [id, ctx.adminId, ctx.email, current.rows[0].trial_ends_at, rows[0].trial_ends_at, days, reason]);
+      await client.query("commit");
+      return NextResponse.json({ trialEndsAt: rows[0].trial_ends_at, trialExtension: audit.rows[0] });
+    } catch (error) {
+      await client.query("rollback").catch(() => {});
+      console.error("[admin/trial-extension]", error);
+      return NextResponse.json({ error: "Could not extend trial." }, { status: 500 });
+    } finally { client.release(); }
+  }
   const admin = createAdminClient();
 
   const { data: existing } = await admin.from("shops").select("id, plan").eq("id", id).maybeSingle();
