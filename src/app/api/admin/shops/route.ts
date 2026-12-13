@@ -17,7 +17,7 @@ export async function GET() {
 
   const { data: shops, error } = await admin
     .from("shops")
-    .select("id, name, slug, plan, currency, suspended_at, suspended_reason, created_at")
+    .select("id, name, slug, plan, trial_ends_at, currency, suspended_at, suspended_reason, created_at")
     .order("created_at", { ascending: false });
   if (error) {
     return NextResponse.json({ error: "Could not load studios." }, { status: 500 });
@@ -44,6 +44,7 @@ export async function GET() {
         name: shop.name,
         slug: shop.slug,
         plan: shop.plan,
+        trialEndsAt: shop.trial_ends_at,
         currency: shop.currency,
         suspendedAt: shop.suspended_at,
         suspendedReason: shop.suspended_reason,
