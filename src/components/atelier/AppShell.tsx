@@ -81,71 +81,49 @@ interface NavSection {
 const SECTIONS: Record<Role, NavSection[]> = {
   // OWNER — full studio command center
   madam: [
-    {
-      label: "Overview",
-      items: [{ to: "dashboard", label: "Dashboard", icon: LayoutDashboard }, { to: "about-studio", label: "About Sewsiness", icon: Store }, { to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }],
-    },
-    {
-      label: "Studio",
-      items: [
+    { label: "Overview", items: [{ to: "dashboard", label: "Dashboard", icon: LayoutDashboard }] },
+    { label: "Customers", items: [
+        { to: "customers", label: "Customers", icon: Users },
+        { to: "messages", label: "Messages", icon: Send },
+      ] },
+    { label: "Studio operations", items: [
         { to: "orders", label: "Orders", icon: ShoppingBag },
         { to: "board", label: "Board", icon: LayoutGrid },
         { to: "fittings", label: "Fittings", icon: CalendarDays },
         { to: "tasks", label: "Tasks", icon: CheckSquare },
-        { to: "quote", label: "Quotes", icon: Zap },
         { to: "style-assist", label: "Style Assist", icon: Sparkles },
+] },
+    { label: "Finance", items: [
+        { to: "quote", label: "Quotes", icon: Zap },
+        { to: "payments", label: "Payments", icon: Wallet },
+        { to: "costing", label: "True Costing", icon: Calculator },
+        { to: "projection", label: "Business Projection", icon: LineChart },
+      ] },
+    { label: "Resources & commerce", items: [
         { to: "accra-runs", label: "Market Runs", icon: Truck },
         { to: "assets", label: "Inventory", icon: Package },
         { to: "contacts", label: "Contacts", icon: Contact },
         { to: "asset-register", label: "Asset Register", icon: Wrench },
-      ],
-    },
-    {
-      label: "Commerce",
-      items: [{ to: "ready-to-wear", label: "Ready-to-Wear Shop", icon: Store }],
-    },
-    {
-      label: "Money",
-      items: [
-        { to: "payments", label: "Payments", icon: Wallet },
-        { to: "costing", label: "True Costing", icon: Calculator },
-        { to: "projection", label: "Business Projection", icon: LineChart },
-      ],
-    },
-    {
-      label: "Clients",
-      items: [
-        { to: "customers", label: "Customers", icon: Users },
-        { to: "messages", label: "Messages", icon: Send },
-      ],
-    },
-    {
-      label: "People",
-      items: [
+      { to: "ready-to-wear", label: "Ready-to-Wear Shop", icon: Store },
+      ] },
+    { label: "People", items: [
         { to: "team", label: "Team", icon: UsersRound },
         { to: "community", label: "Community", icon: MessageSquare },
-      ],
-    },
-    {
-      label: "Learning",
-      items: [
+      ] },
+    { label: "Learning", items: [
         { to: "curriculum", label: "Curriculum", icon: BookOpen },
         { to: "webinars", label: "Webinars & Training", icon: Radio },
         { to: "progress", label: "Progress", icon: GraduationCap },
         { to: "portfolio", label: "Portfolio", icon: ImageIcon },
         { to: "certificate", label: "Certificates", icon: Award },
-      ],
-    },
-    {
-      label: "Admin",
-      items: [{ to: "settings", label: "Settings", icon: SettingsIcon }],
-    },
+      ] },
+    { label: "Administration", items: [{ to: "settings", label: "Settings", icon: SettingsIcon }, { to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }, { to: "about-studio", label: "About Sewsiness", icon: Store }] },
   ],
   // TRAINER — manages trainees, sees production
   trainer: [
     {
       label: "Overview",
-      items: [{ to: "dashboard", label: "Dashboard", icon: LayoutDashboard }, { to: "about-studio", label: "About Sewsiness", icon: Store }, { to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }],
+      items: [{ to: "dashboard", label: "Dashboard", icon: LayoutDashboard }],
     },
     {
       label: "Studio",
@@ -169,12 +147,13 @@ const SECTIONS: Record<Role, NavSection[]> = {
         { to: "portfolio", label: "Portfolio", icon: ImageIcon },
       ],
     },
+    { label: "Help & guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }, { to: "about-studio", label: "About Sewsiness", icon: Store }] },
   ],
   // STAFF — works on assigned orders & tasks
   staff: [
     {
       label: "Overview",
-      items: [{ to: "dashboard", label: "Dashboard", icon: LayoutDashboard }, { to: "about-studio", label: "About Sewsiness", icon: Store }, { to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }],
+      items: [{ to: "dashboard", label: "Dashboard", icon: LayoutDashboard }],
     },
     {
       label: "Studio",
@@ -196,12 +175,13 @@ const SECTIONS: Record<Role, NavSection[]> = {
         { to: "webinars", label: "Webinars & Training", icon: Radio },
       ],
     },
+    { label: "Help & guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }, { to: "about-studio", label: "About Sewsiness", icon: Store }] },
   ],
   // TRAINEE — focused learning journey
   trainee: [
     {
       label: "Overview",
-      items: [{ to: "dashboard", label: "Dashboard", icon: LayoutDashboard }, { to: "about-studio", label: "About Sewsiness", icon: Store }, { to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }],
+      items: [{ to: "dashboard", label: "Dashboard", icon: LayoutDashboard }],
     },
     {
       label: "Studio",
@@ -225,6 +205,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
       label: "People",
       items: [{ to: "community", label: "Community", icon: MessageSquare }],
     },
+    { label: "Help & guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }, { to: "about-studio", label: "About Sewsiness", icon: Store }] },
   ],
   // FREELANCER — commissioned specialist
   freelancer: [
