@@ -526,7 +526,20 @@ export default function CustomerProfile() {
 
       {/* Sections */}
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <TabsList className="flex h-auto min-w-0 w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain rounded-lg border border-[#EEDFE3] bg-white p-1 scroll-slim [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] sm:w-full">
+        <div className="mb-2 md:hidden"><label htmlFor="customer-section" className="mb-1 block text-xs font-semibold text-stone-600">Customer section</label><select id="customer-section" value={tab} onChange={e=>setTab(e.target.value)} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{[
+            { v: "overview", l: "Overview", n: null },
+            { v: "orders", l: "Orders", n: orders.length },
+            { v: "measurements", l: "Measurements", n: measurements.length },
+            { v: "style", l: "Style", n: styleConcepts.length },
+            { v: "fittings", l: "Fittings", n: fittings.length },
+            { v: "alterations", l: "Alterations", n: alterationRecords.length },
+            { v: "gallery", l: "Gallery", n: gallery.length },
+            { v: "documents", l: "Documents", n: null },
+            { v: "feedback", l: "Feedback", n: feedback.length },
+            { v: "activity", l: "Activity", n: null },
+            { v: "notes", l: "Notes", n: null },
+          ].map(t=><option key={t.v} value={t.v}>{t.l}{t.n ? " ("+t.n+")" : ""}</option>)}</select></div>
+        <TabsList className="hidden md:flex h-auto min-w-0 w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain rounded-lg border border-[#EEDFE3] bg-white p-1 scroll-slim [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] sm:w-full">
           {[
             { v: "overview", l: "Overview", n: null },
             { v: "orders", l: "Orders", n: orders.length },
