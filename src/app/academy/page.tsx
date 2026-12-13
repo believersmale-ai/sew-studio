@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Award, Clock3, PlayCircle, Users } from "lucide-react";
+import { Award, Clock3, PlayCircle, Users, BookOpen, CalendarDays, ArrowRight } from "lucide-react";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { TrainingInterest } from "@/components/site/TrainingInterest";
 import { TrainingSessions } from "@/components/site/TrainingSessions";
@@ -22,13 +22,14 @@ export default async function AcademyPage() {
   const replays = trainings.filter((s) => isPastSession(s) && s.hasReplay).reverse();
   return (
     <SiteShell>
-      <section className="site-dark-panel relative overflow-hidden bg-[#2b0712] px-5 py-20 text-white sm:px-8 sm:py-28">
+      <section className="site-dark-panel relative overflow-hidden bg-[#2b0712] px-5 py-12 text-white sm:px-8 sm:py-20">
         <img src="/sewsiness-atelier-hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[70%_30%] opacity-25" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,#2b0712_8%,rgba(43,7,18,.7)_60%,rgba(43,7,18,.35))]" />
         <div className="relative mx-auto max-w-7xl">
-          <h1 className={`${heading} max-w-3xl text-5xl font-semibold leading-[1.02] text-white sm:text-7xl`}>Learn the business behind the stitches.</h1>
+          <p className="mb-3 text-xs font-bold uppercase tracking-[.2em] text-[#E6C58D]">Sewsiness Academy</p>
+          <h1 className={`${heading} max-w-3xl text-4xl font-semibold leading-[1.08] text-white sm:text-6xl`}>Learn the business behind the stitches.</h1>
           <p className="mt-6 max-w-xl text-base leading-8 text-white/80">Video lessons, live classes and certificates, all free and all on Sewsiness. Learn at your own pace, and come back any day to carry on.</p>
-          <a href="#register-interest" className="mt-6 inline-flex rounded-full bg-white px-6 py-3 font-semibold text-[#800020]">Register training interest</a>
+          <a href="#register-interest" className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-[#E6C58D] px-6 py-3 font-semibold text-[#35121D]">Register training interest</a>
           <div className="mt-8 max-w-2xl"><ContinueLearning tone="dark" /></div>
           <div className="mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm text-white/80">
             <span className="flex items-center gap-2"><PlayCircle className="size-4 text-[#f2c14e]" /> Watch on your phone</span>
@@ -38,18 +39,19 @@ export default async function AcademyPage() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-5 pt-12 sm:px-8"><TrainingInterest/></div>
-      <section className="px-5 py-20 sm:px-8 sm:py-28">
+      <nav aria-label="Academy sections" className="border-b border-[#EADDE0] bg-white"><div className="mx-auto grid max-w-7xl grid-cols-2 gap-2 px-5 py-4 sm:grid-cols-4 sm:px-8">{[{href:"#courses",label:"Courses",Icon:BookOpen},{href:"#live",label:"Live classes",Icon:CalendarDays},{href:"#register-interest",label:"Training registration",Icon:Users},{href:"/academy/me",label:"My learning",Icon:Award}].map(({href,label,Icon})=><Link key={href} href={href} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] px-3 py-2 text-sm font-semibold text-[#800020] hover:bg-[#FCF8F5]"><Icon className="size-5 shrink-0"/>{label}</Link>)}</div></nav>
+      <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-8"><TrainingInterest/></div>
+      <section id="courses" className="scroll-mt-32 px-5 py-12 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-7xl">
           <h2 className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-5xl`}>Courses</h2>
           {courses.length === 0 ? (
             <p className="mt-8 rounded-2xl border border-[#e6d6d8] bg-white p-10 text-center text-sm leading-7 text-[#6F565D]">The first courses are being recorded. Join the <a href={CONTACT.community} className="font-bold text-[#800020] underline">WhatsApp community</a> and you will hear the moment they open.</p>
           ) : (
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {courses.map((c) => (
-                <Link key={c.id} href={`/academy/${c.slug}`} className="group overflow-hidden rounded-[1.6rem] border border-[#e6d6d8] bg-white transition hover:-translate-y-1 hover:shadow-[0_24px_50px_rgba(59,10,24,.12)]">
+                <Link key={c.id} href={`/academy/${c.slug}`} className="group overflow-hidden rounded-xl border border-[#e6d6d8] bg-white transition hover:-translate-y-1 hover:shadow-[0_24px_50px_rgba(59,10,24,.12)]">
                   <CourseCover course={c} className="aspect-[5/3] w-full" />
-                  <div className="p-6">
+                  <div className="p-5">
                     <h3 className={`${heading} text-3xl font-semibold leading-tight text-[#35121d] group-hover:text-[#800020]`}>{c.title}</h3>
                     {c.subtitle && <p className="mt-2 text-sm leading-6 text-[#6F565D]">{c.subtitle}</p>}
                     <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-[#6F565D]">
@@ -57,6 +59,7 @@ export default async function AcademyPage() {
                       {c.minutes > 0 && <span className="flex items-center gap-1.5"><Clock3 className="size-3.5" />{c.minutes} min</span>}
                       {c.learners > 0 && <span className="flex items-center gap-1.5"><Users className="size-3.5" />{c.learners} learning</span>}
                     </p>
+                    <span className="mt-4 flex items-center gap-2 border-t border-[#EADDE0] pt-3 text-sm font-semibold text-[#800020]">View course <ArrowRight className="size-4"/></span>
                   </div>
                 </Link>
               ))}
@@ -65,7 +68,7 @@ export default async function AcademyPage() {
         </div>
       </section>
 
-      <section id="live" className="scroll-mt-24 bg-[#f5ece8] px-5 py-20 sm:px-8 sm:py-28">
+      <section id="live" className="scroll-mt-32 bg-[#f5ece8] px-5 py-12 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-7xl">
           <h2 className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-5xl`}>Live classes</h2>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-[#6F565D]">Join with your email, no app to install. Ask questions in the class chat and the host answers them.</p>
