@@ -526,7 +526,20 @@ export default function CustomerProfile() {
 
       {/* Sections */}
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <TabsList className="flex h-auto min-w-0 w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain rounded-lg border border-[#EEDFE3] bg-white p-1 scroll-slim [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] sm:w-full">
+        <div className="mb-2 md:hidden"><label htmlFor="customer-section" className="mb-1 block text-xs font-semibold text-stone-600">Customer section</label><select id="customer-section" value={tab} onChange={e=>setTab(e.target.value)} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{[
+            { v: "overview", l: "Overview", n: null },
+            { v: "orders", l: "Orders", n: orders.length },
+            { v: "measurements", l: "Measurements", n: measurements.length },
+            { v: "style", l: "Style", n: styleConcepts.length },
+            { v: "fittings", l: "Fittings", n: fittings.length },
+            { v: "alterations", l: "Alterations", n: alterationRecords.length },
+            { v: "gallery", l: "Gallery", n: gallery.length },
+            { v: "documents", l: "Documents", n: null },
+            { v: "feedback", l: "Feedback", n: feedback.length },
+            { v: "activity", l: "Activity", n: null },
+            { v: "notes", l: "Notes", n: null },
+          ].map(t=><option key={t.v} value={t.v}>{t.l}{t.n ? " ("+t.n+")" : ""}</option>)}</select></div>
+        <TabsList className="hidden md:flex h-auto min-w-0 w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain rounded-lg border border-[#EEDFE3] bg-white p-1 scroll-slim [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] sm:w-full">
           {[
             { v: "overview", l: "Overview", n: null },
             { v: "orders", l: "Orders", n: orders.length },
@@ -1613,14 +1626,11 @@ function AddMeasurementDialog({
             {eligibleHistory && <label className="flex min-h-12 items-center gap-3 rounded-xl border border-[#EADDE0] p-3 text-sm"><input type="checkbox" checked={useHistory} onChange={e=>setUseHistory(e.target.checked)}/> Personalize estimates using the last confirmed and approved measurement session</label>}
             <PremiumButton type="button" variant="primary" size="md" className="min-h-12 w-full" onClick={generate}>Generate suggestions and review</PremiumButton>
           </div> : <div className="space-y-6 px-4 py-5 sm:px-6">
-            {generatedQuick && <section className="rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-4" aria-label="Measurement completion"><h3 className="font-semibold text-[#580F2B]">Review measurement completion</h3><p className="mt-2 text-sm">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()!=="").length} of {MEASUREMENT_FIELDS.length} fields entered · {suggested.length} suggested</p><p className="mt-2 text-sm text-stone-600">The remaining fields require direct measurement or a garment preference. Complete those relevant to the garment; do not guess.</p><div className="mt-3 flex flex-wrap gap-2">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()==="").map(f=><button key={f.key} type="button" className="min-h-12 rounded-lg border border-[#EADDE0] bg-white px-3 text-left text-sm text-[#800020]" onClick={()=>document.getElementById(`m-${f.key}`)?.focus()}>{f.label}</button>)}</div></section>}
+            {generatedQuick && <section className="rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-4" aria-label="Measurement completion"><h3 className="font-semibold text-[#580F2B]">Review measurement completion</h3><p className="mt-2 text-sm">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()!=="").length} of {MEASUREMENT_FIELDS.length} fields entered · {suggested.length} suggested</p><p className="mt-2 text-sm text-stone-600">The remaining fields require direct measurement or a garment preference. Complete those relevant to the garment; do not guess.</p><div className="mt-3 flex flex-wrap gap-2">{MEASUREMENT_FIELDS.filter(f=>form[f.key].trim()==="").map(f=><button key={f.key} type="button" className="min-h-12 rounded-lg border border-[#EADDE0] bg-white px-3 text-left text-sm text-[#800020]" onClick={()=>{const field=document.getElementById(`m-${f.key}`);const group=field?.closest("details");if(group)group.open=true;field?.focus();}}>{f.label}</button>)}</div></section>}
             {suggested.length>0 && <p className="text-sm text-amber-800">Suggested values are estimates. Verify them against the customer; weight, asymmetry and garment preferences require manual entry.</p>}
             <button type="button" aria-pressed={showHints} onClick={()=>setShowHints(v=>!v)} className="min-h-11 rounded-lg border px-3 text-sm font-medium text-[#580F2B]">{showHints?"Hide measurement guidance":"Show measurement guidance"}</button>
             {FIELD_GROUPS.map((group) => (
-              <fieldset key={group}>
-                <legend className="mb-2 w-full border-b border-[#2F151B] pb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2F151B]">
-                  {group}
-                </legend>
+              <details key={group} className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>{group}</span><span className="text-xs font-normal text-stone-600">{MEASUREMENT_FIELDS.filter(f=>f.group===group&&form[f.key].trim()!=="").length}/{MEASUREMENT_FIELDS.filter(f=>f.group===group).length} entered <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><fieldset className="px-3 pb-3"><legend className="sr-only">{group}</legend>
                 <div className="grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
                   {MEASUREMENT_FIELDS.filter((f) => f.group === group).map((f) => {
                     const cm = toCmValue(f);
@@ -1658,7 +1668,7 @@ function AddMeasurementDialog({
                     );
                   })}
                 </div>
-              </fieldset>
+              </fieldset></details>
             ))}
 
             <div className="grid gap-4 sm:grid-cols-2">
