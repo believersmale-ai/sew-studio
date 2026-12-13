@@ -9,7 +9,7 @@ import { TrainingSessions } from "@/components/site/TrainingSessions";
 import { ContinueLearning } from "@/components/academy/ContinueLearning";
 import { listPublishedCourses } from "@/lib/academy/data";
 import {
-  CostBars, ExampleNote, RulerRule, ShoppingTicks, Sparkline, StagePills, StockGauges, SwingTag,
+  CostBars, ExampleNote, RulerRule, ShoppingTicks, Sparkline, StagePills, StockGauges,
 } from "@/components/site/Visuals";
 import { isPastSession, loadPublicTrainings } from "@/lib/public-trainings";
 import { loadWebsiteContent } from "@/lib/website-content.server";
@@ -50,10 +50,11 @@ export default async function HomePage() {
     <SiteShell>
       {/* ───────── Hero ───────── */}
       <section className="relative isolate overflow-hidden bg-[#2b0813] text-white">
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(70%_80%_at_85%_30%,rgba(128,0,32,.55),transparent_70%)]" />
-        <div className={`${wrap} grid items-center gap-x-10 gap-y-10 pb-16 pt-9 sm:gap-y-20 sm:pb-32 sm:pt-20 lg:grid-cols-[1.15fr_.85fr] lg:pb-36 lg:pt-20`}>
-          <div>
-            <h1 className={`${heading} text-[2.5rem] font-semibold leading-[1.02] text-white sm:text-7xl lg:text-[5.6rem]`}>
+        <img src={home.heroImage} alt={home.heroImageAlt} fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_35%]" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#260711]/95 via-[#260711]/80 to-[#260711]/35" />
+        <div className={`${wrap} flex min-h-[440px] items-center py-14 sm:min-h-[520px] sm:py-20 lg:min-h-[580px]`}>
+          <div className="max-w-3xl">
+            <h1 className={`${heading} text-[2.7rem] font-semibold leading-[1.05] text-white sm:text-6xl lg:text-7xl`}>
               {home.heroHeadline}
             </h1>
             <p className="mt-4 max-w-lg text-sm leading-6 sm:mt-7 sm:leading-8 text-white/75 sm:text-lg">
@@ -67,20 +68,10 @@ export default async function HomePage() {
                 {home.heroSecondaryCta}
               </a>
             </div>
-            <div className="mt-2 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:items-center"><Link href="/ready-to-wear" className={`${pill} bg-[#e6c58d] text-[#35121d] hover:bg-white`}><Shirt className="size-4"/> Shop ready-to-wear dresses <ArrowRight className="size-4"/></Link><Link href="/ready-to-wear/track" className="hidden text-sm font-semibold text-white underline sm:inline-flex">Track my order</Link></div>
+            <div className="mt-2 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:items-center"><Link href="/ready-to-wear" className={`${pill} bg-[#e6c58d] text-[#35121d] hover:bg-white`}><Shirt className="size-4"/> Shop ready-to-wear dresses <ArrowRight className="size-4"/></Link><Link href="/ready-to-wear/track" className="inline-flex min-h-11 items-center text-sm font-semibold text-white underline">Track my order</Link></div>
             {home.heroNote && <p className="mt-4 text-xs leading-5 text-white/70 sm:mt-6 sm:text-sm">{home.heroNote}</p>}
           </div>
 
-          {/* arch portrait with the swing tag hanging off its corner */}
-          <div className="relative mx-auto w-full max-w-[24rem] lg:ml-auto lg:mr-4">
-            <div aria-hidden="true" className="absolute -right-4 -top-4 h-full w-full rounded-t-full border border-[#E6C58D]/50" />
-            <img
-              src={home.heroImage} fetchPriority="high"
-              alt={home.heroImageAlt}
-              className="relative aspect-[4/5] w-full rounded-t-full object-cover object-[50%_20%] shadow-[0_40px_80px_rgba(0,0,0,.4)]"
-            />
-            <SwingTag className="relative -mt-8 w-[17rem] max-w-full sm:absolute sm:-bottom-16 sm:-left-16 sm:mt-0 sm:w-[16rem] lg:-left-28" />
-          </div>
         </div>
         <RulerRule className="absolute inset-x-0 bottom-0 text-[#E6C58D]/45" />
       </section>
@@ -97,9 +88,14 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <section aria-label="Explore Sewsiness" className="border-b border-[#EADDE0] bg-white py-8 sm:py-12">
+        <div className={`${wrap} grid grid-cols-2 gap-3 lg:grid-cols-4`}>
+          {[{href:"/#app",label:"Studio management",Icon:Store},{href:"/academy",label:"Sewsiness Academy",Icon:BookOpen},{href:"/ready-to-wear",label:"Ready to Wear",Icon:Shirt},{href:"/#products",label:"Business resources",Icon:ClipboardList}].map(({href,label,Icon})=><Link key={href} href={href} className="group flex min-h-24 flex-col justify-between gap-3 rounded-xl border border-[#EADDE0] p-4 transition hover:border-[#800020] hover:bg-[#FCF8F5] sm:p-6"><Icon className="size-6 text-[#800020]"/><span className="flex items-center justify-between gap-2 text-sm font-semibold text-[#35121d]">{label}<ArrowRight className="size-4 shrink-0 text-[#800020]"/></span></Link>)}
+        </div>
+      </section>
       {/* ───────── Who we are ───────── */}
-      <section id="who" className="scroll-mt-24 py-24 sm:py-32">
-        <div className={`${wrap} grid gap-16 lg:grid-cols-[.8fr_1.2fr] lg:items-center`}>
+      <section id="who" className="scroll-mt-24 py-14 sm:py-20">
+        <div className={`${wrap} grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center`}>
           <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
             <img
               src={home.whoImage} loading="lazy"
@@ -131,7 +127,7 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <div className={`${wrap} mt-20 grid gap-5 md:grid-cols-[1.15fr_.85fr]`}>
+        <div className={`${wrap} mt-10 grid gap-5 md:grid-cols-[1.15fr_.85fr]`}>
           <article className="relative overflow-hidden rounded-[2rem] bg-[#800020] p-8 text-white sm:p-12">
             <RulerRule className="absolute inset-x-8 top-0 text-white/30 sm:inset-x-12" />
             <h3 className={`${heading} text-3xl font-semibold text-white sm:text-4xl`}>{home.missionTitle}</h3>
@@ -145,7 +141,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────── The app ───────── */}
-      <section id="app" className="scroll-mt-24 bg-white py-24 sm:py-32">
+      <section id="app" className="scroll-mt-24 bg-white py-14 sm:py-20">
         <div className={wrap}>
           <div className="grid items-end gap-6 lg:grid-cols-[1.1fr_.9fr]">
             <h2 className={h2}>{home.appHeading}</h2>
@@ -218,7 +214,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────── Try it + free training ───────── */}
-      <section id="training" className="scroll-mt-24 py-24 sm:py-32">
+      <section id="training" className="scroll-mt-24 py-14 sm:py-20">
         <div className={`${wrap} grid gap-5 lg:grid-cols-2`}>
           <article className="relative overflow-hidden rounded-[2rem] bg-[#2b0813] p-8 text-white sm:p-12">
             <img src={home.tryImage} loading="lazy" alt="" aria-hidden="true" className="absolute inset-y-0 right-0 hidden h-full w-40 object-cover opacity-70 [mask-image:linear-gradient(90deg,transparent,#000_55%)] sm:block" />
@@ -268,7 +264,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────── Products ───────── */}
-      <section id="products" className="scroll-mt-24 bg-[#F5ECE8] py-24 sm:py-32">
+      <section id="products" className="scroll-mt-24 bg-[#F5ECE8] py-14 sm:py-20">
         <div className={wrap}>
           <h2 className={`${h2} max-w-2xl`}>{home.productsHeading}</h2>
           {home.productsIntro && <p className="mt-4 text-base text-[#6F565D]">{home.productsIntro}</p>}
@@ -309,7 +305,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────── Contact ───────── */}
-      <section id="contact" className="scroll-mt-24 py-24 sm:py-32">
+      <section id="contact" className="scroll-mt-24 py-14 sm:py-20">
         <div className={`${wrap} grid gap-14 lg:grid-cols-[.9fr_1.1fr]`}>
           <div>
             <h2 className={h2}>{home.contactHeading}</h2>
