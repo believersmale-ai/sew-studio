@@ -34,17 +34,18 @@ function NavLink({ href, className, children }: { href: string; className: strin
 }
 
 function SiteHeader({ content }: { content: WebsiteContent }) {
-  const { site, nav } = content;
+  const { site, nav, contact } = content;
   const studioUrl = resolveStudioUrl(site);
   return (
-    <header className="sticky top-0 z-40 border-b border-[#eadde0] bg-[#FCF8F5]">
+    <header className="sticky top-0 z-40 border-b border-[#eadde0] bg-white">
+      <div className="bg-[#35121D] text-white"><div className="mx-auto flex min-h-8 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1 text-xs sm:px-8"><span className="text-[#E6C58D]">{site.line}</span><div className="flex flex-wrap items-center gap-x-4">{contact.generalEmail && <a className="hidden hover:underline sm:inline" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}{contact.whatsappLink && <a className="hover:underline" href={contact.whatsappLink}>WhatsApp</a>}<Link className="hover:underline" href="/#contact">Contact</Link></div></div></div>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[72px] sm:gap-4 sm:px-8">
         <Link href="/" aria-label={`${site.name} home`} className="shrink-0"><BrandLogo width={116} className="!w-[96px] sm:!w-[116px]" /></Link>
         <nav aria-label="Main navigation" className="hidden min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 xl:flex">
-          {[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"}].map((item) => <NavLink key={`${item.href}-${item.label}`} href={item.href} className="text-[13px] font-semibold text-[#765d63] transition hover:text-[#800020]">{item.label}</NavLink>)}
+          {[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"}].map((item) => <NavLink key={`${item.href}-${item.label}`} href={item.href} className="text-[13px] font-semibold text-[#35121D] transition hover:text-[#800020]">{item.label}</NavLink>)}
         </nav>
         <div className="flex shrink-0 items-center gap-2">
-          <a href={studioUrl} className="hidden h-11 items-center gap-1.5 rounded-lg bg-[#800020] px-3 text-[13px] sm:px-4 font-semibold text-white transition-colors hover:bg-[#650019] xl:inline-flex">
+          <a href={studioUrl} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[#800020] px-3 text-[13px] sm:px-4 font-semibold text-white transition-colors hover:bg-[#650019]">
             <span className="whitespace-nowrap"><span className="hidden sm:inline">{nav.enterLabel}</span><span className="sm:hidden">{nav.enterLabelShort}</span></span> <ArrowUpRight className="hidden size-4 sm:block" />
           </a>
           <MobileMenu signInHref={studioUrl} signInLabel={nav.enterLabelShort} items={[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track my order"}]} />
@@ -72,6 +73,8 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
               <Link className="py-2 hover:text-white" href="/academy">Free Academy</Link>
               <Link className="py-2 hover:text-white" href="/verify-certificate">Verify certificate</Link>
               <Link className="py-2 hover:text-white" href="/ready-to-wear">Ready to Wear</Link>
+              <Link className="py-2 hover:text-white" href="/ready-to-wear/track">Track my order</Link>
+              <Link className="py-2 hover:text-white" href="/#products">Resources</Link>
             </nav>
           </div>
           <div className="min-w-0">
