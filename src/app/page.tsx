@@ -244,6 +244,7 @@ export default async function HomePage() {
               </ul>
             )}
             <div className="mt-6"><ContinueLearning /></div>
+            <Link href="/academy#register-interest" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#800020]">Explore training and register interest <ArrowRight className="size-4"/></Link>
             {content.site.webinarFormUrl ? (
               <a href={content.site.webinarFormUrl} target="_blank" rel="noopener noreferrer" className={`${pill} mt-8 border border-[#D9BDC4] text-[#800020] hover:bg-[#FBF3F5]`}>
                 {home.academyCta} <ArrowUpRight className="size-4" />
@@ -273,9 +274,9 @@ export default async function HomePage() {
           {home.productsIntro && <p className="mt-4 text-base text-[#6F565D]">{home.productsIntro}</p>}
           <Link href="/products/studio-systems" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#800020] px-5 py-3 text-sm font-semibold text-white">Compare studio systems <ArrowRight className="size-4" /></Link>
 
-          <div className="mt-12 divide-y divide-dashed divide-[#C79A45]/60 border-t border-dashed border-[#C79A45]/60">
+          <div className="mt-8 divide-y divide-[#EADDE0] border-t border-[#EADDE0]">
             {home.productGroups.map((g) => (
-              <div key={g.title} className="grid gap-6 py-10 lg:grid-cols-[13rem_1fr] lg:gap-10">
+              <div key={g.title} className="grid gap-4 py-6 lg:grid-cols-[13rem_1fr] lg:gap-8">
                 <h3 className={`${heading} text-3xl font-semibold text-[#35121d]`}>{g.title}</h3>
                 <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
                   {g.products.map((p) => {
@@ -285,7 +286,7 @@ export default async function HomePage() {
                       <li key={p.name}>
                         <a
                           href={p.href} target="_blank" rel="noopener noreferrer"
-                          className={`group flex h-full min-h-[8.5rem] flex-col justify-between rounded-2xl p-5 sm:min-h-[10.5rem] transition hover:-translate-y-1 ${free ? "bg-[#800020] text-white" : "border border-[#E3D3D3] bg-white text-[#35121d] hover:border-[#C98C96]"}`}
+                          className={`group flex h-full min-h-[7.5rem] flex-col justify-between rounded-xl p-4 sm:min-h-[9rem] transition hover:-translate-y-1 ${free ? "bg-[#800020] text-white" : "border border-[#E3D3D3] bg-white text-[#35121d] hover:border-[#C98C96]"}`}
                         >
                           <div className="flex items-start justify-between gap-3">
                             <span className={`grid size-10 place-items-center rounded-full ${free ? "bg-white/15" : "bg-[#F5ECE8] text-[#800020]"}`}><Icon className="size-[18px]" /></span>
