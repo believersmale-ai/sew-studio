@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
 import { createAdminClient } from "@/lib/db/adminClient";
+import { getPool } from "@/lib/db/pool";
 import { trialEndDate } from "@/lib/plans";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -101,6 +102,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+  if (body && typeof body === "object" && "extendTrialDays" in body) {
+    if (!ctx.isSuper) return NextResponse.json({ error: "Only the system administrator can extend trials." }, { status: 403 });
+    const days = body.extendTrialDays;
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    if (!Number.isInteger(days) || days < 1 || days > 365 || !reason || reason.length > 500) return NextResponse.json({ error: "Choose 1–365 days and provide a reason of up to 500 characters." }, { status: 400 });
+    const { rows } = await getPool().query("update public.shops set trial_ends_at = greatest(coalesce(trial_ends_at, now()), now()) + ($2::integer * interval '1 day') where id = $1 and plan = 'trial' returning trial_ends_at", [id, days]);
+    if (!rows.length) return NextResponse.json({ error: "Only existing trial studios can be extended." }, { status: 409 });
+    console.info("[admin/trial-extension]", { adminId: ctx.adminId, shopId: id, days, reason, trialEndsAt: rows[0].trial_ends_at });
+    return NextResponse.json({ trialEndsAt: rows[0].trial_ends_at });
+  }
   const admin = createAdminClient();
 
   const { data: existing } = await admin.from("shops").select("id, plan").eq("id", id).maybeSingle();
