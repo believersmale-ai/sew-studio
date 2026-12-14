@@ -112,3 +112,5 @@ export function menuForPagePath(pathname: string): MenuKey | undefined {
   }
   return undefined;
 }
+
+export const ACADEMY_MENU_KEYS: readonly MenuKey[] = ["curriculum","progress","portfolio","certificate"];

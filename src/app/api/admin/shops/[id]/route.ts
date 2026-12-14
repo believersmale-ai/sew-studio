@@ -55,6 +55,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   const trialHistory = ctx.isSuper ? (await getPool().query("select id::text, admin_email as \"adminEmail\", previous_expiry as \"previousExpiry\", new_expiry as \"newExpiry\", days, reason, created_at as \"createdAt\" from private.trial_extension_history where shop_id = $1 order by created_at desc, id desc limit 100", [id])).rows : [];
   return NextResponse.json({
     trialHistory,
+    academyEnabled: shop.academy_enabled ?? null,
     id: shop.id,
     name: shop.name,
     slug: shop.slug,
@@ -104,6 +105,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+  if (body && typeof body === "object" && "academyEnabled" in body) {
+    if (!ctx.isSuper) return NextResponse.json({error:"Forbidden"},{status:403});
+    if (body.academyEnabled!==null && typeof body.academyEnabled!=="boolean") return NextResponse.json({error:"Invalid academy preference"},{status:400});
+    const {rows}=await getPool().query("update public.shops set academy_enabled=$2 where id=$1 returning id",[id,body.academyEnabled]);
+    return rows.length?NextResponse.json({ok:true}):NextResponse.json({error:"Studio not found"},{status:404});
+  }
   if (body && typeof body === "object" && "reviewUpgrade" in body) {
     if (!ctx.isSuper) return NextResponse.json({error:"Main administrator access required."},{status:403});
     if (!["approve","decline"].includes(body.reviewUpgrade) || typeof body.requestId !== "string") return NextResponse.json({error:"Invalid review."},{status:400});
