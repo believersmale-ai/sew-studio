@@ -9,7 +9,7 @@ export async function GET() {
 
   try {
     const { rows } = await getPool().query(
-      `select s.plan, s.trial_started_at, s.trial_ends_at,
+      `select s.plan, s.trial_started_at, s.trial_ends_at, s.academy_paid_until,
               (select count(*)::int from public.profiles p
                 where p.shop_id = s.id and p.is_active = true) as member_count,
               (select json_build_object(
@@ -31,7 +31,7 @@ export async function GET() {
     if (!shop) return NextResponse.json({ error: "Studio not found." }, { status: 404 });
 
     return NextResponse.json({
-      ...getPlanEntitlements(shop.plan, shop.trial_ends_at),
+      ...getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until),
       trialStartedAt: shop.trial_started_at,
       memberCount: shop.member_count,
       latestRequest: shop.latest_request,
