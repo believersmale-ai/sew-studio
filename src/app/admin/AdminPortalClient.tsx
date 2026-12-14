@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ADMIN_AREAS, adminHasArea, type AdminArea } from "@/lib/admin-access";
 import StudioHandbook from "@/views/StudioHandbook";
 import { MemberLimits, StudioMemberLimit } from "./MemberLimits";
+import { SubscriptionReport } from "./SubscriptionReport";
 import { SubscriptionPricing } from "./SubscriptionPricing";
 import { AcademyRequests } from "./AcademyRequests";
 import { BulkTrialExtension } from "./BulkTrialExtension";
@@ -365,6 +366,7 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
           {loadError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><span className="flex items-center gap-2"><AlertCircle className="size-4 shrink-0" />{loadError}</span><button onClick={() => void reload()} className="font-medium underline underline-offset-2">Try again</button></div>}
           {section==="academy-requests"&&admin.isSuper===true&&<AcademyRequests/>}
           {section==="billing"&&admin.isSuper===true&&<MemberLimits/>}
+          {section==="billing"&&admin.isSuper===true&&<SubscriptionReport/>}
           {section==="billing"&&admin.isSuper===true&&<SubscriptionPricing/>}
           {section==="overview"&&!loading&&!loadError&&<section className="mb-6 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Platform command centre">
             <div className="rounded-lg bg-[#4C0920] p-5 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Platform command centre</p><h2 className="mt-2 text-xl font-semibold">Manage studios with confidence</h2><p className="mt-2 text-sm text-white/80">Review account activity and subscription plan distribution.</p></div>
