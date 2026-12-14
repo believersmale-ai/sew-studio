@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ADMIN_AREAS } from "@/lib/admin-access";
 import StudioHandbook from "@/views/StudioHandbook";
+import { SubscriptionPricing } from "./SubscriptionPricing";
 import { SubscriptionPayments } from "./SubscriptionPayments";
 import { AdminQuickLinks } from "./AdminQuickLinks";
 import {
@@ -348,6 +349,7 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
             {section === "studios" && <button onClick={exportStudios} disabled={loading||!!loadError} className="mb-6 inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"><Download className="size-4" />Export CSV</button>}
           </div>
           {loadError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><span className="flex items-center gap-2"><AlertCircle className="size-4 shrink-0" />{loadError}</span><button onClick={() => void reload()} className="font-medium underline underline-offset-2">Try again</button></div>}
+          {section==="overview"&&admin.isSuper===true&&<SubscriptionPricing/>}
           {section==="overview"&&!loading&&!loadError&&<section className="mb-6 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Platform command centre">
             <div className="rounded-lg bg-[#4C0920] p-5 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Platform command centre</p><h2 className="mt-2 text-xl font-semibold">Manage studios with confidence</h2><p className="mt-2 text-sm text-white/80">Review account activity and subscription plan distribution.</p></div>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{([{key:"all",label:"All studios",count:shops.length},{key:"active",label:"Not suspended",count:active.length},{key:"suspended",label:"Suspended",count:suspended.length},{key:"setup",label:"Onboarding review",count:onboarding.length}] as const).map(item=><button key={item.key} type="button" onClick={()=>{setPendingOnly(false);setQuery("");setPlanFilter("all");setTrialFilter("all");setFilter(item.key);openSection("studios")}} className="rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9]"><span className="block text-xs text-slate-600">{item.label}</span><span className="block text-xl font-semibold text-[#800020]">{item.count}</span></button>)}</div>
