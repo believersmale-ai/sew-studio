@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { AdminQuickLinks } from "../AdminQuickLinks";
 import { api, apiErrorMessage, apiGet } from "@/lib/api";
 
 type Source = "admin" | "environment" | "default" | "none";
@@ -30,6 +31,7 @@ const SOURCE_STYLE: Record<Source, string> = {
 };
 
 export function IntegrationsAdmin() {
+  const [group,setGroup]=useState<SettingView["group"]>("email");
   const [data, setData] = useState<Loaded | null>(null);
   const [authorized, setAuthorized] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -59,7 +61,7 @@ export function IntegrationsAdmin() {
     event.preventDefault(); setSaving(true); setError(""); setSaved(false);
     try {
       const d = await api<Loaded>("/api/admin/integrations", { method: "PUT", body: JSON.stringify({ values: edits, clear: [...clears] }) });
-      setData(d); setEdits({}); setClears(new Set()); setSaved(true);
+      setData(d); setEdits({}); setClears(new Set()); setSaved(true); setResults({});
     } catch (err) { setError(apiErrorMessage(err, "Could not save integration settings.")); }
     finally { setSaving(false); }
   }
@@ -112,8 +114,8 @@ export function IntegrationsAdmin() {
         </div>
         <header>
           <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#85563A]">Platform</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Integrations and API keys</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-500">Change email, notification and AI settings without redeploying. A value saved here wins over the server setting; remove it to fall back. Keys are stored encrypted and are never shown again.</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Integrations</h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-500">Manage service settings and encrypted credentials. Saved overrides take precedence over server settings.</p>
           {data && <p className="mt-2 text-sm text-slate-600">App address in use: <strong>{data.appUrl || "the address the site is opened from"}</strong>. Change it under <a className="font-medium text-[#800020] underline" href="/admin/website">Website content → Addresses and links</a>.</p>}
         </header>
 
@@ -121,11 +123,13 @@ export function IntegrationsAdmin() {
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle className="mr-2 inline size-4" />{error}</div>}
         {saved && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline size-4" />Saved. New settings are used within a few seconds.</div>}
 
-        <label className="block text-sm font-medium text-slate-700">Send test messages to
+        {data&&<nav aria-label="Integration services" className="grid grid-cols-2 gap-2 sm:grid-cols-4">{GROUPS.map(g=>{const fields=data.settings.filter(s=>s.group===g.id);const missing=fields.filter(s=>s.kind==="secret"&&!s.secretSet).length;const unreadable=fields.some(s=>s.unreadable);return <button key={g.id} type="button" aria-pressed={group===g.id} onClick={()=>setGroup(g.id)} className={`rounded-xl border p-3 text-left ${group===g.id?"border-[#800020] bg-[#800020] text-white":"border-slate-200 bg-white text-slate-800"}`}><span className="block text-sm font-semibold">{g.title}</span><span className="mt-1 block text-xs">{unreadable?"Credential needs attention":missing?`${missing} secret fields unset`:"No unset secret fields"}</span></button>})}</nav>}
+        {data&&<p className="text-xs text-slate-500">Configuration indicators are not live connection tests. Optional credentials may be unset.</p>}
+        {(group==="email"||group==="notifications")&&<label className="block text-sm font-medium text-slate-700">Send test messages to
           <input className={input} type="email" value={testTo} placeholder={data?.adminEmail} onChange={(e) => setTestTo(e.target.value)} />
-        </label>
+        </label>}
 
-        {data && GROUPS.map((g) => {
+        {data && GROUPS.filter(g=>g.id===group).map((g) => {
           const fields = data.settings.filter((s) => s.group === g.id);
           return (
             <section key={g.id} className={card}>
@@ -153,13 +157,14 @@ export function IntegrationsAdmin() {
           );
         })}
 
-        <div className="sticky bottom-0 -mx-4 flex items-center justify-end gap-3 border-t border-slate-200 bg-[#FAF6F6]/95 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8">
+        <div className="sticky bottom-0 -mx-4 flex items-center justify-end gap-3 border-t border-slate-200 bg-[#FAF6F6] px-4 py-4 sm:-mx-8 sm:px-8">
           {dirty && <button type="button" onClick={() => { setEdits({}); setClears(new Set()); }} className={ghostBtn}>Discard changes</button>}
           <button disabled={saving || !dirty} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#800020] px-5 text-sm font-medium text-white hover:bg-[#650019] disabled:opacity-60">
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{saving ? "Saving…" : "Save settings"}
           </button>
         </div>
       </form>
+      <AdminQuickLinks/>
     </main>
   );
 }
