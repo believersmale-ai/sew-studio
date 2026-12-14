@@ -55,6 +55,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   const trialHistory = ctx.isSuper ? (await getPool().query("select id::text, admin_email as \"adminEmail\", previous_expiry as \"previousExpiry\", new_expiry as \"newExpiry\", days, reason, created_at as \"createdAt\" from private.trial_extension_history where shop_id = $1 order by created_at desc, id desc limit 100", [id])).rows : [];
   return NextResponse.json({
     trialHistory,
+    memberLimitOverride: shop.member_limit_override ?? null,
     academyPaidUntil: shop.academy_paid_until ?? null,
     academyEnabled: shop.academy_enabled ?? null,
     id: shop.id,
