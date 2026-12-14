@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ADMIN_AREAS } from "@/lib/admin-access";
+import { ADMIN_AREAS, adminHasArea, type AdminArea } from "@/lib/admin-access";
 import StudioHandbook from "@/views/StudioHandbook";
 import { MemberLimits, StudioMemberLimit } from "./MemberLimits";
 import { SubscriptionPricing } from "./SubscriptionPricing";
@@ -10,6 +10,7 @@ import { BulkTrialExtension } from "./BulkTrialExtension";
 import { SubscriptionPayments } from "./SubscriptionPayments";
 import { AdminQuickLinks } from "./AdminQuickLinks";
 import {
+  CreditCard, GraduationCap, Globe, KeyRound, Megaphone, BookOpen,
   Activity,
   AlertCircle,
   ArrowDownRight,
@@ -230,7 +231,7 @@ function AdminLogin({ onLoggedIn }: { onLoggedIn: (admin: AdminProfile) => void 
   );
 }
 
-type AdminSection = "overview" | "studios" | "features" | "handbook";
+type AdminSection = "overview" | "studios" | "features" | "handbook" | "billing" | "academy-requests";
 type TrialFilter = "all" | "active-trial" | "expiring" | "expired" | "assigned-paid" | "unknown";
 function trialStatus(shop: ShopSummary, now: number): Exclude<TrialFilter, "all"> {
   if (shop.plan === "pro" || shop.plan === "enterprise") return "assigned-paid";
@@ -320,21 +321,28 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
   const nav = [
     { id: "overview" as const, label: "Overview", icon: LayoutDashboard },
     { id: "studios" as const, label: "Studios", icon: Building2, count: shops.length },
+    ...(admin.isSuper === true ? [{id:"billing" as const,label:"Subscriptions & billing",icon:CreditCard,count:undefined},{id:"academy-requests" as const,label:"Academy access",icon:GraduationCap,count:undefined}] : []),
     { id: "features" as const, label: "Feature controls", icon: SlidersHorizontal },
     ...(admin.isSuper === true ? [{id:"handbook" as const,label:"Sewsiness handbook",icon:ListChecks,count:undefined}] : []),
   ];
 
   return (
     <div className="admin-shell min-h-dvh bg-[#FAF4F5] text-slate-900">
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-slate-200 bg-white px-4 py-5 transition-transform lg:translate-x-0 ${mobileNavOpen ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 transition-transform lg:translate-x-0 ${mobileNavOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex items-center gap-3 px-2 pb-8">
-          <div className="grid size-10 place-items-center rounded-xl bg-[#315B4A] text-white"><ShieldCheck className="size-5" /></div>
+          <div className="grid size-10 place-items-center rounded-xl bg-[#800020] text-white"><ShieldCheck className="size-5" /></div>
           <div className="min-w-0"><p className="font-sans text-lg font-semibold leading-tight">Sewsiness</p><p className="text-xs text-slate-500">System administration</p></div>
           <button onClick={() => setMobileNavOpen(false)} aria-label="Close navigation" className="ml-auto grid size-11 place-items-center rounded-md text-slate-600 hover:bg-slate-100 lg:hidden"><X className="size-4" /></button>
         </div>
         <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[.16em] text-slate-500">Workspace</p>
         <nav className="space-y-1" aria-label="Admin sections">
-          {nav.map(({ id, label, icon: Icon, count }) => <button key={id} onClick={() => openSection(id)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${section === id ? "bg-[#EEF4F0] font-medium text-[#315B4A]" : "text-slate-600 hover:bg-slate-50"}`}><Icon className="size-4" />{label}{count !== undefined && <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-xs text-slate-500">{count}</span>}</button>)}
+          {nav.map(({ id, label, icon: Icon, count }) => <button key={id} onClick={() => openSection(id)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${section === id ? "bg-[#F8E9EE] font-medium text-[#800020]" : "text-slate-600 hover:bg-slate-50"}`}><Icon className="size-4" />{label}{count !== undefined && <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-xs text-slate-500">{count}</span>}</button>)}
+        </nav>
+        <nav aria-label="Platform management" className="mt-5 space-y-1 pb-4">
+          {([{heading:"Content & learning",items:[{href:"/admin/website",label:"Website content",icon:Globe,area:"website"},{href:"/admin/academy",label:"Academy programmes",icon:BookOpen,area:"academy"},{href:"/admin/trainings/interest",label:"Training interest",icon:Users,area:"trainings"},{href:"/admin/trainings",label:"Public trainings",icon:Megaphone,area:"trainings"}]},{heading:"System & security",items:[{href:"/admin/integrations",label:"Integrations & keys",icon:KeyRound,area:"integrations"},{href:"/admin/roles",label:"Role permissions",icon:ShieldCheck,area:"roles"},{href:"/admin/experience",label:"Experience & releases",icon:SlidersHorizontal,area:"experience"},{href:"/admin/team",label:"Admin team",icon:Users,area:"super"}]}] as const).map(group=>{
+            const items=group.items.filter(item=>item.area==="super"?admin.isSuper===true:adminHasArea(admin,item.area as AdminArea));
+            return items.length>0&&<div key={group.heading} className="mb-4"><p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{group.heading}</p>{items.map(({href,label,icon:Icon})=><a key={href} href={href} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-600 hover:bg-[#FCF1F4]"><Icon className="size-4 shrink-0"/>{label}</a>)}</div>
+          })}
         </nav>
         <div className="mt-auto space-y-3">
           <div className="rounded-xl border border-[#E1EAE4] bg-[#F5F8F5] p-3.5"><div className="flex items-center gap-2 text-xs font-semibold text-[#315B4A]"><ShieldCheck className="size-4" />Admin access</div><p className="mt-1.5 break-all text-xs leading-relaxed text-slate-500">Signed in as {admin.email}</p></div>
@@ -351,19 +359,19 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
 
         <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 lg:px-9">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-            <PageHeader eyebrow="PLATFORM OPERATIONS" title={section === "overview" ? `Good day, ${admin.fullName.split(" ")[0]}` : nav.find((item) => item.id === section)?.label || "Admin"} subtitle={section === "overview" ? "A clear view of studio activity and platform health." : section === "studios" ? "Review studio accounts, ownership, activity, and access." : "Manage platform-wide feature availability."} />
+            <PageHeader eyebrow="PLATFORM OPERATIONS" title={section === "overview" ? `Good day, ${admin.fullName.split(" ")[0]}` : nav.find((item) => item.id === section)?.label || "Admin"} subtitle={section === "overview" ? "A clear view of studio activity and platform health." : section === "studios" ? "Review studio accounts, ownership, activity, and access." : section==="billing" ? "Manage pricing, capacity, trials and upgrade requests." : section==="academy-requests" ? "Review studio apprenticeship access requests." : "Manage platform-wide feature availability."} />
             {section === "studios" && <button onClick={exportStudios} disabled={loading||!!loadError} className="mb-6 inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"><Download className="size-4" />Export CSV</button>}
           </div>
           {loadError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><span className="flex items-center gap-2"><AlertCircle className="size-4 shrink-0" />{loadError}</span><button onClick={() => void reload()} className="font-medium underline underline-offset-2">Try again</button></div>}
-          {section==="overview"&&admin.isSuper===true&&<AcademyRequests/>}
-          {section==="overview"&&admin.isSuper===true&&<MemberLimits/>}
-          {section==="overview"&&admin.isSuper===true&&<SubscriptionPricing/>}
+          {section==="academy-requests"&&admin.isSuper===true&&<AcademyRequests/>}
+          {section==="billing"&&admin.isSuper===true&&<MemberLimits/>}
+          {section==="billing"&&admin.isSuper===true&&<SubscriptionPricing/>}
           {section==="overview"&&!loading&&!loadError&&<section className="mb-6 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Platform command centre">
             <div className="rounded-lg bg-[#4C0920] p-5 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Platform command centre</p><h2 className="mt-2 text-xl font-semibold">Manage studios with confidence</h2><p className="mt-2 text-sm text-white/80">Review account activity and subscription plan distribution.</p></div>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{([{key:"all",label:"All studios",count:shops.length},{key:"active",label:"Not suspended",count:active.length},{key:"suspended",label:"Suspended",count:suspended.length},{key:"setup",label:"Onboarding review",count:onboarding.length}] as const).map(item=><button key={item.key} type="button" onClick={()=>{setPendingOnly(false);setQuery("");setPlanFilter("all");setTrialFilter("all");setFilter(item.key);openSection("studios")}} className="rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9]"><span className="block text-xs text-slate-600">{item.label}</span><span className="block text-xl font-semibold text-[#800020]">{item.count}</span></button>)}</div>
             <h3 className="mt-4 text-sm font-semibold">Studios by assigned plan</h3><div className="mt-2 flex flex-wrap gap-2">{Object.entries(plans).sort(([a],[b])=>a.localeCompare(b)).map(([plan,count])=><button key={plan} type="button" onClick={()=>{setPendingOnly(false);setQuery("");setFilter("all");setPlanFilter(plan);setTrialFilter("all");openSection("studios")}} className="rounded-md border border-[#EADDE0] px-3 py-2 text-sm capitalize text-[#800020]">{plan} · {count}</button>)}</div><p className="mt-2 text-xs text-slate-500">Assigned plans do not establish paid subscription status or revenue.</p>
           </section>}
-          {(section==="overview"||section==="studios")&&admin.isSuper===true&&!loading&&!loadError&&<BulkTrialExtension count={shops.filter(s=>s.plan==="trial").length} onChanged={()=>void reload()}/>}
+          {(section==="billing"||section==="studios")&&admin.isSuper===true&&!loading&&!loadError&&<BulkTrialExtension count={shops.filter(s=>s.plan==="trial").length} onChanged={()=>void reload()}/>}
           {(section==="overview"||section==="studios")&&!loading&&!loadError&&<section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Trial and plan management</h2><button type="button" aria-pressed={pendingOnly} onClick={()=>{setQuery("");setFilter("all");setPlanFilter("all");setTrialFilter("all");setPendingOnly(true);openSection("studios")}} className="rounded-lg border border-[#800020] px-3 py-2 text-sm font-semibold text-[#800020]">Pending upgrades · {shops.filter(shop=>shop.pendingUpgrade).length}</button></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">{TRIAL_FILTERS.map(item=><button type="button" key={item.key} aria-pressed={trialFilter===item.key} onClick={()=>{setPendingOnly(false);setQuery("");setFilter("all");setPlanFilter("all");setTrialFilter(item.key);openSection("studios")}} className={`rounded-lg border p-3 text-left ${trialFilter===item.key?"border-[#800020] bg-[#FCF4F6]":"border-slate-200"}`}><span className="block text-xs text-slate-600">{item.label}</span><span className="text-xl font-semibold text-[#800020]">{shops.filter(shop=>trialStatus(shop,now)===item.key).length}</span></button>)}</div><p className="mt-2 text-xs text-slate-500">Plan assignments do not confirm payment. Suspension is tracked separately.</p></section>}
           {section==="studios"&&<div className="mb-4 flex flex-wrap items-center gap-3"><label className="text-sm">Assigned plan <select value={planFilter} onChange={e=>setPlanFilter(e.target.value)} className="ml-2 min-h-10 rounded-md border bg-white px-3"><option value="all">All plans</option>{Object.keys(plans).sort().map(plan=><option key={plan} value={plan}>{plan}</option>)}</select></label><button type="button" onClick={()=>{setPendingOnly(false);setPlanFilter("all");setTrialFilter("all");setFilter("all");setQuery("")}} className="text-sm text-[#800020] underline">Reset filters</button><span role="status" className="text-xs text-slate-600">{loading||loadError?"Results unavailable":filtered.length+" matching studios"}</span></div>}
           {section === "overview" && <Overview shops={shops} activeCount={active.length} suspendedCount={suspended.length} members={totalMembers} orders={totalOrders} recent={recent} onboarding={onboarding} incompleteOwners={incompleteOwners} plans={plans} loading={loading} onStudios={() => openSection("studios")} onFeatures={() => openSection("features")} onSelectStudio={setSelectedId} />}
