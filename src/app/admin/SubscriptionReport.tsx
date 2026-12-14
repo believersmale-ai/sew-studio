@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {apiGet,apiErrorMessage} from "@/lib/api";
 type Row={month:string;currency:string;plan:string;payments:number;amountMinor:string};
-function money(minor:string){const n=BigInt(minor);return (n/100n).toLocaleString("en-GH")+"."+(n%100n).toString().padStart(2,"0")}
+function money(minor:string){const n=BigInt(minor);return (n/BigInt(100)).toLocaleString("en-GH")+"."+(n%BigInt(100)).toString().padStart(2,"0")}
 export function SubscriptionReport(){
  const [rows,setRows]=useState<Row[]|null>(null),[error,setError]=useState("");
  useEffect(()=>{let active=true;apiGet<Row[]>("/api/admin/subscription-report").then(r=>{if(active)setRows(r)}).catch(e=>{if(active)setError(apiErrorMessage(e,"Could not load report."))});return()=>{active=false}},[]);
