@@ -55,6 +55,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   const trialHistory = ctx.isSuper ? (await getPool().query("select id::text, admin_email as \"adminEmail\", previous_expiry as \"previousExpiry\", new_expiry as \"newExpiry\", days, reason, created_at as \"createdAt\" from private.trial_extension_history where shop_id = $1 order by created_at desc, id desc limit 100", [id])).rows : [];
   return NextResponse.json({
     trialHistory,
+    academyPaidUntil: shop.academy_paid_until ?? null,
     academyEnabled: shop.academy_enabled ?? null,
     id: shop.id,
     name: shop.name,
@@ -105,6 +106,13 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+  if (body && typeof body === "object" && "academyPaidUntil" in body) {
+    if (!ctx.isSuper) return NextResponse.json({error:"Forbidden"},{status:403});
+    const expiry=body.academyPaidUntil;
+    if(typeof expiry!=="string"||!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now())return NextResponse.json({error:"Choose a future coverage end."},{status:400});
+    const {rows}=await getPool().query("update public.shops set academy_paid_until=$2,academy_enabled=true where id=$1 and plan='pro' and (academy_paid_until is null or academy_paid_until<$2::timestamptz) returning id",[id,expiry]);
+    return rows.length?NextResponse.json({ok:true}):NextResponse.json({error:"Only Pro studios with a later coverage date are eligible."},{status:409});
+  }
   if (body && typeof body === "object" && "academyEnabled" in body) {
     if (!ctx.isSuper) return NextResponse.json({error:"Forbidden"},{status:403});
     if (body.academyEnabled!==null && typeof body.academyEnabled!=="boolean") return NextResponse.json({error:"Invalid academy preference"},{status:400});
