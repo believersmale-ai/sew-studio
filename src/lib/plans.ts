@@ -1,4 +1,4 @@
-import { MENU_DEFINITIONS, type MenuKey } from "@/lib/menu-config";
+import { MENU_DEFINITIONS, ACADEMY_MENU_KEYS, type MenuKey } from "@/lib/menu-config";
 
 export type PlanKey = "trial" | "pro" | "enterprise";
 
@@ -98,7 +98,8 @@ export function normalizePlan(value: string | null | undefined): PlanKey {
 export function getPlanEntitlements(
   value: string | null | undefined,
   trialEndsAt: string | null | undefined,
-  now = new Date()
+  now = new Date(),
+  academyPaidUntil?: string | null
 ) {
   const plan = normalizePlan(value);
   const expiry = trialEndsAt ? Date.parse(trialEndsAt) : Number.NaN;
@@ -109,7 +110,10 @@ export function getPlanEntitlements(
       ? Math.max(0, Math.ceil((expiry - now.getTime()) / 86_400_000))
       : null;
 
+  const academyAddonActive = plan === "pro" && !!academyPaidUntil && Date.parse(academyPaidUntil) > now.getTime();
+  const writable = academyAddonActive ? [...new Set([...PLANS[plan].features,...ACADEMY_MENU_KEYS])] : PLANS[plan].features;
   return {
+    academyAddonActive,
     plan,
     trialExpired,
     trialEndsAt: trialEndsAt ?? null,
@@ -118,10 +122,10 @@ export function getPlanEntitlements(
     // `features` are the tools that still accept NEW entries. Every tool stays
     // open to view: after an unpaid trial nothing accepts new entries, and a
     // smaller plan keeps the tools outside it readable but paused.
-    features: (trialExpired ? [] : PLANS[plan].features) as readonly MenuKey[],
+    features: (trialExpired ? [] : writable) as readonly MenuKey[],
     viewableFeatures: allFeatures,
     canWrite: (feature: MenuKey) =>
-      !trialExpired && (PLANS[plan].features as readonly MenuKey[]).includes(feature),
+      !trialExpired && writable.includes(feature),
   };
 }
 

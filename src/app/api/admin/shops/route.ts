@@ -1,6 +1,7 @@
 import { adminHasArea } from "@/lib/admin-access";
 import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
+import { getPool } from "@/lib/db/pool";
 import { createAdminClient } from "@/lib/db/adminClient";
 
 // GET /api/admin/shops — every shop on the platform, with summary stats.
@@ -23,6 +24,8 @@ export async function GET() {
     return NextResponse.json({ error: "Could not load studios." }, { status: 500 });
   }
 
+  const pending = await getPool().query("select shop_id, requested_plan from public.shop_plan_requests where status = 'pending'");
+  const pendingByShop = new Map(pending.rows.map(row => [row.shop_id, row.requested_plan]));
   // Per-shop counts, fetched in parallel. Fine at this scale (tens to low
   // hundreds of shops); switch to a single grouped query if this platform
   // ever needs to list thousands.
@@ -44,6 +47,7 @@ export async function GET() {
         name: shop.name,
         slug: shop.slug,
         plan: shop.plan,
+        pendingUpgrade: pendingByShop.get(shop.id) ?? null,
         trialEndsAt: shop.trial_ends_at,
         currency: shop.currency,
         suspendedAt: shop.suspended_at,

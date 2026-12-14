@@ -7,6 +7,7 @@ import { adminHasArea, type AdminArea } from "@/lib/admin-access";
 
 type LinkDef = { href: string; label: string; hint: string; icon: typeof Globe; area: AdminArea | "super" | "everyone" };
 const LINKS: LinkDef[] = [
+  { href: "/admin", label: "Platform overview", hint: "Studios, subscriptions and capacity", icon: LayoutGrid, area: "studios" },
   { href: "/admin/website", label: "Website content", hint: "Text, pictures and links", icon: Globe, area: "website" },
   { href: "/admin/integrations", label: "Integrations & keys", hint: "Email, notifications, AI", icon: KeyRound, area: "integrations" },
   { href: "/admin/roles", label: "Role access", hint: "Who sees and changes what", icon: ShieldCheck, area: "roles" },
@@ -42,7 +43,7 @@ export function AdminQuickLinks() {
   return (
     <div ref={box} className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[60]">
       {open && (
-        <nav aria-label="Platform tools" className="absolute bottom-14 right-0 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl">
+        <nav aria-label="Platform tools" className="absolute bottom-14 right-0 w-[min(20rem,calc(100vw-2rem))] max-h-[70dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl">
           {links.map(({ href, label, hint, icon: Icon }) => (
             <a key={label} href={href} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-[#FBF1F3] focus-visible:bg-[#FBF1F3]">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#800020]/10 text-[#800020]"><Icon className="size-4" aria-hidden="true" /></span>
