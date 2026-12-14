@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyAccessRequest } from "./AcademyAccessRequest";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -128,6 +129,7 @@ export function PlanSettingsPanel() {
         </div>
       </SectionCard>
 
+      <AcademyAccessRequest/>
       {request && (
         <div
           role="status"

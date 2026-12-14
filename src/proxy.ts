@@ -123,7 +123,7 @@ export async function proxy(request: NextRequest) {
 
         if (shop) {
           const access = getPlanEntitlements(shop.plan, shop.trial_ends_at);
-          const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request";
+          const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request" || pathname === "/api/plan/academy-request";
           const isAuthOrPlatformAdmin =
             pathname.startsWith("/api/auth/") ||
             pathname.startsWith("/api/freelancer-auth/") ||
