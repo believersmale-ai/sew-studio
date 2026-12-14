@@ -99,7 +99,7 @@ export async function proxy(request: NextRequest) {
     if (token) {
       try {
         const { rows } = await getPool().query(
-          `select sh.plan, sh.trial_ends_at, p.role, coalesce(sh.academy_enabled, exists(select 1 from public.profiles a where a.shop_id=sh.id and a.role in ('trainee','trainer') and a.is_active=true)) as academy_enabled
+          `select sh.plan, sh.trial_ends_at, sh.academy_paid_until, p.role, coalesce(sh.academy_enabled, exists(select 1 from public.profiles a where a.shop_id=sh.id and a.role in ('trainee','trainer') and a.is_active=true)) as academy_enabled
              from private.sessions s
              join public.profiles p on p.id = s.user_id
              join public.shops sh on sh.id = p.shop_id
@@ -107,7 +107,7 @@ export async function proxy(request: NextRequest) {
             limit 1`,
           [sha256(token)]
         );
-        const shop = rows[0] as { plan: string; trial_ends_at: string | null; role: string; academy_enabled: boolean } | undefined;
+        const shop = rows[0] as { plan: string; trial_ends_at: string | null; role: string; academy_enabled: boolean; academy_paid_until: string | null } | undefined;
 
         if (shop && menuKey && ACADEMY_MENU_KEYS.includes(menuKey) && !shop.academy_enabled) return NextResponse.json({error:"Academy access is not enabled for this studio.",code:"ACADEMY_DISABLED"},{status:403});
         // Per-role access set by a platform admin (/admin/roles). Fails closed.
@@ -122,7 +122,7 @@ export async function proxy(request: NextRequest) {
         }
 
         if (shop) {
-          const access = getPlanEntitlements(shop.plan, shop.trial_ends_at);
+          const access = getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until);
           const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request" || pathname === "/api/plan/academy-request";
           const isAuthOrPlatformAdmin =
             pathname.startsWith("/api/auth/") ||
