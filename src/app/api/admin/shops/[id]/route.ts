@@ -104,6 +104,29 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+  if (body && typeof body === "object" && "reviewUpgrade" in body) {
+    if (!ctx.isSuper) return NextResponse.json({error:"Main administrator access required."},{status:403});
+    if (!["approve","decline"].includes(body.reviewUpgrade) || typeof body.requestId !== "string") return NextResponse.json({error:"Invalid review."},{status:400});
+    const client = await getPool().connect();
+    try {
+      await client.query("begin");
+      const shop = await client.query("select plan from public.shops where id=$1 for update",[id]);
+      const request = await client.query("select id, requested_plan from public.shop_plan_requests where id::text=$1 and shop_id=$2 and status='pending' for update",[body.requestId,id]);
+      const target = request.rows[0]?.requested_plan;
+      if (!shop.rows.length || !["pro","enterprise"].includes(target) || (body.reviewUpgrade==="approve" && (shop.rows[0].plan==="enterprise" || shop.rows[0].plan===target))) {
+        await client.query("rollback");
+        return NextResponse.json({error:"Request is no longer eligible. Refresh studio details."},{status:409});
+      }
+      if(body.reviewUpgrade==="approve") await client.query("update public.shops set plan=$2 where id=$1",[id,target]);
+      await client.query("update public.shop_plan_requests set status=$2, reviewed_by=$3, reviewed_at=now(), updated_at=now() where id=$1",[request.rows[0].id,body.reviewUpgrade==="approve"?"approved":"declined",ctx.adminId]);
+      await client.query("commit");
+      return NextResponse.json({ok:true});
+    } catch(error) {
+      await client.query("rollback").catch(()=>{});
+      console.error("[admin/upgrade-review]",error);
+      return NextResponse.json({error:"Could not review request."},{status:500});
+    } finally {client.release();}
+  }
   if (body && typeof body === "object" && "extendTrialDays" in body) {
     if (!ctx.isSuper) return NextResponse.json({ error: "Only the system administrator can extend trials." }, { status: 403 });
     const days = body.extendTrialDays;
