@@ -1,3 +1,4 @@
+import {effectiveMemberLimit} from "@/lib/member-limits.server";
 import { getTenant } from "@/lib/db/session";
 import { serializeUser } from "@/lib/db/serializers";
 import { createAdminClient } from "@/lib/db/adminClient";
@@ -60,11 +61,11 @@ export async function POST(req: Request) {
     );
     const shopPlan = planRows[0];
     if (!shopPlan) return Response.json({ error: "Studio not found." }, { status: 404 });
-    const entitlements = getPlanEntitlements(shopPlan.plan, shopPlan.trial_ends_at);
+    const entitlements = {...getPlanEntitlements(shopPlan.plan, shopPlan.trial_ends_at),maxMembers:await effectiveMemberLimit(ctx.shopId)};
     if (entitlements.maxMembers !== null && shopPlan.member_count >= entitlements.maxMembers) {
       return Response.json(
         {
-          error: `Your ${entitlements.plan} plan includes up to ${entitlements.maxMembers} studio members. Upgrade to add more.`,
+          error: `Your ${entitlements.plan} plan includes up to ${entitlements.maxMembers} studio members. Contact support to increase capacity.`,
         },
         { status: 403 }
       );
@@ -137,9 +138,10 @@ export async function POST(req: Request) {
           "select count(*)::int as member_count from public.profiles where shop_id = $1 and is_active = true",
           [ctx.shopId]
         );
+        const currentLimit=await effectiveMemberLimit(ctx.shopId,client);
         if (
-          entitlements.maxMembers !== null &&
-          memberRows[0].member_count >= entitlements.maxMembers
+          currentLimit !== null &&
+          memberRows[0].member_count >= currentLimit
         ) {
           throw new Error(
             `PLAN_LIMIT: Your ${entitlements.plan} plan includes up to ${entitlements.maxMembers} studio members. Upgrade to add more.`

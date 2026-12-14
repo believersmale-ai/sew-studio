@@ -1,3 +1,4 @@
+import {effectiveMemberLimit} from "@/lib/member-limits.server";
 import { NextResponse } from "next/server";
 import { getTenant } from "@/lib/db/session";
 import { getPool } from "@/lib/db/pool";
@@ -32,6 +33,7 @@ export async function GET() {
 
     return NextResponse.json({
       ...getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until),
+      maxMembers: await effectiveMemberLimit(tenant.shopId),
       trialStartedAt: shop.trial_started_at,
       memberCount: shop.member_count,
       latestRequest: shop.latest_request,

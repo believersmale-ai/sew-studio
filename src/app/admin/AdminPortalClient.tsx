@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ADMIN_AREAS } from "@/lib/admin-access";
 import StudioHandbook from "@/views/StudioHandbook";
+import { MemberLimits, StudioMemberLimit } from "./MemberLimits";
 import { SubscriptionPricing } from "./SubscriptionPricing";
 import { AcademyRequests } from "./AcademyRequests";
 import { BulkTrialExtension } from "./BulkTrialExtension";
@@ -77,6 +78,7 @@ type TrialExtension = { id: string; adminEmail: string; previousExpiry: string |
 interface ShopDetail extends Omit<ShopSummary, "userCount" | "orderCount"> {
   trialHistory?: TrialExtension[];
   academyEnabled?: boolean | null;
+  memberLimitOverride?: number | null;
   academyPaidUntil?: string | null;
   customerCount: number;
   trialStartedAt: string;
@@ -354,6 +356,7 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
           </div>
           {loadError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><span className="flex items-center gap-2"><AlertCircle className="size-4 shrink-0" />{loadError}</span><button onClick={() => void reload()} className="font-medium underline underline-offset-2">Try again</button></div>}
           {section==="overview"&&admin.isSuper===true&&<AcademyRequests/>}
+          {section==="overview"&&admin.isSuper===true&&<MemberLimits/>}
           {section==="overview"&&admin.isSuper===true&&<SubscriptionPricing/>}
           {section==="overview"&&!loading&&!loadError&&<section className="mb-6 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Platform command centre">
             <div className="rounded-lg bg-[#4C0920] p-5 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Platform command centre</p><h2 className="mt-2 text-xl font-semibold">Manage studios with confidence</h2><p className="mt-2 text-sm text-white/80">Review account activity and subscription plan distribution.</p></div>
@@ -547,6 +550,7 @@ function ShopDetailPanel({ shopId, onClose, onChanged, canExtendTrial }: { canEx
         {canExtendTrial && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Trial extension history ({shop.trialHistory?.length ?? 0})</summary><label className="mt-3 block text-xs text-slate-600">Search recent extensions<input value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder="Administrator or reason" className="mt-1 w-full rounded-lg border p-2 text-sm"/></label><div className="mt-3 divide-y divide-slate-100">{(shop.trialHistory ?? []).filter(item=>[item.adminEmail,item.reason,String(item.days)].join(" ").toLowerCase().includes(historySearch.trim().toLowerCase())).map(item=><article key={item.id} className="space-y-1 py-3 text-xs"><p className="font-semibold text-[#800020]">+{item.days} days · {formatDate(item.createdAt)}</p><p>{item.previousExpiry ? formatDate(item.previousExpiry) : "Not set"} → {formatDate(item.newExpiry)}</p><p className="break-words text-slate-600">{item.adminEmail}</p><p className="break-words text-slate-700">{item.reason}</p></article>)}{!(shop.trialHistory ?? []).some(item=>[item.adminEmail,item.reason,String(item.days)].join(" ").toLowerCase().includes(historySearch.trim().toLowerCase())) && <p className="py-3 text-xs text-slate-500">No matching extensions.</p>}</div><p className="text-xs text-slate-500">Showing up to 100 most recent recorded extensions.</p></details>}
         {canExtendTrial && <section className="rounded-xl border bg-white p-4 space-y-2"><h3 className="font-semibold text-[#800020]">Academy access</h3><p className="text-xs">Automatic mode enables apprenticeship tools when active trainers or trainees exist. Existing plan and role limits still apply.</p><label className="block text-sm">Access mode<select disabled={saving} value={shop.academyEnabled===null||shop.academyEnabled===undefined?"auto":shop.academyEnabled?"enabled":"disabled"} onChange={async e=>{const value=e.target.value;if(!window.confirm("Change academy access for this studio?"))return;setSaving(true);setError("");try{await apiPatch(`/api/admin/shops/${shopId}`,{academyEnabled:value==="auto"?null:value==="enabled"});setShop(await apiGet<ShopDetail>(`/api/admin/shops/${shopId}`));onChanged()}catch(err){setError(apiErrorMessage(err,"Could not change academy access."))}finally{setSaving(false)}}} className="block w-full rounded border p-2"><option value="auto">Automatic</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label></section>}
         {canExtendTrial && shop.plan==="pro" && <section className="rounded-xl border bg-white p-4 space-y-2"><h3 className="font-semibold text-[#800020]">Academy add-on coverage</h3><p className="text-sm">Coverage end: {shop.academyPaidUntil?formatDate(shop.academyPaidUntil):"Not assigned"}</p><form onSubmit={async e=>{e.preventDefault();const date=new FormData(e.currentTarget).get("coverage");if(typeof date!=="string"||!window.confirm("Activate verified Academy coverage through the selected expiry?"))return;setSaving(true);setError("");try{await apiPatch(`/api/admin/shops/${shopId}`,{academyPaidUntil:new Date(date+"T00:00:00Z").toISOString()});setShop(await apiGet<ShopDetail>(`/api/admin/shops/${shopId}`));onChanged()}catch(err){setError(apiErrorMessage(err,"Could not activate coverage."))}finally{setSaving(false)}}}><label className="block text-sm">Coverage expiry (exclusive)<input name="coverage" type="date" required className="block rounded border p-2"/></label><button disabled={saving} className="mt-2 rounded bg-[#800020] px-3 py-2 text-white text-sm">Activate verified coverage</button></form></section>}
+        {canExtendTrial && <StudioMemberLimit key={shopId} shopId={shopId} initial={shop.memberLimitOverride??null}/>}
         {canExtendTrial && <SubscriptionPayments key={shopId} shopId={shopId}/>}
         {shop.latestPlanRequest && (
           <div className={`rounded-xl border p-4 ${shop.latestPlanRequest.status === "pending" ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-white"}`}>
