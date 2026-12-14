@@ -341,7 +341,7 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
         </nav>
         <nav aria-label="Platform management" className="mt-5 space-y-1 pb-4">
           {([{heading:"Content & learning",items:[{href:"/admin/website",label:"Website content",icon:Globe,area:"website"},{href:"/admin/academy",label:"Academy programmes",icon:BookOpen,area:"academy"},{href:"/admin/trainings/interest",label:"Training interest",icon:Users,area:"trainings"},{href:"/admin/trainings",label:"Public trainings",icon:Megaphone,area:"trainings"}]},{heading:"System & security",items:[{href:"/admin/integrations",label:"Integrations & keys",icon:KeyRound,area:"integrations"},{href:"/admin/roles",label:"Role permissions",icon:ShieldCheck,area:"roles"},{href:"/admin/experience",label:"Experience & releases",icon:SlidersHorizontal,area:"experience"},{href:"/admin/team",label:"Admin team",icon:Users,area:"super"}]}] as const).map(group=>{
-            const items=group.items.filter(item=>item.area==="super"?admin.isSuper===true:adminHasArea(admin,item.area as AdminArea));
+            const items=group.items.filter(item=>item.area==="super"?admin.isSuper===true:adminHasArea({isSuper:admin.isSuper===true,areas:admin.areas??[]},item.area as AdminArea));
             return items.length>0&&<div key={group.heading} className="mb-4"><p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{group.heading}</p>{items.map(({href,label,icon:Icon})=><a key={href} href={href} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-600 hover:bg-[#FCF1F4]"><Icon className="size-4 shrink-0"/>{label}</a>)}</div>
           })}
         </nav>
