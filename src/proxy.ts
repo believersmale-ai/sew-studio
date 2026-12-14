@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getPool } from "@/lib/db/pool";
-import { menuForApiPath, menuForPagePath } from "@/lib/menu-config";
+import { menuForApiPath, menuForPagePath, ACADEMY_MENU_KEYS } from "@/lib/menu-config";
 import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { effectiveAccess } from "@/lib/role-access.server";
 import { adminAreaForPath } from "@/lib/admin-access";
@@ -99,7 +99,7 @@ export async function proxy(request: NextRequest) {
     if (token) {
       try {
         const { rows } = await getPool().query(
-          `select sh.plan, sh.trial_ends_at, p.role
+          `select sh.plan, sh.trial_ends_at, p.role, coalesce(sh.academy_enabled, exists(select 1 from public.profiles a where a.shop_id=sh.id and a.role in ('trainee','trainer') and a.is_active=true)) as academy_enabled
              from private.sessions s
              join public.profiles p on p.id = s.user_id
              join public.shops sh on sh.id = p.shop_id
@@ -107,8 +107,9 @@ export async function proxy(request: NextRequest) {
             limit 1`,
           [sha256(token)]
         );
-        const shop = rows[0] as { plan: string; trial_ends_at: string | null; role: string } | undefined;
+        const shop = rows[0] as { plan: string; trial_ends_at: string | null; role: string; academy_enabled: boolean } | undefined;
 
+        if (shop && menuKey && ACADEMY_MENU_KEYS.includes(menuKey) && !shop.academy_enabled) return NextResponse.json({error:"Academy access is not enabled for this studio.",code:"ACADEMY_DISABLED"},{status:403});
         // Per-role access set by a platform admin (/admin/roles). Fails closed.
         if (shop && menuKey && !pathname.startsWith("/api/admin/")) {
           const role = await effectiveAccess(shop.role, menuKey);
