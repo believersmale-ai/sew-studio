@@ -208,6 +208,8 @@ function MainDashboard() {
   const roleAccess = useRoleAccess(s=>s.data);
 
   const [workspaceSearch, setWorkspaceSearch] = useState("");
+  const [showAllQuickActions, setShowAllQuickActions] = useState(false);
+  const [showDashboardDetails, setShowDashboardDetails] = useState(false);
   const [insights, setInsights] = useState<string[] | null>(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
 
@@ -659,8 +661,9 @@ function MainDashboard() {
             <div>
               <h2 className="mt-1 font-display text-lg font-semibold text-[#3B0010]">Quick actions</h2>
             </div>
+            <button type="button" aria-expanded={showAllQuickActions} onClick={() => setShowAllQuickActions(v => !v)} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-[#800020] focus-visible:ring-2 focus-visible:ring-[#C9972B]">{showAllQuickActions ? "Show less" : "Show all"}</button>
           </div>
-          <div className="grid grid-cols-2 gap-2 @min-[620px]:grid-cols-4">
+          <div className="grid grid-cols-4 gap-2">
             {(() => {
               // The highlighted action is the next sensible step for this studio.
               const noCustomers = m.customers.length === 0;
@@ -682,25 +685,28 @@ function MainDashboard() {
                 { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
                 { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
               ];
-              return items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
+              const available = items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
+              const priority = ["New order", "Add client", "Quick Quote", "Record a measurement"];
+              const ordered = [...available].sort((a, b) => priority.indexOf(a.label) === -1 ? (priority.indexOf(b.label) === -1 ? 0 : 1) : priority.indexOf(b.label) === -1 ? -1 : priority.indexOf(a.label) - priority.indexOf(b.label));
+              return showAllQuickActions ? ordered : ordered.slice(0, 4);
             })().map(({ label, icon: Icon, action, primary }) => (
               <button
                 key={label}
                 type="button"
                 onClick={action}
-                className={`group flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl border p-2 text-center transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
+                className={`group flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border p-1.5 text-center transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
               >
-                <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${primary ? "bg-white/12 text-[#F6D98A]" : "bg-[#F5E8EB] text-[#800020]"}`}>
+                <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${primary ? "bg-white/12 text-[#F6D98A]" : "bg-[#F5E8EB] text-[#800020]"}`}>
                   <Icon className="size-5" strokeWidth={1.8} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-xs font-semibold leading-tight">{label}</span>
+                  <span className="block text-[10px] font-semibold leading-tight sm:text-xs">{label === "Record a measurement" ? "Measurements" : label}</span>
                   
                 </span>
                 <ArrowRight className={`hidden size-4 shrink-0 ${primary ? "text-white/70" : "text-[#865A1D]"}`} />
               </button>
             ))}
-            <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span></span></a>
+            {showAllQuickActions && <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span></span></a>}
           </div>
         </section>
       )}
@@ -717,7 +723,7 @@ function MainDashboard() {
               {key:"orders",label:"Due within 7 days",count:m.dueSoonCount,icon:Timer},
               {key:"fittings",label:"Upcoming fittings",count:m.upcomingFittingsCount,icon:CalendarDays},
               {key:"tasks",label:"Overdue tasks",count:m.overdueTaskCount,icon:ClipboardList},
-            ] as const).filter(item=>enabledMenus?.[item.key]!==false).map(({key,label,count,icon:Icon})=>(
+            ] as const).filter(item=>item.count>0&&enabledMenus?.[item.key]!==false).map(({key,label,count,icon:Icon})=>(
               <button key={label} type="button" onClick={()=>go(key==="fittings"||key==="tasks"?"board":key)} className="flex min-h-12 items-center gap-3 rounded-xl bg-[#FCF8F9] px-3 text-left text-sm text-[#351823] focus-visible:ring-2 focus-visible:ring-[#C9972B]">
                 <Icon className="size-5 shrink-0 text-[#580F2B]" aria-hidden="true"/>
                 <span className="flex-1">{label}</span><span className="font-semibold tabular-nums">{count}</span><ChevronRight className="size-4 shrink-0" aria-hidden="true"/>
@@ -727,7 +733,7 @@ function MainDashboard() {
         </section>
       )}
 
-      {owner&&<section aria-label="Smart assistant" className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5">
+      {owner && showDashboardDetails && <section aria-label="Smart assistant" className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5">
         <div className="flex items-center gap-3"><Sparkles className="size-5 text-[#800020]"/><div><h2 className="font-display text-lg font-semibold text-[#4C0920]">Studio Smart Assistant</h2><p className="text-xs text-stone-600"></p></div></div>
         {(()=>{const items: {key:MenuKey;label:string;detail:string;count:number;group:string;action:()=>void}[]=[
           {key:"orders",label:"Overdue deliveries",detail:"Review deadlines and confirm production progress.",count:m.overdueOrdersCount,group:"urgent",action:()=>go("orders")},
@@ -743,7 +749,7 @@ function MainDashboard() {
 
       </div>
       <div>
-      {owner && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
+      {owner && showDashboardDetails && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
         <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div>
             <h3 className="font-semibold text-[#351823]">Studio search</h3>
@@ -771,7 +777,8 @@ function MainDashboard() {
 
       </div>
       <div>
-      {/* ---------- Work + People grid ---------- */}
+      {owner && <div className="mb-4 flex justify-end"><button type="button" aria-expanded={showDashboardDetails} onClick={() => setShowDashboardDetails(v => !v)} className="min-h-11 rounded-xl border border-[#EADDE0] bg-white px-4 text-sm font-semibold text-[#800020] focus-visible:ring-2 focus-visible:ring-[#C9972B]">{showDashboardDetails ? "Hide studio details" : "Show studio search & assistant"}</button></div>}
+            {/* ---------- Work + People grid ---------- */}
       <div className="grid grid-cols-1 xl:grid-cols-3 xl:items-start gap-4 mb-4">
         {/* Left 2/3 column — stack of section cards */}
         <div className="xl:col-span-2 flex flex-col gap-4">
@@ -813,15 +820,15 @@ function MainDashboard() {
                     <button
                       key={o.id}
                       onClick={() => go("order", { id: o.id })}
-                      className="text-left snap-start shrink-0 w-60 rounded-xl border border-[#EEDFE3] p-4 lift hover:border-[#800020]/30 transition group bg-white"
+                      className="text-left snap-start shrink-0 w-48 sm:w-60 rounded-xl border border-[#EEDFE3] p-3 sm:p-4 lift hover:border-[#800020]/30 transition group bg-white"
                     >
-                      <p className="text-sm font-medium text-[#2F151B] leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-[#800020]">
+                      <p className="text-sm font-medium text-[#2F151B] leading-snug line-clamp-2 group-hover:text-[#800020]">
                         {o.garmentDesign || "Untitled garment"}
                       </p>
-                      <p className="text-xs text-stone-400 mt-2">
-                        Deliver {shortDate(o.deliveryDate)}
+                      <p className="text-xs text-stone-400 mt-1">
+                        {o.customer?.name ? `${o.customer.name} · ` : ""}Deliver {shortDate(o.deliveryDate)}
                       </p>
-                      <div className="mt-3">
+                      <div className="mt-2">
                         <StatusBadge status={o.status} />
                       </div>
                     </button>
@@ -833,12 +840,12 @@ function MainDashboard() {
 
           <div>{/* Status Pipeline */}
           <SectionCard title="Production overview">
-            <div className="space-y-3">
-              {m.statusCounts.map(({ status, count }) => {
+            <div className="space-y-2">
+              {m.statusCounts.filter(({count}) => count > 0).map(({ status, count }) => {
                 const total = m.statusCounts.reduce((sum, item) => sum + item.count, 0);
                 const share = total > 0 ? Math.round(count / total * 100) : 0;
                 return (
-                  <div key={status} className="rounded-xl border border-[#EEDFE3] bg-white p-3">
+                  <div key={status} className="rounded-xl border border-[#EEDFE3] bg-white p-2.5">
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <span className="text-sm font-medium text-[#2F151B]">{status}</span>
                       <span className="text-sm font-semibold tabular-nums text-[#800020]">{count}</span>
