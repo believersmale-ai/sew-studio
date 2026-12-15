@@ -9,7 +9,7 @@ type Size = "sm" | "md" | "lg" | "icon";
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    "text-white bg-[#800020] shadow-xs hover:bg-[#650019] active:bg-[#561625]",
+    "text-white bg-[#800020] hover:bg-[#650019] active:bg-[#561625]",
   secondary:
     "bg-[#512E36] text-white hover:bg-[#3F2027]",
   ghost:
@@ -21,10 +21,10 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5",
-  md: "h-10 px-4 text-sm gap-2",
-  lg: "h-11 px-5 text-sm gap-2",
-  icon: "h-9 w-9",
+  sm: "min-h-11 px-3 text-xs gap-1.5",
+  md: "min-h-11 px-4 text-sm gap-2",
+  lg: "min-h-11 px-5 text-sm gap-2",
+  icon: "h-11 w-11",
 };
 
 interface PremiumButtonProps
@@ -54,14 +54,15 @@ export const PremiumButton = forwardRef<
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center font-medium rounded-lg transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#650019]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap select-none",
+        "inline-flex items-center justify-center font-medium rounded-md transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#650019]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap select-none",
         VARIANTS[variant],
         SIZES[size],
         className
       )}
       {...props}
+      aria-busy={loading || undefined}
     >
-      {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+      {loading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin motion-reduce:animate-none" />}
       {children}
     </button>
   );

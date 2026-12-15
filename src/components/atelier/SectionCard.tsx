@@ -31,11 +31,11 @@ export function SectionCard({
         className
       )}
     >
-      {title && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 min-h-11 py-2.5 border-b border-[#E4DEDD]">
+      {(title || action || description) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 min-h-11 py-2 border-b border-[#E4DEDD]">
           <div className="min-w-0 flex-1 basis-40 break-words">
-            <h3 className="text-sm font-semibold tracking-tight text-slate-800">{title}</h3>
-            {description && <p className="mt-1 text-xs leading-5 text-stone-500">{description}</p>}
+            {title && <h3 className="text-sm font-semibold text-[#351823]">{title}</h3>}
+            {description && <p className="mt-0.5 text-xs leading-4 text-stone-500">{description}</p>}
           </div>
           {action}
         </div>
