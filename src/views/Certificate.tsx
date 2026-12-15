@@ -298,7 +298,7 @@ function OwnerCertificate() {
         ) : (
           <>
             {/* Mobile: Select dropdown */}
-            <div className="md:hidden">
+            <div className="w-full">
               <Select
                 value={activeTraineeId ?? undefined}
                 onValueChange={(v) => go("certificate", { id: v })}
@@ -326,52 +326,7 @@ function OwnerCertificate() {
               </Select>
             </div>
 
-            {/* Desktop: chips row */}
-            <div className="hidden md:flex gap-3 overflow-x-auto pb-1">
-              {trainees.map((t) => {
-                const active = t.id === activeTraineeId;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => go("certificate", { id: t.id })}
-                    aria-pressed={active}
-                    className={cn(
-                      "group shrink-0 flex items-center gap-3 rounded-xl border px-3 py-2 transition-all duration-200",
-                      active
-                        ? "bg-[#800020] border-[#650019] text-white"
-                        : "bg-white border-[#EEDFE3] text-[#2F151B] hover:border-[#800020]/30 hover:bg-[#FCF8F9] elevate-sm lift"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "w-9 h-9 rounded-full flex items-center justify-center font-display font-semibold text-sm shrink-0",
-                        active
-                          ? "bg-white/15 text-white"
-                          : "bg-gradient-to-br text-white " +
-                            gradientFor(t.fullName)
-                      )}
-                    >
-                      {initialOf(t.fullName)}
-                    </span>
-                    <span className="text-left">
-                      <span className="block text-sm font-medium leading-tight">
-                        {t.fullName}
-                      </span>
-                      <span
-                        className={cn(
-                          "block text-[11px] uppercase tracking-[0.16em]",
-                          active ? "text-white/70" : "text-stone-400"
-                        )}
-                      >
-                        Trainee
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
+            </>
         )}
       </SectionCard>
 
@@ -397,7 +352,7 @@ function OwnerCertificate() {
             <EmptyState
               icon={Award}
               title="Pick a trainee to begin"
-              description="Choose an apprentice above to view, issue, or revoke their apprenticeship certificate."
+              description="Select an apprentice."
             />
           </SectionCard>
         )
