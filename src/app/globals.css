@@ -799,3 +799,13 @@ body { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
 @media print {
   .studio-shell > main { background: #fff; }
 }
+
+/* Responsive workspace foundation: size against available content, not device labels. */
+.studio-shell main, .studio-shell main > div { min-inline-size: 0; }
+.studio-shell main :where(input, select, textarea, img, video, canvas) { max-inline-size: 100%; }
+.studio-shell main :where(h1,h2,h3,p,label) { overflow-wrap: anywhere; }
+.studio-shell main :where(.grid,.flex) > * { min-inline-size: 0; }
+.studio-shell main :where([class*="overflow-x-auto"]) { max-inline-size: 100%; }
+@media (max-width: 767px) {
+ .studio-shell main > div[class*="max-w-"] { padding-inline: clamp(10px, 3vw, 20px) !important; }
+}
