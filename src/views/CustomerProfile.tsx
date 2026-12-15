@@ -240,7 +240,7 @@ export default function CustomerProfile() {
           <EmptyState
             icon={Users}
             title="Select a customer"
-            description="Choose a client from your roster to view their profile, orders, and style details."
+            description="Select a customer."
             action={
               <PremiumButton
                 variant="primary"
@@ -526,7 +526,7 @@ export default function CustomerProfile() {
 
       {/* Sections */}
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <div className="mb-2 md:hidden"><label htmlFor="customer-section" className="mb-1 block text-xs font-semibold text-stone-600">Customer section</label><select id="customer-section" value={tab} onChange={e=>setTab(e.target.value)} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{[
+        <div className="mb-2"><label htmlFor="customer-section" className="mb-1 block text-xs font-semibold text-stone-600">Customer section</label><select id="customer-section" value={tab} onChange={e=>setTab(e.target.value)} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{[
             { v: "overview", l: "Overview", n: null },
             { v: "orders", l: "Orders", n: orders.length },
             { v: "measurements", l: "Measurements", n: measurements.length },
@@ -539,7 +539,7 @@ export default function CustomerProfile() {
             { v: "activity", l: "Activity", n: null },
             { v: "notes", l: "Notes", n: null },
           ].map(t=><option key={t.v} value={t.v}>{t.l}{t.n ? " ("+t.n+")" : ""}</option>)}</select></div>
-        <TabsList className="hidden md:flex h-auto min-w-0 w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto overscroll-x-contain rounded-lg border border-[#EEDFE3] bg-white p-1 scroll-slim [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] sm:w-full">
+        <TabsList className="hidden">
           {[
             { v: "overview", l: "Overview", n: null },
             { v: "orders", l: "Orders", n: orders.length },
@@ -568,11 +568,11 @@ export default function CustomerProfile() {
         <TabsContent value="overview" className="mt-4">
           <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4" aria-label="Customer command centre">
             <div className="rounded-xl bg-[#580F2B] p-4 sm:p-5 text-white">
-              <p className="text-sm font-medium text-[#E5C488]">{canSeeMoney?"Total booked value":"Customer orders"}</p>
+              <p className="text-sm font-medium text-[#580F2B]">{canSeeMoney?"Total booked value":"Customer orders"}</p>
               <h3 className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
-                <div><p className="text-xs text-white/80">Active orders</p><p className="text-xl font-semibold">{inProgress}</p></div>
-                <div><p className="text-xs text-white/80">Completed orders</p><p className="text-xl font-semibold">{completedOrders}</p></div>
+              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3">
+                <div><p className="text-xs text-stone-600">Active orders</p><p className="text-xl font-semibold">{inProgress}</p></div>
+                <div><p className="text-xs text-stone-600">Completed orders</p><p className="text-xl font-semibold">{completedOrders}</p></div>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -608,10 +608,10 @@ export default function CustomerProfile() {
         <TabsContent value="orders" className="mt-3">
           {owner && canSeeMoney && <CustomerFinanceSummary orders={orders} payments={data.paymentHistory} onOpen={openOrder} onRetry={()=>void refetch()}/>}
 
-          <section aria-label="Customer order summary" className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white sm:p-5">
-            <p className="text-sm font-medium text-[#E5C488]">{canSeeMoney?"Total booked value":"Total orders"}</p>
+          <section aria-label="Customer order summary" className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322] sm:p-5">
+            <p className="text-sm font-medium text-[#580F2B]">{canSeeMoney?"Total booked value":"Total orders"}</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/20 pt-3">
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#EEDFE3] pt-3">
               {[{label:"All",value:orders.length,filter:"all"},{label:"Active",value:inProgress,filter:"active"},{label:"Completed",value:completedOrders,filter:"completed"}].map(item=><button key={item.filter} type="button" aria-pressed={orderFilter===item.filter} onClick={()=>setOrderFilter(item.filter)} className={cn("min-h-16 rounded-lg p-2 text-left",orderFilter===item.filter?"bg-white/20 ring-1 ring-[#E5C488]":"bg-white/10")}><span className="block text-xs text-white/90">{item.label}</span><span className="block text-xl font-semibold tabular-nums">{item.value}</span></button>)}
             </div>
           </section>
@@ -654,12 +654,12 @@ export default function CustomerProfile() {
         {/* Measurements: fixed layout, same for every customer */}
         <TabsContent value="measurements" className="mt-3">
           <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4" aria-label="Proportions and fit">
-            <div className="rounded-xl bg-[#580F2B] p-4 text-white">
-              <p className="text-sm font-medium text-[#E5C488]">Proportions &amp; fit</p>
+            <div className="rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]">
+              <p className="text-sm font-medium text-[#580F2B]">Proportions &amp; fit</p>
               <h3 className="mt-1 text-xl font-semibold">{customer.preferredFit || "Fit not recorded"}</h3>
-              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
-                <div><p className="text-xs text-white/80">Posture</p><p className="mt-1 break-words text-sm font-medium">{latestMeasurements?.posture || "Not recorded"}</p></div>
-                <div><p className="text-xs text-white/80">Last measured</p><p className="mt-1 text-sm font-medium">{latestMeasurements ? shortDate(latestMeasurements.dateTaken) : "Not recorded"}</p></div>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3">
+                <div><p className="text-xs text-stone-600">Posture</p><p className="mt-1 break-words text-sm font-medium">{latestMeasurements?.posture || "Not recorded"}</p></div>
+                <div><p className="text-xs text-stone-600">Last measured</p><p className="mt-1 text-sm font-medium">{latestMeasurements ? shortDate(latestMeasurements.dateTaken) : "Not recorded"}</p></div>
               </div>
             </div>
             <dl className="mt-3 space-y-3 text-sm">
@@ -681,12 +681,12 @@ export default function CustomerProfile() {
         {/* Style */}
         <TabsContent value="style" className="mt-3">
           <section aria-label="Customer style preferences" className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4">
-            <div className="rounded-xl bg-[#580F2B] p-4 text-white">
-              <p className="text-sm font-medium text-[#E5C488]">Style profile</p>
+            <div className="rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]">
+              <p className="text-sm font-medium text-[#580F2B]">Style profile</p>
               <h3 className="mt-1 break-words text-xl font-semibold">{customer.preferredStyles || "Style not recorded"}</h3>
-              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
-                <div><p className="text-xs text-white/80">Preferred fit</p><p className="mt-1 break-words text-sm font-medium">{customer.preferredFit || "Not recorded"}</p></div>
-                <div><p className="text-xs text-white/80">Saved concepts</p><p className="mt-1 text-xl font-semibold tabular-nums">{styleConcepts.length}</p></div>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3">
+                <div><p className="text-xs text-stone-600">Preferred fit</p><p className="mt-1 break-words text-sm font-medium">{customer.preferredFit || "Not recorded"}</p></div>
+                <div><p className="text-xs text-stone-600">Saved concepts</p><p className="mt-1 text-xl font-semibold tabular-nums">{styleConcepts.length}</p></div>
               </div>
             </div>
             <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -715,7 +715,7 @@ export default function CustomerProfile() {
               <EmptyState
                 icon={Sparkles}
                 title="No saved concepts"
-                description="Generate design concepts."
+                description=""
                 action={
                   <PremiumButton
                     variant="primary"
@@ -806,18 +806,18 @@ export default function CustomerProfile() {
           </SectionCard>
         </TabsContent>
 
-        <TabsContent value="fittings" className="mt-3"><section className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white"><p className="text-sm text-[#E5C488]">Upcoming fittings</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingFittings.length}</h3>{upcomingFittings.length>0&&<p className="mt-3 border-t border-white/20 pt-3 text-sm">Next: {shortDate([...upcomingFittings].sort((a,b)=>new Date(a.date).getTime()-new Date(b.date).getTime())[0].date)}</p>}</section>
-          <section className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white">
-            <p className="text-sm text-[#E5C488]">Upcoming fittings</p>
+        <TabsContent value="fittings" className="mt-3"><section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Upcoming fittings</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingFittings.length}</h3>{upcomingFittings.length>0&&<p className="mt-3 border-t border-[#EEDFE3] pt-3 text-sm">Next: {shortDate([...upcomingFittings].sort((a,b)=>new Date(a.date).getTime()-new Date(b.date).getTime())[0].date)}</p>}</section>
+          <section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]">
+            <p className="text-sm text-[#580F2B]">Upcoming fittings</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingFittings.length}</h3>
-            {upcomingFittings.length>0 && (()=>{const next=[...upcomingFittings].sort((a,b)=>new Date(a.date).getTime()-new Date(b.date).getTime())[0];return <button type="button" onClick={()=>openOrder(next.orderId)} className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg bg-white/10 p-3 text-left"><span><span className="block text-xs text-[#E5C488]">Next fitting · {shortDate(next.date)}</span><span className="block font-medium">{next.garment}</span></span><ChevronRight className="size-4 shrink-0"/></button>})()}
+            {upcomingFittings.length>0 && (()=>{const next=[...upcomingFittings].sort((a,b)=>new Date(a.date).getTime()-new Date(b.date).getTime())[0];return <button type="button" onClick={()=>openOrder(next.orderId)} className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg bg-white/10 p-3 text-left"><span><span className="block text-xs text-[#580F2B]">Next fitting · {shortDate(next.date)}</span><span className="block font-medium">{next.garment}</span></span><ChevronRight className="size-4 shrink-0"/></button>})()}
           </section>
           <SectionCard title="Fitting history">
             {fittings.length ? <div className="divide-y divide-[#EEDFE3]">{[...fittings].sort((a,b)=>new Date(b.date).getTime()-new Date(a.date).getTime()).map(f=><button type="button" key={f.id} onClick={()=>openOrder(f.orderId)} className="flex min-h-16 w-full items-start gap-3 py-3 text-left"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#FAF0F2] text-[#580F2B]"><CalendarDays className="size-5"/></span><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{f.garment}</span><span className="block text-xs text-stone-600">{shortDate(f.date)} · {f.status}</span>{f.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-xs text-stone-600">{f.notes}</span>}</span><ChevronRight className="mt-2 size-4 shrink-0"/></button>)}</div> : <p className="text-sm text-stone-500">No fittings linked to recorded orders.</p>}
           </SectionCard>
         </TabsContent>
-        <TabsContent value="alterations" className="mt-3">{(owner||canCreate)&&<section className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white"><p className="text-sm text-[#E5C488]">Open alterations</p><h3 className="mt-1 text-3xl font-semibold">{alterations.length}</h3><div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3"><div><p className="text-xs text-white/80">Overdue</p><p className="text-xl font-semibold">{overdueAlterations.length}</p></div><div><p className="text-xs text-white/80">Completed</p><p className="text-xl font-semibold">{alterationRecords.filter(a=>a.status==="Completed").length}</p></div></div></section>}
-          {(owner || canCreate) && <section className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white"><p className="text-sm text-[#E5C488]">Open alterations</p><h3 className="mt-1 text-3xl font-semibold">{alterations.length}</h3><div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3"><div><p className="text-xs text-white/80">Overdue</p><p className="text-xl font-semibold">{overdueAlterations.length}</p></div><div><p className="text-xs text-white/80">Completed</p><p className="text-xl font-semibold">{alterationRecords.filter(a=>a.status==="Completed").length}</p></div></div></section>}
+        <TabsContent value="alterations" className="mt-3">{(owner||canCreate)&&<section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Open alterations</p><h3 className="mt-1 text-3xl font-semibold">{alterations.length}</h3><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3"><div><p className="text-xs text-stone-600">Overdue</p><p className="text-xl font-semibold">{overdueAlterations.length}</p></div><div><p className="text-xs text-stone-600">Completed</p><p className="text-xl font-semibold">{alterationRecords.filter(a=>a.status==="Completed").length}</p></div></div></section>}
+          {(owner || canCreate) && <section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Open alterations</p><h3 className="mt-1 text-3xl font-semibold">{alterations.length}</h3><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3"><div><p className="text-xs text-stone-600">Overdue</p><p className="text-xl font-semibold">{overdueAlterations.length}</p></div><div><p className="text-xs text-stone-600">Completed</p><p className="text-xl font-semibold">{alterationRecords.filter(a=>a.status==="Completed").length}</p></div></div></section>}
           <SectionCard title={`Alterations · ${alterationRecords.length}`}>
           {(owner || canCreate) && <form onSubmit={(e)=>{e.preventDefault();addAlteration.mutate();}} className="mb-5 space-y-3 rounded-lg border border-[#EEDFE3] bg-[#FDF9FA] p-4">
             <h4 className="text-sm font-semibold text-[#351322]">New alteration request</h4>
@@ -830,10 +830,10 @@ export default function CustomerProfile() {
           {alterationRecords.length ? <div className="divide-y divide-[#EEDFE3]">{[...alterationRecords].sort((a,b)=>Number(overdueAlterations.includes(b))-Number(overdueAlterations.includes(a))).map((a)=><div key={a.id} className="space-y-2 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><button type="button" onClick={()=>openOrder(a.orderId)} className="text-sm font-semibold text-[#351322] hover:text-[#800020]">{a.garment} <ChevronRight className="inline size-3"/></button><span className="text-xs text-stone-500">{a.dueDate ? `Due ${shortDate(a.dueDate)}` : "No due date"}</span></div><p className="text-sm text-stone-600">{a.description}</p><div className="flex flex-wrap items-center gap-2">{(owner||canCreate) && <label className="text-xs text-stone-600">Designer <select aria-label={`Designer for ${a.garment}`} value={a.assignedTo ?? ""} disabled={updateAlteration.isPending} onChange={(e)=>{if(e.target.value)updateAlteration.mutate({id:a.id,status:a.status==="Requested"?"Assigned":a.status,assignedTo:e.target.value});}} className="ml-1 min-h-11 rounded-md border border-[#EEDFE3] bg-white px-2 py-1.5 text-sm"><option value="">Unassigned</option>{alterationStaff.map((member)=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
           <span className="text-xs text-stone-500">Status</span>{(owner||canCreate) ? <select aria-label={`Status for ${a.garment}`} value={a.status} disabled={updateAlteration.isPending} onChange={(e)=>updateAlteration.mutate({id:a.id,status:e.target.value})} className="min-h-11 rounded-md border border-[#EEDFE3] bg-white px-2 py-1.5 text-sm">{["Requested","Assigned","In Progress","Ready","Completed","Cancelled"].map((v)=><option key={v}>{v}</option>)}</select> : <span className="text-xs font-medium text-[#800020]">{a.status}</span>}</div></div>)}</div> : <p className="text-sm text-stone-500">No alteration requests recorded.</p>}
         </SectionCard></TabsContent>
-        <TabsContent value="gallery" className="mt-3"><section className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white"><p className="text-sm text-[#E5C488]">Saved images</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{gallery.length}</h3></section><SectionCard title="Gallery">
+        <TabsContent value="gallery" className="mt-3"><section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Saved images</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{gallery.length}</h3></section><SectionCard title="Gallery">
           {gallery.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{gallery.map((item) => <div key={item.id} className="overflow-hidden rounded-lg border border-[#EEDFE3]"><button type="button" className="block w-full text-left" onClick={()=>setGalleryPreview({url:item.url,title:item.title})}><img decoding="async" src={item.url} alt={item.title} loading="lazy" className="aspect-square w-full object-cover"/><p className="break-words p-3 text-sm text-stone-700">{item.title}</p></button></div>)}</div> : <p className="text-sm text-stone-500">No garment or concept images have been saved.</p>}
         </SectionCard><Dialog open={!!galleryPreview} onOpenChange={open=>{if(!open)setGalleryPreview(null);}}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>{galleryPreview?.title||"Image"}</DialogTitle></DialogHeader>{galleryPreview&&<img src={galleryPreview.url} alt={galleryPreview.title} className="max-h-[65dvh] w-full object-contain"/>}</DialogContent></Dialog></TabsContent>
-        <TabsContent value="documents" className="mt-3"><section className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white"><p className="text-sm text-[#E5C488]">Customer documents</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{customerDocuments.length}</h3></section><SectionCard title="Documents">
+        <TabsContent value="documents" className="mt-3"><section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Customer documents</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{customerDocuments.length}</h3></section><SectionCard title="Documents">
           {(owner || canCreate) && <div className="mb-5 space-y-3 rounded-lg border border-[#EEDFE3] bg-[#FDF9FA] p-4">
             <p className="text-sm font-semibold text-[#351322]">Upload a document</p>
             <label className="block text-xs text-stone-600">Category<select value={documentCategory} onChange={(e) => setDocumentCategory(e.target.value)} className="mt-1 block min-h-12 w-full rounded-lg border border-[#EEDFE3] bg-white px-3 text-sm"><option value="sketch">Sketch</option><option value="invoice">Invoice</option><option value="quotation">Quotation</option><option value="fitting_photo">Fitting photograph</option><option value="other">Other</option></select></label>
@@ -850,10 +850,10 @@ export default function CustomerProfile() {
           {quotes.length > 0 && <div className="mt-4 border-t border-[#EEDFE3] pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">Saved quotations</p>{quotes.map((q) => <div key={q.id} className="flex items-center justify-between gap-3 py-2"><span className="text-sm">{q.garment} · {shortDate(q.createdAt)}</span>{canSeeMoney && <span className="text-sm font-medium">{formatCurrency(q.total)}</span>}</div>)}</div>}
           {!customerDocuments.length && !quotes.length && <p className="text-sm text-stone-500">No documents have been added for this customer.</p>}
         </SectionCard></TabsContent>
-        <TabsContent value="feedback" className="mt-3"><section className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white"><p className="text-sm text-[#E5C488]">Average rating</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{feedback.length?(feedback.reduce((sum,f)=>sum+f.rating,0)/feedback.length).toFixed(1):"—"} <span className="text-base font-normal">/ 5</span></h3><p className="mt-3 border-t border-white/20 pt-3 text-sm">{feedback.length} feedback records</p></section><SectionCard title="Customer feedback">
+        <TabsContent value="feedback" className="mt-3"><section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Average rating</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{feedback.length?(feedback.reduce((sum,f)=>sum+f.rating,0)/feedback.length).toFixed(1):"—"} <span className="text-base font-normal">/ 5</span></h3><p className="mt-3 border-t border-[#EEDFE3] pt-3 text-sm">{feedback.length} feedback records</p></section><SectionCard title="Customer feedback">
           {feedback.length ? <div className="space-y-4">{[...feedback].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((f) => <div key={f.id} className="border-b border-[#EEDFE3] pb-3"><div className="flex items-center justify-between gap-2"><Stars value={f.rating}/><span className="text-xs text-stone-500">{shortDate(f.date)}</span></div><p className="mt-1 text-xs font-semibold text-[#800020]">{f.type}</p><p className="mt-1 text-sm text-stone-600">{f.feedback || "No written comment"}</p></div>)}</div> : <p className="text-sm text-stone-500">No customer feedback recorded yet.</p>}
         </SectionCard></TabsContent>
-        <TabsContent value="activity" className="mt-3"><section className="mb-4 rounded-xl bg-[#580F2B] p-4 text-white"><p className="text-sm text-[#E5C488]">Upcoming appointments</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingAppointments.length}</h3><p className="mt-3 border-t border-white/20 pt-3 text-sm">{recentActivity.length} timeline entries</p></section><SectionCard title="Customer activity">
+        <TabsContent value="activity" className="mt-3"><section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Upcoming appointments</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingAppointments.length}</h3><p className="mt-3 border-t border-[#EEDFE3] pt-3 text-sm">{recentActivity.length} timeline entries</p></section><SectionCard title="Customer activity">
           {upcomingAppointments.length > 0 && <div className="mb-4 rounded-lg border border-[#E6D4D8] bg-[#FDF9FA] p-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#800020]">Upcoming appointments</p>{upcomingAppointments.slice(0,5).map((a) => <div key={a.id} className="flex flex-wrap justify-between gap-2 py-1 text-sm"><span>{a.subject}</span><time className="text-stone-500">{new Date(a.occurredAt).toLocaleString()}</time></div>)}</div>}
           {recentActivity.length ? <div className="divide-y divide-[#EEDFE3]">{(showAllActivity?recentActivity:recentActivity.slice(0,30)).map((item) => <button type="button" key={item.id} onClick={() => setTab(item.tab)} className="flex min-h-14 w-full items-center gap-3 py-3 text-left hover:text-[#800020]"><Activity className="size-5 shrink-0 text-[#580F2B]"/><span className="min-w-0 flex-1 break-words text-sm">{item.title}</span><span className="shrink-0 text-xs text-stone-500">{shortDate(item.date)}</span></button>)}</div> : <p className="text-sm text-stone-500">No recorded order, measurement, fitting or feedback activity.</p>}
           {recentActivity.length>30&&<button type="button" onClick={()=>setShowAllActivity(v=>!v)} className="mt-3 min-h-11 w-full rounded-lg border text-sm font-medium text-[#580F2B]">{showAllActivity?"Show fewer":"Show all activity"}</button>}
@@ -1610,8 +1610,8 @@ function AddMeasurementDialog({
           </div>
 
           <div className="px-4 py-3 sm:px-6">
-            <div className="rounded-xl bg-[#580F2B] p-4 text-white">
-              <div className="flex items-center justify-between gap-2"><span className="text-sm text-[#E5C488]">Session progress</span><span className="text-sm font-semibold tabular-nums">{filled} / {MEASUREMENT_FIELDS.length}</span></div>
+            <div className="rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]">
+              <div className="flex items-center justify-between gap-2"><span className="text-sm text-[#580F2B]">Session progress</span><span className="text-sm font-semibold tabular-nums">{filled} / {MEASUREMENT_FIELDS.length}</span></div>
               <div role="progressbar" aria-label="Recorded dimensions" aria-valuenow={filled} aria-valuemin={0} aria-valuemax={MEASUREMENT_FIELDS.length} className="mt-3 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-[#E5C488]" style={{width: `${filled / MEASUREMENT_FIELDS.length * 100}%`}}/></div>
             </div>
             <div role="group" aria-label="Measurement entry mode" className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-[#EADDE0] p-1">
@@ -1736,14 +1736,14 @@ function CustomerFinanceSummary({orders,payments,onOpen,onRetry}: {
   }
   const money=(cents:number)=>formatCurrency(cents/100);
   return <section aria-label="Customer finances" className="mb-4 space-y-3">
-    <div className="rounded-xl bg-[#580F2B] p-4 text-white">
-      <p className="text-sm text-[#E5C488]">Outstanding on recorded orders</p>
+    <div className="rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]">
+      <p className="text-sm text-[#580F2B]">Outstanding on recorded orders</p>
       <h3 className="mt-1 text-3xl font-semibold tabular-nums">{money(due)}</h3>
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
-        <div><p className="text-xs text-white/80">Booked value</p><p className="font-semibold tabular-nums">{money(booked)}</p></div>
-        <div><p className="text-xs text-white/80">Payments received</p><p className="font-semibold tabular-nums">{money(received)}</p></div>
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3">
+        <div><p className="text-xs text-stone-600">Booked value</p><p className="font-semibold tabular-nums">{money(booked)}</p></div>
+        <div><p className="text-xs text-stone-600">Payments received</p><p className="font-semibold tabular-nums">{money(received)}</p></div>
       </div>
-      {credit>0 && <p className="mt-3 text-sm text-[#E5C488]">Order overpayments: {money(credit)}</p>}
+      {credit>0 && <p className="mt-3 text-sm text-[#580F2B]">Order overpayments: {money(credit)}</p>}
     </div>
     <div className="rounded-xl border border-[#EADDE0] bg-white p-3">
       <h3 className="mb-2 text-sm font-semibold text-[#580F2B]">Payment history</h3>
