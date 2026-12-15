@@ -50,13 +50,13 @@ export default function Payments() {
   }, [orders]);
 
   const matches = (o: Order) => `${o.customer?.name ?? ""} ${o.garmentDesign ?? ""}`.toLowerCase().includes(search.trim().toLowerCase());
-  const receiptsPage=usePage(filtered,3,JSON.stringify([search,period,method,receiptMonth]));
-  const balancesPage=usePage(balances,3,JSON.stringify([search,balanceFilter]));
   const methods = Array.from(new Set(payments.map(p=>p.method).filter((m): m is string => typeof m === "string" && m.trim().length > 0)));
   const trend = Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-5+i);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;return {key,label:d.toLocaleDateString(undefined,{month:"short",year:"2-digit"}),amount:payments.filter(p=>{const t=new Date(p.date);return t.getFullYear()===d.getFullYear()&&t.getMonth()===d.getMonth()}).reduce((n,p)=>n+Number(p.amount||0),0)}});
   const monthKey=(date:string)=>{const d=new Date(date);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`};
   const filtered = payments.filter(p=> { const d=new Date(p.date), now=new Date(); return (receiptMonth==="all"||monthKey(p.date)===receiptMonth) && matches(p.order) && (method==="all" || p.method===method) && (period==="all" || (d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear())); });
   const balances = owing.filter(r=>matches(r.order)&&(balanceFilter==="all"||(balanceFilter==="large"?r.balance>=1000: r.balance<1000)));
+  const receiptsPage=usePage(filtered,3,JSON.stringify([search,period,method,receiptMonth]));
+  const balancesPage=usePage(balances,3,JSON.stringify([search,balanceFilter]));
   const exportPayments = () => {
     if (!canSee || isError || isLoading) return;
     const cell = (v: unknown) => { const raw=String(v??""); const safe=typeof v==="string" && /^\s*[=+@-]/.test(raw) ? "\u0027"+raw : raw; return '"'+safe.replace(/"/g,'""')+'"'; };
