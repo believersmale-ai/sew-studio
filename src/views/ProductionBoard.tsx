@@ -311,7 +311,7 @@ export default function ProductionBoard() {
           </div>
         </div>
       ) : isLoading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]">
           {BOARD_COLUMNS.map((col) => (
             <div
               key={col.key}
