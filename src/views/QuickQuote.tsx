@@ -464,32 +464,6 @@ export default function QuickQuote() {
         {/* Live summary (2/5) */}
         <div className="@min-[850px]:col-span-2">
           <SectionCard title="Estimate" bodyClassName="grid gap-3">
-            <LineItem
-              label={`Fabric · ${fabric} × ${yards || 0} yd`}
-              value={calc.fabricCost}
-            />
-            <LineItem
-              label={`Labour · ${garment} (${formatCurrency(calc.labourBase)} × ${complexityMultiplier}×)`}
-              value={calc.labour}
-            />
-            {calc.embellishmentCost > 0 && (
-              <LineItem
-                label={`Embellishment · ${embellishment}`}
-                value={calc.embellishmentCost}
-              />
-            )}
-
-            <LineItem label={`Material wastage (${wastagePct}%)`} value={calc.wastage} />
-            <LineItem label="Other production costs (manual)" value={otherCosts} />
-            {items.map(x => <LineItem key={x.id} label={x.name + " × " + x.quantity} value={x.quantity * x.unitCost} />)}
-            {clientFabric && <LineItem label="Client fabric handling" value={handlingCost} />}
-            {extras.filter(x => x.accepted).map(x => <LineItem key={x.id} label={"Extra cost · " + x.name} value={x.cost} />)}
-            <LineItem label="Allocated overhead" value={calc.overhead} />
-            <LineItem label="TRUE COST" value={calc.trueCost} emphasized />
-            <p className="text-xs text-stone-500">True Cost includes labour and overhead.</p>
-            <LineItem label={`Settings mark-up (${calc.markup}%)`} value={(calc.trueCost - calc.extrasCost) * calc.markup / 100} />
-            <Separator />
-
             {extras.filter(x => x.accepted).map(x => <LineItem key={x.id} label={"Accepted extra · " + x.name} value={x.price} />)}
             <LineItem label="Recommended selling price" value={calc.recommendedPrice} emphasized />
 
@@ -530,6 +504,33 @@ export default function QuickQuote() {
               </div>
             </div>
 
+            <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-semibold text-[#800020]">Show cost details</summary><div className="mt-3 grid gap-3">            <LineItem
+              label={`Fabric · ${fabric} × ${yards || 0} yd`}
+              value={calc.fabricCost}
+            />
+            <LineItem
+              label={`Labour · ${garment} (${formatCurrency(calc.labourBase)} × ${complexityMultiplier}×)`}
+              value={calc.labour}
+            />
+            {calc.embellishmentCost > 0 && (
+              <LineItem
+                label={`Embellishment · ${embellishment}`}
+                value={calc.embellishmentCost}
+              />
+            )}
+
+            <LineItem label={`Material wastage (${wastagePct}%)`} value={calc.wastage} />
+            <LineItem label="Other production costs (manual)" value={otherCosts} />
+            {items.map(x => <LineItem key={x.id} label={x.name + " × " + x.quantity} value={x.quantity * x.unitCost} />)}
+            {clientFabric && <LineItem label="Client fabric handling" value={handlingCost} />}
+            {extras.filter(x => x.accepted).map(x => <LineItem key={x.id} label={"Extra cost · " + x.name} value={x.cost} />)}
+            <LineItem label="Allocated overhead" value={calc.overhead} />
+            <LineItem label="TRUE COST" value={calc.trueCost} emphasized />
+            <p className="text-xs text-stone-500">True Cost includes labour and overhead.</p>
+            <LineItem label={`Settings mark-up (${calc.markup}%)`} value={(calc.trueCost - calc.extrasCost) * calc.markup / 100} />
+            <Separator />
+
+</div></details>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A6B53]">
               <span className="inline-flex items-center gap-1">
                 <TrendingUp className="w-3 h-3" />

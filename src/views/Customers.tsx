@@ -391,7 +391,7 @@ export default function Customers() {
             {filtered.map((c) => (
               <button
                 key={c.id}
-                onClick={() => go("customer", { id: c.id })}
+                onClick={() => go("customer", { id: c.id, params: useNav.getState().params.measure==="1"?{measure:"1"}:undefined })}
                 className="group w-full flex items-center gap-3 px-3 py-4 text-left sm:px-5 hover:bg-[#FCF8F9] transition-all focus:outline-none focus-visible:bg-[#FCF8F9]"
               >
                 <div

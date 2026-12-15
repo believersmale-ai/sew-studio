@@ -4,7 +4,7 @@ export const MENU_DEFINITIONS = [
   { key: "dashboard", label: "Dashboard", section: "Overview" },
   { key: "customers", label: "Customers", section: "Clients" },
   { key: "orders", label: "Orders", section: "Studio" },
-  { key: "board", label: "Board", section: "Studio" },
+  { key: "board", label: "Production Board", section: "Studio" },
   { key: "fittings", label: "Fittings", section: "Studio" },
   { key: "tasks", label: "Tasks", section: "Studio" },
   { key: "quote", label: "Quotes", section: "Studio" },
