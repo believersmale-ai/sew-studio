@@ -651,7 +651,7 @@ export default function OrderDetail() {
             order={order}
             settings={settings}
             currency={currency}
-            paymentAction={<PaymentDialog onConfirm={(b) => payMut.mutate(b)} />}
+            paymentAction={<PaymentDialog onConfirm={(b) => payMut.mutateAsync(b)} />}
           />
         </div>
       )}
