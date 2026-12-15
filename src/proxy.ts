@@ -124,6 +124,8 @@ export async function proxy(request: NextRequest) {
         if (shop) {
           const access = getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until);
           const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request" || pathname === "/api/plan/academy-request";
+          // This restricted workspace verifies the destination studio's plan in its own handler.
+          const isDestinationStaffWorkspace = pathname === "/api/staff-workspaces";
           const isAuthOrPlatformAdmin =
             pathname.startsWith("/api/auth/") ||
             pathname.startsWith("/api/freelancer-auth/") ||
@@ -132,7 +134,7 @@ export async function proxy(request: NextRequest) {
           // Everything stays open to view. New entries and changes pause for a
           // tool outside the studio's plan, and for every tool once an unpaid
           // trial has ended.
-          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin) {
+          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace) {
             const paused = menuKey ? !access.canWrite(menuKey) : access.trialExpired;
             if (paused) {
               const message = access.trialExpired

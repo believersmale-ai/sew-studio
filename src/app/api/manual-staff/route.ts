@@ -1,5 +1,5 @@
 import { getTenant } from "@/lib/db/session";
-import { addManualStaff, listManualStaff, removeManualStaff } from "@/lib/manual-staff.server";
+import { addManualStaff, listManualStaff, removeManualStaff, ManualStaffCapacityError } from "@/lib/manual-staff.server";
 import { isInvitationOriginAllowed } from "@/lib/invitation-origin";
 import { parseManualStaff, isRosterId } from "@/lib/manual-staff";
 
@@ -35,6 +35,7 @@ export async function POST(req: Request) {
     }, { status: 409, headers });
     return Response.json(member, { status: 201, headers });
   } catch (error) {
+    if(error instanceof ManualStaffCapacityError)return Response.json({error:error.message},{status:403,headers});
     console.error("[manual-staff/create]", error);
     return Response.json({ error: "Unable to add manual staff." }, { status: 500, headers });
   }

@@ -192,6 +192,8 @@ export default function Team() {
     onSuccess: (_, id) => {
       qc.setQueryData<ManualStaff[]>(manualStaffKey, (rows) => (rows ?? []).filter((entry) => entry.id !== id));
       void qc.invalidateQueries({ queryKey: manualStaffKey });
+      void qc.invalidateQueries({ queryKey: ["tasks"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
       setRemoveManual(null);
       toast.success("Manual staff entry removed.");
     },
@@ -262,6 +264,7 @@ export default function Team() {
 
       />
 
+      {role.isOwner() && <div className="mb-3 flex justify-end"><PremiumButton size="sm" variant="outline" onClick={()=>go("tasks")}>Manage staff tasks</PremiumButton></div>}
       {role.isOwner() && <InviteExistingAccount/>}
       {/* Premium stat strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -372,7 +375,7 @@ export default function Team() {
         open={!!removeManual}
         onOpenChange={(open) => !open && setRemoveManual(null)}
         title="Remove manual staff?"
-        description="This only removes the roster entry from this studio. Their existing account is unchanged."
+        description="This removes their access to this studio’s assigned tasks. Reassign unfinished tasks from Tasks. Work history and their original account remain unchanged."
         confirmLabel="Remove staff"
         loading={removeManualMutation.isPending}
         onConfirm={() => removeManual && removeManualMutation.mutate(removeManual.id)}
@@ -592,7 +595,7 @@ function StaffTrainersCard({
                     </label>
                   )}
                   <StatusBadge status={roleLabel(u.role)} />
-                  {u.manual && <span className="text-xs text-stone-600 rounded border px-2 py-1">Manual · no sign-in</span>}
+                  {u.manual && <span className="text-xs text-stone-600 rounded border px-2 py-1">Other studio · staff tasks</span>}
                   {isOwner && (
                     <span className="hidden sm:inline text-[11px] uppercase tracking-[0.18em] text-stone-500">
                       Permanent
@@ -1283,7 +1286,7 @@ function AddMemberDialog({
         <DialogHeader>
           <DialogTitle>Add atelier member</DialogTitle>
           <DialogDescription>
-            {manual ? "Add an existing account to this staff roster without an invitation. Their existing login and studio are unchanged; secondary studio sign-in is not enabled." : "Create a sign-in for a staff member, trainer, or trainee."}
+            {manual ? "Add an existing account to this staff roster without an invitation. They can use Other studios to view and update assigned tasks with their existing login. Their own studio stays unchanged." : "Create a sign-in for a staff member, trainer, or trainee."}
           </DialogDescription>
         </DialogHeader>
 

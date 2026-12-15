@@ -2,6 +2,9 @@
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiGet } from "@/lib/api";
+import type { StaffWorkspaceResponse } from "@/lib/staff-workspaces";
 import {
   LayoutDashboard,
   Users,
@@ -283,6 +286,7 @@ const VIEW_META: Record<ViewKey, { label: string; icon: IconType }> = {
   board: { label: "Production Board", icon: LayoutGrid },
   fittings: { label: "Fittings", icon: CalendarDays },
   tasks: { label: "Tasks", icon: CheckSquare },
+  "staff-workspaces": { label: "Other studios", icon: Briefcase },
   "style-assist": { label: "Style Assist", icon: Sparkles },
   quote: { label: "Quotes", icon: Zap },
   costing: { label: "True Costing", icon: Calculator },
@@ -312,6 +316,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { role, studioName } = useRole();
   const { view, go } = useNav();
   const { user, logout } = useAuth();
+  const otherStudios=useQuery<StaffWorkspaceResponse>({queryKey:["staff-workspaces-summary",user?.id],queryFn:()=>apiGet<StaffWorkspaceResponse>("/api/staff-workspaces?summary=1"),enabled:!!user?.id&&user.role!=="freelancer",refetchInterval:60000,staleTime:0,gcTime:0,retry:false});
   const { enabled, error: menuSettingsError, load: loadMenuSettings } = useMenuSettings();
   const [sidebarHidden, setSidebarHidden] = useState(false);
   useEffect(() => {
@@ -421,7 +426,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => {
-        if(item.to==="costing"||item.to==="fittings"||(item.to==="tasks"&&role==="madam"))return false;
+        if(item.to==="costing"||item.to==="fittings")return false;
         const key = menuForView(item.to);
         return !key || (enabled?.[key] !== false && roleAccess?.access[key]?.view !== false);
       }),
@@ -430,9 +435,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Tools an admin has explicitly opened up to this role, beyond its usual menu.
   const shownKeys = new Set(roleSections.flatMap((s) => s.items.map((i) => menuForView(i.to))));
   const grantedItems: NavItem[] = (roleAccess?.granted ?? [])
-    .filter((k) => k!=="costing"&&k!=="fittings"&&!(k==="tasks"&&role==="madam")&&!shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
+    .filter((k) => k!=="costing"&&k!=="fittings"&&!shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
     .map((k) => ({ to: k as ViewKey, label: VIEW_META[k as ViewKey].label, icon: VIEW_META[k as ViewKey].icon }));
-  const sections = grantedItems.length ? [...visibleSections, { label: "Additional tools", items: grantedItems }] : visibleSections;
+  const sections = [...visibleSections,...(grantedItems.length?[{ label:"Additional tools",items:grantedItems }]:[]),...(!otherStudios.isError&&(otherStudios.data?.studios.length||view==="staff-workspaces")?[{label:"Other studios",items:[{to:"staff-workspaces" as const,label:"Other studios",icon:Briefcase}]}]:[])];
 
   const allItems = sections.flatMap((s) => s.items);
   const desktopMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(navSearch.trim().toLowerCase())));

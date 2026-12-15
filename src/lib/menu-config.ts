@@ -80,6 +80,7 @@ const API_MENU_PREFIXES: readonly [string, MenuKey][] = [
   ["/api/style-assist", "style-assist"],
   ["/api/style-concepts", "style-assist"],
   ["/api/users", "team"],
+  ["/api/manual-staff", "team"],
   ["/api/freelancers", "team"],
   ["/api/community", "community"],
   ["/api/training-programs", "curriculum"],

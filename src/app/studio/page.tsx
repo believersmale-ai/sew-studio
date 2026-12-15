@@ -29,6 +29,7 @@ const OrderDetail = dynamic(() => import("@/views/OrderDetail").then((m) => m.de
 const NewOrder = dynamic(() => import("@/views/NewOrder").then((m) => m.default), { ssr: false });
 const ProductionBoard = dynamic(() => import("@/views/ProductionBoard").then((m) => m.default), { ssr: false });
 const Fittings = dynamic(() => import("@/views/Fittings").then((m) => m.default), { ssr: false });
+const StaffWorkspaces = dynamic(() => import("@/views/StaffWorkspaces"), { ssr: false });
 const Tasks = dynamic(() => import("@/views/Tasks").then((m) => m.default), { ssr: false });
 const StyleAssist = dynamic(() => import("@/views/StyleAssist").then((m) => m.default), { ssr: false });
 const QuickQuote = dynamic(() => import("@/views/QuickQuote").then((m) => m.default), { ssr: false });
@@ -143,6 +144,7 @@ function ViewSwitch({ view }: { view: ReturnType<typeof useNav.getState>["view"]
     case "board": return <GuardView view="board"><ProductionBoard /></GuardView>;
     case "fittings": return <Fittings />;
     case "tasks": return <Tasks />;
+    case "staff-workspaces": return <StaffWorkspaces />;
     case "style-assist": return <StyleAssist />;
     case "quote": return <QuickQuote />;
     case "costing": return <TrueCosting />;
