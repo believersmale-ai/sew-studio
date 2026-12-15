@@ -353,7 +353,7 @@ function MainDashboard() {
       attentionItems.push(
         `${overdueTasks.length} overdue task${
           overdueTasks.length > 1 ? "s" : ""
-        } need attention — review on the Tasks board.`
+        } need attention — review on the Production Board.`
       );
     }
     if (readyOrders.length > 0) {
@@ -628,7 +628,7 @@ function MainDashboard() {
               {key:"fittings",label:"Upcoming fittings",count:m.upcomingFittingsCount,icon:CalendarDays},
               {key:"tasks",label:"Overdue tasks",count:m.overdueTaskCount,icon:ClipboardList},
             ] as const).filter(item=>enabledMenus?.[item.key]!==false).map(({key,label,count,icon:Icon})=>(
-              <button key={label} type="button" onClick={()=>go(key)} className="flex min-h-12 items-center gap-3 rounded-xl bg-[#FCF8F9] px-3 text-left text-sm text-[#351823] focus-visible:ring-2 focus-visible:ring-[#C9972B]">
+              <button key={label} type="button" onClick={()=>go(key==="fittings"||key==="tasks"?"board":key)} className="flex min-h-12 items-center gap-3 rounded-xl bg-[#FCF8F9] px-3 text-left text-sm text-[#351823] focus-visible:ring-2 focus-visible:ring-[#C9972B]">
                 <Icon className="size-5 shrink-0 text-[#580F2B]" aria-hidden="true"/>
                 <span className="flex-1">{label}</span><span className="font-semibold tabular-nums">{count}</span><ChevronRight className="size-4 shrink-0" aria-hidden="true"/>
               </button>
@@ -643,7 +643,7 @@ function MainDashboard() {
           {key:"orders",label:"Overdue deliveries",detail:"Review deadlines and confirm production progress.",count:m.overdueOrdersCount,group:"urgent",action:()=>go("orders")},
           {key:"tasks",label:"Overdue tasks",detail:"Review unfinished tasks and responsibilities.",count:m.overdueTaskCount,group:"urgent",action:()=>go("tasks")},
           {key:"orders",label:"Deliveries due within seven days",detail:"Confirm readiness and customer commitments.",count:m.dueSoonCount,group:"upcoming",action:()=>go("orders")},
-          {key:"fittings",label:"Upcoming fittings",detail:"Review appointments and prepare garments.",count:m.upcomingFittingsCount,group:"upcoming",action:()=>go("fittings")},
+          {key:"fittings",label:"Upcoming fittings",detail:"Review appointments and prepare garments.",count:m.upcomingFittingsCount,group:"upcoming",action:()=>go("board")},
           {key:"payments",label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" recorded outstanding. Review balances before contacting customers.",count:m.outstandingOverThreshold?1:0,group:"finance",action:()=>go("payments")},
           {key:"orders",label:"Ready for collection",detail:"Confirm collection arrangements with customers.",count:m.readyOrders.length,group:"upcoming",action:()=>go("orders")}
         ];const visible=items.filter(i=>i.count>0&&enabledMenus?.[i.key]!==false&&roleAccess?.access[i.key]?.view!==false);const shown=visible.filter(i=>assistantFilter==="all"||i.group===assistantFilter);return <><div role="group" aria-label="Recommendation category" className="my-3 flex flex-wrap gap-2">{["all","urgent","upcoming","finance"].map(k=><button key={k} type="button" aria-pressed={assistantFilter===k} onClick={()=>setAssistantFilter(k)} className={`rounded-md border px-3 py-2 text-xs capitalize ${assistantFilter===k?"bg-[#800020] text-white":"bg-white text-[#800020]"}`}>{k} · {visible.filter(i=>k==="all"||i.group===k).length}</button>)}</div><div className="grid gap-2 sm:grid-cols-2" aria-live="polite">{shown.map(i=><button key={i.label} type="button" onClick={i.action} className="flex items-center gap-3 rounded-lg border p-3 text-left hover:bg-[#FCF8F9]"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#F4E6EB] font-semibold text-[#800020]">{i.count}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{i.label}</span><span className="block text-xs text-stone-600">{i.detail}</span></span><ChevronRight className="size-4 shrink-0"/></button>)}{!shown.length&&<p className="py-3 text-sm text-stone-500">No matching recommendations from the available records.</p>}</div></>})()}
@@ -676,6 +676,7 @@ function MainDashboard() {
                 { key: "customers", label: "Add client", detail: "Save name and phone", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
                 { key: "fittings", label: "Book fitting", detail: noOrders ? "After your first order" : "From an order", icon: CalendarDays, action: bookFitting },
                 { key: "payments", label: "Payments", detail: "Review money received", icon: Wallet, action: () => go("payments") },
+                { key: "customers", label: "Record a measurement", detail: "Choose a customer", icon: UserCheck, action: () => go("customers",{params:{measure:"1"}}) },
                 { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
                 { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
               ];
@@ -709,7 +710,7 @@ function MainDashboard() {
             <label className="sr-only" htmlFor="workspace-search">Search customers, orders and tools</label>
             <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} type="search" maxLength={120} placeholder="Customer, order or tool" className="mt-2 min-h-12 w-full rounded-xl border border-[#EADDE0] px-3 text-base"/>
             {workspaceSearch.trim() ? <div className="mt-2 max-h-72 overflow-y-auto divide-y" aria-live="polite">
-              {(()=>{const q=workspaceSearch.trim().toLowerCase();const tools = ([["customers","Customers"],["orders","Orders"],["quote","Quick Quotes"],["payments","Payments"],["costing","True Costing"],["fittings","Fittings"],["tasks","Tasks"],["board","Production Board"],["accra-runs","Market Runs"],["assets","Inventory"],["team","Team"],["settings","Settings"]] as const).filter(([key,label])=>enabledMenus?.[key]!==false && label.toLowerCase().includes(q)).map(([key,label])=>({id:key,label,detail:"Tool",action:()=>go(key)}));const results=[
+              {(()=>{const q=workspaceSearch.trim().toLowerCase();const tools = ([["customers","Customers"],["orders","Orders"],["quote","Quick Quotes"],["payments","Payments"],["board","Production Board"],["accra-runs","Market Runs"],["assets","Inventory"],["team","Team"],["settings","Settings"]] as const).filter(([key,label])=>enabledMenus?.[key]!==false && label.toLowerCase().includes(q)).map(([key,label])=>({id:key,label,detail:"Tool",action:()=>go(key)}));const results=[
                 ...tools,
                 ...(enabledMenus?.customers===false?[]:m.customers.filter(c=>[c.name,c.phone,c.email].some(v=>v?.toLowerCase().includes(q))).map(c=>({id:c.id,label:c.name,detail:"Customer",action:()=>go("customer",{id:c.id})}))),
                 ...(enabledMenus?.orders===false?[]:m.orders.filter(o=>[o.id,o.garmentDesign,o.customer?.name].some(v=>v?.toLowerCase().includes(q))).map(o=>({id:o.id,label:o.garmentDesign||"Order",detail:o.status,action:()=>go("order",{id:o.id})})))
@@ -864,7 +865,7 @@ function MainDashboard() {
             title="Upcoming Fittings"
             action={
               <button
-                onClick={() => go("fittings")}
+                onClick={() => go("board")}
                 className="text-xs text-[#800020] font-medium hover:underline flex items-center gap-1"
               >
                 All fittings
@@ -1147,7 +1148,7 @@ function MainDashboard() {
                   {key:"late",category:"production",count:m.overdueOrdersCount,label:"Overdue deliveries",detail:"Review delivery commitments and contact affected clients.",menu:"orders",action:()=>go("orders")},
                   {key:"tasks",category:"tasks",count:m.overdueTaskCount,label:"Overdue tasks",detail:"Review unfinished tasks and agree on deadlines.",menu:"tasks",action:()=>go("tasks")},
                   {key:"due",category:"production",count:m.dueSoonCount,label:"Deliveries due within seven days",detail:"Confirm production progress.",menu:"orders",action:()=>go("orders")},
-                  {key:"fit",category:"production",count:m.upcomingFittingsCount,label:"Upcoming fittings",detail:"Prepare garments and confirm appointments.",menu:"fittings",action:()=>go("fittings")},
+                  {key:"fit",category:"production",count:m.upcomingFittingsCount,label:"Upcoming fittings",detail:"Prepare garments and confirm appointments.",menu:"fittings",action:()=>go("board")},
                   {key:"ready",category:"production",count:m.readyOrders.length,label:"Ready for collection",detail:"Coordinate collection or delivery.",menu:"orders",action:()=>go("orders")},
                   {key:"balance",category:"finance",count:m.outstandingOverThreshold?1:0,label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" outstanding. Review customer balances.",menu:"payments",action:()=>go("payments")},
                   {key:"capacity",category:"tasks",count:m.staffWorkload.filter(w=>w.overCapacity).length,label:"Staff above typical order capacity",detail:"Review assignments before allocating more work.",menu:"board",action:()=>go("board")}
