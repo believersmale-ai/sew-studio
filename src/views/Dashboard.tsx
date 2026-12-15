@@ -248,7 +248,7 @@ function MainDashboard() {
 
     const activeOrders = orders.filter((o) => ACTIVE.includes(o.status));
 
-    const statusCounts = Object.entries(BOARD_STAGE_LABELS).map(([key,status])=>({status,count:orders.filter(o=>productionBoardStage(o)===key).length}));
+    const statusCounts: {status: string; count: number}[] = Object.entries(BOARD_STAGE_LABELS).map(([key,status])=>({status,count:orders.filter(o=>productionBoardStage(o)===key).length}));
     statusCounts.unshift({status:"Before production",count:orders.filter(o=>productionBoardStage(o)===null).length});
 
     const scheduledFittings = fittings.filter(f=>f.status==="Scheduled" && !isOverdue(f.date));
