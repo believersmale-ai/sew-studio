@@ -213,10 +213,10 @@ export default function UserProfile() {
           >
             <div className="flex items-center gap-3 p-4 sm:gap-5 sm:p-6">
               <div className="relative shrink-0">
-                {profile.avatarUrl && !avatarBroken ? (
+                {avatarUrl && !avatarBroken ? (
                    
                   <img
-                    src={profile.avatarUrl}
+                    src={avatarUrl}
                     alt={`${profile.fullName} profile picture`}
                     onError={() => setAvatarBroken(true)}
                     className="size-16 rounded-full object-cover sm:size-20 border border-[#EEDFE3]"
@@ -296,7 +296,7 @@ export default function UserProfile() {
                     <ImageUpload
                       kind="avatar"
                       value={avatarUrl}
-                      onChange={setAvatarUrl}
+                      onChange={url=>{setAvatarUrl(url);setAvatarBroken(false);}}
                       label="Upload photo"
                       hint="A clear, front-facing photo works best · JPG, PNG or WebP · up to 5 MB"
                     />

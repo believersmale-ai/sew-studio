@@ -2,6 +2,7 @@
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
 import { useEffect, useRef, useState } from "react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import type { StaffWorkspaceResponse } from "@/lib/staff-workspaces";
@@ -312,6 +313,10 @@ const VIEW_META: Record<ViewKey, { label: string; icon: IconType }> = {
   settings: { label: "Settings", icon: SettingsIcon },
 };
 
+function AccountPhoto({url,name}:{url?:string|null;name:string}) {
+  return <Avatar className="size-full"><AvatarImage src={url || undefined} alt="" className="object-cover"/><AvatarFallback className="bg-transparent text-inherit">{name.trim().charAt(0).toUpperCase() || "?"}</AvatarFallback></Avatar>;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { role, studioName } = useRole();
   const { view, go } = useNav();
@@ -590,7 +595,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="w-9 h-9 rounded-full bg-[#692837] text-white flex items-center justify-center text-xs font-semibold ring-2 ring-offset-2 ring-offset-sidebar"
                     style={{ ["--tw-ring-color" as string]: roleAccent }}
                   >
-                    {(user.fullName || user.email || "?").charAt(0).toUpperCase()}
+                    <AccountPhoto url={user?.avatarUrl} name={user?.fullName || user?.email || "?"}/>
                   </div>
                   <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#4A6B53] border-2 border-sidebar" />
                 </div>
@@ -637,7 +642,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             style={{ ["--tw-ring-color" as string]: roleAccent }}
             title={`${user?.fullName} · My profile`}
           >
-            {(user?.fullName || "?").charAt(0).toUpperCase()}
+            <AccountPhoto url={user?.avatarUrl} name={user?.fullName || user?.email || "?"}/>
           </button></div>
         </div>
       </header>
@@ -667,7 +672,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="flex size-8 items-center justify-center rounded-full bg-[#800020] text-xs font-semibold text-white"
                 style={{ boxShadow: `0 0 0 2px #fff, 0 0 0 4px ${roleAccent}` }}
               >
-                {(user?.fullName || "?").charAt(0).toUpperCase()}
+                <AccountPhoto url={user?.avatarUrl} name={user?.fullName || user?.email || "?"}/>
               </span>
               <span className="hidden xl:block min-w-0">
                 <span className="block max-w-[10rem] truncate text-[13px] font-medium text-[#2F151B]">{user?.fullName}</span>
@@ -843,7 +848,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="shrink-0 border-t border-[#eee5e6] bg-[#faf8f8] px-3 py-2">
               <div className="flex items-center gap-1">
                 <button type="button" aria-current={view==="profile"?"page":undefined} onClick={()=>{go("profile");setMoreOpen(false)}} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-md px-2 text-left hover:bg-white focus-visible:outline focus-visible:outline-[#800020]">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#800020] text-sm font-semibold text-white">{(user?.fullName||"?").charAt(0).toUpperCase()}</span>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#800020] text-sm font-semibold text-white"><AccountPhoto url={user?.avatarUrl} name={user?.fullName || user?.email || "?"}/></span>
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[#2f151b]">{user?.fullName||"My profile"}</span><span className="block text-xs text-stone-600">My account</span></span><ChevronRight className="size-4 shrink-0 text-stone-500"/>
                 </button>
                 <button type="button" aria-label="Sign out" title="Sign out" onClick={()=>{setMoreOpen(false);logout()}} className="grid size-11 shrink-0 place-items-center rounded-md text-stone-600 hover:bg-white hover:text-[#800020] focus-visible:outline focus-visible:outline-[#800020]"><LogOut className="size-5" strokeWidth={1.7}/></button>

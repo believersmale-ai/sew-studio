@@ -21,13 +21,13 @@ export default function StaffWorkspaces(){
   const tasks=(query.data?.tasks??[]).filter(t=>t.studioId===studio?.id&&(filter==="all"||t.status===filter));
   return <div className="mx-auto w-full max-w-5xl px-4 pb-8 pt-4 sm:px-6 lg:px-8">
     <PageHeader title="Other studios" eyebrow="Staff workspace" eyebrowIcon={Briefcase} actions={<button type="button" onClick={()=>go("dashboard")} className="min-h-11 rounded-md border bg-white px-3 text-sm font-medium text-[#800020]">My studio</button>}/>
-    {query.isLoading?<p role="status" className="rounded-lg border bg-white p-4 text-sm">Loading assigned work…</p>:query.isError?<div role="alert" className="rounded-lg border bg-white p-4 text-sm">Could not load your other studios. <button type="button" onClick={()=>void query.refetch()} className="font-semibold text-[#800020] underline">Retry</button></div>:!studio?<div className="rounded-lg border bg-white p-5 text-sm">No other studios have added you as staff.</div>:<>
+    {query.isLoading?<p role="status" className="rounded-lg border bg-white p-4 text-sm">Loading assigned work…</p>:query.isError?<div role="alert" className="rounded-lg border bg-white p-4 text-sm">Could not load your other studios. <button type="button" onClick={()=>void query.refetch()} className="font-semibold text-[#800020] underline">Retry</button></div>:!studio?<div className="rounded-lg border bg-white p-5 text-sm">No other studios have linked you as staff or trainer.</div>:<>
       <div className="rounded-xl border border-[#EEDFE3] bg-white p-4">
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-0 flex-1 text-sm font-medium">Studio<select aria-label="Other studio" value={studio.id} onChange={e=>{setShop(e.target.value);setFilter("all");}} className="mt-1 block min-h-11 w-full rounded-md border bg-white px-2">{studios.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           <button type="button" onClick={()=>void query.refetch()} aria-label="Refresh assigned tasks" className="grid size-11 place-items-center rounded-md border text-[#800020]"><RefreshCw size={18}/></button>
         </div>
-        <p className="mt-2 text-xs text-stone-600">Staff access · assigned tasks only{studio.canEdit?"":" · view-only"}</p>
+        <p className="mt-2 text-xs text-stone-600">{studio.role==="trainer"?"Trainer":"Staff"} · assigned tasks only{studio.canEdit?"":" · view-only"}</p>
       </div>
       <div className="mt-4 flex flex-wrap gap-2" aria-label="Task status filter">{["all",...WORK_STATUSES].map(s=><button key={s} type="button" aria-pressed={filter===s} onClick={()=>setFilter(s)} className={"min-h-11 rounded-md border px-3 text-sm "+(filter===s?"bg-[#800020] text-white border-[#800020]":"bg-white text-stone-700")}>{s==="all"?"All tasks":s}</button>)}</div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{tasks.length===0?<p className="rounded-lg border bg-white p-4 text-sm text-stone-600">No matching tasks.</p>:tasks.map(t=><article key={t.id} className="min-w-0 rounded-xl border border-[#EEDFE3] bg-white p-4">

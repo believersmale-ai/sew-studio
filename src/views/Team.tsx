@@ -169,6 +169,8 @@ export default function Team() {
   const [availability,setAvailability]=useState("all");
   const [tab, setTab] = useState("staff");
   const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const [initialManual, setInitialManual] = useState(false);
+  const openMember = (manual: boolean) => { setInitialManual(manual); setAddMemberOpen(true); };
   const [addTraineeOpen, setAddTraineeOpen] = useState(false);
   const [addFreelancerOpen, setAddFreelancerOpen] = useState(false);
   const [createdFreelancerCredentials, setCreatedFreelancerCredentials] =
@@ -195,7 +197,7 @@ export default function Team() {
       void qc.invalidateQueries({ queryKey: ["tasks"] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
       setRemoveManual(null);
-      toast.success("Manual staff entry removed.");
+      toast.success("Linked member removed.");
     },
     onError: (error) => toast.error(apiErrorMessage(error, "Could not remove manual staff.")),
   });
@@ -234,12 +236,12 @@ export default function Team() {
 
   const stats = useMemo(
     () => ({
-      staff: users.filter((u) => u.role === "staff").length + manualStaff.length,
-      trainers: users.filter((u) => u.role === "trainer").length,
+      staff: users.filter((u) => u.role === "staff").length + manualStaff.filter((u) => u.role === "staff").length,
+      trainers: users.filter((u) => u.role === "trainer").length + manualStaff.filter((u) => u.role === "trainer").length,
       trainees: users.filter((u) => u.role === "trainee").length,
       freelancers: freelancers.length,
     }),
-    [users, freelancers, manualStaff.length]
+    [users, freelancers, manualStaff]
   );
 
   const q=search.trim().toLowerCase();
@@ -264,19 +266,28 @@ export default function Team() {
 
       />
 
-      {role.isOwner() && <div className="mb-3 flex justify-end"><PremiumButton size="sm" variant="outline" onClick={()=>go("tasks")}>Manage staff tasks</PremiumButton></div>}
-      {role.isOwner() && <InviteExistingAccount/>}
+      {role.isOwner() && <div className="mb-6 space-y-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <PremiumButton onClick={() => openMember(true)}><UserPlus className="w-4 h-4" /> Add existing account</PremiumButton>
+          <PremiumButton variant="outline" onClick={() => openMember(false)}>Create new account</PremiumButton>
+          <PremiumButton variant="outline" onClick={() => go("tasks")}>Manage staff tasks</PremiumButton>
+        </div>
+        <details className="rounded-lg border bg-white px-3">
+          <summary className="cursor-pointer py-3 text-sm font-medium text-stone-600">Send an invitation instead</summary>
+          <InviteExistingAccount/>
+        </details>
+      </div>}
       {/* Premium stat strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <PremiumMetric
           label="Staff"
-          value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&manualStaffQ.isError)?"—":<AnimatedNumber value={stats.staff} />}
+          value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":<AnimatedNumber value={stats.staff} />}
           icon={UsersRound}
           accent
         />
         <PremiumMetric
           label="Trainers"
-          value={usersQ.isLoading||usersQ.isError?"—":<AnimatedNumber value={stats.trainers} />}
+          value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":<AnimatedNumber value={stats.trainers} />}
           icon={GraduationCap}
         />
         <PremiumMetric
@@ -321,7 +332,7 @@ export default function Team() {
             users={staffUsers}
             isLoading={usersQ.isLoading || (role.isOwner() && manualStaffQ.isLoading)}
             ownerId={owner?.id}
-            onAdd={() => setAddMemberOpen(true)}
+            onAdd={() => openMember(false)}
             isOwnerViewer={role.isOwner()}
             onEdit={(u) => setEditMember(u)}
             onRemove={(u) => u.manual ? setRemoveManual(u) : setRemoveMember(u)}
@@ -361,7 +372,8 @@ export default function Team() {
         </TabsContent>
       </Tabs>
 
-      {role.isOwner() && <AddMemberDialog
+      {role.isOwner() && addMemberOpen && <AddMemberDialog
+        initialManual={initialManual}
         open={addMemberOpen}
         onOpenChange={setAddMemberOpen}
         onDone={showAddedMember}
@@ -374,9 +386,9 @@ export default function Team() {
       <ConfirmDeleteDialog
         open={!!removeManual}
         onOpenChange={(open) => !open && setRemoveManual(null)}
-        title="Remove manual staff?"
+        title="Remove linked member?"
         description="This removes their access to this studio’s assigned tasks. Reassign unfinished tasks from Tasks. Work history and their original account remain unchanged."
-        confirmLabel="Remove staff"
+        confirmLabel="Remove member"
         loading={removeManualMutation.isPending}
         onConfirm={() => removeManual && removeManualMutation.mutate(removeManual.id)}
       />
@@ -595,7 +607,7 @@ function StaffTrainersCard({
                     </label>
                   )}
                   <StatusBadge status={roleLabel(u.role)} />
-                  {u.manual && <span className="text-xs text-stone-600 rounded border px-2 py-1">Other studio · staff tasks</span>}
+                  {u.manual && <span className="text-xs text-stone-600 rounded border px-2 py-1">Other studio · assigned tasks only</span>}
                   {isOwner && (
                     <span className="hidden sm:inline text-[11px] uppercase tracking-[0.18em] text-stone-500">
                       Permanent
@@ -1212,26 +1224,29 @@ const EMPTY_MEMBER: MemberForm = {
 };
 
 function AddMemberDialog({
+  initialManual,
   open,
   onOpenChange,
   onDone,
   onManualDone,
 }: {
+  initialManual: boolean;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onDone: (member: User) => void;
   onManualDone: (member: ManualStaff) => void;
 }) {
   const [form, setForm] = useState<MemberForm>(EMPTY_MEMBER);
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(initialManual);
+  const [manualError, setManualError] = useState("");
   const manualMutation = useMutation({
-    mutationFn: () => apiPost<ManualStaff>("/api/manual-staff", { fullName: form.fullName, email: form.email }),
+    mutationFn: () => apiPost<ManualStaff>("/api/manual-staff", { fullName: form.fullName, email: form.email, role: form.role }),
     onSuccess: (member) => {
       onManualDone(member);
-      toast.success(`${member.fullName} added to the staff roster.`);
+      toast.success(`${member.fullName} added as ${roleLabel(member.role)}.`);
       setForm(EMPTY_MEMBER); setManual(false); onOpenChange(false);
     },
-    onError: (err) => toast.error(apiErrorMessage(err, "Could not add manual staff.")),
+    onError: (err) => setManualError(apiErrorMessage(err, "Could not add the existing account.")),
   });
 
   const createMutation = useMutation({
@@ -1251,7 +1266,7 @@ function AddMemberDialog({
       const msg = err.message || "";
       if (msg.includes("409")) {
         // 409 = email/phone already used by another account (or already linked).
-        toast.error("Account or contact already exists", { description: apiErrorMessage(err, "For an existing Sewsiness account, choose Existing account (manual). Do not create a duplicate login.") });
+        toast.error("Account or contact already exists", { description: apiErrorMessage(err, "For an existing Sewsiness account, choose Existing account. Do not create a duplicate login.") });
       } else {
         toast.error("Could not add member.", { description: apiErrorMessage(err, msg) });
       }
@@ -1268,6 +1283,7 @@ function AddMemberDialog({
     e.preventDefault();
     if (!valid) return;
     if (busy) return;
+    setManualError("");
     if (manual) manualMutation.mutate(); else createMutation.mutate(form);
   }
 
@@ -1284,15 +1300,15 @@ function AddMemberDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add atelier member</DialogTitle>
+          <DialogTitle>{manual ? "Add existing account" : "Create new account"}</DialogTitle>
           <DialogDescription>
-            {manual ? "Add an existing account to this staff roster without an invitation. They can use Other studios to view and update assigned tasks with their existing login. Their own studio stays unchanged." : "Create a sign-in for a staff member, trainer, or trainee."}
+            {manual ? "Link their existing account without an invitation. They can access assigned tasks in Other studios; full studio access and trainer grading are not yet available there." : "Create a sign-in for a staff member, trainer, or trainee."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-2 gap-2 rounded-lg bg-stone-100 p-1" aria-label="Member addition method">
-          <button type="button" disabled={busy} aria-pressed={!manual} className={`rounded-md min-h-11 px-2 text-sm font-medium ${!manual ? "bg-white text-[#800020] shadow-sm" : "text-stone-600"}`} onClick={()=>setManual(false)}>New account</button>
-          <button type="button" disabled={busy} aria-pressed={manual} className={`rounded-md min-h-11 px-2 text-sm font-medium ${manual ? "bg-white text-[#800020] shadow-sm" : "text-stone-600"}`} onClick={()=>setManual(true)}>Existing account (manual)</button>
+          <button type="button" disabled={busy} aria-pressed={!manual} className={`rounded-md min-h-11 px-2 text-sm font-medium ${!manual ? "bg-white text-[#800020] shadow-sm" : "text-stone-600"}`} onClick={()=>{setManual(false);setManualError("");}}>New account</button>
+          <button type="button" disabled={busy} aria-pressed={manual} className={`rounded-md min-h-11 px-2 text-sm font-medium ${manual ? "bg-white text-[#800020] shadow-sm" : "text-stone-600"}`} onClick={()=>{setManual(true);setManualError(""); if(form.role!=="staff"&&form.role!=="trainer")set("role","staff");}}>Existing account</button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-3">
@@ -1318,7 +1334,12 @@ function AddMemberDialog({
             </Field>
           </div>
 
-          {manual ? <div className="rounded-md border border-[#EEDFE3] p-3 text-sm">Role in this studio: <strong>Staff</strong></div> : <>
+          {manual ? <Field label="Role in this studio" required>
+            <Select value={form.role} onValueChange={v=>set("role",v)}>
+              <SelectTrigger className="h-11 w-full bg-white border-[#EEDFE3] rounded-md"><SelectValue/></SelectTrigger>
+              <SelectContent><SelectItem value="staff">Staff</SelectItem><SelectItem value="trainer">Trainer</SelectItem></SelectContent>
+            </Select>
+          </Field> : <>
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Role">
               <Select
@@ -1381,6 +1402,7 @@ function AddMemberDialog({
           </p>
           </>}
 
+          {manual && manualError && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{manualError}</p>}
           <DialogFooter>
             <PremiumButton
               type="button"
@@ -1398,7 +1420,7 @@ function AddMemberDialog({
               loading={busy}
               disabled={!valid || busy}
             >
-              <UserPlus className="w-4 h-4" /> {manual ? "Add staff manually" : "Add member"}
+              <UserPlus className="w-4 h-4" /> {manual ? "Add existing account" : "Add member"}
             </PremiumButton>
           </DialogFooter>
         </form>
