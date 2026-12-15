@@ -7,6 +7,7 @@ import type { PoolClient } from "pg";
 import { findIdentityConflict, identityErrorMessage, isPlausiblePhone, MESSAGES } from "@/lib/identity";
 import { getPlanEntitlements } from "@/lib/plans";
 import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT, generateTempPassword } from "@/lib/security";
+import { validateMemberIdentity } from "@/lib/trainee-registration";
 
 export async function GET() {
   try {
@@ -72,13 +73,9 @@ export async function POST(req: Request) {
       return Response.json({ error: "A valid member request is required." }, { status: 400 });
     }
     const { fullName, email, role, gender, phone, password, mentorId } = body || {};
-    if (!fullName || !email) {
-      return Response.json({ error: "Name and email are required." }, { status: 400 });
-    }
+    const invalidIdentity = validateMemberIdentity(fullName, email);
+    if (invalidIdentity) return Response.json({ error: invalidIdentity }, { status: 400 });
     const name = String(fullName).trim();
-    if (name.length > 120) {
-      return Response.json({ error: "Name must be 120 characters or fewer." }, { status: 400 });
-    }
     const validRoles = ["madam", "staff", "trainer", "trainee"];
     let finalRole = validRoles.includes(role) ? role : "staff";
     if (ctx.role === "trainer") {
@@ -102,7 +99,7 @@ export async function POST(req: Request) {
     if (conflict) {
       return Response.json({
         error: conflict.field === "email"
-          ? "This email already has a Sewsiness account. Studio owners can use Team → Add existing account to link them as staff or trainer without an invitation. They can manage assigned tasks using Other studios with their existing account. Do not create a second account or change the existing password."
+          ? finalRole === "trainee" ? "This email already belongs to an existing Sewsiness account. Check your trainee roster first. Cross-studio trainee access is not yet enabled; do not create a duplicate account or reset their password." : "This email already has a Sewsiness account. Studio owners can use Team → Add existing account to link them as staff or trainer without an invitation. They can manage assigned tasks using Other studios with their existing account. Do not create a second account or change the existing password."
           : conflict.message,
         code: conflict.field === "email" ? "EXISTING_ACCOUNT_MEMBERSHIP_REQUIRED" : "IDENTITY_CONFLICT",
       }, { status: 409 });
@@ -117,9 +114,11 @@ export async function POST(req: Request) {
         .select("id")
         .eq("id", String(mentorId))
         .eq("shop_id", ctx.shopId)
+        .eq("is_active", true)
         .in("role", ["trainer", "madam"])
         .maybeSingle();
-      finalMentorId = mentor ? String(mentorId) : null;
+      if (!mentor) return Response.json({ error: "Choose an active trainer or owner from this studio as mentor." }, { status: 400 });
+      finalMentorId = String(mentorId);
     }
 
     const { data: authData, error: authError } = await admin.auth.admin.createUser({
