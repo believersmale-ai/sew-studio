@@ -42,6 +42,7 @@ import {
   ALL_STAGES,
   STAGE_GROUPS,
   effectiveStage,
+  productionBoardStage,
   resolveMove,
   completedCount,
   enteredCurrentStageAt,
@@ -72,12 +73,7 @@ const BOARD_COLUMNS: ColumnDef[] = [
 
 /** Which column an order sits in. Orders in production are placed by their detailed stage. */
 function columnKeyFor(order: Pick<Order, "status" | "productionStage">): string | null {
-  if (FINISHED.includes(order.status)) return "collected";
-  if (PRE_PRODUCTION.includes(order.status)) return null;
-  const stage=effectiveStage(order);
-  if(stage==="Collected/Delivered") return "collected";
-  if(stage==="Ready for Collection/Delivery" || order.status==="Ready") return "done";
-  return BOARD_COLUMNS.find(c=>c.stages?.includes(stage??""))?.key??"garment";
+  return productionBoardStage(order);
 }
 
 /** What the "Move to" menu sends: "stage:<name>" or "status:<name>". */
