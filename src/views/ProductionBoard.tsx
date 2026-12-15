@@ -17,13 +17,13 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { LayoutGrid, AlertCircle, GripVertical, ClipboardCheck, Clock3, CheckCircle2 } from "lucide-react";
+import { LayoutGrid, AlertCircle, GripVertical } from "lucide-react";
 
-import { apiGet, apiPatch } from "@/lib/api";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { formatCurrency, shortDate, isOverdue } from "@/lib/format";
-import type { Order, User } from "@/lib/types";
+import type { Order, User, Task } from "@/lib/types";
 
 import { QualityReport } from "@/components/atelier/QualityReport";
 import { PageHeader } from "@/components/atelier/PageHeader";
@@ -130,7 +130,7 @@ export default function ProductionBoard() {
   const [staffFilter, setStaffFilter] = useState("all");
   const [search,setSearch]=useState("");
   const [priorityFilter,setPriorityFilter]=useState("all");
-  const [layout,setLayout]=useState<"board"|"list">("board");
+  const [layout,setLayout]=useState<"board"|"list"|"quality">("board");
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -153,6 +153,7 @@ export default function ProductionBoard() {
     queryFn: () => apiGet<User[]>("/api/users"),
   });
 
+  const {data:tasks,isError:tasksError}=useQuery<Task[]>({queryKey:["tasks"],queryFn:()=>apiGet<Task[]>("/api/tasks")});
   // Filter + group orders into columns
   const columns = useMemo(() => {
     const list = (orders || [])
@@ -161,6 +162,7 @@ export default function ProductionBoard() {
       .filter(o=>`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase()))
       .map((o) => ({
         ...o,
+        tasks:tasks?.filter(t=>t.orderId===o.id),
         paid:
           o.payments?.reduce(
             (sum, p) => sum + (Number(p.amount) || 0),
@@ -180,7 +182,7 @@ export default function ProductionBoard() {
           return ad.localeCompare(bd);
         }),
     }));
-  }, [orders, staffFilter, search, priorityFilter]);
+  }, [orders, staffFilter, search, priorityFilter,tasks]);
 
   const flatOrders = useMemo(() => {
     const map = new Map<string, Order & { paid?: number }>();
@@ -195,7 +197,7 @@ export default function ProductionBoard() {
       }))
       .forEach((o) => map.set(o.id, o));
     return map;
-  }, [orders]);
+  }, [orders,tasks]);
 
   // Drag → PATCH status
   const statusMut = useMutation({
@@ -291,38 +293,17 @@ export default function ProductionBoard() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3"><input aria-label="Search production orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-12 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm"/><button type="button" onClick={()=>{setSearch("");setStaffFilter("all");setPriorityFilter("all")}} className="min-h-12 text-sm text-[#800020] underline">Reset filters</button></div>
-      {!isLoading&&!ordersError&&<p role="status" className="mb-3 text-sm text-stone-600">{columns.reduce((n,c)=>n+c.cards.length,0)} matching orders · Overview totals include all accessible orders</p>}
+      {!isLoading&&!ordersError&&<p role="status" className="mb-3 text-sm text-stone-600">{columns.reduce((n,c)=>n+c.cards.length,0)} matching orders</p>}
       {!isLoading&&!ordersError&&<section className="mb-4 rounded-xl border bg-white p-4" aria-label="Production priorities">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-[#35121D]">Focus your workflow</h2>
-          <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list"] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
+          <h2 className="font-semibold text-[#35121D]">Production views</h2>
+          <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list",...(canFilterByStaff?["quality"] as const:[])] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
         </div>
         <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-xl min-h-12 border px-3 py-2 text-sm font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>matchesPriority(o,f.key)).length}</button>)}</div>
       </section>}
-      {/* Operational snapshot */}
-      {!isLoading&&!ordersError&&<div className="mb-5 grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 gap-3 @min-[900px]:grid-cols-4">
-        <div className="flex items-center gap-3 rounded-lg border border-[#E4DEDD] bg-white p-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F8EDF0] text-[#800020]"><ClipboardCheck className="size-5"/></span>
-          <div><p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500">Active orders</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-[#35121D]">{(orders || []).filter((o) => !["Collected/Delivered", "Completed"].includes(o.status)).length}</p></div>
-        </div>
-        <div className="flex items-center gap-3 rounded-lg border border-[#E4DEDD] bg-white p-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-700"><Clock3 className="size-5"/></span>
-          <div><p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500">Due soon</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-[#35121D]">{(orders || []).filter((o) => o.deliveryDate && new Date(o.deliveryDate).getTime() >= Date.now() && new Date(o.deliveryDate).getTime() <= Date.now() + 7 * 86400000 && !["Collected/Delivered", "Completed"].includes(o.status)).length}</p></div>
-        </div>
-        <div className="flex items-center gap-3 rounded-lg border border-[#E4DEDD] bg-white p-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-rose-50 text-rose-700"><AlertCircle className="size-5"/></span>
-          <div><p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500">Overdue</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-[#35121D]">{(orders || []).filter((o) => o.deliveryDate && isOverdue(o.deliveryDate) && !["Collected/Delivered", "Completed"].includes(o.status)).length}</p></div>
-        </div>
-        <div className="flex items-center gap-3 rounded-lg border border-[#E4DEDD] bg-white p-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><CheckCircle2 className="size-5"/></span>
-          <div><p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500">Completed</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-[#35121D]">{(orders || []).filter((o) => ["Collected/Delivered", "Completed"].includes(o.status)).length}</p></div>
-        </div>
-      </div>
-
-      }
-      {canFilterByStaff && <QualityReport/>}
+      {tasksError&&<p className="mb-2 text-xs text-amber-800">Task details unavailable.</p>}
       {/* Board */}
-      {ordersError ? (
+      {layout==="quality"&&canFilterByStaff?<QualityReport/>:ordersError ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
@@ -701,6 +682,7 @@ function Card({
         </div>
       )}
 
+      {!overlay&&<OrderWork order={order}/>}
       {/* Footer: delivery */}
       <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-[#EEDFE3]/70">
         <span
@@ -727,4 +709,20 @@ function Card({
       </div>
     </div>
   );
+}
+
+function OrderWork({order}:{order:CardOrder}){
+ const {go}=useNav();const role=useRole(s=>s.role);const qc=useQueryClient();
+ const [mode,setMode]=useState<"fitting"|"task"|null>(null);
+ const [date,setDate]=useState("");const [title,setTitle]=useState("");
+ const next=(order.fittings??[]).filter(f=>f.status==="Scheduled"&&!isOverdue(f.date)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+ const open=order.tasks?.filter(t=>t.status!=="Done");
+ const mutation=useMutation({mutationFn:()=>mode==="fitting"?apiPost(`/api/orders/${order.id}/fittings`,{date,status:"Scheduled"}):apiPost("/api/tasks",{orderId:order.id,title:title.trim(),priority:"Medium",status:"To Do",dueDate:date||undefined}),onSuccess:()=>{setMode(null);setDate("");setTitle("");for(const key of ["orders","order","tasks","dashboard"])void qc.invalidateQueries({queryKey:[key]});toast.success("Saved")},onError:(e:Error)=>toast.error(e.message)});
+ return <div className="mt-3 space-y-2 border-t pt-2 text-xs" onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+ <p><strong>Next fitting:</strong> {next?shortDate(next.date):"None scheduled"}</p>
+ <p><strong>Open tasks:</strong> {open?open.length:"Unavailable"}</p>
+ {open?.map(t=><p key={t.id} className="break-words text-stone-600">• {t.title}</p>)}
+ <div className="flex flex-wrap gap-2">{(role==="madam"||role==="staff")&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("fitting");setDate("");setTitle("")}}>Add fitting</button>}{role!=="trainee"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("task");setDate("");setTitle("")}}>Add task</button>}{role==="madam"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}</div>
+ {mode&&<form className="space-y-2" onSubmit={e=>{e.preventDefault();if(!mutation.isPending)mutation.mutate()}}>{mode==="task"&&<input required aria-label="Task title" value={title} onChange={e=>setTitle(e.target.value)} className="w-full rounded border p-2"/>}<input aria-label={mode==="fitting"?"Fitting date":"Task due date"} type="date" required={mode==="fitting"} value={date} onChange={e=>setDate(e.target.value)} className="w-full rounded border p-2"/><button disabled={mutation.isPending||(mode==="task"&&!title.trim())} className="rounded bg-[#800020] px-3 py-2 text-white">Save</button><button type="button" disabled={mutation.isPending} className="ml-2" onClick={()=>setMode(null)}>Cancel</button></form>}
+ </div>
 }

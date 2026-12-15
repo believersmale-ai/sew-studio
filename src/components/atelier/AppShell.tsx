@@ -88,7 +88,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
       ] },
     { label: "Studio operations", items: [
         { to: "orders", label: "Orders", icon: ShoppingBag },
-        { to: "board", label: "Board", icon: LayoutGrid },
+        { to: "board", label: "Production Board", icon: LayoutGrid },
         { to: "fittings", label: "Fittings", icon: CalendarDays },
         { to: "tasks", label: "Tasks", icon: CheckSquare },
         { to: "style-assist", label: "Style Assist", icon: Sparkles },
@@ -129,7 +129,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
       label: "Studio",
       items: [
         { to: "orders", label: "Orders", icon: ShoppingBag },
-        { to: "board", label: "Board", icon: LayoutGrid },
+        { to: "board", label: "Production Board", icon: LayoutGrid },
         { to: "fittings", label: "Fittings", icon: CalendarDays },
         { to: "tasks", label: "Tasks", icon: CheckSquare },
       ],
@@ -159,7 +159,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
       label: "Studio",
       items: [
         { to: "orders", label: "Orders", icon: ShoppingBag },
-        { to: "board", label: "Board", icon: LayoutGrid },
+        { to: "board", label: "Production Board", icon: LayoutGrid },
         { to: "fittings", label: "Fittings", icon: CalendarDays },
         { to: "tasks", label: "Tasks", icon: CheckSquare },
       ],
@@ -187,7 +187,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
       label: "Studio",
       items: [
         { to: "orders", label: "Orders", icon: ShoppingBag },
-        { to: "board", label: "Board", icon: LayoutGrid },
+        { to: "board", label: "Production Board", icon: LayoutGrid },
         { to: "tasks", label: "Tasks", icon: CheckSquare },
       ],
     },
@@ -403,7 +403,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Default trainee sees only Tasks in the Studio section; permitted trainees see the granted items.
   const traineeStudioItems: NavItem[] = [{ to: "tasks", label: "Tasks", icon: CheckSquare }];
   if (user?.canAccessBoard) {
-    traineeStudioItems.unshift({ to: "board", label: "Board", icon: LayoutGrid });
+    traineeStudioItems.unshift({ to: "board", label: "Production Board", icon: LayoutGrid });
   }
   if (user?.canAccessOrders) {
     traineeStudioItems.unshift({ to: "orders", label: "Orders", icon: ShoppingBag });
@@ -421,6 +421,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => {
+        if(item.to==="costing"||item.to==="fittings"||(item.to==="tasks"&&role==="madam"))return false;
         const key = menuForView(item.to);
         return !key || (enabled?.[key] !== false && roleAccess?.access[key]?.view !== false);
       }),
@@ -429,7 +430,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Tools an admin has explicitly opened up to this role, beyond its usual menu.
   const shownKeys = new Set(roleSections.flatMap((s) => s.items.map((i) => menuForView(i.to))));
   const grantedItems: NavItem[] = (roleAccess?.granted ?? [])
-    .filter((k) => !shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
+    .filter((k) => k!=="costing"&&k!=="fittings"&&!(k==="tasks"&&role==="madam")&&!shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
     .map((k) => ({ to: k as ViewKey, label: VIEW_META[k as ViewKey].label, icon: VIEW_META[k as ViewKey].icon }));
   const sections = grantedItems.length ? [...visibleSections, { label: "Additional tools", items: grantedItems }] : visibleSections;
 

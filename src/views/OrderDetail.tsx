@@ -254,6 +254,7 @@ export default function OrderDetail() {
     onSuccess: async () => {
       toast.success("Fitting scheduled");
       await qc.invalidateQueries({ queryKey: ["order", selectedId] });
+      qc.invalidateQueries({queryKey:["orders"]});qc.invalidateQueries({queryKey:["dashboard"]});
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -655,6 +656,7 @@ export default function OrderDetail() {
         </div>
       )}
 
+      {owner&&<button type="button" className="mb-3 min-h-11 rounded-lg border px-3 text-sm text-[#800020]" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}
       {activeTab === "costing" && canSeeMoney && (
         <div className="mx-auto w-full max-w-[900px] space-y-4">
           {financialsBlock}
@@ -817,7 +819,7 @@ export default function OrderDetail() {
           {/* Fittings */}
           <SectionCard
             title="Fittings"
-            action={<FittingDialog onConfirm={(b) => fitMut.mutate(b)} />}
+            action={<div className="flex flex-wrap gap-2"><FittingDialog onConfirm={(b) => fitMut.mutate(b)} />{owner&&<PremiumButton variant="outline" size="sm" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</PremiumButton>}</div>}
           >
             {order.fittings && order.fittings.length > 0 ? (
               <div className="space-y-2.5">
