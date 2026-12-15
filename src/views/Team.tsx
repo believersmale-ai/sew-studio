@@ -9,6 +9,7 @@ import {
   UsersRound,
   UserPlus,
   Mail,
+  Search,
   Phone,
   Plus,
   Trash2,
@@ -169,6 +170,7 @@ export default function Team() {
   const [rosterRole,setRosterRole]=useState("all");
   const [availability,setAvailability]=useState("all");
   const [tab, setTab] = useState("staff");
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [initialManual, setInitialManual] = useState(false);
   const openMember = (manual: boolean) => { setInitialManual(manual); setAddMemberOpen(true); };
@@ -267,30 +269,33 @@ export default function Team() {
   );
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1200px] mx-auto w-full">
+    <div className="mx-auto w-full max-w-[1200px] space-y-5 px-4 pb-8 pt-4 sm:px-6 lg:px-8 lg:pt-6">
       <PageHeader
-        eyebrow="Atelier people"
+        eyebrow="Sewsiness · Studio"
         eyebrowIcon={UsersRound}
         title="Team"
        
 
       />
 
-      {role.isOwner() && <div className="mb-6 space-y-3">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {traineeState.canAdd && <PremiumButton onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton>}
-          <PremiumButton onClick={() => openMember(true)}><UserPlus className="w-4 h-4" /> Add existing account</PremiumButton>
-          <PremiumButton variant="outline" onClick={() => openMember(false)}>Create new account</PremiumButton>
-          <PremiumButton variant="outline" onClick={() => go("tasks")}>Manage staff tasks</PremiumButton>
+      {role.isOwner() && <div className="rounded-2xl border border-[#EEDFE3] bg-white p-3 shadow-sm sm:p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <PremiumButton onClick={() => openMember(false)}><UserPlus className="w-4 h-4" /> Add Staff</PremiumButton>
+          {traineeState.canAdd && <PremiumButton variant="outline" onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton>}
+          <button type="button" aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="inline-flex min-h-10 items-center rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-4 text-sm font-medium text-[#800020] hover:bg-[#F5E9ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{actionsOpen ? "Fewer options" : "More options"}</button>
         </div>
-        <details className="rounded-lg border bg-white px-3">
-          <summary className="cursor-pointer py-3 text-sm font-medium text-stone-600">Send an invitation instead</summary>
-          <InviteExistingAccount/>
-        </details>
+        {actionsOpen && <div className="mt-3 grid gap-2 border-t border-[#EEDFE3] pt-3 sm:grid-cols-2">
+          <PremiumButton variant="outline" onClick={() => openMember(true)}>Add existing account</PremiumButton>
+          <PremiumButton variant="outline" onClick={() => go("tasks")}>Manage staff tasks</PremiumButton>
+          <details className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-3 sm:col-span-2">
+            <summary className="cursor-pointer py-3 text-sm font-medium text-[#800020]">Invite a team member</summary>
+            <div className="pb-3"><InviteExistingAccount/></div>
+          </details>
+        </div>}
       </div>}
       {!role.isOwner() && traineeState.canAdd && <div className="mb-4"><PremiumButton onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton></div>}
       {/* Premium stat strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <PremiumMetric
           label="Staff"
           value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":<AnimatedNumber value={stats.staff} />}
@@ -317,8 +322,8 @@ export default function Team() {
         />
       </div>
 
-      <Tabs value={tab} onValueChange={v=>{setTab(v);setSearch("");}} className="w-full">
-        <TabsList className="bg-white border border-[#EEDFE3] rounded-lg h-auto p-1 overflow-x-auto max-w-full flex w-full justify-start sm:inline-flex sm:w-auto gap-0.5">
+      <Tabs value={tab} onValueChange={v=>{setTab(v);setSearch("");}} className="min-w-0 w-full">
+        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl border border-[#EEDFE3] bg-white p-1 sm:inline-flex sm:w-auto">
           <TabsTrigger
             value="staff"
             className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-3 py-2 text-sm font-medium text-stone-600 whitespace-nowrap"
@@ -339,7 +344,7 @@ export default function Team() {
           </TabsTrigger>
         </TabsList>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
+        <div className="mt-4 grid min-w-0 gap-2 rounded-xl border border-[#EEDFE3] bg-white p-3 sm:grid-cols-2"><div className="relative min-w-0"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"/><Input className="min-h-11 pl-9" aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/></div>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
         {((tab==="staff"&&usersQ.isError)||(tab==="trainees"&&usersQ.isError)||(tab==="freelancers"&&freelancersQ.isError))&&<p role="alert" className="mt-3 rounded-md border p-3 text-sm">Some team information could not load. <button className="underline text-[#800020]" onClick={()=>{if(tab==="freelancers")void freelancersQ.refetch();else{void usersQ.refetch();}}}>Retry</button></p>}
         <TabsContent value="staff" className="mt-5">
           {role.isOwner() && manualStaffQ.isError && <p role="alert" className="mb-3 rounded-md border p-3 text-sm">Manual staff could not load. <button className="underline text-[#800020]" onClick={()=>void manualStaffQ.refetch()}>Retry</button></p>}
