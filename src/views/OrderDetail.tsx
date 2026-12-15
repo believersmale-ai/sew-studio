@@ -380,10 +380,10 @@ export default function OrderDetail() {
 
 
   const activeTab: "invoice" | "production" | "costing" =
-    tab ?? (canSeeMoney ? "invoice" : "production");
+    tab ?? "production";
   const TABS = [
+    { key: "production" as const, label: "Order Journey", icon: Scissors },
     ...(canSeeMoney ? [{ key: "invoice" as const, label: "Invoice", icon: FileText }] : []),
-    { key: "production" as const, label: "Production", icon: Scissors },
     ...(canSeeMoney ? [{ key: "costing" as const, label: "Costing", icon: Calculator }] : []),
   ];
 
@@ -793,12 +793,6 @@ export default function OrderDetail() {
         <StatusStepper current={order.status} />
       </SectionCard>
 
-      {canSeeMoney && <DesignDecisions key={"design-"+order.id} orderId={order.id} design={order.garmentDesign} image={order.designImage ?? null}/>}
-      {canSeeMoney && <BespokeShipments key={"shipments-"+order.id} orderId={order.id}/>}
-      {canSeeMoney && <InternationalCosts key={"international-costs-"+order.id} orderId={order.id}/>}
-      {canSeeMoney && <InternationalSettlements key={"settlements-"+order.id} orderId={order.id}/>}
-      {canSeeMoney && <InternationalReceiptMatch key={"receipt-match-"+order.id} orderId={order.id}/>}
-      <QualityInspections key={order.id} orderId={order.id} canInspect={canSeeMoney}/>
       {/* Detailed production stages */}
       <SectionCard
         title="Production Stages"
@@ -813,6 +807,12 @@ export default function OrderDetail() {
         />
       </SectionCard>
 
+      {canSeeMoney && <DesignDecisions key={"design-"+order.id} orderId={order.id} design={order.garmentDesign} image={order.designImage ?? null}/>}
+      {canSeeMoney && <BespokeShipments key={"shipments-"+order.id} orderId={order.id}/>}
+      {canSeeMoney && <InternationalCosts key={"international-costs-"+order.id} orderId={order.id}/>}
+      {canSeeMoney && <InternationalSettlements key={"settlements-"+order.id} orderId={order.id}/>}
+      {canSeeMoney && <InternationalReceiptMatch key={"receipt-match-"+order.id} orderId={order.id}/>}
+      <QualityInspections key={order.id} orderId={order.id} canInspect={canSeeMoney}/>
           <div className="grid grid-cols-1 @min-[900px]:grid-cols-3 gap-4">
             <div className="@min-[900px]:col-span-2 space-y-4 min-w-0">
               {!canSeeMoney && financialsBlock}
