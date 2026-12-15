@@ -50,8 +50,7 @@ export async function POST(req: Request) {
 
     const { rows: planRows } = await getPool().query(
       `select s.plan, s.trial_ends_at,
-              (select count(*)::int from public.profiles p
-                where p.shop_id = s.id and p.is_active = true) as member_count
+              ((select count(*) from public.profiles p where p.shop_id=s.id and p.is_active=true) + (select count(*) from private.manual_staff_roster r where r.shop_id=s.id and r.removed_at is null))::int as member_count
          from public.shops s
         where s.id = $1`,
       [ctx.shopId]
@@ -103,7 +102,7 @@ export async function POST(req: Request) {
     if (conflict) {
       return Response.json({
         error: conflict.field === "email"
-          ? "This email already has a Sewsiness account. Studio owners can use Team → Add Member → Existing account (manual) to add a roster-only staff entry without an invitation. Secondary studio sign-in is not enabled yet. Do not create a second account or change the existing password."
+          ? "This email already has a Sewsiness account. Studio owners can use Team → Add Member → Existing account (manual) to add staff without an invitation. They can manage assigned tasks using Other studios with their existing account. Do not create a second account or change the existing password."
           : conflict.message,
         code: conflict.field === "email" ? "EXISTING_ACCOUNT_MEMBERSHIP_REQUIRED" : "IDENTITY_CONFLICT",
       }, { status: 409 });
@@ -132,7 +131,7 @@ export async function POST(req: Request) {
       provision: async (client: PoolClient, user) => {
         await client.query("select pg_advisory_xact_lock(hashtext($1))", [ctx.shopId]);
         const { rows: memberRows } = await client.query(
-          "select count(*)::int as member_count from public.profiles where shop_id = $1 and is_active = true",
+          "select ((select count(*) from public.profiles where shop_id=$1 and is_active=true)+(select count(*) from private.manual_staff_roster where shop_id=$1 and removed_at is null))::int as member_count",
           [ctx.shopId]
         );
         const currentLimit=await effectiveMemberLimit(ctx.shopId,client);

@@ -561,6 +561,8 @@ export interface Database {
           title: string;
           order_id: Nullable<string>;
           staff_id: Nullable<string>;
+          manual_staff_id: Nullable<string>;
+          manual_staff_name: Nullable<string>;
           status: string;
           priority: string;
           due_date: Nullable<string>;
