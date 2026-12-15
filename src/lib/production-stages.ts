@@ -196,6 +196,7 @@ export function productionBoardStage(order:{status:string;productionStage?:strin
   if(["Enquiry","Quoted","Consultation","Confirmed","Deposit Paid"].includes(order.status))return null;
   const stage=effectiveStage(order);
   if(stage==="Collected/Delivered")return "collected";
+  if(stage==="Quality Check"||stage==="Final Approval")return "quality";
   if(stage==="Ready for Collection/Delivery"||order.status==="Ready")return "done";
-  return stage==="Quality Check"||stage==="Final Approval"?"quality":"garment";
+  return "garment";
 }

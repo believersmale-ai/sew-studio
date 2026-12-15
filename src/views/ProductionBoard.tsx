@@ -67,8 +67,8 @@ const FINISHED = ["Collected/Delivered", "Completed"];
 const BOARD_COLUMNS: ColumnDef[] = [
   {key:"garment",title:"Garment Production",stages:[...STAGE_GROUPS[0].stages,...STAGE_GROUPS[1].stages],dropStatus:"In Production"},
   {key:"quality",title:"Quality Control",stages:["Quality Check","Final Approval"]},
-  {key:"done",title:"Done",statuses:["Ready"],dropStatus:"Ready"},
-  {key:"collected",title:"Collected",statuses:FINISHED,dropStatus:"Collected/Delivered"},
+  {key:"done",title:"Done",statuses:["Ready"],stages:["Ready for Collection/Delivery"],dropStatus:"Ready"},
+  {key:"collected",title:"Collected",statuses:FINISHED,stages:["Collected/Delivered"],dropStatus:"Collected/Delivered"},
 ];
 
 /** Which column an order sits in. Orders in production are placed by their detailed stage. */
@@ -223,6 +223,7 @@ export default function ProductionBoard() {
     onSuccess: (_updated, variables) => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["order"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
       const stage = variables.move.productionStage;
       const destination = BOARD_COLUMNS.find((column) => column.key === columnKeyFor(_updated));
       toast.success(
@@ -294,7 +295,7 @@ export default function ProductionBoard() {
           <h2 className="font-semibold text-[#35121D]">View</h2>
           <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list",...(canFilterByStaff?["quality"] as const:[])] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
         </div>
-        <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-xl min-h-12 border px-3 py-2 text-sm font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>matchesPriority(o,f.key)).length}</button>)}</div>
+        <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-xl min-h-12 border px-3 py-2 text-sm font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>columnKeyFor(o)!==null&&matchesPriority(o,f.key)&&(staffFilter==="all"||o.assignedStaffId===staffFilter)&&`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase())).length}</button>)}</div>
       </section>}
       {tasksError&&<p className="mb-2 text-xs text-amber-800">Task details unavailable.</p>}
       {/* Board */}
