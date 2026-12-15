@@ -47,6 +47,7 @@ export function Invoice({
   );
   const paid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const balance = Math.max(0, total - paid);
+  const overpayment = Math.max(0, paid - total);
   const state: PayState = total > 0 && paid >= total ? "paid" : paid > 0 ? "part" : "unpaid";
   const c = order.customer;
   const studio = settings?.studioName || "Madam Studio";
@@ -62,13 +63,14 @@ export function Invoice({
 
   return (
     <article
-      className="invoice-sheet w-full bg-white border border-[#EEDFE3] rounded-lg overflow-hidden"
+      className="invoice-sheet w-full bg-white border border-[#EEDFE3] rounded-xl overflow-hidden shadow-sm print:rounded-none print:border-0 print:shadow-none"
       aria-label={`Invoice ${invoiceNumber(order, settings?.invoicePrefix)}`}
     >
       {/* Accent rule */}
       <div className="h-1.5 bg-[#800020]" />
+      <div className="h-0.5 bg-[#C9972B]" />
 
-      <div className="p-5 sm:p-8 md:p-10">
+      <div className="p-4 sm:p-8 md:p-10 print:p-5">
         {/* Letterhead */}
         <div className="grid gap-6 sm:grid-cols-2 sm:gap-8">
           <div className="min-w-0">
@@ -87,7 +89,7 @@ export function Invoice({
             <div className="text-xs font-semibold uppercase tracking-[0.28em] text-stone-400">
               Invoice
             </div>
-            <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-[#2F151B] break-all">
+            <div className="mt-1 font-display text-xl sm:text-2xl font-semibold tabular-nums text-[#2F151B] break-all">
               {invoiceNumber(order, settings?.invoicePrefix)}
             </div>
             <dl className="mt-3 grid grid-cols-[auto_1fr] sm:inline-grid gap-x-4 gap-y-1 text-[12px] sm:text-left">
@@ -99,8 +101,10 @@ export function Invoice({
               <dd className="text-[#2F151B] font-medium tabular-nums sm:text-right">
                 {order.deliveryDate ? formatDate(order.deliveryDate) : "To be agreed"}
               </dd>
-              <dt className="text-stone-400">Status</dt>
+              <dt className="text-stone-400">Order status</dt>
               <dd className="text-[#2F151B] font-medium sm:text-right">{order.status}</dd>
+              <dt className="text-stone-400">Payment</dt>
+              <dd className="font-semibold text-[#800020] sm:text-right">{PAY_LABEL[state]}</dd>
             </dl>
           </div>
         </div>
@@ -219,6 +223,8 @@ export function Invoice({
           </dl>
         </section>
 
+        {overpayment > 0 && <p className="mt-3 text-right text-xs font-medium text-amber-800">Excess payment recorded: {formatCurrency(overpayment, currency)}. Please confirm the refund or credit with the studio.</p>}
+
         {/* Payments received */}
         <section className="mt-8 border-t border-[#EEDFE3] pt-6">
           <div className="flex items-center justify-between gap-3 mb-3">
@@ -231,13 +237,14 @@ export function Invoice({
             <p className="text-sm text-stone-400">No payments recorded yet.</p>
           ) : (
             <ul className="divide-y divide-[#EEDFE3]/80 border-y border-[#EEDFE3]">
-              {payments.map((p) => (
+              {payments.map((p, index) => (
                 <li
                   key={p.id}
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-2.5 text-[13px]"
                 >
                   <div className="min-w-0">
                     <span className="tabular-nums text-[#2F151B]">{formatDate(p.date)}</span>
+                    <span className="ml-2 text-[11px] text-stone-500">Payment {index + 1}</span>
                     {(p.method || p.note) && (
                       <span className="text-stone-400 break-words">
                         {" "}· {[p.method, p.note].filter(Boolean).join(" · ")}
@@ -293,6 +300,7 @@ export function Invoice({
 
         <p className="mt-8 text-center text-[12px] text-stone-400">
           Thank you for choosing {studio}.
+          <span className="mt-1 block text-[10px] text-stone-400">Please quote {invoiceNumber(order, settings?.invoicePrefix)} when enquiring about this invoice.</span>
         </p>
       </div>
     </article>
