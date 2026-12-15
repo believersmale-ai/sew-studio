@@ -24,6 +24,7 @@ import {
   Scissors,
   Calculator,
   Trash2,
+  ChevronDown,
 } from "lucide-react";
 
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
@@ -807,12 +808,11 @@ export default function OrderDetail() {
         />
       </SectionCard>
 
-      {canSeeMoney && <DesignDecisions key={"design-"+order.id} orderId={order.id} design={order.garmentDesign} image={order.designImage ?? null}/>}
-      {canSeeMoney && <BespokeShipments key={"shipments-"+order.id} orderId={order.id}/>}
-      {canSeeMoney && <InternationalCosts key={"international-costs-"+order.id} orderId={order.id}/>}
-      {canSeeMoney && <InternationalSettlements key={"settlements-"+order.id} orderId={order.id}/>}
-      {canSeeMoney && <InternationalReceiptMatch key={"receipt-match-"+order.id} orderId={order.id}/>}
-      <QualityInspections key={order.id} orderId={order.id} canInspect={canSeeMoney}/>
+      <div className="mb-4">
+        <OrderDisclosure key={"quality-"+order.id} title="Quality inspections">
+          <QualityInspections key={order.id} orderId={order.id} canInspect={canSeeMoney}/>
+        </OrderDisclosure>
+      </div>
           <div className="grid grid-cols-1 @min-[900px]:grid-cols-3 gap-4">
             <div className="@min-[900px]:col-span-2 space-y-4 min-w-0">
               {!canSeeMoney && financialsBlock}
@@ -1042,6 +1042,27 @@ export default function OrderDetail() {
         </div>
       </div>
 
+      {canSeeMoney && (
+        <section key={"order-tools-"+order.id} aria-label="Additional order tools" className="mt-4 space-y-2 print:hidden">
+          <h3 className="px-1 text-sm font-semibold text-[#2F151B]">Additional order tools</h3>
+          <OrderDisclosure title="Customer design decisions">
+            <DesignDecisions key={"design-"+order.id} orderId={order.id} design={order.garmentDesign} image={order.designImage ?? null}/>
+          </OrderDisclosure>
+          <OrderDisclosure title="Shipping & delivery">
+            <BespokeShipments key={"shipments-"+order.id} orderId={order.id}/>
+          </OrderDisclosure>
+          <OrderDisclosure title="International order costs">
+            <InternationalCosts key={"international-costs-"+order.id} orderId={order.id}/>
+          </OrderDisclosure>
+          <OrderDisclosure title="International quotations & settlements">
+            <InternationalSettlements key={"settlements-"+order.id} orderId={order.id}/>
+          </OrderDisclosure>
+          <OrderDisclosure title="International receipt reconciliation">
+            <InternationalReceiptMatch key={"receipt-match-"+order.id} orderId={order.id}/>
+          </OrderDisclosure>
+        </section>
+      )}
+
         </>
       )}
 
@@ -1087,6 +1108,22 @@ export default function OrderDetail() {
 
 
 /* ---------- Helpers ---------- */
+
+// Native disclosure keeps form drafts and existing query state intact while
+// hiding optional tools from the everyday order journey.
+function OrderDisclosure({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group/order-tool min-w-0 rounded-lg border border-[#EEDFE3] bg-white">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#2F151B] hover:bg-[#FCF8F9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 break-words">{title}</span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#800020] group-open/order-tool:rotate-180 motion-safe:transition-transform" />
+      </summary>
+      <div className="min-w-0 border-t border-[#EEDFE3] p-2 sm:p-3 [&>section]:mb-0 [&>div]:mb-0">
+        {children}
+      </div>
+    </details>
+  );
+}
 
 function Stat({
   label,
