@@ -17,17 +17,14 @@ export async function GET() {
     // in depth, matching the app's existing convention of never relying on
     // a single layer for tenant isolation.
     const columns = "id, email, full_name, role, gender, phone, avatar_url, shop_id, mentor_id, training_duration_weeks, training_started_at, program_id, can_access_orders, can_access_board, can_manage_freelancers, created_at, updated_at";
-    const listMembers = (activeOnly: boolean) => {
-      let q = ctx.db.from("profiles").select(columns).eq("shop_id", ctx.shopId);
-      if (activeOnly) q = q.eq("is_active", true);
-      return q.order("created_at", { ascending: true });
-    };
-    // Hide removed members; if migration 0012 isn't applied yet, list everyone.
-    let { data: users, error } = await listMembers(true);
-    if (error) ({ data: users, error } = await listMembers(false));
+    // Only current active profiles. Do not silently fall back to showing
+    // removed accounts if an actual database error occurs.
+    const { data: users, error } = await ctx.db.from("profiles").select(columns)
+      .eq("shop_id", ctx.shopId).eq("is_active", true)
+      .order("created_at", { ascending: true });
     if (error || !users) throw error ?? new Error("Could not load team");
 
-    return Response.json(users.map(serializeUser));
+    return Response.json(users.map(serializeUser), { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });
@@ -106,7 +103,7 @@ export async function POST(req: Request) {
     if (conflict) {
       return Response.json({
         error: conflict.field === "email"
-          ? "This email already has a Sewsiness account. Studio owners can use Team → Invite existing account to send an invitation. Cross-studio access is pending secure membership activation. Do not create a second account or change the existing password."
+          ? "This email already has a Sewsiness account. Studio owners can use Team → Add Member → Existing account (manual) to add a roster-only staff entry without an invitation. Secondary studio sign-in is not enabled yet. Do not create a second account or change the existing password."
           : conflict.message,
         code: conflict.field === "email" ? "EXISTING_ACCOUNT_MEMBERSHIP_REQUIRED" : "IDENTITY_CONFLICT",
       }, { status: 409 });

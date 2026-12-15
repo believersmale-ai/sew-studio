@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { AppClient } from "../src/lib/db/appClient";
 import { SESSION_COOKIE, type CookieAdapter } from "../src/lib/db/auth";
 import { getPool } from "../src/lib/db/pool";
+import { addManualStaff, listManualStaff, removeManualStaff } from "../src/lib/manual-staff.server";
 
 const jar = new Map<string, string>();
 const cookies: CookieAdapter = {
@@ -172,6 +173,41 @@ async function mkShop(admin: AppClient, name: string, email: string) {
     const raw = jar.get(SESSION_COOKIE)!;
     const rows = await getPool().query("select token_hash from private.sessions where user_id=$1", [A.userId]);
     assert.ok(rows.rows.length >= 1 && rows.rows.every((r) => r.token_hash !== raw));
+  });
+
+  await t("new staff appears in the owner's current active profile roster", async () => {
+    const result = await req().from("profiles").select("id, full_name, role")
+      .eq("shop_id", A.shopId).eq("is_active", true);
+    assert.ifError(result.error);
+    assert.ok(result.data?.some((p: any) => p.full_name === "Test Staff" && p.role === "staff"));
+    assert.equal(result.data?.some((p: any) => p.id === B.userId), false);
+  });
+
+  await t("manual staff entries are scoped, deduplicated, and do not grant cross-studio access", async () => {
+    const email = `b-${tag}@t.com`;
+    const entry = await addManualStaff(A.shopId, A.userId, {fullName:"Beta Madam", email});
+    assert.ok(entry);
+    assert.equal(entry.role, "staff");
+    assert.equal(entry.manual, true);
+    assert.notEqual(entry.id, B.userId);
+    assert.deepEqual(await listManualStaff(A.shopId), [entry]);
+    assert.deepEqual(await listManualStaff(B.shopId), []);
+    assert.equal(await addManualStaff(A.shopId, A.userId, {fullName:"Duplicate",email}), null);
+    assert.equal(await addManualStaff(A.shopId, A.userId, {fullName:"Same studio",email:`a-${tag}@t.com`}), null);
+
+    const identity = await getPool().query("select shop_id, role from public.profiles where id=$1", [B.userId]);
+    assert.equal(identity.rows[0].shop_id, B.shopId);
+    assert.equal(identity.rows[0].role, "madam");
+    const membership = await getPool().query("select id from public.studio_memberships where user_id=$1 and shop_id=$2", [B.userId,A.shopId]);
+    assert.equal(membership.rowCount, 0);
+    const invitations = await getPool().query("select id from private.studio_invitations where user_id=$1 and shop_id=$2", [B.userId,A.shopId]);
+    assert.equal(invitations.rowCount, 0);
+    assert.equal(await removeManualStaff(B.shopId, entry.id), false);
+    assert.equal(await removeManualStaff(A.shopId, entry.id), true);
+    assert.deepEqual(await listManualStaff(A.shopId), []);
+    const unchanged = await getPool().query("select role,shop_id from public.profiles where id=$1", [B.userId]);
+    assert.equal(unchanged.rows[0].role, "madam");
+    assert.equal(unchanged.rows[0].shop_id, B.shopId);
   });
 
   const cust = await admin.from("customers").insert({ shop_id: A.shopId, name: "Ama" }).select("id").single();

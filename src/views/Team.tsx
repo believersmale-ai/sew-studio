@@ -74,12 +74,15 @@ import {
 import { Switch } from "@/components/ui/switch";
 
 import { apiDelete, apiGet, apiPatch, apiPost, apiErrorMessage } from "@/lib/api";
+import { upsertRosterMember, type ManualStaff } from "@/lib/manual-staff";
 import { formatDate } from "@/lib/format";
 import type { Freelancer, FreelanceJob, TrainingLog, TrainingProgram, User } from "@/lib/types";
 import { useAuth } from "@/stores/auth";
 import { ConfirmDeleteDialog } from "@/components/atelier/ConfirmDeleteDialog";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
+
+type RosterUser = User & { manual?: true };
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -172,10 +175,27 @@ export default function Team() {
     useState<{ email: string; password: string } | null>(null);
   const [editMember, setEditMember] = useState<User | null>(null);
   const [removeMember, setRemoveMember] = useState<User | null>(null);
+  const [removeManual, setRemoveManual] = useState<RosterUser | null>(null);
 
   const usersQ = useQuery<User[]>({
     queryKey: ["users"],
     queryFn: () => apiGet<User[]>("/api/users"),
+  });
+  const manualStaffKey = ["manual-staff", owner?.id] as const;
+  const manualStaffQ = useQuery<ManualStaff[]>({
+    queryKey: manualStaffKey,
+    queryFn: () => apiGet<ManualStaff[]>("/api/manual-staff"),
+    enabled: role.isOwner() && !!owner?.id,
+  });
+  const removeManualMutation = useMutation({
+    mutationFn: (id: string) => apiDelete(`/api/manual-staff?id=${encodeURIComponent(id)}`),
+    onSuccess: (_, id) => {
+      qc.setQueryData<ManualStaff[]>(manualStaffKey, (rows) => (rows ?? []).filter((entry) => entry.id !== id));
+      void qc.invalidateQueries({ queryKey: manualStaffKey });
+      setRemoveManual(null);
+      toast.success("Manual staff entry removed.");
+    },
+    onError: (error) => toast.error(apiErrorMessage(error, "Could not remove manual staff.")),
   });
   const freelancersQ = useQuery<Freelancer[]>({
     queryKey: ["freelancers"],
@@ -201,22 +221,28 @@ export default function Team() {
   });
 
   const users = usersQ.data ?? [];
+  const manualStaff = role.isOwner() ? manualStaffQ.data ?? [] : [];
+  const showAddedMember = (member: User) => {
+    qc.setQueryData<User[]>(["users"], (current) => upsertRosterMember(current, member));
+    setSearch(""); setRosterRole("all"); setTab(member.role === "trainee" ? "trainees" : "staff");
+    void qc.invalidateQueries({ queryKey: ["users"] });
+  };
   const freelancers = freelancersQ.data ?? [];
   const trainingLogs = trainingLogsQ.data ?? [];
 
   const stats = useMemo(
     () => ({
-      staff: users.filter((u) => u.role === "staff").length,
+      staff: users.filter((u) => u.role === "staff").length + manualStaff.length,
       trainers: users.filter((u) => u.role === "trainer").length,
       trainees: users.filter((u) => u.role === "trainee").length,
       freelancers: freelancers.length,
     }),
-    [users, freelancers]
+    [users, freelancers, manualStaff.length]
   );
 
   const q=search.trim().toLowerCase();
   const matchingUsers=users.filter(u=>`${u.fullName} ${u.email??""} ${u.phone??""}`.toLowerCase().includes(q));
-  const staffUsers=matchingUsers.filter(u=>u.role!=="trainee"&&(rosterRole==="all"||u.role===rosterRole));
+  const staffUsers: RosterUser[] = [...matchingUsers, ...manualStaff.filter(u=>`${u.fullName} ${u.email}`.toLowerCase().includes(q))].filter(u=>u.role!=="trainee"&&(rosterRole==="all"||u.role===rosterRole));
   const matchingFreelancers=freelancers.filter(f=>`${f.name} ${f.specialty??""} ${f.skills??""}`.toLowerCase().includes(q)&&(availability==="all"||f.status===availability));
   const mentors = useMemo(
     () =>
@@ -241,7 +267,7 @@ export default function Team() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <PremiumMetric
           label="Staff"
-          value={usersQ.isLoading||usersQ.isError?"—":<AnimatedNumber value={stats.staff} />}
+          value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&manualStaffQ.isError)?"—":<AnimatedNumber value={stats.staff} />}
           icon={UsersRound}
           accent
         />
@@ -287,14 +313,15 @@ export default function Team() {
         <div className="mt-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
         {((tab==="staff"&&usersQ.isError)||(tab==="trainees"&&(usersQ.isError||trainingLogsQ.isError))||(tab==="freelancers"&&freelancersQ.isError))&&<p role="alert" className="mt-3 rounded-md border p-3 text-sm">Some team information could not load. <button className="underline text-[#800020]" onClick={()=>{if(tab==="freelancers")void freelancersQ.refetch();else{void usersQ.refetch();if(tab==="trainees")void trainingLogsQ.refetch();}}}>Retry</button></p>}
         <TabsContent value="staff" className="mt-5">
+          {role.isOwner() && manualStaffQ.isError && <p role="alert" className="mb-3 rounded-md border p-3 text-sm">Manual staff could not load. <button className="underline text-[#800020]" onClick={()=>void manualStaffQ.refetch()}>Retry</button></p>}
           {!usersQ.isError && <StaffTrainersCard
             users={staffUsers}
-            isLoading={usersQ.isLoading}
+            isLoading={usersQ.isLoading || (role.isOwner() && manualStaffQ.isLoading)}
             ownerId={owner?.id}
             onAdd={() => setAddMemberOpen(true)}
             isOwnerViewer={role.isOwner()}
             onEdit={(u) => setEditMember(u)}
-            onRemove={(u) => setRemoveMember(u)}
+            onRemove={(u) => u.manual ? setRemoveManual(u) : setRemoveMember(u)}
             onToggleFreelancerAccess={(id, v) =>
               permissionMutation.mutate({ id, canManageFreelancers: v })
             }
@@ -331,16 +358,30 @@ export default function Team() {
         </TabsContent>
       </Tabs>
 
-      <AddMemberDialog
+      {role.isOwner() && <AddMemberDialog
         open={addMemberOpen}
         onOpenChange={setAddMemberOpen}
-        onDone={() => qc.invalidateQueries({ queryKey: ["users"] })}
+        onDone={showAddedMember}
+        onManualDone={(member) => {
+          qc.setQueryData<ManualStaff[]>(manualStaffKey, (current) => upsertRosterMember(current, member));
+          setSearch(""); setRosterRole("all"); setTab("staff");
+          void qc.invalidateQueries({ queryKey: manualStaffKey });
+        }}
+      />}
+      <ConfirmDeleteDialog
+        open={!!removeManual}
+        onOpenChange={(open) => !open && setRemoveManual(null)}
+        title="Remove manual staff?"
+        description="This only removes the roster entry from this studio. Their existing account is unchanged."
+        confirmLabel="Remove staff"
+        loading={removeManualMutation.isPending}
+        onConfirm={() => removeManual && removeManualMutation.mutate(removeManual.id)}
       />
       <AddTraineeDialog
         open={addTraineeOpen}
         onOpenChange={setAddTraineeOpen}
-        onDone={() => {
-          qc.invalidateQueries({ queryKey: ["users"] });
+        onDone={(member) => {
+          showAddedMember(member);
           qc.invalidateQueries({ queryKey: ["training-logs"] });
         }}
         mentors={mentors}
@@ -439,13 +480,13 @@ function StaffTrainersCard({
   onToggleFreelancerAccess,
   togglingId,
 }: {
-  users: User[];
+  users: RosterUser[];
   isLoading: boolean;
   ownerId?: string;
   onAdd: () => void;
   isOwnerViewer: boolean;
   onEdit: (u: User) => void;
-  onRemove: (u: User) => void;
+  onRemove: (u: RosterUser) => void;
   onToggleFreelancerAccess: (id: string, value: boolean) => void;
   togglingId?: string | null;
 }) {
@@ -462,11 +503,11 @@ function StaffTrainersCard({
     <SectionCard
       title={`Atelier Roster · ${users.length}`}
       bodyClassName="p-0"
-      action={
+      action={isOwnerViewer ? (
         <PremiumButton size="sm" onClick={onAdd}>
           <UserPlus className="w-4 h-4" /> Add Member
         </PremiumButton>
-      }
+      ) : undefined}
     >
       {isLoading ? (
         <SkeletonList rows={4} />
@@ -475,11 +516,11 @@ function StaffTrainersCard({
           icon={UsersRound}
           title="No members yet"
           description="Add your first staff member or trainer to start building the atelier roster."
-          action={
+          action={isOwnerViewer ? (
             <PremiumButton size="sm" onClick={onAdd}>
               <UserPlus className="w-4 h-4" /> Add Member
             </PremiumButton>
-          }
+          ) : undefined}
         />
       ) : (
         <div className="divide-y divide-[#EEDFE3]/70">
@@ -537,7 +578,7 @@ function StaffTrainersCard({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 max-sm:w-full max-sm:pl-[3.75rem]">
-                  {!isOwner && isOwnerViewer && (
+                  {!u.manual && !isOwner && isOwnerViewer && (
                     <label className="flex items-center gap-2 text-xs text-stone-500 cursor-pointer">
                       <Switch
                         checked={!!u.canManageFreelancers}
@@ -551,12 +592,13 @@ function StaffTrainersCard({
                     </label>
                   )}
                   <StatusBadge status={roleLabel(u.role)} />
+                  {u.manual && <span className="text-xs text-stone-600 rounded border px-2 py-1">Manual · no sign-in</span>}
                   {isOwner && (
                     <span className="hidden sm:inline text-[11px] uppercase tracking-[0.18em] text-stone-500">
                       Permanent
                     </span>
                   )}
-                  {isOwnerViewer && (
+                  {isOwnerViewer && !u.manual && (
                     <button
                       type="button"
                       onClick={() => onEdit(u)}
@@ -1170,23 +1212,35 @@ function AddMemberDialog({
   open,
   onOpenChange,
   onDone,
+  onManualDone,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  onDone: () => void;
+  onDone: (member: User) => void;
+  onManualDone: (member: ManualStaff) => void;
 }) {
   const [form, setForm] = useState<MemberForm>(EMPTY_MEMBER);
+  const [manual, setManual] = useState(false);
+  const manualMutation = useMutation({
+    mutationFn: () => apiPost<ManualStaff>("/api/manual-staff", { fullName: form.fullName, email: form.email }),
+    onSuccess: (member) => {
+      onManualDone(member);
+      toast.success(`${member.fullName} added to the staff roster.`);
+      setForm(EMPTY_MEMBER); setManual(false); onOpenChange(false);
+    },
+    onError: (err) => toast.error(apiErrorMessage(err, "Could not add manual staff.")),
+  });
 
   const createMutation = useMutation({
-    mutationFn: (body: MemberForm) => apiPost<User>("/api/users", body),
-    onSuccess: (u) => {
+    mutationFn: (body: MemberForm) => apiPost<User & { temporaryPassword?: string }>("/api/users", body),
+    onSuccess: ({ temporaryPassword, ...u }) => {
       toast.success(`${u.fullName} added to the atelier.`, {
-        description: (u as any).temporaryPassword
-          ? `Temporary password (shown once): ${(u as any).temporaryPassword}. Share it securely and ask them to change it after signing in.`
-          : `Signed in as ${u.role}.`,
-        duration: (u as any).temporaryPassword ? 60000 : undefined,
+        description: temporaryPassword
+          ? `Temporary password (shown once): ${temporaryPassword}. Share it securely and ask them to change it after signing in.`
+          : `Role: ${roleLabel(u.role)}.`,
+        duration: temporaryPassword ? 60000 : undefined,
       });
-      onDone();
+      onDone(u);
       setForm(EMPTY_MEMBER);
       onOpenChange(false);
     },
@@ -1194,7 +1248,7 @@ function AddMemberDialog({
       const msg = err.message || "";
       if (msg.includes("409")) {
         // 409 = email/phone already used by another account (or already linked).
-        toast.error("Account or contact already exists", { description: apiErrorMessage(err, "For an existing Sewsiness account, ask the studio owner to use Invite existing account in Team. Do not create a duplicate login.") });
+        toast.error("Account or contact already exists", { description: apiErrorMessage(err, "For an existing Sewsiness account, choose Existing account (manual). Do not create a duplicate login.") });
       } else {
         toast.error("Could not add member.", { description: apiErrorMessage(err, msg) });
       }
@@ -1205,17 +1259,20 @@ function AddMemberDialog({
     setForm((f) => ({ ...f, [k]: v }));
 
   const valid = form.fullName.trim().length > 0 && form.email.trim().length > 0;
+  const busy = createMutation.isPending || manualMutation.isPending;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!valid) return;
-    if (!createMutation.isPending) createMutation.mutate(form);
+    if (busy) return;
+    if (manual) manualMutation.mutate(); else createMutation.mutate(form);
   }
 
   function handleOpenChange(v: boolean) {
     if (!v) {
       // reset on close if not submitting
-      if (!createMutation.isPending) setForm(EMPTY_MEMBER);
+      if (busy) return;
+      setForm(EMPTY_MEMBER); setManual(false);
     }
     onOpenChange(v);
   }
@@ -1226,10 +1283,14 @@ function AddMemberDialog({
         <DialogHeader>
           <DialogTitle>Add atelier member</DialogTitle>
           <DialogDescription>
-            Create a sign-in for a staff member, trainer, or trainee.
+            {manual ? "Add an existing account to this staff roster without an invitation. Their existing login and studio are unchanged; secondary studio sign-in is not enabled." : "Create a sign-in for a staff member, trainer, or trainee."}
           </DialogDescription>
         </DialogHeader>
 
+        <div className="grid grid-cols-2 gap-2 rounded-lg bg-stone-100 p-1" aria-label="Member addition method">
+          <button type="button" disabled={busy} aria-pressed={!manual} className={`rounded-md min-h-11 px-2 text-sm font-medium ${!manual ? "bg-white text-[#800020] shadow-sm" : "text-stone-600"}`} onClick={()=>setManual(false)}>New account</button>
+          <button type="button" disabled={busy} aria-pressed={manual} className={`rounded-md min-h-11 px-2 text-sm font-medium ${manual ? "bg-white text-[#800020] shadow-sm" : "text-stone-600"}`} onClick={()=>setManual(true)}>Existing account (manual)</button>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Full Name" required>
@@ -1254,6 +1315,7 @@ function AddMemberDialog({
             </Field>
           </div>
 
+          {manual ? <div className="rounded-md border border-[#EEDFE3] p-3 text-sm">Role in this studio: <strong>Staff</strong></div> : <>
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Role">
               <Select
@@ -1314,6 +1376,7 @@ function AddMemberDialog({
             and shown once after you add the member. Passwords you set must be
             at least 8 characters.
           </p>
+          </>}
 
           <DialogFooter>
             <PremiumButton
@@ -1321,7 +1384,7 @@ function AddMemberDialog({
               variant="outline"
               size="md"
               onClick={() => handleOpenChange(false)}
-              disabled={createMutation.isPending}
+              disabled={busy}
             >
               Cancel
             </PremiumButton>
@@ -1329,10 +1392,10 @@ function AddMemberDialog({
               type="submit"
               variant="primary"
               size="md"
-              loading={createMutation.isPending}
-              disabled={!valid}
+              loading={busy}
+              disabled={!valid || busy}
             >
-              <UserPlus className="w-4 h-4" /> Add member
+              <UserPlus className="w-4 h-4" /> {manual ? "Add staff manually" : "Add member"}
             </PremiumButton>
           </DialogFooter>
         </form>
@@ -1369,14 +1432,14 @@ function AddTraineeDialog({
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  onDone: () => void;
+  onDone: (member: User) => void;
   mentors: User[];
 }) {
   const [form, setForm] = useState<TraineeForm>(EMPTY_TRAINEE);
 
   const createMutation = useMutation({
     mutationFn: (body: TraineeForm) =>
-      apiPost<User>("/api/users", {
+      apiPost<User & { temporaryPassword?: string }>("/api/users", {
         fullName: body.fullName,
         email: body.email,
         role: "trainee",
@@ -1385,14 +1448,14 @@ function AddTraineeDialog({
         password: body.password || undefined,
         mentorId: body.mentorId || undefined,
       }),
-    onSuccess: (u) => {
+    onSuccess: ({ temporaryPassword, ...u }) => {
       toast.success(`${u.fullName} added as a trainee.`, {
-        description: (u as any).temporaryPassword
-          ? `Temporary password (shown once): ${(u as any).temporaryPassword}. Share it securely and ask them to change it after signing in.`
+        description: temporaryPassword
+          ? `Temporary password (shown once): ${temporaryPassword}. Share it securely and ask them to change it after signing in.`
           : undefined,
-        duration: (u as any).temporaryPassword ? 60000 : undefined,
+        duration: temporaryPassword ? 60000 : undefined,
       });
-      onDone();
+      onDone(u);
       setForm(EMPTY_TRAINEE);
       onOpenChange(false);
     },
