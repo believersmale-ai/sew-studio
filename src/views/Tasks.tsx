@@ -1190,7 +1190,7 @@ function NewTaskDialog({
               <SelectContent className="max-h-72">
                 <SelectItem value="none">Unassigned</SelectItem>
                 {task?.manualStaffId&&!manualStaff.some(m=>m.id===task.manualStaffId)&&<SelectItem value={"manual:"+task.manualStaffId} disabled>{task.manualStaffName||"Former staff"} · inactive</SelectItem>}
-                {manualStaff.filter(()=>!task?.competencyUnitId&&task?.score==null&&task?.maxScore==null&&task?.gradedById==null&&task?.feedback==null).map(m=><SelectItem key={m.id} value={"manual:"+m.id}>{m.fullName} · other studio</SelectItem>)}
+                {manualStaff.filter(()=>!task?.competencyUnitId&&task?.score==null&&task?.maxScore==null&&task?.gradedById==null&&task?.feedback==null).map(m=><SelectItem key={m.id} value={"manual:"+m.id}>{m.fullName} · {m.role === "trainer" ? "Trainer" : "Staff"} (other studio)</SelectItem>)}
                 {members.map((m) => (
                   <SelectItem key={m.id} value={m.id}>
                     {m.fullName}

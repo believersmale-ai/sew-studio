@@ -2,25 +2,25 @@ import { getPool } from "./db/pool";
 import { normalizeEmail } from "./identity";
 import { effectiveMemberLimit } from "./member-limits.server";
 
-import type { ManualStaff } from "./manual-staff";
+import type { ManualStaff, ManualStaffInput, ManualStaffRole } from "./manual-staff";
 
 export class ManualStaffCapacityError extends Error {}
 
-type Row = { id: string; full_name: string; email: string };
+type Row = { id: string; full_name: string; email: string; role: ManualStaffRole };
 const serialize = (row: Row): ManualStaff => ({
-  id: row.id, fullName: row.full_name, email: row.email, role: "staff", manual: true,
+  id: row.id, fullName: row.full_name, email: row.email, role: row.role, manual: true,
 });
 
 // Call only with the authenticated studio owner's server-resolved shop.
 export async function listManualStaff(shopId: string): Promise<ManualStaff[]> {
   const { rows } = await getPool().query<Row>(
-    "select id, full_name, email from private.manual_staff_roster where shop_id=$1 and removed_at is null order by created_at, id",
+    "select id, full_name, email, role from private.manual_staff_roster where shop_id=$1 and removed_at is null order by created_at, id",
     [shopId]
   );
   return rows.map(serialize);
 }
 
-export async function addManualStaff(shopId: string, addedBy: string, entry: {fullName:string;email:string}): Promise<ManualStaff | null> {
+export async function addManualStaff(shopId: string, addedBy: string, entry: ManualStaffInput): Promise<ManualStaff | null> {
   // Exact normalized email only. Never edit or return the other studio's
   // account, role, credentials or permissions; the returned ID is a roster ID.
   const client=await getPool().connect();
@@ -28,18 +28,20 @@ export async function addManualStaff(shopId: string, addedBy: string, entry: {fu
     await client.query("begin");
     await client.query("select pg_advisory_xact_lock(hashtext($1))",[shopId]);
     const { rows } = await client.query<Row>(
-    `insert into private.manual_staff_roster(shop_id, account_id, added_by, full_name, email)
-     select $1, p.id, $2, $3, $4 from public.profiles p
+    `insert into private.manual_staff_roster(shop_id, account_id, added_by, full_name, email, role)
+     select $1, p.id, $2, $3, $4, $6 from public.profiles p
+     join auth.users u on u.id=p.id
      where p.email_key=$5 and p.is_active=true and p.shop_id<>$1
+       and (u.banned_until is null or u.banned_until<=now())
        and not exists (
          select 1 from public.studio_memberships m
          where m.user_id=p.id and m.shop_id=$1 and m.status='active'
        )
      on conflict (shop_id, account_id) do update set
-       full_name=excluded.full_name,email=excluded.email,added_by=excluded.added_by,removed_at=null
+       full_name=excluded.full_name,email=excluded.email,added_by=excluded.added_by,role=excluded.role,removed_at=null
        where private.manual_staff_roster.removed_at is not null
-     returning id, full_name, email`,
-    [shopId, addedBy, entry.fullName, entry.email, normalizeEmail(entry.email)]
+     returning id, full_name, email, role`,
+    [shopId, addedBy, entry.fullName, entry.email, normalizeEmail(entry.email), entry.role ?? "staff"]
   );
     if(!rows[0]){await client.query("rollback");return null;}
     const limit=await effectiveMemberLimit(shopId,client);
