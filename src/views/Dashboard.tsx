@@ -1139,7 +1139,6 @@ function MainDashboard() {
 
             <SectionCard title="Smart Assistant · Needs Attention">
               <p className="mb-3 text-xs text-stone-500">Recommendations from your studio records. Review before taking action.</p>
-              <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Recommendation category">{["all","production","finance","tasks"].map(k=><button key={k} type="button" aria-pressed={priorityFilter===k} onClick={()=>setPriorityFilter(k)} className={`rounded-md px-3 py-2 text-xs font-semibold capitalize ${priorityFilter===k?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{k}</button>)}</div>
               {(()=>{
                 const items=[
                   {key:"late",category:"production",count:m.overdueOrdersCount,label:"Overdue deliveries",detail:"Review delivery commitments and contact affected clients.",menu:"orders",action:()=>go("orders")},
