@@ -332,7 +332,7 @@ export default function Settings() {
       >
         <div className="grid gap-3 lg:gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
           <div className="lg:hidden"><label htmlFor="settings-section" className="mb-1 block text-xs font-semibold text-stone-600">Settings section</label><select id="settings-section" value={tab} onChange={e=>{const next=SETTINGS_TABS.find(t=>t.key===e.target.value);if(next)setTab(next.key);}} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{SETTINGS_TABS.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select></div>
-          <nav aria-label="Settings sections" className="hidden lg:sticky lg:top-6 lg:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
+          <nav aria-label="Settings sections" className="hidden lg:sticky lg:top-6 lg:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
             {SETTINGS_TABS.map((t) => (
               <button
                 key={t.key}
@@ -341,7 +341,7 @@ export default function Settings() {
                 aria-current={tab === t.key ? "page" : undefined}
                 aria-controls={`settings-${t.key}`}
                 className={cn(
-                  "flex min-w-0 items-center gap-2 rounded-lg px-3 py-3 text-left text-xs sm:text-sm leading-tight transition",
+                  "flex min-w-0 items-center gap-2 rounded-md px-3 min-h-11 py-2 text-left text-xs sm:text-sm leading-tight transition",
                   tab === t.key ? "bg-[#800020] text-white font-medium" : "text-stone-600 hover:bg-stone-50"
                 )}
               >
@@ -356,7 +356,7 @@ export default function Settings() {
           <div id="settings-general" className={tab === "general" ? "grid gap-5" : "hidden"}>
             <div className="pb-1">
               <h2 className="font-sans font-semibold text-[#30272A] text-lg leading-tight">General & business details</h2>
-              <p className="text-sm text-stone-500 mt-1 max-w-xl">Studio identity, contact information and the registration details printed on invoices.</p>
+              
             </div>
         <SectionCard title="Studio identity" action={<Store className="w-4 h-4 text-stone-400" />}>
           <div className="grid gap-4 p-1">
