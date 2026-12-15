@@ -606,6 +606,7 @@ function MainDashboard() {
       {/* ---------- Money row (Madam only) ---------- */}
       {owner && (
         <div className="grid grid-cols-2 gap-2 mb-4 @min-[880px]:grid-cols-4 @min-[880px]:gap-4 animate-fade-in-up motion-reduce:animate-none">
+          <button type="button" aria-label="View booked sales this month" onClick={() => go("orders")} className="min-w-0 rounded-lg text-left transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B]">
           <PremiumMetric
             label="Booked Sales This Month"
             tone="violet"
@@ -617,6 +618,8 @@ function MainDashboard() {
             } orders booked`}
             value={<AnimatedNumber value={m.salesThisMonth} format="currency" />}
           />
+          </button>
+          <button type="button" aria-label="View money received" onClick={() => go("payments")} className="min-w-0 rounded-lg text-left transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B]">
           <PremiumMetric
             label="Money Received"
             tone="green"
@@ -628,6 +631,8 @@ function MainDashboard() {
             sub="Payments collected this month"
             value={<AnimatedNumber value={m.receivedThisMonth} format="currency" />}
           />
+          </button>
+          <button type="button" aria-label="View outstanding" onClick={() => go("payments")} className="min-w-0 rounded-lg text-left transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B]">
           <PremiumMetric
             label="Outstanding"
             tone="amber"
@@ -640,6 +645,8 @@ function MainDashboard() {
             }
             value={<AnimatedNumber value={m.outstanding} format="currency" />}
           />
+          </button>
+          <button type="button" aria-label="View estimated order profit" onClick={() => go("orders")} className="min-w-0 rounded-lg text-left transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B]">
           <PremiumMetric
             label="Estimated Order Profit"
             tone="blue"
@@ -647,8 +654,18 @@ function MainDashboard() {
             sub="All-time order value − estimated order costs"
             value={<AnimatedNumber value={m.profit} format="currency" />}
           />
+          </button>
         </div>
       )}
+
+      {owner && <section aria-label="Studio operations at a glance" className="mb-4 grid grid-cols-3 gap-2">
+        {([{ label: "Active orders", value: m.activeOrders.length, destination: "orders" }, { label: "Due soon", value: m.dueSoonCount, destination: "orders" }, { label: "Overdue", value: m.overdueOrdersCount, destination: "orders" }] as const).map(item => (
+          <button key={item.label} type="button" onClick={() => go(item.destination)} className="min-w-0 rounded-xl border border-[#EADDE0] bg-white px-2 py-3 text-center shadow-sm transition hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]">
+            <span className="block text-xl font-semibold tabular-nums text-[#800020]">{item.value}</span>
+            <span className="mt-1 block text-[11px] font-medium leading-tight text-stone-600">{item.label}</span>
+          </button>
+        ))}
+      </section>}
 
       {owner && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500"><span>Updated {new Date(dataUpdatedAt).toLocaleTimeString()}</span><button type="button" disabled={isFetching} onClick={()=>void refetch()} className="min-h-11 px-2 font-medium text-[#800020]">{isFetching?"Refreshing…":"Refresh dashboard"}</button></div>}
 
