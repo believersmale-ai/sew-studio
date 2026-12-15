@@ -206,7 +206,6 @@ function MainDashboard() {
   const enabledMenus = useMenuSettings((s) => s.enabled);
   const trainer = isTrainer();
   const roleAccess = useRoleAccess(s=>s.data);
-  const [assistantFilter,setAssistantFilter]=useState("all");
 
   const [workspaceSearch, setWorkspaceSearch] = useState("");
   const [insights, setInsights] = useState<string[] | null>(null);
@@ -737,6 +736,7 @@ function MainDashboard() {
           {key:"fittings",label:"Upcoming fittings",detail:"Review appointments and prepare garments.",count:m.upcomingFittingsCount,group:"upcoming",action:()=>go("board")},
           {key:"payments",label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" recorded outstanding. Review balances before contacting customers.",count:m.outstandingOverThreshold?1:0,group:"finance",action:()=>go("payments")},
           {key:"orders",label:"Ready for collection",detail:"Confirm collection arrangements with customers.",count:m.readyOrders.length,group:"upcoming",action:()=>go("orders")}
+        ];const visible=items.filter(i=>i.count>0&&enabledMenus?.[i.key]!==false&&roleAccess?.access[i.key]?.view!==false);const shown=visible;return <><div className="grid gap-2 sm:grid-cols-2" aria-live="polite">{shown.map(i=><button key={i.label} type="button" onClick={i.action} className="flex items-center gap-3 rounded-lg border p-3 text-left hover:bg-[#FCF8F9]"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#F4E6EB] font-semibold text-[#800020]">{i.count}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{i.label}</span><span className="block text-xs text-stone-600">{i.detail}</span></span><ChevronRight className="size-4 shrink-0"/></button>)}{!shown.length&&<p className="py-3 text-sm text-stone-500">No matching recommendations from the available records.</p>}</div></>})()}
         <p className="mt-3 text-xs text-stone-500">Rule-based recommendations</p>
       </section>}
 
