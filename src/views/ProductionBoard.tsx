@@ -361,8 +361,9 @@ export default function ProductionBoard() {
           onDragCancel={() => setActiveId(null)}
         >
           <label className="mb-2 block text-xs font-medium">Production stage<select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3 text-sm" value={stageKey} onChange={e=>setStageKey(e.target.value)}>{columns.map(col=><option key={col.key} value={col.key}>{col.title} ({col.cards.length})</option>)}</select></label>
-          {selectedColumn&&<Column col={selectedColumn} cards={paging.items} onOpen={id=>go("order",{id})} onMove={(id,value)=>{if(!statusMut.isPending)statusMut.mutate({id,move:moveFromValue(value)})}} isUpdating={statusMut.isPending}/>}
+          {selectedColumn&&<Column col={selectedColumn} total={selectedColumn.cards.length} cards={paging.items} onOpen={id=>go("order",{id})} onMove={(id,value)=>{if(!statusMut.isPending)statusMut.mutate({id,move:moveFromValue(value)})}} isUpdating={statusMut.isPending}/>}
           <PageControls {...paging}/>
+          {activeId && <div aria-label="Move to production stage" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{columns.filter(c=>c.key!==selectedColumn?.key).map(c=><StageDropTarget key={c.key} column={c}/>)}</div>}
           <DragOverlay dropAnimation={null}>
             {activeOrder ? (
               <Card
@@ -381,18 +382,25 @@ export default function ProductionBoard() {
   );
 }
 
+function StageDropTarget({column}:{column:ColumnDef}) {
+  const {setNodeRef,isOver}=useDroppable({id:column.key});
+  return <div ref={setNodeRef} className={cn("min-h-12 rounded-md border p-2 text-sm",isOver?"border-[#800020] bg-[#F9F0F2]":"bg-white")}>{column.title}</div>;
+}
+
 /* ---------- Column ---------- */
 
 type CardOrder = Order & { paid?: number };
 
 function Column({
   col,
+  total,
   cards,
   onOpen,
   onMove,
   isUpdating,
 }: {
   col: ColumnDef;
+  total: number;
   cards: CardOrder[];
   onOpen: (id: string) => void;
   onMove: (id: string, status: string) => void;
@@ -416,7 +424,7 @@ function Column({
           {col.title}
         </h3>
         <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold text-[#2F151B] tabular-nums bg-white border border-[#EEDFE3] rounded-full">
-          {cards.length}
+          {total}
         </span>
       </div>
 
