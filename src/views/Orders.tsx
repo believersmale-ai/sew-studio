@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useQuery } from "@tanstack/react-query";
 import {
   Plus,
@@ -171,6 +172,8 @@ export default function Orders() {
     setSort("newest");
   };
 
+  const paging=usePage(rows,2,JSON.stringify([search,statusFilter,staffFilter,deadline,sort]));
+
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full">
       <PageHeader
@@ -334,7 +337,7 @@ export default function Orders() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EEDFE3]/70">
-                  {rows.map((o) => {
+                  {paging.items.map((o) => {
                     const overdue = late(o);
                     const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
                     const settled = o.sellingPrice > 0 && balance === 0;
@@ -430,7 +433,7 @@ export default function Orders() {
 
             {/* Mobile: one card per invoice */}
             <ul className="@min-[900px]:hidden divide-y divide-[#EEDFE3]/70">
-              {rows.map((o) => {
+              {paging.items.map((o) => {
                 const overdue = late(o);
                 const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
                 const settled = o.sellingPrice > 0 && balance === 0;
@@ -486,6 +489,7 @@ export default function Orders() {
                 );
               })}
             </ul>
+            <PageControls {...paging}/>
           </>
         )}
       </SectionCard>
