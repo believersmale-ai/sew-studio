@@ -14,7 +14,19 @@ export async function POST(
     }
 
     const { id } = await params;
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return Response.json({ error: "A valid payment is required." }, { status: 400 });
+    }
+    const rawAmount = body.amount;
+    const amount = typeof rawAmount === "number" || (typeof rawAmount === "string" && /^\d+(\.\d{1,2})?$/.test(rawAmount.trim())) ? Number(rawAmount) : NaN;
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(Math.round(amount * 100)) || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) {
+      return Response.json({ error: "Enter a positive payment amount with at most two decimal places." }, { status: 400 });
+    }
+    const date = body.date == null || body.date === "" ? new Date() : typeof body.date === "string" ? new Date(body.date) : new Date(NaN);
+    if (!Number.isFinite(date.getTime())) {
+      return Response.json({ error: "Enter a valid payment date." }, { status: 400 });
+    }
 
     const { data: order } = await ctx.db
       .from("orders")
@@ -24,7 +36,6 @@ export async function POST(
       .maybeSingle();
     if (!order) return Response.json({ error: "Order not found" }, { status: 404 });
 
-    const amount = Number(body.amount) || 0;
     const { data: payment, error } = await ctx.db
       .from("payments")
       .insert({
@@ -32,12 +43,14 @@ export async function POST(
         amount,
         method: body.method ? String(body.method) : null,
         note: body.note ? String(body.note) : null,
-        date: body.date ? new Date(body.date).toISOString() : new Date().toISOString(),
+        date: date.toISOString(),
       })
       .select("*")
       .single();
     if (error) throw error;
 
+    // Notification failure must not report a committed payment as failed.
+    try {
     await notifyCustomer(ctx.db, {
       shopId: ctx.shopId,
       customerId: order.customer_id,
@@ -47,6 +60,9 @@ export async function POST(
       body: `We've received a payment of GHS ${amount.toLocaleString("en-GB")} for your order (${order.garment_design}). Thank you!`,
     });
 
+    } catch (notificationError) {
+      console.error("Payment notification failed", notificationError);
+    }
     return Response.json(serializePayment(payment), { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
