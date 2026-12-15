@@ -189,3 +189,13 @@ export function resolveMove(
   if (status === existing.status) return { status, productionStage: existing.productionStage ?? null };
   return { status, productionStage: defaultStageForStatus(status) };
 }
+
+export const BOARD_STAGE_LABELS = {garment:"Garment Production",quality:"Quality Control",done:"Done",collected:"Collected"} as const;
+export function productionBoardStage(order:{status:string;productionStage?:string|null}):keyof typeof BOARD_STAGE_LABELS|null {
+  if(["Completed","Collected/Delivered"].includes(order.status))return "collected";
+  if(["Enquiry","Quoted","Consultation","Confirmed","Deposit Paid"].includes(order.status))return null;
+  const stage=effectiveStage(order);
+  if(stage==="Collected/Delivered")return "collected";
+  if(stage==="Ready for Collection/Delivery"||order.status==="Ready")return "done";
+  return stage==="Quality Check"||stage==="Final Approval"?"quality":"garment";
+}

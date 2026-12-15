@@ -1,4 +1,5 @@
 "use client";
+import {productionBoardStage,BOARD_STAGE_LABELS} from "@/lib/production-stages";
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -208,8 +209,6 @@ function MainDashboard() {
   const [assistantFilter,setAssistantFilter]=useState("all");
 
   const [workspaceSearch, setWorkspaceSearch] = useState("");
-  const [activityFilter, setActivityFilter] = useState("All");
-  const [priorityFilter,setPriorityFilter]=useState("all");
   const [insights, setInsights] = useState<string[] | null>(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
 
@@ -250,10 +249,8 @@ function MainDashboard() {
 
     const activeOrders = orders.filter((o) => ACTIVE.includes(o.status));
 
-    const statusCounts = ORDER_STATUSES.map((s) => ({
-      status: s,
-      count: orders.filter((o) => o.status === s).length,
-    }));
+    const statusCounts = Object.entries(BOARD_STAGE_LABELS).map(([key,status])=>({status,count:orders.filter(o=>productionBoardStage(o)===key).length}));
+    statusCounts.unshift({status:"Before production",count:orders.filter(o=>productionBoardStage(o)===null).length});
 
     const scheduledFittings = fittings.filter(f=>f.status==="Scheduled" && !isOverdue(f.date));
     const upcomingFittings = scheduledFittings
@@ -740,7 +737,6 @@ function MainDashboard() {
           {key:"fittings",label:"Upcoming fittings",detail:"Review appointments and prepare garments.",count:m.upcomingFittingsCount,group:"upcoming",action:()=>go("board")},
           {key:"payments",label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" recorded outstanding. Review balances before contacting customers.",count:m.outstandingOverThreshold?1:0,group:"finance",action:()=>go("payments")},
           {key:"orders",label:"Ready for collection",detail:"Confirm collection arrangements with customers.",count:m.readyOrders.length,group:"upcoming",action:()=>go("orders")}
-        ];const visible=items.filter(i=>i.count>0&&enabledMenus?.[i.key]!==false&&roleAccess?.access[i.key]?.view!==false);const shown=visible.filter(i=>assistantFilter==="all"||i.group===assistantFilter);return <><div role="group" aria-label="Recommendation category" className="my-3 flex flex-wrap gap-2">{["all","urgent","upcoming","finance"].map(k=><button key={k} type="button" aria-pressed={assistantFilter===k} onClick={()=>setAssistantFilter(k)} className={`rounded-md border px-3 py-2 text-xs capitalize ${assistantFilter===k?"bg-[#800020] text-white":"bg-white text-[#800020]"}`}>{k} · {visible.filter(i=>k==="all"||i.group===k).length}</button>)}</div><div className="grid gap-2 sm:grid-cols-2" aria-live="polite">{shown.map(i=><button key={i.label} type="button" onClick={i.action} className="flex items-center gap-3 rounded-lg border p-3 text-left hover:bg-[#FCF8F9]"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#F4E6EB] font-semibold text-[#800020]">{i.count}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{i.label}</span><span className="block text-xs text-stone-600">{i.detail}</span></span><ChevronRight className="size-4 shrink-0"/></button>)}{!shown.length&&<p className="py-3 text-sm text-stone-500">No matching recommendations from the available records.</p>}</div></>})()}
         <p className="mt-3 text-xs text-stone-500">Rule-based recommendations</p>
       </section>}
 
@@ -764,10 +760,9 @@ function MainDashboard() {
           <div>
             <h3 className="font-semibold text-[#351823]">Order activity</h3>
             <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Filter order activity">
-              {["All","In Production","Fitting","Ready"].map(status=><button key={status} type="button" aria-pressed={activityFilter===status} onClick={()=>setActivityFilter(status)} className={`min-h-12 rounded-xl px-3 py-2 text-xs font-medium ${activityFilter===status?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{status}</button>)}
             </div>
             <div className="mt-2 divide-y" aria-live="polite">
-              {enabledMenus?.orders===false?<p className="py-3 text-sm text-stone-500">Orders are disabled in your studio settings.</p>:(()=>{const list=m.orders.filter(o=>activityFilter==="All"||o.status===activityFilter).slice().sort((a,b)=>Date.parse(b.updatedAt||b.createdAt)-Date.parse(a.updatedAt||a.createdAt)).slice(0,5);return list.length?list.map(o=><button key={o.id} type="button" onClick={()=>go("order",{id:o.id})} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium">{o.garmentDesign||"Untitled garment"}</span><span className="block text-xs text-stone-500">{o.customer?.name||"Customer order"} · {shortDate(o.deliveryDate)}</span></span><StatusBadge status={o.status}/></button>):<p className="py-3 text-sm text-stone-500">No orders in this stage.</p>})()}
+              {enabledMenus?.orders===false?<p className="py-3 text-sm text-stone-500">Orders are disabled in your studio settings.</p>:(()=>{const list=m.orders.slice().sort((a,b)=>Date.parse(b.updatedAt||b.createdAt)-Date.parse(a.updatedAt||a.createdAt)).slice(0,5);return list.length?list.map(o=><button key={o.id} type="button" onClick={()=>go("order",{id:o.id})} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium">{o.garmentDesign||"Untitled garment"}</span><span className="block text-xs text-stone-500">{o.customer?.name||"Customer order"} · {shortDate(o.deliveryDate)}</span></span><StatusBadge status={o.status}/></button>):<p className="py-3 text-sm text-stone-500">No orders in this stage.</p>})()}
             </div>
           </div>
         </div>
@@ -836,7 +831,7 @@ function MainDashboard() {
             </SectionCard>
           </div>
 
-          <details className="group rounded-xl border border-[#EEDFE3] bg-white mb-3"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-[#35121D] [&::-webkit-details-marker]:hidden"><span>Production overview</span><span className="flex items-center gap-2 text-xs font-normal text-stone-600">{m.activeOrders.length} active<ChevronRight className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" /></span></summary><div className="px-2 pb-2 sm:px-3">{/* Status Pipeline */}
+          <div>{/* Status Pipeline */}
           <SectionCard title="Production overview">
             <div className="space-y-3">
               {m.statusCounts.map(({ status, count }) => {
@@ -858,7 +853,7 @@ function MainDashboard() {
             </div>
           </SectionCard>
 
-          </div></details>
+          </div>
           {/* Upcoming Fittings */}
           <SectionCard
             title="Upcoming Fittings"
@@ -1014,7 +1009,7 @@ function MainDashboard() {
       {/* ---------- Madam-only premium sections ---------- */}
       {owner && (
         <>
-          <details className="group rounded-xl border border-[#EEDFE3] bg-white mb-3"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-[#35121D] [&::-webkit-details-marker]:hidden"><span>Income trends</span><span className="flex items-center gap-2 text-xs font-normal text-stone-600">Last 6 months<ChevronRight className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" /></span></summary><div className="px-2 pb-2 sm:px-3">{/* Income Trend */}
+          <div>{/* Income Trend */}
           <div className="mb-4">
             <SectionCard
               title="Income Trend"
@@ -1100,7 +1095,7 @@ function MainDashboard() {
             </SectionCard>
           </div>
 
-          </div></details>
+          </div>
           {/* Business Health + Needs Attention */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
             <SectionCard title="Business Health">
@@ -1144,7 +1139,6 @@ function MainDashboard() {
 
             <SectionCard title="Smart Assistant · Needs Attention">
               <p className="mb-3 text-xs text-stone-500">Recommendations from your studio records. Review before taking action.</p>
-              <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Recommendation category">{["all","production","finance","tasks"].map(k=><button key={k} type="button" aria-pressed={priorityFilter===k} onClick={()=>setPriorityFilter(k)} className={`rounded-md px-3 py-2 text-xs font-semibold capitalize ${priorityFilter===k?"bg-[#800020] text-white":"bg-[#F8F0F2] text-[#800020]"}`}>{k}</button>)}</div>
               {(()=>{
                 const items=[
                   {key:"late",category:"production",count:m.overdueOrdersCount,label:"Overdue deliveries",detail:"Review delivery commitments and contact affected clients.",menu:"orders",action:()=>go("orders")},
@@ -1154,14 +1148,14 @@ function MainDashboard() {
                   {key:"ready",category:"production",count:m.readyOrders.length,label:"Ready for collection",detail:"Coordinate collection or delivery.",menu:"orders",action:()=>go("orders")},
                   {key:"balance",category:"finance",count:m.outstandingOverThreshold?1:0,label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" outstanding. Review customer balances.",menu:"payments",action:()=>go("payments")},
                   {key:"capacity",category:"tasks",count:m.staffWorkload.filter(w=>w.overCapacity).length,label:"Staff above typical order capacity",detail:"Review assignments before allocating more work.",menu:"board",action:()=>go("board")}
-                ].filter(x=>x.count>0&&enabledMenus?.[x.menu as MenuKey]!==false&&(priorityFilter==="all"||priorityFilter===x.category));
+                ].filter(x=>x.count>0&&enabledMenus?.[x.menu as MenuKey]!==false);
                 return <div aria-live="polite" className="divide-y divide-[#EEDFE3]">{items.length?items.map(x=><button key={x.key} type="button" onClick={x.action} className="flex w-full items-start gap-3 py-3 text-left hover:bg-[#FAF0F2]"><AlertCircle className="mt-1 size-4 shrink-0 text-[#800020]"/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{x.key==="balance"?"":x.count+" "}{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></span><ChevronRight className="mt-1 size-4 shrink-0 text-stone-500"/></button>):<p className="py-3 text-sm text-stone-500">No matching priorities in this category.</p>}</div>;
               })()}
-              <details className="mt-3 text-xs text-stone-600"><summary className="cursor-pointer font-semibold">Additional business observations</summary><ul className="mt-2 space-y-2">{m.attentionItems.map((item,i)=><li key={i}>{item}</li>)}</ul></details>
+              <div className="mt-3 text-xs text-stone-600"><h3 className="font-semibold">Additional business observations</h3><ul className="mt-2 space-y-2">{m.attentionItems.map((item,i)=><li key={i}>{item}</li>)}</ul></div>
             </SectionCard>
           </div>
 
-          <details className="group rounded-xl border border-[#EEDFE3] bg-white mb-3"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-[#35121D] [&::-webkit-details-marker]:hidden"><span>AI insights</span><span className="flex items-center gap-2 text-xs font-normal text-stone-600">Explore<ChevronRight className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" /></span></summary><div className="px-2 pb-2 sm:px-3">{/* AI Trend Suggestions */}
+          <div>{/* AI Trend Suggestions */}
           <div className="mb-4">
             <SectionCard
               title="AI Trend Suggestions"
@@ -1216,7 +1210,7 @@ function MainDashboard() {
               </div>
             </SectionCard>
           </div>
-        </div></details>
+        </div>
           </>
       )}
 
