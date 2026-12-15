@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Plus, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
@@ -45,6 +46,7 @@ export default function AccraRuns() {
   const [date, setDate] = useState(todayISO());
   const [filter, setFilter] = useState<"All" | "Planned" | "Logged">("All");
   const visibleTrips = (trips ?? []).filter(t => filter === "All" || t.status === filter);
+  const tripPage=usePage(visibleTrips,1,filter);
   const plannedTotal = visibleTrips.reduce((sum,t) => sum + t.items.reduce((n,i)=>n+i.plannedCost,0),0);
   const spentTotal = visibleTrips.reduce((sum,t) => sum + t.items.reduce((n,i)=>n+i.actualCost,0),0);
   const exportCsv = () => {
@@ -77,7 +79,7 @@ export default function AccraRuns() {
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1000px] mx-auto w-full">
-      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market Runs" subtitle="Plan procurement trips, track purchases and reconcile actual spending." />
+      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market Runs" />
       {canEdit && (
         <div className="mb-5 flex flex-wrap items-end gap-3">
           <label className="text-xs font-medium text-stone-600">Trip date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${field} mt-1 block`} /></label>
@@ -125,7 +127,7 @@ export default function AccraRuns() {
       {isLoading ? <p className="text-sm text-stone-400">Loading…</p> : isError ? <SectionCard><p role="alert" className="p-3 text-sm text-red-700">Could not load market runs. <button type="button" className="underline font-semibold" onClick={()=>void refetch()}>Try again</button></p></SectionCard> : !trips?.length ? (
         <SectionCard><EmptyState icon={Truck} title="No trips yet" description="Plan your next trip to the market, then list what you need to buy." action={canEdit ? <PremiumButton size="sm" onClick={() => addTrip.mutate()} disabled={addTrip.isPending}><Plus className="size-4" /> Plan your first trip</PremiumButton> : undefined} /></SectionCard>
       ) : visibleTrips.length === 0 ? <SectionCard><p className="p-4 text-sm text-stone-500">No {filter.toLowerCase()} trips match this filter.</p></SectionCard> : (
-        <div className="space-y-5">{visibleTrips.map((t) => <TripCard key={t.id} trip={t} currency={currency} canEdit={canEdit} suppliers={suppliers} onChange={refresh} onError={onError} />)}</div>
+        <div className="space-y-5">{tripPage.items.map((t) => <TripCard key={t.id} trip={t} currency={currency} canEdit={canEdit} suppliers={suppliers} onChange={refresh} onError={onError} />)}<PageControls {...tripPage}/></div>
       )}
     </div>
   );
