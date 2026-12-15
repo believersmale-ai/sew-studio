@@ -435,14 +435,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sections = grantedItems.length ? [...visibleSections, { label: "Additional tools", items: grantedItems }] : visibleSections;
 
   const allItems = sections.flatMap((s) => s.items);
-  const [desktopNavPage,setDesktopNavPage]=useState(0);
-  const [mobileNavPage,setMobileNavPage]=useState(0);
   const desktopMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(navSearch.trim().toLowerCase())));
   const mobileMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(moreSearch.trim().toLowerCase())));
-  const desktopPages=Math.max(1,Math.ceil(desktopMatches.length/6));
-  const mobilePages=Math.max(1,Math.ceil(mobileMatches.length/3));
-  const desktopPage=Math.min(desktopNavPage,desktopPages-1);
-  const mobilePage=Math.min(mobileNavPage,mobilePages-1);
 
   // Mobile priority: filter the default list to only items the trainee can access.
   const basePriority = MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
@@ -498,7 +492,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Primary"
           className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-5"
         >
-          <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" value={navSearch} onChange={e=>{setNavSearch(e.target.value);setDesktopNavPage(0)}} type="search" placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-white/60"/></label>
+          <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" value={navSearch} onChange={e=>{setNavSearch(e.target.value)}} type="search" placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-white/60"/></label>
           {(() => {
             const BASICS = ["dashboard", "customers", "orders", "board"] as ViewKey[];
             const collapse = false; // every destination stays visible, grouped by section
@@ -568,8 +562,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {showLater && (
                   <div className={cn(collapse && "mt-2")}>
                     {laterSections.length===0 && <p className="px-3 py-4 text-sm text-white/70">No matching pages.</p>}
-                    {laterSections.map(section=>({...section,items:section.items.filter(item=>desktopMatches.slice(desktopPage*6,desktopPage*6+6).includes(item))})).filter(section=>section.items.length).map((section,si)=>renderSection(section,si))}
-                    <div className="mt-2 flex items-center justify-between gap-1 text-xs text-white"><button type="button" disabled={desktopPage===0} onClick={()=>setDesktopNavPage(desktopPage-1)} className="min-h-11 px-2 disabled:opacity-40">Previous</button><span>{desktopPage+1}/{desktopPages}</span><button type="button" disabled={desktopPage>=desktopPages-1} onClick={()=>setDesktopNavPage(desktopPage+1)} className="min-h-11 px-2 disabled:opacity-40">Next</button></div>
+                    {laterSections.map(section=>({...section,items:section.items.filter(item=>desktopMatches.includes(item))})).filter(section=>section.items.length).map((section,si)=>renderSection(section,si))}
                   </div>
                 )}
               </>
@@ -817,8 +810,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="shrink-0 border-b border-[#eee5e6] px-4 py-3">
               <div className="flex h-11 items-center gap-2 rounded-md border border-[#ded4d7] bg-[#faf8f8] px-3 focus-within:border-[#800020] focus-within:ring-1 focus-within:ring-[#800020]">
                 <Search className="size-4 shrink-0 text-stone-500" aria-hidden="true"/>
-                <input aria-label="Search navigation" type="search" value={moreSearch} onChange={e=>{setMoreSearch(e.target.value);setMobileNavPage(0)}} placeholder="Find a page" className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base text-[#2f151b] !outline-none !ring-0 !shadow-none focus:!outline-none focus:!ring-0 placeholder:text-stone-500"/>
-                {moreSearch&&<button type="button" aria-label="Clear search" onClick={()=>{setMoreSearch("");setMobileNavPage(0)}} className="grid size-8 place-items-center text-stone-600"><X className="size-4"/></button>}
+                <input aria-label="Search navigation" type="search" value={moreSearch} onChange={e=>{setMoreSearch(e.target.value)}} placeholder="Find a page" className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base text-[#2f151b] !outline-none !ring-0 !shadow-none focus:!outline-none focus:!ring-0 placeholder:text-stone-500"/>
+                {moreSearch&&<button type="button" aria-label="Clear search" onClick={()=>{setMoreSearch("")}} className="grid size-8 place-items-center text-stone-600"><X className="size-4"/></button>}
               </div>
             </div>
             {!moreSearch.trim()&&<div className="shrink-0 border-b border-[#eee5e6] px-4 py-3">
@@ -827,7 +820,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>}
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
               {sections.map(section=>{
-                const items=section.items.filter(item=>mobileMatches.slice(mobilePage*3,mobilePage*3+3).includes(item));
+                const items=section.items.filter(item=>mobileMatches.includes(item));
                 if(!items.length)return null;
                 return <section key={section.label} className="border-b border-[#f0e9ea] py-3 last:border-0">
                   <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-stone-500">{section.label==="Money"?"Finance":section.label==="Admin"?"Administration":section.label}</h3>
@@ -841,7 +834,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </section>
               })}
               {moreSearch.trim()&&!allItems.some(item=>sections.some(section=>section.items.includes(item)&&(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase())))&&<p className="px-3 py-8 text-sm text-stone-600">No matching pages.</p>}
-              <div className="flex items-center justify-between gap-2 px-2 text-xs"><button type="button" disabled={mobilePage===0} onClick={()=>setMobileNavPage(mobilePage-1)} className="min-h-11 px-2 disabled:opacity-40">Previous</button><span>{mobilePage+1}/{mobilePages}</span><button type="button" disabled={mobilePage>=mobilePages-1} onClick={()=>setMobileNavPage(mobilePage+1)} className="min-h-11 px-2 disabled:opacity-40">Next</button></div>
             </nav>
             <div className="shrink-0 border-t border-[#eee5e6] bg-[#faf8f8] px-3 py-2">
               <div className="flex items-center gap-1">
