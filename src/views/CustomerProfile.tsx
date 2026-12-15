@@ -131,7 +131,7 @@ export default function CustomerProfile() {
   const { selectedId, go } = useNav();
   const qc = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
-  const [measureOpen, setMeasureOpen] = useState(false);
+  const [measureOpen, setMeasureOpen] = useState(()=>useRole.getState().isOwner()&&useNav.getState().params.measure==="1");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const owner = useRole((s) => s.isOwner)();
   const canSeeMoney = useRole((s) => s.canSeeBusiness)();
