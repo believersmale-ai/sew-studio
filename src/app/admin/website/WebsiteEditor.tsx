@@ -109,7 +109,7 @@ function ImagePicker({ label, value, onChange, lib, fallback, optional }: {
                   <button type="button" onClick={() => { onChange(img.url); setOpen(false); }} aria-label={`Use ${img.name}`} className={`block w-full overflow-hidden rounded-lg border-2 ${value === img.url ? "border-[#800020]" : "border-transparent hover:border-slate-300"}`}>
                     <img src={img.url} alt={img.name} loading="lazy" className="aspect-[4/3] w-full object-cover" />
                   </button>
-                  <button type="button" aria-label={`Delete ${img.name}`} onClick={() => void lib.remove(img)} className="absolute right-1 top-1 hidden rounded bg-white/90 p-1 text-red-700 shadow group-hover:block focus:block"><Trash2 className="size-3.5" /></button>
+                  <button type="button" aria-label={`Delete ${img.name}`} onClick={() => void lib.remove(img)} className="absolute right-1 top-1 rounded bg-white/90 p-2 text-red-700 shadow"><Trash2 className="size-3.5" /></button>
                 </li>
               ))}
             </ul>
@@ -145,6 +145,8 @@ function StringList({ label, items, onChange, max, maxItems, multiline, addLabel
 }
 
 export function WebsiteEditor() {
+  const [activeGroup,setActiveGroup]=useState("home");
+  const [baseline,setBaseline]=useState<string|null>(null);
   const [content, setContent] = useState<WebsiteContent>(DEFAULT_WEBSITE_CONTENT);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [authorized, setAuthorized] = useState(false);
@@ -158,7 +160,7 @@ export function WebsiteEditor() {
     setLoading(true); setError("");
     try {
       const data = await apiGet<Loaded>("/api/admin/website-content");
-      setContent(data.content); setUpdatedAt(data.updatedAt);
+      setContent(data.content); setBaseline(JSON.stringify(data.content)); setUpdatedAt(data.updatedAt);
     } catch (err) { setError(apiErrorMessage(err, "Could not load website content.")); }
     finally { setLoading(false); }
   }, []);
@@ -172,15 +174,17 @@ export function WebsiteEditor() {
     setSaved(false);
     setContent((c) => ({ ...c, [key]: { ...c[key], ...patch } }));
   };
+  const dirty=baseline!==null&&JSON.stringify(content)!==baseline;
+  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn)},[dirty]);
   const { site, seo, nav, contact, home, footer, legal, story } = content;
   const lib = useImageLibrary(authorized);
   const setHome = (patch: Partial<WebsiteContent["home"]>) => set("home", patch);
 
   async function save(event: React.FormEvent) {
-    event.preventDefault(); setSaving(true); setError(""); setSaved(false);
+    event.preventDefault(); if(baseline===null||!dirty||saving)return; if(!window.confirm("Publish all unsaved website changes?"))return; setSaving(true); setError(""); setSaved(false);
     try {
       const data = await api<Loaded>("/api/admin/website-content", { method: "PUT", body: JSON.stringify(content) });
-      setContent(data.content); setUpdatedAt(data.updatedAt); setSaved(true);
+      setContent(data.content); setBaseline(JSON.stringify(data.content)); setUpdatedAt(data.updatedAt); setSaved(true);
     } catch (err) { setError(apiErrorMessage(err, "Could not save website content.")); }
     finally { setSaving(false); }
   }
@@ -206,29 +210,31 @@ export function WebsiteEditor() {
         <header>
           <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#85563A]">Public website</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Website content</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-500">Edit every piece of text, link and address on the public website: the home page, menu, footer, contact details, products and the legal pages. Changes go live as soon as you save.</p>
+          <p className="mt-2 max-w-2xl text-sm text-slate-500">Edit website content by section. Changes go live when published.</p>
           <a href="/" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[#800020] hover:underline">View website <ExternalLink className="size-3.5" /></a>
         </header>
 
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle className="mr-2 inline size-4" />{error}</div>}
         {saved && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline size-4" />Saved. The website is updated.</div>}
 
-        <Section title="Addresses and links" intro="Web addresses used across the site, in emails and in sign-in links. You can change these at any time without redeploying.">
+        <nav aria-label="Website editing sections" className="flex flex-wrap gap-2"><button type="button" aria-pressed={activeGroup==="general"} onClick={()=>setActiveGroup("general")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="general"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>General & SEO</button><button type="button" aria-pressed={activeGroup==="navigation"} onClick={()=>setActiveGroup("navigation")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="navigation"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Navigation & contact</button><button type="button" aria-pressed={activeGroup==="home"} onClick={()=>setActiveGroup("home")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="home"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Homepage</button><button type="button" aria-pressed={activeGroup==="products"} onClick={()=>setActiveGroup("products")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="products"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Products</button><button type="button" aria-pressed={activeGroup==="story"} onClick={()=>setActiveGroup("story")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="story"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Our story</button><button type="button" aria-pressed={activeGroup==="legal"} onClick={()=>setActiveGroup("legal")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="legal"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Legal pages</button></nav>
+        <p role="status" className="text-sm text-slate-600">{baseline===null?"Content unavailable — publishing disabled":dirty?"Unpublished changes":"No unpublished changes"}</p>
+        <div hidden={activeGroup!=="general"}><Section title="Addresses and links" intro="Web addresses used across the site, in emails and in sign-in links. You can change these at any time without redeploying.">
           <Field label="Public address of the app" value={site.appUrl} max={300} onChange={(v) => set("site", { appUrl: v })} placeholder="https://your-app.up.railway.app" hint="Used for links in emails (password resets, Academy sign-in, certificates). Leave empty to use the address the site is opened from." />
           <Field label="Studio sign-in / sign-up address" value={site.studioUrl} max={500} onChange={(v) => set("site", { studioUrl: v })} placeholder="/studio" hint="Where “Create your studio account” and “Enter your studio” go. Leave empty to use the /studio page on this site." />
           <Field label="Free webinar sign-up form (optional)" value={site.webinarFormUrl} max={300} onChange={(v) => set("site", { webinarFormUrl: v })} placeholder="https://…" />
-        </Section>
+        </Section></div>
 
-        <Section title="Brand and search results">
+        <div hidden={activeGroup!=="general"}><Section title="Brand and search results">
           <div className="grid gap-5 md:grid-cols-2">
             <Field label="Brand name" value={site.name} max={60} onChange={(v) => set("site", { name: v })} />
             <Field label="Tagline (footer)" value={site.line} max={160} onChange={(v) => set("site", { line: v })} />
           </div>
           <Field label="Home page title (browser tab and Google)" value={seo.title} max={120} onChange={(v) => set("seo", { title: v })} />
           <Field label="Home page description (Google and link previews)" multiline value={seo.description} max={300} onChange={(v) => set("seo", { description: v })} />
-        </Section>
+        </Section></div>
 
-        <Section title="Header menu">
+        <div hidden={activeGroup!=="navigation"}><Section title="Header menu">
           <div className="space-y-3">
             {nav.items.map((item, i) => {
               const update = (patch: Partial<typeof item>) => set("nav", { items: nav.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
@@ -246,9 +252,9 @@ export function WebsiteEditor() {
             <Field label="Sign-in button (desktop)" value={nav.enterLabel} max={30} onChange={(v) => set("nav", { enterLabel: v })} />
             <Field label="Sign-in button (phone)" value={nav.enterLabelShort} max={20} onChange={(v) => set("nav", { enterLabelShort: v })} />
           </div>
-        </Section>
+        </Section></div>
 
-        <Section title="Contact details" intro="Shown in the footer, the contact section and the legal pages. Leave a field empty to hide it.">
+        <div hidden={activeGroup!=="navigation"}><Section title="Contact details" intro="Shown in the footer, the contact section and the legal pages. Leave a field empty to hide it.">
           <div className="grid gap-5 md:grid-cols-2">
             <Field label="General email" value={contact.generalEmail} max={120} onChange={(v) => set("contact", { generalEmail: v })} />
             <Field label="Support email" value={contact.supportEmail} max={120} onChange={(v) => set("contact", { supportEmail: v })} />
@@ -258,9 +264,9 @@ export function WebsiteEditor() {
             <Field label="TikTok link" value={contact.tiktok} max={500} onChange={(v) => set("contact", { tiktok: v })} />
             <Field label="TikTok name (as shown)" value={contact.tiktokHandle} max={60} onChange={(v) => set("contact", { tiktokHandle: v })} />
           </div>
-        </Section>
+        </Section></div>
 
-        <Section title="Home page: top banner">
+        <div hidden={activeGroup!=="home"}><Section title="Home page: top banner">
           <Field label="Headline" value={home.heroHeadline} max={160} onChange={(v) => setHome({ heroHeadline: v })} />
           <Field label="Supporting text" multiline value={home.heroText} max={500} onChange={(v) => setHome({ heroText: v })} />
           <div className="grid gap-5 md:grid-cols-2">
@@ -281,9 +287,9 @@ export function WebsiteEditor() {
               );
             })}
           </div>
-        </Section>
+        </Section></div>
 
-        <Section title="Home page: our story, mission and vision">
+        <div hidden={activeGroup!=="home"}><Section title="Home page: our story, mission and vision">
           <Field label="Heading" value={home.whoHeading} max={160} onChange={(v) => setHome({ whoHeading: v })} />
           <StringList label="Paragraphs" items={home.whoParagraphs} max={700} maxItems={4} multiline addLabel="Add paragraph" onChange={(next) => setHome({ whoParagraphs: next })} />
           <ImagePicker label="Picture beside the story" value={home.whoImage} lib={lib} fallback={DEFAULT_WEBSITE_CONTENT.home.whoImage} onChange={(v) => setHome({ whoImage: v })} />
@@ -294,9 +300,9 @@ export function WebsiteEditor() {
             <div className="space-y-3"><Field label="Mission title" value={home.missionTitle} max={40} onChange={(v) => setHome({ missionTitle: v })} /><Field label="Mission" multiline rows={5} value={home.mission} max={600} onChange={(v) => setHome({ mission: v })} /></div>
             <div className="space-y-3"><Field label="Vision title" value={home.visionTitle} max={40} onChange={(v) => setHome({ visionTitle: v })} /><Field label="Vision" multiline rows={5} value={home.vision} max={600} onChange={(v) => setHome({ vision: v })} /></div>
           </div>
-        </Section>
+        </Section></div>
 
-        <Section title="Home page: the platform" intro="The five cards keep their pictures; you edit the names and descriptions.">
+        <div hidden={activeGroup!=="home"}><Section title="Home page: the platform" intro="The five cards keep their pictures; you edit the names and descriptions.">
           <div className="grid gap-5 md:grid-cols-2">
             <Field label="Heading" value={home.appHeading} max={160} onChange={(v) => setHome({ appHeading: v })} />
             <Field label="Short intro" value={home.appIntro} max={240} onChange={(v) => setHome({ appIntro: v })} />
@@ -312,9 +318,9 @@ export function WebsiteEditor() {
               );
             })}
           </div>
-        </Section>
+        </Section></div>
 
-        <Section title="Home page: free trial and Academy cards">
+        <div hidden={activeGroup!=="home"}><Section title="Home page: free trial and Academy cards">
           <div className="grid gap-5 md:grid-cols-2">
             <div className="space-y-3 rounded-xl border border-slate-200 p-4">
               <p className="text-sm font-semibold">Free trial card</p>
@@ -332,9 +338,9 @@ export function WebsiteEditor() {
               <Field label="Button" value={home.academyCta} max={40} onChange={(v) => setHome({ academyCta: v })} hint="Goes to the sign-up form set under Addresses and links. Until that is set, the button reads “Sign-up opens soon”." />
             </div>
           </div>
-        </Section>
+        </Section></div>
 
-        <Section title="Home page: products" intro="Each product opens its link in a new tab. Group names become the headings.">
+        <div hidden={activeGroup!=="products"}><Section title="Home page: products" intro="Each product opens its link in a new tab. Group names become the headings.">
           <div className="grid gap-5 md:grid-cols-2">
             <Field label="Heading" value={home.productsHeading} max={160} onChange={(v) => setHome({ productsHeading: v })} />
             <Field label="Short intro (optional)" value={home.productsIntro} max={200} onChange={(v) => setHome({ productsIntro: v })} />
@@ -367,9 +373,9 @@ export function WebsiteEditor() {
             })}
             {home.productGroups.length < 6 && <button type="button" onClick={() => setHome({ productGroups: [...home.productGroups, { title: "New group", products: [{ name: "New product", price: "Free", href: "https://" }] }] })} className={ghostBtn}><Plus className="size-3.5" />Add group</button>}
           </div>
-        </Section>
+        </Section></div>
 
-        <Section title="Home page: contact section and closing banner">
+        <div hidden={activeGroup!=="home"}><Section title="Home page: contact section and closing banner">
           <Field label="Contact heading" value={home.contactHeading} max={160} onChange={(v) => setHome({ contactHeading: v })} />
           <Field label="Contact text (optional)" value={home.contactText} max={300} onChange={(v) => setHome({ contactText: v })} />
           <div className="grid gap-5 md:grid-cols-2">
@@ -379,9 +385,9 @@ export function WebsiteEditor() {
             <Field label="Closing banner button" value={home.closingCta} max={40} onChange={(v) => setHome({ closingCta: v })} />
           </div>
           <ImagePicker label="Closing banner background picture" value={home.closingImage} lib={lib} fallback={DEFAULT_WEBSITE_CONTENT.home.closingImage} onChange={(v) => setHome({ closingImage: v })} />
-        </Section>
+        </Section></div>
 
-        <Section title="Our story page" intro="The text of the Our story page (/our-story). Markdown: ## headings, **bold**, blank line between paragraphs.">
+        <div hidden={activeGroup!=="story"}><Section title="Our story page" intro="The text of the Our story page (/our-story). Markdown: ## headings, **bold**, blank line between paragraphs.">
           <ImagePicker label="Picture at the top of the page" value={story.image} lib={lib} optional fallback={DEFAULT_WEBSITE_CONTENT.story.image} onChange={(v) => set("story", { image: v })} />
           {story.image && <Field label="Describe the picture (for screen readers)" value={story.imageAlt} max={200} onChange={(v) => set("story", { imageAlt: v })} />}
           <Field label="Page text" multiline rows={16} value={story.body} max={20000} onChange={(v) => set("story", { body: v })} hint="To put a picture inside the text, upload it above, then write ![description](address) using that picture's address." />
@@ -400,24 +406,24 @@ export function WebsiteEditor() {
               {story.gallery.length < 8 && <button type="button" onClick={() => set("story", { gallery: [...story.gallery, { src: DEFAULT_WEBSITE_CONTENT.story.image, alt: "" }] })} className={ghostBtn}><Plus className="size-3.5" />Add a picture</button>}
             </div>
           </div>
-        </Section>
+        </Section></div>
 
-        <Section title="Footer">
+        <div hidden={activeGroup!=="navigation"}><Section title="Footer">
           <Field label="Text after the tagline (optional)" multiline rows={2} value={footer.blurb} max={300} onChange={(v) => set("footer", { blurb: v })} />
-        </Section>
+        </Section></div>
 
-        <Section title="Legal pages" intro="The Privacy Policy and Terms of Use have built-in text. To replace one, paste your own below (Markdown: # headings, - lists, [links](https://…)). Leave empty to keep the built-in text.">
+        <div hidden={activeGroup!=="legal"}><Section title="Legal pages" intro="The Privacy Policy and Terms of Use have built-in text. To replace one, paste your own below (Markdown: # headings, - lists, [links](https://…)). Leave empty to keep the built-in text.">
           <Field label="“Last updated” date shown on both pages" value={site.lastUpdated} max={60} onChange={(v) => set("site", { lastUpdated: v })} />
           <Field label="Privacy Policy (replaces the built-in text)" multiline rows={10} value={legal.privacyMarkdown} max={40000} onChange={(v) => set("legal", { privacyMarkdown: v })} />
           <Field label="Terms of Use (replaces the built-in text)" multiline rows={10} value={legal.termsMarkdown} max={40000} onChange={(v) => set("legal", { termsMarkdown: v })} />
-        </Section>
+        </Section></div>
 
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-[#FAF6F6]/95 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8">
+        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-[#FAF6F6] px-4 py-4 sm:-mx-8 sm:px-8">
           <div className="flex items-center gap-4">
             <button type="button" onClick={reset} disabled={saving} className={ghostBtn}><RotateCcw className="size-3.5" />Restore defaults</button>
             <p className="hidden text-xs text-slate-500 sm:block">{updatedAt ? `Last saved ${new Date(updatedAt).toLocaleString()}` : "Using default content"}</p>
           </div>
-          <button disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#800020] px-5 text-sm font-medium text-white hover:bg-[#650019] disabled:opacity-60">
+          <button disabled={saving||!dirty||baseline===null} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#800020] px-5 text-sm font-medium text-white hover:bg-[#650019] disabled:opacity-60">
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{saving ? "Saving…" : "Save and publish"}
           </button>
         </div>
