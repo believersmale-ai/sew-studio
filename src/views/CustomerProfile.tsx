@@ -80,6 +80,7 @@ import {
 import { MeasurementsPanel } from "@/components/atelier/MeasurementsPanel";
 import {
   FIELD_GROUPS,
+  DEFAULT_MEASUREMENT_UNIT,
   MEASUREMENT_FIELDS,
   POSTURES,
   checkRange,
@@ -386,7 +387,7 @@ export default function CustomerProfile() {
   ].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const snapshotCards = [
     { key: "personal", title: "Personal details", icon: UserRound, summary: customer.name, lines: [customer.phone, customer.email, [customer.city, customer.country].filter(Boolean).join(", ")].filter(Boolean) as string[], action: "View details" },
-    { key: "measurements", title: "Measurements", icon: Ruler, summary: latestMeasurements ? `Updated ${shortDate(latestMeasurements.dateTaken)}` : "No measurements recorded", lines: latestMeasurements ? (["bust", "waist", "hip"] as const).filter((k) => latestMeasurements[k] != null).map((k) => `${k}: ${latestMeasurements[k]} ${latestMeasurements.unit || "cm"}`) : [], action: "View measurements" },
+    { key: "measurements", title: "Measurements", icon: Ruler, summary: latestMeasurements ? `Updated ${shortDate(latestMeasurements.dateTaken)}` : "No measurements recorded", lines: latestMeasurements ? (["bust", "waist", "hip"] as const).filter((k) => latestMeasurements[k] != null).map((k) => `${k}: ${fromCm(toCm(latestMeasurements[k], latestMeasurements.unit || "cm"), DEFAULT_MEASUREMENT_UNIT)} ${DEFAULT_MEASUREMENT_UNIT}`) : [], action: "View measurements" },
     { key: "fit", title: "Proportions & fit", icon: ClipboardList, summary: customer.preferredFit || "Fit preference not recorded", lines: [latestMeasurements?.posture && `Posture: ${latestMeasurements.posture}`, latestMeasurements?.notes, customer.styleNotes].filter(Boolean) as string[], action: "View fit details" },
     { key: "style", title: "Style profile", icon: Sparkles, summary: customer.preferredStyles || "No preferred styles recorded", lines: [customer.favouriteColours && `Colours: ${customer.favouriteColours}`, customer.favouriteFabrics && `Fabrics: ${customer.favouriteFabrics}`, customer.designPreferences].filter(Boolean) as string[], action: "View style" },
     { key: "orders", title: "Orders", icon: ShoppingBag, summary: `${orders.length} total · ${inProgress} active`, lines: [`${completedOrders} completed · ${pendingOrders} pending`, latestOrder && `Latest: ${latestOrder.garmentDesign}`].filter(Boolean) as string[], action: "View orders" },
@@ -1429,7 +1430,7 @@ function AddMeasurementDialog({
   onSaved: () => void;
 }) {
   const [saving, setSaving] = useState(false);
-  const [unit, setUnit] = useState<MeasureUnit>("cm");
+  const [unit, setUnit] = useState<MeasureUnit>(DEFAULT_MEASUREMENT_UNIT);
   const [form, setForm] = useState<MeasurementForm>(EMPTY_MEAS);
 
   const [quick, setQuick] = useState(false);
@@ -1492,7 +1493,7 @@ function AddMeasurementDialog({
     if (!v) {
       setShowHints(false);
       setForm(EMPTY_MEAS);
-      setUnit("cm");
+      setUnit(DEFAULT_MEASUREMENT_UNIT);
       setQuick(false); setSuggested([]); setReviewed(false); setGeneratedQuick(false); setOriginalEstimates({}); setHistorical([]); setUseHistory(false);
     }
     onOpenChange(v);
@@ -1561,7 +1562,7 @@ function AddMeasurementDialog({
       payload.posture = form.posture || null;
       payload.notes = [form.notes.trim(), suggested.length ? "Quick Measurements — reviewed drafting estimates: " + suggested.map(k=>FIELD_BY_KEY[k].label + (historical.includes(k) ? " (history-based)" : "")).join(", ") : "", corrections.length ? "Quick Measurements — designer corrections (cm; not independently verified): " + corrections.map(c=>`${c.key}: ${c.original.toFixed(1)} → ${c.entered.toFixed(1)} (${c.difference>0?"+":""}${c.difference.toFixed(1)})`).join("; ") : ""].filter(Boolean).join("\n") || null;
       await apiPost("/api/measurements", payload);
-      setForm(EMPTY_MEAS); setSuggested([]); setReviewed(false); setQuick(false); setOriginalEstimates({}); setHistorical([]); setGeneratedQuick(false); setUseHistory(false);
+      setForm(EMPTY_MEAS); setUnit(DEFAULT_MEASUREMENT_UNIT); setSuggested([]); setReviewed(false); setQuick(false); setOriginalEstimates({}); setHistorical([]); setGeneratedQuick(false); setUseHistory(false);
       onSaved();
     } catch (err) {
       toast.error("Failed to save measurements", {
@@ -1578,13 +1579,13 @@ function AddMeasurementDialog({
         <DialogHeader className="border-b border-[#EEDFE3] px-4 py-4 text-left sm:px-6">
           <DialogTitle className="font-display text-xl text-[#2F151B]">New measurement session</DialogTitle>
           <DialogDescription className="text-stone-500">
-            Enter in cm or inches. Saved in cm.
+            Enter in inches or centimetres.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEDFE3] bg-[#FAF0F2] px-4 py-3 sm:px-6">
             <div role="group" aria-label="Entry unit" className="inline-flex rounded-md border border-[#EEDFE3] bg-white p-0.5 text-xs">
-              {(["cm", "in"] as const).map((u) => (
+              {(["in", "cm"] as const).map((u) => (
                 <button
                   key={u}
                   type="button"

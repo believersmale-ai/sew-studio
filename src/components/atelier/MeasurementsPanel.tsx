@@ -17,6 +17,7 @@ import type { MeasurementSet } from "@/lib/types";
 import { BodyDiagram } from "@/components/atelier/BodyDiagram";
 import {
   FIELD_GROUPS,
+  DEFAULT_MEASUREMENT_UNIT,
   MEASUREMENT_FIELDS,
   delta,
   formatValue,
@@ -48,7 +49,7 @@ export function MeasurementsPanel({
 }) {
   const diagramVariant: "female" | "male" =
     (customerGender || "").toLowerCase().startsWith("m") ? "male" : "female";
-  const [unit, setUnit] = useState<Unit>("cm");
+  const [unit, setUnit] = useState<Unit>(DEFAULT_MEASUREMENT_UNIT);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [recordedOnly, setRecordedOnly] = useState(false);
@@ -110,7 +111,7 @@ export function MeasurementsPanel({
         </div>
         <div className="flex items-center gap-2">
           <div role="group" aria-label="Measurement unit" className="inline-flex rounded-md border border-[#EEDFE3] p-0.5 text-xs">
-            {(["cm", "in"] as const).map((u) => (
+            {(["in", "cm"] as const).map((u) => (
               <button
                 key={u}
                 type="button"
