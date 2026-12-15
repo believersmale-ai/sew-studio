@@ -581,7 +581,7 @@ function IssuePanel({
         </PremiumButton>
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6 items-start">
+      <div className="grid grid-cols-1 @min-[720px]:grid-cols-[auto_minmax(0,1fr)] gap-6 items-start">
         {/* Trainee identity */}
         <div className="flex items-center gap-3">
           <div
@@ -604,7 +604,7 @@ function IssuePanel({
         </div>
 
         {/* Training summary */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-3">
           <SummaryStat label="Training logs" value={totalLogs} />
           <SummaryStat
             label="Proficient skills"

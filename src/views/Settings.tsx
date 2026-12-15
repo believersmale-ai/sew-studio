@@ -330,9 +330,9 @@ export default function Settings() {
         }}
         className="mt-6"
       >
-        <div className="grid gap-3 lg:gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
-          <div className="lg:hidden"><label htmlFor="settings-section" className="mb-1 block text-xs font-semibold text-stone-600">Settings section</label><select id="settings-section" value={tab} onChange={e=>{const next=SETTINGS_TABS.find(t=>t.key===e.target.value);if(next)setTab(next.key);}} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{SETTINGS_TABS.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select></div>
-          <nav aria-label="Settings sections" className="hidden lg:sticky lg:top-6 lg:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
+        <div className="grid gap-3 lg:gap-6 xl:grid-cols-[220px_minmax(0,1fr)] items-start">
+          <div className="xl:hidden"><label htmlFor="settings-section" className="mb-1 block text-xs font-semibold text-stone-600">Settings section</label><select id="settings-section" value={tab} onChange={e=>{const next=SETTINGS_TABS.find(t=>t.key===e.target.value);if(next)setTab(next.key);}} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{SETTINGS_TABS.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select></div>
+          <nav aria-label="Settings sections" className="hidden xl:sticky xl:top-6 xl:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
             {SETTINGS_TABS.map((t) => (
               <button
                 key={t.key}
@@ -370,7 +370,7 @@ export default function Settings() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="owner-gender">Your gender</Label>
                 <Select value={ownerGender} onValueChange={setOwnerGender}>
@@ -406,7 +406,7 @@ export default function Settings() {
 
             <div className="h-px bg-[#EEDFE3]" />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="contact-phone" className="flex items-center gap-1.5">
                   <Phone className="w-3.5 h-3.5 text-stone-400" /> Studio phone
@@ -444,7 +444,7 @@ export default function Settings() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="tax-id" className="flex items-center gap-1.5">
                   <Hash className="w-3.5 h-3.5 text-stone-400" /> Tax / business reg. no.
@@ -559,7 +559,7 @@ export default function Settings() {
               {overheadAllocationMethod === "revenue" ? (
                 <div className="grid gap-1.5">
                   <p className="text-xs text-stone-500">Best when clients often bring their own fabric, or when your work is mostly skill and time.</p>
-                  <div className="grid grid-cols-2 gap-3"><div className="grid gap-1"><Label htmlFor="normal-orders">Orders in a normal month</Label><Input id="normal-orders" type="number" min={0} step={1} value={normalOrders} onChange={e=>{setNormalOrders(e.target.value);updateSalesEstimate(e.target.value,averageOrderPrice);}} placeholder="Optional"/></div><div className="grid gap-1"><Label htmlFor="average-order-price">Average price of an order ({currency})</Label><Input id="average-order-price" type="number" min={0} step="0.01" value={averageOrderPrice} onChange={e=>{setAverageOrderPrice(e.target.value);updateSalesEstimate(normalOrders,e.target.value);}} placeholder="Optional"/></div></div><Label htmlFor="revenue-basis">Expected monthly sales ({currency})</Label>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-3"><div className="grid gap-1"><Label htmlFor="normal-orders">Orders in a normal month</Label><Input id="normal-orders" type="number" min={0} step={1} value={normalOrders} onChange={e=>{setNormalOrders(e.target.value);updateSalesEstimate(e.target.value,averageOrderPrice);}} placeholder="Optional"/></div><div className="grid gap-1"><Label htmlFor="average-order-price">Average price of an order ({currency})</Label><Input id="average-order-price" type="number" min={0} step="0.01" value={averageOrderPrice} onChange={e=>{setAverageOrderPrice(e.target.value);updateSalesEstimate(normalOrders,e.target.value);}} placeholder="Optional"/></div></div><Label htmlFor="revenue-basis">Expected monthly sales ({currency})</Label>
                   <p id="revenue-basis-help" className="text-xs text-stone-600">The total money you expect customers to pay you in a month, with all orders added together.</p>
                   <Input id="revenue-basis" aria-describedby="revenue-basis-help" type="number" min={0} step="0.01" value={overheadRevenueBasis || ""} onChange={e => {setNormalOrders("");setAverageOrderPrice("");setOverheadRevenueBasis(Math.max(0, Number(e.target.value) || 0));}} />
                 </div>
@@ -589,7 +589,7 @@ export default function Settings() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="overhead">Overhead per order</Label>
                 <Input
@@ -660,7 +660,7 @@ export default function Settings() {
               <p className="text-sm text-stone-500 mt-1 max-w-xl">Capacity and outstanding-balance alerts used by the dashboard.</p>
             </div>
         <SectionCard title="Alerts &amp; capacity" action={<Gauge className="w-4 h-4 text-stone-400" />}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-1">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4 p-1">
             <div className="grid gap-1.5">
               <Label htmlFor="outstanding-threshold">Outstanding balance alert threshold</Label>
               <Input
@@ -728,7 +728,7 @@ export default function Settings() {
           action={<Percent className="w-4 h-4 text-stone-400" />}
         >
           <div className="grid gap-5 p-1">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="deposit-percent">Deposit required (%)</Label>
                 <Input
@@ -781,7 +781,7 @@ export default function Settings() {
           title="Fittings & alterations"
           action={<Scissors className="w-4 h-4 text-stone-400" />}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3 p-1">
             <div className="grid gap-1.5">
               <Label htmlFor="fittings-included">Fittings included</Label>
               <Input

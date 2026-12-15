@@ -60,7 +60,7 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
   return (
     <footer className="bg-[#260711] text-white">
       <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-8 sm:pt-12">
-        <div className="grid grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-[1.25fr_1fr_1fr] md:gap-10">
+        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-[1.25fr_1fr_1fr] md:gap-10">
           <div className="col-span-2 md:col-span-1">
             <div className="inline-flex rounded-lg bg-white px-2 py-1.5"><BrandLogo width={108} /></div>
             <p className="mt-3 max-w-sm text-sm leading-6 text-white/75">{site.line}.{footer.blurb ? ` ${footer.blurb}` : ""}</p>
@@ -104,5 +104,5 @@ export async function SiteShell({ children }: { children: ReactNode }) {
 
 export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   const { site } = await loadWebsiteContent();
-  return <SiteShell><article className="mx-auto max-w-3xl px-5 py-16 sm:py-24"><p className={eyebrow}>{site.name} / Legal</p><h1 className={`${heading} mt-3 text-5xl font-semibold`}>{title}</h1><p className="mt-3 text-sm text-[#80666D]">Last updated {site.lastUpdated}</p><div className="mt-10 space-y-8 text-[.97rem] leading-8 text-[#5f4b50] [&_a]:font-semibold [&_a]:text-[rgb(128,0,32)] [&_a]:underline [&_h2]:font-[family-name:var(--font-serif)] [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-[rgb(128,0,32)] [&_h2+*]:mt-3 [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">{children}</div></article></SiteShell>;
+  return <SiteShell><article className="mx-auto max-w-3xl px-5 py-16 sm:py-24"><p className={eyebrow}>{site.name} / Legal</p><h1 className={`${heading} mt-3 text-[clamp(2rem,5vw,3rem)] break-words font-semibold`}>{title}</h1><p className="mt-3 text-sm text-[#80666D]">Last updated {site.lastUpdated}</p><div className="mt-10 space-y-8 text-[.97rem] leading-8 text-[#5f4b50] [&_a]:font-semibold [&_a]:text-[rgb(128,0,32)] [&_a]:underline [&_h2]:font-[family-name:var(--font-serif)] [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-[rgb(128,0,32)] [&_h2+*]:mt-3 [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">{children}</div></article></SiteShell>;
 }

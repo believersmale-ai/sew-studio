@@ -45,7 +45,6 @@ import {
   productionBoardStage,
   resolveMove,
   completedCount,
-  enteredCurrentStageAt,
   logOf,
   type OrderMove,
 } from "@/lib/production-stages";
@@ -295,9 +294,10 @@ export default function ProductionBoard() {
           <h2 className="font-semibold text-[#35121D]">View</h2>
           <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list",...(canFilterByStaff?["quality"] as const:[])] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
         </div>
-        <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-xl min-h-12 border px-3 py-2 text-sm font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>columnKeyFor(o)!==null&&matchesPriority(o,f.key)&&(staffFilter==="all"||o.assignedStaffId===staffFilter)&&`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase())).length}</button>)}</div>
+        <label className="mt-2 flex items-center gap-2 text-xs font-medium">Priority<select aria-label="Filter production priorities" value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)} className="min-h-11 flex-1 rounded-md border bg-white px-2 text-sm">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><option key={f.key} value={f.key}>{f.label} · {(orders||[]).filter(o=>columnKeyFor(o)!==null&&matchesPriority(o,f.key)&&(staffFilter==="all"||o.assignedStaffId===staffFilter)&&`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase())).length}</option>)}</select></label>
       </section>}
       {tasksError&&<p className="mb-2 text-xs text-amber-800">Task details unavailable.</p>}
+      {layout==="board"&&!isLoading&&!ordersError&&<nav aria-label="Production stages" className="mb-3 grid grid-cols-2 gap-1 sm:grid-cols-4">{columns.map(c=><a key={c.key} href={`#board-col-${c.key}`} className="flex min-h-11 items-center justify-between gap-1 rounded-md border border-[#EEDFE3] bg-white px-2 py-1 text-xs font-semibold text-[#800020]"><span>{c.title}</span><span className="tabular-nums">{c.cards.length}</span></a>)}</nav>}
       {/* Board */}
       {layout==="quality"&&canFilterByStaff?<QualityReport/>:ordersError ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 sm:p-6">
@@ -311,7 +311,7 @@ export default function ProductionBoard() {
           </div>
         </div>
       ) : isLoading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]">
           {BOARD_COLUMNS.map((col) => (
             <div
               key={col.key}
@@ -398,14 +398,14 @@ function Column({
       ref={setNodeRef}
       id={`board-col-${col.key}`}
       className={cn(
-        "w-full min-w-0 rounded-lg border bg-[#F7F5F3] flex flex-col transition-colors",
+        "w-full min-w-0 scroll-mt-24 rounded-lg border bg-[#F7F5F3] flex flex-col transition-colors",
         isOver
           ? "border-[#800020]/55 ring-2 ring-[#800020]/10 bg-[#F9F0F2]"
           : "border-[#E8DDE0]"
       )}
     >
       {/* Header */}
-      <div className="px-4 py-3.5 border-b border-[#E8DDE0] flex flex-wrap gap-2 items-center justify-between bg-white rounded-t-lg border-t-4 border-t-[#800020]">
+      <div className="px-3 py-2 border-b border-[#E8DDE0] flex flex-wrap gap-2 items-center justify-between bg-white rounded-t-lg border-t-4 border-t-[#800020]">
         <h3 className="text-lg font-semibold text-[#51343C]">
           {col.title}
         </h3>
@@ -417,7 +417,7 @@ function Column({
       {/* Cards */}
       <div className="space-y-2 p-2">
         {cards.length === 0 ? (
-          <div className="text-xs text-stone-500 text-center py-8 italic">
+          <div className="text-xs text-stone-500 text-center py-2">
             No orders
           </div>
         ) : (
@@ -486,7 +486,7 @@ function Card({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "rounded-xl bg-white border border-[#E9DEE1] p-3.5 shadow-[0_2px_9px_rgba(53,18,29,.045)] transition-colors hover:border-[#D8B8C0]",
+        "rounded-xl bg-white border border-[#E9DEE1] p-2.5 transition-colors hover:border-[#D8B8C0]",
         (dragging || overlay) && "shadow-lg border-[#800020]/40",
         overlay && "opacity-95"
       )}
@@ -536,7 +536,7 @@ function Card({
 
       {/* Status + priority */}
       <div className="flex items-center gap-1.5 flex-wrap mt-2">
-        <StatusBadge status={order.status} />
+
         {order.priority === "High" && (
           <span
             className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wide text-[#800020] font-semibold"
@@ -554,10 +554,7 @@ function Card({
         if (!stage || PRE_PRODUCTION.includes(order.status)) return null;
         const log = logOf(order);
         const done = completedCount(log);
-        const since = enteredCurrentStageAt(log) ?? order.updatedAt ?? null;
-        const days = since ? Math.max(0, Math.floor((Date.now() - new Date(since).getTime()) / 86400000)) : null;
         const rework = stage === "Alterations Required" || stage === "Alterations in Progress";
-        const finished = order.status === "Collected/Delivered" || order.status === "Completed";
         return (
           <div className="mt-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -576,33 +573,10 @@ function Card({
             >
               <div className={cn("h-full rounded-full transition-all", rework ? "bg-rose-600" : "bg-[#B45309]")} style={{ width: `${(done / ALL_STAGES.length) * 100}%` }} />
             </div>
-            {!finished && days !== null && (
-              <p className={cn("mt-1 text-[11px]", days >= 4 ? "font-semibold text-amber-700" : "text-stone-400")}>
-                {days === 0 ? "Reached this stage today" : `${days} day${days === 1 ? "" : "s"} at this stage`}
-              </p>
-            )}
           </div>
         );
       })()}
 
-      {/* Paid progress bar */}
-      {order.sellingPrice > 0 && (
-        <div className="mt-2.5">
-          <div className="flex justify-between text-[11px] uppercase tracking-wide text-stone-400 mb-0.5">
-            <span>Paid</span>
-            <span className="tabular-nums">{paidPct}%</span>
-          </div>
-          <div className="h-1 w-full bg-[#EEDFE3] rounded-full overflow-hidden">
-            <div
-              className={cn(
-                "h-full rounded-full transition-all",
-                paidPct >= 100 ? "bg-emerald-500" : "bg-[#800020]"
-              )}
-              style={{ width: `${paidPct}%` }}
-            />
-          </div>
-        </div>
-      )}
 
       {/* Mobile-friendly status control: drag remains available on larger screens. */}
       {!overlay && (
@@ -656,9 +630,8 @@ function OrderWork({order}:{order:CardOrder}){
  const next=(order.fittings??[]).filter(f=>f.status==="Scheduled"&&!isOverdue(f.date)).sort((a,b)=>a.date.localeCompare(b.date))[0];
  const open=order.tasks?.filter(t=>t.status!=="Done");
  const mutation=useMutation({mutationFn:()=>mode==="fitting"?apiPost(`/api/orders/${order.id}/fittings`,{date,status:"Scheduled"}):apiPost("/api/tasks",{orderId:order.id,title:title.trim(),priority:"Medium",status:"To Do",dueDate:date||undefined}),onSuccess:()=>{setMode(null);setDate("");setTitle("");for(const key of ["orders","order","tasks","dashboard"])void qc.invalidateQueries({queryKey:[key]});toast.success("Saved")},onError:(e:Error)=>toast.error(e.message)});
- return <div className="mt-3 space-y-2 border-t pt-2 text-xs" onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
- <p><strong>Next fitting:</strong> {next?shortDate(next.date):"None scheduled"}</p>
- <p><strong>Open tasks:</strong> {open?open.length:"Unavailable"}</p>
+ return <div className="mt-2 space-y-1 border-t pt-2 text-xs" onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+ <div className="flex flex-wrap justify-between gap-1"><span>Fitting: {next?shortDate(next.date):"None"}</span><span>Tasks: {open?open.length:"Unavailable"}</span></div>
 
  <div className="flex flex-wrap gap-2">{(role==="madam"||role==="staff")&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("fitting");setDate("");setTitle("")}}>Add fitting</button>}{role!=="trainee"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("task");setDate("");setTitle("")}}>Add task</button>}{role==="madam"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}</div>
  {mode&&<form className="space-y-2" onSubmit={e=>{e.preventDefault();if(!mutation.isPending)mutation.mutate()}}>{mode==="task"&&<input required aria-label="Task title" value={title} onChange={e=>setTitle(e.target.value)} className="w-full rounded border p-2"/>}<input aria-label={mode==="fitting"?"Fitting date":"Task due date"} type="date" required={mode==="fitting"} value={date} onChange={e=>setDate(e.target.value)} className="w-full rounded border p-2"/><button disabled={mutation.isPending||(mode==="task"&&!title.trim())} className="rounded bg-[#800020] px-3 py-2 text-white">Save</button><button type="button" disabled={mutation.isPending} className="ml-2" onClick={()=>setMode(null)}>Cancel</button></form>}
