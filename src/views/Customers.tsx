@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   UserPlus,
@@ -212,6 +213,8 @@ export default function Customers() {
     toast.success("Customer added");
   };
 
+  const paging=usePage(filtered,3,JSON.stringify([search,sourceFilter,typeFilter,segment,sort]));
+
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1200px] mx-auto w-full">
       <PageHeader
@@ -328,6 +331,7 @@ export default function Customers() {
               </button>
             ))}
           </div>
+          <PageControls {...paging}/>
         </SectionCard>
       )}
 
@@ -388,7 +392,7 @@ export default function Customers() {
       ) : (
         <SectionCard bodyClassName="p-0">
           <div className="divide-y divide-[#EEDFE3]/70">
-            {filtered.map((c) => (
+            {paging.items.map((c) => (
               <button
                 key={c.id}
                 onClick={() => go("customer", { id: c.id, params: useNav.getState().params.measure==="1"?{measure:"1"}:undefined })}
