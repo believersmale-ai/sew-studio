@@ -238,7 +238,7 @@ export default function Customers() {
 
       {/* Premium stat strip */}
       {!rosterLoading && !rosterError && enriched.length > 0 && (
-        <div className="grid grid-cols-2 @min-[900px]:grid-cols-4 gap-2 sm:gap-4 mb-4 animate-fade-in-up motion-reduce:animate-none">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 sm:gap-4 mb-4 animate-fade-in-up motion-reduce:animate-none">
           <PremiumMetric
             label="Customers"
             value={stats.total}
@@ -303,7 +303,7 @@ export default function Customers() {
             </SelectContent>
           </Select>
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2"><select aria-label="Customer order segment" className="min-h-12 rounded-xl border p-2 text-base" value={segment} onChange={e=>setSegment(e.target.value)}><option value="all">All customers</option><option value="repeat">Repeat customers (2+ orders)</option><option value="first">One order</option><option value="none">No orders yet</option></select><select aria-label="Sort customers" className="min-h-12 rounded-xl border p-2 text-base" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Name A–Z</option><option value="recent">Newest customers</option><option value="orders">Most orders</option></select></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>{rosterLoading||rosterError?"—":`${filtered.length} of ${enriched.length} customers`}{!rosterLoading&&!rosterError&&enriched.every(c=>c._orderCount!==undefined)&&` · ${stats.repeat} repeat customers`}</span><button type="button" className="min-h-12 font-medium underline text-[#800020]" onClick={()=>{setSearch("");setSourceFilter("all");setTypeFilter("all");setSegment("all");setSort("name");}}>Reset filters</button></div>
+        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3"><select aria-label="Customer order segment" className="min-h-12 rounded-xl border p-2 text-base" value={segment} onChange={e=>setSegment(e.target.value)}><option value="all">All customers</option><option value="repeat">Repeat customers (2+ orders)</option><option value="first">One order</option><option value="none">No orders yet</option></select><select aria-label="Sort customers" className="min-h-12 rounded-xl border p-2 text-base" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Name A–Z</option><option value="recent">Newest customers</option><option value="orders">Most orders</option></select></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>{rosterLoading||rosterError?"—":`${filtered.length} of ${enriched.length} customers`}{!rosterLoading&&!rosterError&&enriched.every(c=>c._orderCount!==undefined)&&` · ${stats.repeat} repeat customers`}</span><button type="button" className="min-h-12 font-medium underline text-[#800020]" onClick={()=>{setSearch("");setSourceFilter("all");setTypeFilter("all");setSegment("all");setSort("name");}}>Reset filters</button></div>
       </SectionCard>
       {!scopeToMine&&ordersError&&<p role="alert" className="mb-4 text-sm">Some order counts may be unavailable. <button className="underline" onClick={()=>void retryOrders()}>Retry</button></p>}
       {/* Client sources breakdown */}
@@ -552,7 +552,7 @@ function AddCustomerDialog({
               className="min-h-12 rounded-xl text-base"
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3">
             <div className="grid gap-2">
               <Label htmlFor="c-phone" className="text-xs text-stone-600">
                 Phone
@@ -580,7 +580,7 @@ function AddCustomerDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3">
             <div className="grid gap-2">
               <Label className="text-xs text-stone-600">Gender</Label>
               <Select
@@ -612,7 +612,7 @@ function AddCustomerDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3">
             <div className="grid gap-2">
               <Label className="text-xs text-stone-600">Entry Source</Label>
               <Select
