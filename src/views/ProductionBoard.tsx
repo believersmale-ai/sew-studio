@@ -484,11 +484,10 @@ function Card({
     <div
       ref={setNodeRef}
       style={style}
-      onClick={onClick}
       className={cn(
-        "rounded-xl bg-white border border-[#E9DEE1] p-3.5 shadow-[0_2px_9px_rgba(53,18,29,.045)] transition-all hover:-translate-y-0.5 hover:border-[#D8B8C0] hover:shadow-[0_8px_20px_rgba(53,18,29,.08)] cursor-pointer",
+        "rounded-xl bg-white border border-[#E9DEE1] p-3.5 shadow-[0_2px_9px_rgba(53,18,29,.045)] transition-colors hover:border-[#D8B8C0]",
         (dragging || overlay) && "shadow-lg border-[#800020]/40",
-        overlay && "rotate-1"
+        overlay && "opacity-95"
       )}
     >
       {/* Top row: customer + drag handle */}
@@ -529,9 +528,9 @@ function Card({
             className="size-12 shrink-0 rounded-md border border-[#EEDFE3] object-cover"
           />
         )}
-        <div className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-[#2F151B] line-clamp-2">
+        <button type="button" disabled={overlay} onClick={onClick} className="min-w-0 flex-1 text-left text-sm font-semibold leading-snug text-[#2F151B] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
           {order.garmentDesign}
-        </div>
+        </button>
       </div>
 
       {/* Status + priority */}
@@ -659,7 +658,7 @@ function OrderWork({order}:{order:CardOrder}){
  return <div className="mt-3 space-y-2 border-t pt-2 text-xs" onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
  <p><strong>Next fitting:</strong> {next?shortDate(next.date):"None scheduled"}</p>
  <p><strong>Open tasks:</strong> {open?open.length:"Unavailable"}</p>
- {open?.map(t=><p key={t.id} className="break-words text-stone-600">• {t.title}</p>)}
+
  <div className="flex flex-wrap gap-2">{(role==="madam"||role==="staff")&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("fitting");setDate("");setTitle("")}}>Add fitting</button>}{role!=="trainee"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("task");setDate("");setTitle("")}}>Add task</button>}{role==="madam"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}</div>
  {mode&&<form className="space-y-2" onSubmit={e=>{e.preventDefault();if(!mutation.isPending)mutation.mutate()}}>{mode==="task"&&<input required aria-label="Task title" value={title} onChange={e=>setTitle(e.target.value)} className="w-full rounded border p-2"/>}<input aria-label={mode==="fitting"?"Fitting date":"Task due date"} type="date" required={mode==="fitting"} value={date} onChange={e=>setDate(e.target.value)} className="w-full rounded border p-2"/><button disabled={mutation.isPending||(mode==="task"&&!title.trim())} className="rounded bg-[#800020] px-3 py-2 text-white">Save</button><button type="button" disabled={mutation.isPending} className="ml-2" onClick={()=>setMode(null)}>Cancel</button></form>}
  </div>
