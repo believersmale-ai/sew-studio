@@ -548,7 +548,7 @@ function ProgressBody({
   return (
     <>
       {/* Apprenticeship card + Overall average (school-portal hero) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
         <MentorTrainingCard
           traineeName={traineeUser?.fullName ?? ""}
           mentorName={mentorName}
@@ -588,7 +588,7 @@ function ProgressBody({
       </div>
 
       {/* Premium stat strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-3 mb-6">
         <PremiumMetric
           label="Total Logs"
           value={<AnimatedNumber value={stats.total} />}
@@ -1147,7 +1147,7 @@ function LogForm({
       </DialogHeader>
 
       <div className="grid gap-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
           <div className="grid gap-1.5">
             <Label className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
               Skill
@@ -1284,7 +1284,7 @@ function MentorTrainingCard({
 
   return (
     <SectionCard title={title} bodyClassName="p-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
         {/* Mentor */}
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-full bg-[#800020]/8 border border-[#800020]/15 flex items-center justify-center shrink-0">
@@ -1516,7 +1516,7 @@ function AssignmentRow({
     >
       {/* Header row: title + meta badges */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex-1 min-w-[180px]">
+        <div className="flex-1 min-w-0 basis-[180px]">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-[#2F151B] text-sm">
               {task.title}
@@ -1700,7 +1700,7 @@ function GradeForm({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
           <div className="grid gap-1.5">
             <Label className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
               Max score
