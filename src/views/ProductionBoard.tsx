@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -43,12 +42,12 @@ import {
   ALL_STAGES,
   STAGE_GROUPS,
   effectiveStage,
+  productionBoardStage,
   resolveMove,
   completedCount,
   enteredCurrentStageAt,
   logOf,
   type OrderMove,
-  type StageGroupKey,
 } from "@/lib/production-stages";
 
 type ColumnDef = {
@@ -57,7 +56,7 @@ type ColumnDef = {
   /** Plain-status columns: orders whose status is one of these. */
   statuses?: string[];
   /** Production columns: orders whose detailed stage belongs to this group. */
-  group?: StageGroupKey;
+  stages?: readonly string[];
   /** Status an order gets when dropped here (plain-status columns). */
   dropStatus?: string;
 };
@@ -66,20 +65,15 @@ const PRE_PRODUCTION = ["Enquiry", "Quoted", "Consultation", "Confirmed", "Depos
 const FINISHED = ["Collected/Delivered", "Completed"];
 
 const BOARD_COLUMNS: ColumnDef[] = [
-  { key: "consultation", title: "Consultation", statuses: ["Enquiry", "Quoted", "Consultation"], dropStatus: "Enquiry" },
-  { key: "confirmed", title: "Confirmed", statuses: ["Confirmed", "Deposit Paid"], dropStatus: "Confirmed" },
-  ...STAGE_GROUPS.map((g) => ({ key: g.key, title: g.title, group: g.key })),
-  { key: "done", title: "Collected & Done", statuses: FINISHED, dropStatus: "Collected/Delivered" },
+  {key:"garment",title:"Garment Production",stages:[...STAGE_GROUPS[0].stages,...STAGE_GROUPS[1].stages],dropStatus:"In Production"},
+  {key:"quality",title:"Quality Control",stages:["Quality Check","Final Approval"]},
+  {key:"done",title:"Done",statuses:["Ready"],stages:["Ready for Collection/Delivery"],dropStatus:"Ready"},
+  {key:"collected",title:"Collected",statuses:FINISHED,stages:["Collected/Delivered"],dropStatus:"Collected/Delivered"},
 ];
 
 /** Which column an order sits in. Orders in production are placed by their detailed stage. */
 function columnKeyFor(order: Pick<Order, "status" | "productionStage">): string | null {
-  if (FINISHED.includes(order.status)) return "done";
-  if (PRE_PRODUCTION.includes(order.status)) {
-    return BOARD_COLUMNS.find((c) => c.statuses?.includes(order.status))?.key ?? null;
-  }
-  const stage = effectiveStage(order);
-  return STAGE_GROUPS.find((g) => (g.stages as readonly string[]).includes(stage ?? ""))?.key ?? "garment";
+  return productionBoardStage(order);
 }
 
 /** What the "Move to" menu sends: "stage:<name>" or "status:<name>". */
@@ -132,7 +126,6 @@ export default function ProductionBoard() {
   const [search,setSearch]=useState("");
   const [priorityFilter,setPriorityFilter]=useState("all");
   const [layout,setLayout]=useState<"board"|"list"|"quality">("board");
-  const [stageKey,setStageKey]=useState(BOARD_COLUMNS[0].key);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -201,8 +194,6 @@ export default function ProductionBoard() {
     return map;
   }, [orders,tasks]);
 
-  const selectedColumn=columns.find(c=>c.key===stageKey)??columns[0];
-  const paging=usePage(selectedColumn?.cards??[],1,JSON.stringify([stageKey,search,staffFilter,priorityFilter]));
   // Drag → PATCH status
   const statusMut = useMutation({
     mutationFn: ({ id, move }: { id: string; move: OrderMove }) =>
@@ -232,6 +223,7 @@ export default function ProductionBoard() {
     onSuccess: (_updated, variables) => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["order"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
       const stage = variables.move.productionStage;
       const destination = BOARD_COLUMNS.find((column) => column.key === columnKeyFor(_updated));
       toast.success(
@@ -256,8 +248,8 @@ export default function ProductionBoard() {
     if (!order) return;
     if (columnKeyFor(order) === col.key) return; // already in this column
     // Dropping on a production column starts the order at that group's first stage.
-    const move: OrderMove = col.group
-      ? { productionStage: STAGE_GROUPS.find((g) => g.key === col.group)!.stages[0] }
+    const move: OrderMove = col.stages
+      ? { productionStage: col.stages[0] }
       : { status: col.dropStatus };
     statusMut.mutate({ id: orderId, move });
   }
@@ -303,7 +295,7 @@ export default function ProductionBoard() {
           <h2 className="font-semibold text-[#35121D]">View</h2>
           <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list",...(canFilterByStaff?["quality"] as const:[])] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
         </div>
-        <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-xl min-h-12 border px-3 py-2 text-sm font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>matchesPriority(o,f.key)).length}</button>)}</div>
+        <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-xl min-h-12 border px-3 py-2 text-sm font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>columnKeyFor(o)!==null&&matchesPriority(o,f.key)&&(staffFilter==="all"||o.assignedStaffId===staffFilter)&&`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase())).length}</button>)}</div>
       </section>}
       {tasksError&&<p className="mb-2 text-xs text-amber-800">Task details unavailable.</p>}
       {/* Board */}
@@ -319,11 +311,11 @@ export default function ProductionBoard() {
           </div>
         </div>
       ) : isLoading ? (
-        <div className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory scroll-slim">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           {BOARD_COLUMNS.map((col) => (
             <div
               key={col.key}
-              className="w-[85vw] max-w-80 sm:w-80 shrink-0 snap-start rounded-xl border border-[#EEDFE3] bg-[#FCF8F9]/60 p-2.5 space-y-2.5"
+              className="min-w-0 rounded-xl border border-[#EEDFE3] bg-[#FCF8F9]/60 p-2.5 space-y-2.5"
             >
               <div className="h-8 w-2/3 shimmer rounded" />
               {Array.from({ length: 3 }).map((_, i) => (
@@ -360,10 +352,9 @@ export default function ProductionBoard() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveId(null)}
         >
-          <label className="mb-2 block text-xs font-medium">Production stage<select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3 text-sm" value={stageKey} onChange={e=>setStageKey(e.target.value)}>{columns.map(col=><option key={col.key} value={col.key}>{col.title} ({col.cards.length})</option>)}</select></label>
-          {selectedColumn&&<Column col={selectedColumn} total={selectedColumn.cards.length} cards={paging.items} onOpen={id=>go("order",{id})} onMove={(id,value)=>{if(!statusMut.isPending)statusMut.mutate({id,move:moveFromValue(value)})}} isUpdating={statusMut.isPending}/>}
-          <PageControls {...paging}/>
-          {activeId && <div aria-label="Move to production stage" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{columns.filter(c=>c.key!==selectedColumn?.key).map(c=><StageDropTarget key={c.key} column={c}/>)}</div>}
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+            {columns.map(col=><Column key={col.key} col={col} total={col.cards.length} cards={col.cards} onOpen={id=>go("order",{id})} onMove={(id,value)=>{if(!statusMut.isPending)statusMut.mutate({id,move:moveFromValue(value)})}} isUpdating={statusMut.isPending}/>)}
+          </div>
           <DragOverlay dropAnimation={null}>
             {activeOrder ? (
               <Card
@@ -380,11 +371,6 @@ export default function ProductionBoard() {
       )}
     </div>
   );
-}
-
-function StageDropTarget({column}:{column:ColumnDef}) {
-  const {setNodeRef,isOver}=useDroppable({id:column.key});
-  return <div ref={setNodeRef} className={cn("min-h-12 rounded-md border p-2 text-sm",isOver?"border-[#800020] bg-[#F9F0F2]":"bg-white")}>{column.title}</div>;
 }
 
 /* ---------- Column ---------- */
@@ -419,11 +405,11 @@ function Column({
       )}
     >
       {/* Header */}
-      <div className="px-4 py-3.5 border-b border-[#E8DDE0] flex flex-wrap gap-2 items-center justify-between bg-white rounded-t-lg">
-        <h3 className="text-sm font-semibold text-[#51343C]">
+      <div className="px-4 py-3.5 border-b border-[#E8DDE0] flex flex-wrap gap-2 items-center justify-between bg-white rounded-t-lg border-t-4 border-t-[#800020]">
+        <h3 className="text-lg font-semibold text-[#51343C]">
           {col.title}
         </h3>
-        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold text-[#2F151B] tabular-nums bg-white border border-[#EEDFE3] rounded-full">
+        <span className="inline-flex items-center justify-center min-w-[32px] h-8 px-2 text-base font-semibold text-[#2F151B] tabular-nums bg-white border border-[#EEDFE3] rounded-full">
           {total}
         </span>
       </div>
@@ -434,22 +420,6 @@ function Column({
           <div className="text-xs text-stone-500 text-center py-8 italic">
             No orders
           </div>
-        ) : col.group ? (
-          // Production columns: cards grouped under the stage they are at now.
-          (STAGE_GROUPS.find((g) => g.key === col.group)?.stages ?? [])
-            .map((stage) => ({ stage, items: cards.filter((o) => effectiveStage(o) === stage) }))
-            .filter((sec) => sec.items.length > 0)
-            .map((sec) => (
-              <div key={sec.stage} className="space-y-2.5">
-                <div className="flex items-center justify-between px-0.5 pt-1">
-                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#800020]">{sec.stage}</h4>
-                  <span className="text-[11px] font-semibold tabular-nums text-stone-500">{sec.items.length}</span>
-                </div>
-                {sec.items.map((o) => (
-                  <Card key={o.id} order={o} onClick={() => onOpen(o.id)} onMove={onMove} isUpdating={isUpdating} />
-                ))}
-              </div>
-            ))
         ) : (
           cards.map((o) => (
             <Card
@@ -515,11 +485,10 @@ function Card({
     <div
       ref={setNodeRef}
       style={style}
-      onClick={onClick}
       className={cn(
-        "rounded-xl bg-white border border-[#E9DEE1] p-3.5 shadow-[0_2px_9px_rgba(53,18,29,.045)] transition-all hover:-translate-y-0.5 hover:border-[#D8B8C0] hover:shadow-[0_8px_20px_rgba(53,18,29,.08)] cursor-pointer",
+        "rounded-xl bg-white border border-[#E9DEE1] p-3.5 shadow-[0_2px_9px_rgba(53,18,29,.045)] transition-colors hover:border-[#D8B8C0]",
         (dragging || overlay) && "shadow-lg border-[#800020]/40",
-        overlay && "rotate-1"
+        overlay && "opacity-95"
       )}
     >
       {/* Top row: customer + drag handle */}
@@ -560,9 +529,9 @@ function Card({
             className="size-12 shrink-0 rounded-md border border-[#EEDFE3] object-cover"
           />
         )}
-        <div className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-[#2F151B] line-clamp-2">
+        <button type="button" disabled={overlay} onClick={onClick} className="min-w-0 flex-1 text-left text-sm font-semibold leading-snug text-[#2F151B] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
           {order.garmentDesign}
-        </div>
+        </button>
       </div>
 
       {/* Status + priority */}
@@ -641,24 +610,12 @@ function Card({
           <label className="sr-only" htmlFor={`move-${order.id}`}>Set the stage for {order.garmentDesign}</label>
           <select
             id={`move-${order.id}`}
-            value={PRE_PRODUCTION.includes(order.status) || order.status === "Completed" ? `status:${order.status}` : `stage:${effectiveStage(order)}`}
+            value={columnKeyFor(order)??"garment"}
             disabled={isUpdating}
-            onChange={(event) => onMove(order.id, event.target.value)}
+            onChange={(event) => {const col=BOARD_COLUMNS.find(c=>c.key===event.target.value);if(col)onMove(order.id,col.stages?`stage:${col.stages[0]}`:`status:${col.dropStatus}`)}}
             className="w-full min-h-10 rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-3 text-xs font-medium text-[#4B2630] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10 disabled:opacity-60"
           >
-            <optgroup label="Before production">
-              {PRE_PRODUCTION.map((st) => (
-                <option key={st} value={`status:${st}`}>{st}</option>
-              ))}
-            </optgroup>
-            {STAGE_GROUPS.map((g) => (
-              <optgroup key={g.key} label={g.title}>
-                {g.stages.map((st) => (
-                  <option key={st} value={`stage:${st}`}>{st}</option>
-                ))}
-              </optgroup>
-            ))}
-            <option value="status:Completed">Completed</option>
+            {BOARD_COLUMNS.map(c=><option key={c.key} value={c.key}>{c.title}</option>)}
           </select>
         </div>
       )}
@@ -702,7 +659,7 @@ function OrderWork({order}:{order:CardOrder}){
  return <div className="mt-3 space-y-2 border-t pt-2 text-xs" onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
  <p><strong>Next fitting:</strong> {next?shortDate(next.date):"None scheduled"}</p>
  <p><strong>Open tasks:</strong> {open?open.length:"Unavailable"}</p>
- {open?.map(t=><p key={t.id} className="break-words text-stone-600">• {t.title}</p>)}
+
  <div className="flex flex-wrap gap-2">{(role==="madam"||role==="staff")&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("fitting");setDate("");setTitle("")}}>Add fitting</button>}{role!=="trainee"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("task");setDate("");setTitle("")}}>Add task</button>}{role==="madam"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}</div>
  {mode&&<form className="space-y-2" onSubmit={e=>{e.preventDefault();if(!mutation.isPending)mutation.mutate()}}>{mode==="task"&&<input required aria-label="Task title" value={title} onChange={e=>setTitle(e.target.value)} className="w-full rounded border p-2"/>}<input aria-label={mode==="fitting"?"Fitting date":"Task due date"} type="date" required={mode==="fitting"} value={date} onChange={e=>setDate(e.target.value)} className="w-full rounded border p-2"/><button disabled={mutation.isPending||(mode==="task"&&!title.trim())} className="rounded bg-[#800020] px-3 py-2 text-white">Save</button><button type="button" disabled={mutation.isPending} className="ml-2" onClick={()=>setMode(null)}>Cancel</button></form>}
  </div>
