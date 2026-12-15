@@ -43,7 +43,7 @@ export function PremiumMetric({
   return (
     <div
       className={cn(
-        "@container relative overflow-hidden rounded-lg border p-3 min-[400px]:p-4 sm:p-4",
+        "@container relative overflow-hidden rounded-lg border p-3",
         "border-[#E4DEDD] bg-white",
         className
       )}
@@ -61,7 +61,7 @@ export function PremiumMetric({
         )}
         <span className="text-xs font-medium leading-tight text-slate-600 @[8.5rem]:text-[13px]">{label}</span>
       </div>
-      <div className="relative mt-2 sm:mt-3 flex flex-wrap items-end gap-x-2 gap-y-1.5">
+      <div className="relative mt-2 flex flex-wrap items-end gap-x-2 gap-y-1.5">
         <div
           className={cn(
             "min-w-0 max-w-full break-words font-sans font-semibold leading-tight tabular-nums",
@@ -74,7 +74,7 @@ export function PremiumMetric({
         {trend && trendLabel && (
           <span
             className={cn(
-              "mb-0.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium",
+              "mb-0.5 inline-flex items-center gap-0.5 max-w-full rounded-md px-1.5 py-0.5 text-xs font-medium",
               trend === "up" && "bg-[#4A6B53]/12 text-[#2F5A3A]",
               trend === "down" && "bg-[#8E3232]/10 text-[#8E3232]",
               trend === "flat" && "bg-stone-100 text-stone-500"
@@ -101,7 +101,7 @@ export function Sparkline({
   accent?: boolean;
   className?: string;
 }) {
-  if (data.length < 2) return null;
+  if (data.length < 2 || !data.every(Number.isFinite)) return null;
   const w = 120;
   const h = 28;
   const max = Math.max(...data);
@@ -116,7 +116,7 @@ export function Sparkline({
     .join(" ");
   const color = accent ? "#800020" : "#776267";
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={cn("relative mt-3 h-7 w-full", className)}>
+    <svg aria-hidden="true" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={cn("relative mt-2 h-6 w-full", className)}>
       <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.75" />
       <polyline points={`0,${h} ${pts} ${w},${h}`} fill={color} opacity="0.07" />
     </svg>

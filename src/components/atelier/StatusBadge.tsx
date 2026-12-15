@@ -42,7 +42,7 @@ const STATUS_HUE: Record<string, keyof typeof HUE> = {
   Done: "positive",
   Low: "neutral",
   Medium: "pending",
-  High: "active",
+  High: "alteration",
   Suggested: "neutral",
   Approved: "positive",
   Rejected: "alteration",
@@ -88,7 +88,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium tracking-wide border rounded-full",
+        "inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium border rounded-md",
         className
       )}
       style={{
@@ -99,6 +99,7 @@ export function StatusBadge({
     >
       {dot && (
         <span
+          aria-hidden="true"
           className="w-1.5 h-1.5 rounded-full shrink-0"
           style={{ backgroundColor: hex }}
         />
