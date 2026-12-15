@@ -260,7 +260,7 @@ function LearnerView() {
 
       {/* Continue / next due */}
       {progress.totalUnits > 0 && (
-        <section aria-label="What to do next" className="grid gap-3 md:grid-cols-2">
+        <section aria-label="What to do next" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3">
           <div className="rounded-lg border border-[#E6D4D8] bg-white p-4">
             <p className="text-xs font-medium text-slate-500">{allDone ? "Course complete" : "Continue learning"}</p>
             {allDone ? (
@@ -731,7 +731,7 @@ function ManagerView() {
         />
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3">
             {[
               ["Programmes", totals.programs],
               ["Units", totals.units],
@@ -1107,7 +1107,7 @@ function ProgramFormDialog({
               className="h-10 bg-white border-[#EEDFE3] rounded-md"
             />
           </Field>
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
             <Field label="Level" required>
               <Input
                 value={form.level}
@@ -1234,7 +1234,7 @@ function UnitFormDialog({
           }}
           className="space-y-4"
         >
-          <div className="grid sm:grid-cols-[1fr,110px,110px] gap-3">
+          <div className="grid grid-cols-1 @min-[480px]:grid-cols-[minmax(0,1fr)_110px_110px] gap-3">
             <Field label="Title" required>
               <Input
                 value={form.title}
