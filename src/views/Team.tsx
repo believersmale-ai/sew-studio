@@ -73,7 +73,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
-import { apiDelete, apiGet, apiPatch, apiPost, apiErrorMessage } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiErrorMessage, ApiHttpError } from "@/lib/api";
+import { traineeTeamState, validateMemberIdentity } from "@/lib/trainee-registration";
 import { upsertRosterMember, type ManualStaff } from "@/lib/manual-staff";
 import { formatDate } from "@/lib/format";
 import type { Freelancer, FreelanceJob, TrainingLog, TrainingProgram, User } from "@/lib/types";
@@ -208,7 +209,16 @@ export default function Team() {
   const trainingLogsQ = useQuery<TrainingLog[]>({
     queryKey: ["training-logs"],
     queryFn: () => apiGet<TrainingLog[]>("/api/training-logs"),
+    enabled: tab === "trainees",
+    retry: (count, error) => !(error instanceof ApiHttpError && [401, 403].includes(error.status)) && count < 2,
   });
+  const traineeState = traineeTeamState(owner?.role, {
+    isLoading: usersQ.isLoading, isError: usersQ.isError, hasData: usersQ.data !== undefined,
+  }, {
+    isLoading: trainingLogsQ.isLoading, isError: trainingLogsQ.isError, hasData: trainingLogsQ.data !== undefined,
+    forbidden: trainingLogsQ.error instanceof ApiHttpError && trainingLogsQ.error.status === 403,
+  });
+  const openTrainee = () => { setSearch(""); setTab("trainees"); setAddTraineeOpen(true); };
 
   const permissionMutation = useMutation({
     mutationFn: ({ id, canManageFreelancers }: { id: string; canManageFreelancers: boolean }) =>
@@ -267,7 +277,8 @@ export default function Team() {
       />
 
       {role.isOwner() && <div className="mb-6 space-y-3">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {traineeState.canAdd && <PremiumButton onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton>}
           <PremiumButton onClick={() => openMember(true)}><UserPlus className="w-4 h-4" /> Add existing account</PremiumButton>
           <PremiumButton variant="outline" onClick={() => openMember(false)}>Create new account</PremiumButton>
           <PremiumButton variant="outline" onClick={() => go("tasks")}>Manage staff tasks</PremiumButton>
@@ -277,6 +288,7 @@ export default function Team() {
           <InviteExistingAccount/>
         </details>
       </div>}
+      {!role.isOwner() && traineeState.canAdd && <div className="mb-4"><PremiumButton onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton></div>}
       {/* Premium stat strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <PremiumMetric
@@ -290,11 +302,14 @@ export default function Team() {
           value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":<AnimatedNumber value={stats.trainers} />}
           icon={GraduationCap}
         />
-        <PremiumMetric
-          label="Trainees"
-          value={usersQ.isLoading||usersQ.isError?"—":<AnimatedNumber value={stats.trainees} />}
-          icon={GraduationCap}
-        />
+        <div className="relative min-w-0">
+          <PremiumMetric
+            label="Trainees"
+            value={traineeState.roster !== "ready" ? "—" : <AnimatedNumber value={stats.trainees} />}
+            icon={GraduationCap}
+          />
+          <button type="button" aria-label="View trainees" aria-pressed={tab === "trainees"} onClick={() => {setTab("trainees");setSearch("");}} className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-[#800020]" />
+        </div>
         <PremiumMetric
           label="Freelancers"
           value={freelancersQ.isLoading||freelancersQ.isError?"—":<AnimatedNumber value={stats.freelancers} />}
@@ -325,7 +340,7 @@ export default function Team() {
         </TabsList>
 
         <div className="mt-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
-        {((tab==="staff"&&usersQ.isError)||(tab==="trainees"&&(usersQ.isError||trainingLogsQ.isError))||(tab==="freelancers"&&freelancersQ.isError))&&<p role="alert" className="mt-3 rounded-md border p-3 text-sm">Some team information could not load. <button className="underline text-[#800020]" onClick={()=>{if(tab==="freelancers")void freelancersQ.refetch();else{void usersQ.refetch();if(tab==="trainees")void trainingLogsQ.refetch();}}}>Retry</button></p>}
+        {((tab==="staff"&&usersQ.isError)||(tab==="trainees"&&usersQ.isError)||(tab==="freelancers"&&freelancersQ.isError))&&<p role="alert" className="mt-3 rounded-md border p-3 text-sm">Some team information could not load. <button className="underline text-[#800020]" onClick={()=>{if(tab==="freelancers")void freelancersQ.refetch();else{void usersQ.refetch();}}}>Retry</button></p>}
         <TabsContent value="staff" className="mt-5">
           {role.isOwner() && manualStaffQ.isError && <p role="alert" className="mb-3 rounded-md border p-3 text-sm">Manual staff could not load. <button className="underline text-[#800020]" onClick={()=>void manualStaffQ.refetch()}>Retry</button></p>}
           {!usersQ.isError && <StaffTrainersCard
@@ -348,16 +363,20 @@ export default function Team() {
         </TabsContent>
 
         <TabsContent value="trainees" className="mt-5">
-          {!usersQ.isError&&!trainingLogsQ.isError&&<TraineesCard
+          {traineeState.progress === "restricted" && <p className="mb-3 rounded-md border bg-white p-3 text-sm text-stone-600" role="status">{apiErrorMessage(trainingLogsQ.error, "Training progress is unavailable.")}{traineeState.canAdd ? " You can still manage trainee accounts." : ""}</p>}
+          {traineeState.progress === "unavailable" && <p role="alert" className="mb-3 rounded-md border bg-white p-3 text-sm">Training progress could not load. <button type="button" className="underline text-[#800020]" onClick={() => void trainingLogsQ.refetch()}>Retry</button></p>}
+          <TraineesCard
             users={matchingUsers}
-            logs={trainingLogs}
+            logs={traineeState.progress === "ready" ? trainingLogs : []}
             mentors={mentors}
+            canAdd={traineeState.canAdd}
             canEdit={canEditTrainees}
             isOwnerViewer={role.isOwner()}
-            isLoading={usersQ.isLoading || trainingLogsQ.isLoading}
-            onAdd={() => setAddTraineeOpen(true)}
+            rosterState={traineeState.roster}
+            progressState={traineeState.progress}
+            onAdd={openTrainee}
             onView={(id) => go("progress", { id })}
-          />}
+          />
         </TabsContent>
 
         <TabsContent value="freelancers" className="mt-5 space-y-5">
@@ -392,15 +411,16 @@ export default function Team() {
         loading={removeManualMutation.isPending}
         onConfirm={() => removeManual && removeManualMutation.mutate(removeManual.id)}
       />
-      <AddTraineeDialog
+      {traineeState.canAdd && addTraineeOpen && <AddTraineeDialog
         open={addTraineeOpen}
+        defaultMentorId={owner?.role === "trainer" ? owner.id : ""}
         onOpenChange={setAddTraineeOpen}
         onDone={(member) => {
           showAddedMember(member);
           qc.invalidateQueries({ queryKey: ["training-logs"] });
         }}
         mentors={mentors}
-      />
+      />}
       <RemoveMemberDialog member={removeMember} onClose={() => setRemoveMember(null)} />
       <EditMemberDialog
         key={editMember?.id ?? "none"}
@@ -864,7 +884,9 @@ function TraineesCard({
   users,
   logs,
   mentors,
-  isLoading,
+  rosterState,
+  progressState,
+  canAdd,
   canEdit,
   isOwnerViewer,
   onAdd,
@@ -873,7 +895,9 @@ function TraineesCard({
   users: User[];
   logs: TrainingLog[];
   mentors: User[];
-  isLoading: boolean;
+  rosterState: "ready" | "loading" | "unavailable";
+  progressState: "ready" | "loading" | "unavailable" | "restricted";
+  canAdd: boolean;
   canEdit: boolean;
   isOwnerViewer: boolean;
   onAdd: () => void;
@@ -919,26 +943,28 @@ function TraineesCard({
   return (
     <>
       <SectionCard
-        title={`Apprentices · ${trainees.length}`}
+        title={rosterState === "ready" ? `Apprentices · ${trainees.length}` : "Apprentices"}
         bodyClassName="p-0"
-        action={
+        action={canAdd ? (
           <PremiumButton size="sm" onClick={onAdd}>
             <GraduationCap className="w-4 h-4" /> Add Trainee
           </PremiumButton>
-        }
+        ) : undefined}
       >
-        {isLoading ? (
+        {rosterState === "loading" ? (
           <SkeletonList rows={3} />
+        ) : rosterState === "unavailable" ? (
+          <p className="p-4 text-sm text-stone-600">Trainee records are temporarily unavailable.</p>
         ) : trainees.length === 0 ? (
           <EmptyState
             icon={GraduationCap}
             title="No trainees yet"
-            description="Add your first apprentice — start tracking their skill journey from the Progress view."
-            action={
+            description={canAdd ? "Add an apprentice to your studio." : undefined}
+            action={canAdd ? (
               <PremiumButton size="sm" onClick={onAdd}>
                 <GraduationCap className="w-4 h-4" /> Add Trainee
               </PremiumButton>
-            }
+            ) : undefined}
           />
         ) : (
           <div className="divide-y divide-[#EEDFE3]/70">
@@ -1086,8 +1112,7 @@ function TraineesCard({
                       </div>
                     ) : null}
 
-                    {/* Existing training-log stats (kept) */}
-                    <div className="mt-2 flex items-center gap-x-2.5 gap-y-1 text-xs flex-wrap">
+                    {progressState === "ready" && <div className="mt-2 flex items-center gap-x-2.5 gap-y-1 text-xs flex-wrap">
                       {s && s.total > 0 ? (
                         <>
                           <span className="inline-flex items-center gap-1 text-stone-500">
@@ -1133,7 +1158,7 @@ function TraineesCard({
                           No logs yet
                         </span>
                       )}
-                    </div>
+                    </div>}
 
                     {/* Studio access badges */}
                     <div className="mt-2 flex items-center gap-1.5 flex-wrap">
@@ -1173,7 +1198,7 @@ function TraineesCard({
                         <span className="hidden sm:inline">Edit profile</span>
                       </PremiumButton>
                     )}
-                    <PremiumButton
+                    {progressState !== "restricted" && <PremiumButton
                       variant="outline"
                       size="sm"
                       onClick={() => onView(t.id)}
@@ -1182,7 +1207,7 @@ function TraineesCard({
                       <GraduationCap className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">View progress</span>
                       <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </PremiumButton>
+                    </PremiumButton>}
                   </div>
                 </div>
               );
@@ -1451,22 +1476,26 @@ const EMPTY_TRAINEE: TraineeForm = {
 
 function AddTraineeDialog({
   open,
+  defaultMentorId,
   onOpenChange,
   onDone,
   mentors,
 }: {
   open: boolean;
+  defaultMentorId: string;
   onOpenChange: (v: boolean) => void;
   onDone: (member: User) => void;
   mentors: User[];
 }) {
-  const [form, setForm] = useState<TraineeForm>(EMPTY_TRAINEE);
+  const [form, setForm] = useState<TraineeForm>(() => ({...EMPTY_TRAINEE, mentorId: defaultMentorId}));
+  const [error, setError] = useState("");
+  const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
 
   const createMutation = useMutation({
     mutationFn: (body: TraineeForm) =>
       apiPost<User & { temporaryPassword?: string }>("/api/users", {
-        fullName: body.fullName,
-        email: body.email,
+        fullName: body.fullName.trim(),
+        email: body.email.trim().toLowerCase(),
         role: "trainee",
         gender: body.gender || undefined,
         phone: body.phone || undefined,
@@ -1474,40 +1503,31 @@ function AddTraineeDialog({
         mentorId: body.mentorId || undefined,
       }),
     onSuccess: ({ temporaryPassword, ...u }) => {
-      toast.success(`${u.fullName} added as a trainee.`, {
-        description: temporaryPassword
-          ? `Temporary password (shown once): ${temporaryPassword}. Share it securely and ask them to change it after signing in.`
-          : undefined,
-        duration: temporaryPassword ? 60000 : undefined,
-      });
+      toast.success(`${u.fullName} added as a trainee.`);
       onDone(u);
-      setForm(EMPTY_TRAINEE);
-      onOpenChange(false);
+      setError("");
+      if (temporaryPassword) setCredentials({email:u.email, password:temporaryPassword});
+      else onOpenChange(false);
     },
-    onError: (err: Error) => {
-      const msg = err.message || "";
-      if (msg.includes("409")) {
-        // 409 = email/phone already used by another account (or already linked).
-        toast.error("Account or contact already exists", { description: apiErrorMessage(err, "For an existing Sewsiness account, ask the studio owner to use Invite existing account in Team. Do not create a duplicate login.") });
-      } else {
-        toast.error("Could not add trainee.", { description: apiErrorMessage(err, msg) });
-      }
-    },
+    onError: (err) => setError(apiErrorMessage(err, "Could not add trainee. Please try again.")),
   });
 
   const set = <K extends keyof TraineeForm>(k: K, v: TraineeForm[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
-  const valid = form.fullName.trim().length > 0 && form.email.trim().length > 0;
-
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!valid) return;
-    if (!createMutation.isPending) createMutation.mutate(form);
+    if (createMutation.isPending || credentials) return;
+    const invalid = validateMemberIdentity(form.fullName, form.email);
+    if (invalid) {setError(invalid); return;}
+    if (form.password && form.password.length < 8) {setError("Password must be at least 8 characters."); return;}
+    setError("");
+    createMutation.mutate(form);
   }
 
   function handleOpenChange(v: boolean) {
-    if (!v && !createMutation.isPending) setForm(EMPTY_TRAINEE);
+    if (!v && createMutation.isPending) return;
+    if (!v) {setCredentials(null); setError("");}
     onOpenChange(v);
   }
 
@@ -1515,17 +1535,24 @@ function AddTraineeDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add trainee</DialogTitle>
+          <DialogTitle>{credentials ? "Trainee added" : "Add trainee"}</DialogTitle>
           <DialogDescription>
-            Create an apprenticeship sign-in. Log their skill progress from the
-            Progress view.
+            {credentials ? "Share these sign-in details securely. The temporary password must be changed at first login." : "Create an apprentice’s own sign-in. Name and email are required."}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {credentials ? <div className="space-y-4">
+          <div className="rounded-lg border bg-stone-50 p-4 space-y-3 text-sm">
+            <p className="break-all"><strong>Email:</strong> {credentials.email}</p>
+            <p className="break-all"><strong>Temporary password:</strong> <span className="font-mono select-all">{credentials.password}</span></p>
+          </div>
+          <DialogFooter><PremiumButton onClick={() => handleOpenChange(false)}>Done</PremiumButton></DialogFooter>
+        </div> : <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Full Name" required>
               <Input
+                aria-label="Full name"
+                maxLength={120}
                 value={form.fullName}
                 onChange={(e) => set("fullName", e.target.value)}
                 placeholder="e.g. Ama Mensah"
@@ -1537,6 +1564,9 @@ function AddTraineeDialog({
             <Field label="Email" required>
               <Input
                 type="email"
+                aria-label="Email"
+                maxLength={254}
+                autoComplete="off"
                 value={form.email}
                 onChange={(e) => set("email", e.target.value)}
                 placeholder="name@studio.com"
@@ -1548,13 +1578,14 @@ function AddTraineeDialog({
 
           <Field label="Mentor">
             <Select
-              value={form.mentorId}
-              onValueChange={(v) => set("mentorId", v)}
+              value={form.mentorId || UNASSIGNED_MENTOR}
+              onValueChange={(v) => set("mentorId", v === UNASSIGNED_MENTOR ? "" : v)}
             >
               <SelectTrigger className="h-10 bg-white border-[#EEDFE3] rounded-md w-full">
                 <SelectValue placeholder="Assign a mentor" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={UNASSIGNED_MENTOR}>Unassigned</SelectItem>
                 {mentors.length === 0 ? (
                   <SelectItem value="__none" disabled>
                     No trainers or madam available
@@ -1605,6 +1636,9 @@ function AddTraineeDialog({
 
           <Field label="Password">
             <Input
+              type="password"
+              aria-label="Temporary password"
+              autoComplete="new-password"
               value={form.password}
               onChange={(e) => set("password", e.target.value)}
               placeholder="Leave blank to generate one"
@@ -1617,6 +1651,7 @@ function AddTraineeDialog({
             at least 8 characters.
           </p>
 
+          {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <DialogFooter>
             <PremiumButton
               type="button"
@@ -1632,12 +1667,12 @@ function AddTraineeDialog({
               variant="primary"
               size="md"
               loading={createMutation.isPending}
-              disabled={!valid}
+              disabled={createMutation.isPending}
             >
-              <GraduationCap className="w-4 h-4" /> Add trainee
+              <GraduationCap className="w-4 h-4" /> {createMutation.isPending ? "Adding trainee…" : "Add trainee"}
             </PremiumButton>
           </DialogFooter>
-        </form>
+        </form>}
       </DialogContent>
     </Dialog>
   );
@@ -2158,6 +2193,8 @@ function EditTraineeDialog({
   const programsQ = useQuery<TrainingProgram[]>({
     queryKey: ["training-programs"],
     queryFn: () => apiGet<TrainingProgram[]>("/api/training-programs"),
+    enabled: open,
+    retry: (count, error) => !(error instanceof ApiHttpError && [401, 403].includes(error.status)) && count < 2,
   });
   // Initialise from the trainee prop on mount. The parent passes a `key`
   // based on `editTrainee?.id` so the dialog remounts (and this runs again)
@@ -2184,7 +2221,7 @@ function EditTraineeDialog({
       phone: string | null;
       gender: string | null;
       mentorId: string | null;
-      programId: string | null;
+      programId?: string | null;
       trainingDurationWeeks: number | null;
       trainingStartedAt: string | null;
       canAccessOrders: boolean;
@@ -2223,10 +2260,7 @@ function EditTraineeDialog({
         form.mentorId && form.mentorId !== UNASSIGNED_MENTOR
           ? form.mentorId
           : null,
-      programId:
-        form.programId && form.programId !== NO_PROGRAM
-          ? form.programId
-          : null,
+      ...(programsQ.isSuccess ? {programId: form.programId && form.programId !== NO_PROGRAM ? form.programId : null} : {}),
       trainingDurationWeeks:
         !isNaN(durationNum) && durationNum > 0 ? durationNum : null,
       trainingStartedAt: form.trainingStartedAt || null,
@@ -2313,6 +2347,7 @@ function EditTraineeDialog({
           <Field label="Training program (curriculum)">
             <Select
               value={form.programId || NO_PROGRAM}
+              disabled={!programsQ.isSuccess}
               onValueChange={(v) => set("programId", v)}
             >
               <SelectTrigger className="h-10 bg-white border-[#EEDFE3] rounded-md w-full">
@@ -2335,8 +2370,7 @@ function EditTraineeDialog({
             </Select>
           </Field>
           <p className="text-xs text-stone-400 -mt-2">
-            Enrolling in a program lets this trainee see its curriculum in
-            their Progress view and shows on their downloadable portfolio.
+            {programsQ.isError ? apiErrorMessage(programsQ.error, "Training programmes could not load. Your existing enrolment will be preserved.") : programsQ.isLoading ? "Loading training programmes…" : "Select an available curriculum for this apprentice."}
           </p>
 
           <div className="grid sm:grid-cols-2 gap-3">
