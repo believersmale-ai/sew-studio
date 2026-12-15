@@ -605,7 +605,7 @@ function MainDashboard() {
         <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
       )}
 
-      {owner&&<nav aria-label="Dashboard sections" className="mb-3 grid grid-cols-3 gap-1 sm:grid-cols-6">{(["Overview","Actions","Attention","Search","Production","Reports"] as const).map(section=><button key={section} type="button" aria-pressed={dashboardSection===section} onClick={()=>setDashboardSection(section)} className={`min-h-11 rounded-lg border px-2 text-xs font-semibold ${dashboardSection===section?"bg-[#800020] text-white":"bg-white text-[#580F2B]"}`}>{section}</button>)}</nav>
+      {owner&&<nav aria-label="Dashboard sections" className="mb-3 grid grid-cols-3 gap-1 sm:grid-cols-6">{(["Overview","Actions","Attention","Search","Production","Reports"] as const).map(section=><button key={section} type="button" aria-pressed={dashboardSection===section} onClick={()=>setDashboardSection(section)} className={`min-h-11 rounded-lg border px-2 text-xs font-semibold ${dashboardSection===section?"bg-[#800020] text-white":"bg-white text-[#580F2B]"}`}>{section}</button>)}</nav>}
       <div hidden={owner&&dashboardSection!=="Overview"}>
       {/* ---------- Money row (Madam only) ---------- */}
       {owner && (
