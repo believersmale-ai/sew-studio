@@ -36,9 +36,12 @@ export async function POST(
       .maybeSingle();
     if (!order) return Response.json({ error: "Order not found" }, { status: 404 });
 
+    const requestId = body.requestId;
+    if (requestId !== undefined && (typeof requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))) return Response.json({error:"Invalid payment request identifier."},{status:400});
     const { data: payment, error } = await ctx.db
       .from("payments")
       .insert({
+        ...(requestId ? {id:requestId} : {}),
         order_id: id,
         amount,
         method: body.method ? String(body.method) : null,
@@ -47,6 +50,13 @@ export async function POST(
       })
       .select("*")
       .single();
+    if (error && requestId) {
+      const {data: existing} = await ctx.db.from("payments").select("*").eq("id",requestId).eq("order_id",id).maybeSingle();
+      if (existing) {
+        if (Number(existing.amount)!==amount || existing.method!==(body.method?String(body.method):null) || existing.note!==(body.note?String(body.note):null) || (body.date && new Date(existing.date).getTime()!==date.getTime())) return Response.json({error:"Payment request already used with different details."},{status:409});
+        return Response.json(serializePayment(existing));
+      }
+    }
     if (error) throw error;
 
     // Notification failure must not report a committed payment as failed.
