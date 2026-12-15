@@ -437,7 +437,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const grantedItems: NavItem[] = (roleAccess?.granted ?? [])
     .filter((k) => k!=="costing"&&k!=="fittings"&&!shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
     .map((k) => ({ to: k as ViewKey, label: VIEW_META[k as ViewKey].label, icon: VIEW_META[k as ViewKey].icon }));
-  const sections = [...visibleSections,...(grantedItems.length?[{ label:"Additional tools",items:grantedItems }]:[]),...(!otherStudios.isError&&(otherStudios.data?.studios.length||view==="staff-workspaces")?[{label:"Other studios",items:[{to:"staff-workspaces" as const,label:"Other studios",icon:Briefcase}]}]:[])];
+  const sections: NavSection[] = [...visibleSections,...(grantedItems.length?[{ label:"Additional tools",items:grantedItems }]:[]),...(!otherStudios.isError&&(otherStudios.data?.studios.length||view==="staff-workspaces")?[{label:"Other studios",items:[{to:"staff-workspaces" as const,label:"Other studios",icon:Briefcase}]}]:[])];
 
   const allItems = sections.flatMap((s) => s.items);
   const desktopMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(navSearch.trim().toLowerCase())));
