@@ -311,7 +311,7 @@ export default function OrderDetail() {
           <EmptyState
             icon={AlertCircle}
             title="No order selected"
-            description="Choose an order from the list to view its detail."
+            description="Select an order."
           />
         </SectionCard>
       </div>
@@ -624,7 +624,7 @@ export default function OrderDetail() {
       <div
         role="tablist"
         aria-label="Order sections"
-        className="mb-6 flex gap-1 border-b border-[#EEDFE3] overflow-x-auto scroll-slim print:hidden"
+        className="mb-3 flex flex-wrap gap-1 border-b border-[#EEDFE3] print:hidden"
       >
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
@@ -802,7 +802,7 @@ export default function OrderDetail() {
       {/* Detailed production stages */}
       <SectionCard
         title="Production Stages"
-        description={`${completedCount(logOf(order))} of ${ALL_STAGES.length} stages finished. Tick a stage when it is done, or mark it not needed. Untick one to send the garment back.`}
+        description={`${completedCount(logOf(order))} of ${ALL_STAGES.length} stages completed.`}
         className="mb-6"
         bodyClassName="pt-4"
       >
@@ -847,7 +847,7 @@ export default function OrderDetail() {
               <EmptyState
                 icon={CalendarDays}
                 title="No fittings scheduled"
-                description="Schedule the first fitting when production begins."
+                description=""
               />
             )}
           </SectionCard>
@@ -884,7 +884,7 @@ export default function OrderDetail() {
               <EmptyState
                 icon={CheckCircle2}
                 title="No tasks for this order"
-                description="Break the work into steps so nothing falls through the cracks."
+                description=""
               />
             )}
           </SectionCard>
