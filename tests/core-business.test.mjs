@@ -44,3 +44,13 @@ test("saved overhead including zero overrides later settings",()=>{
  assert.equal(orderTrueCost(order,{...settings,overheadAllocationMethod:"revenue",overheadRevenueBasis:100}),565);
  assert.equal(orderTrueCost({...order,overheadAmountSnapshot:0},settings),500);
 });
+
+import { DEFAULT_MEASUREMENT_UNIT, inputToCm, fromCm, toCm } from "../src/lib/measurements.ts";
+test("inches are the default without changing canonical centimetre storage", () => {
+  assert.equal(DEFAULT_MEASUREMENT_UNIT, "in");
+  assert.equal(inputToCm("40", DEFAULT_MEASUREMENT_UNIT), 101.6);
+  assert.equal(fromCm(toCm(101.6, "cm"), DEFAULT_MEASUREMENT_UNIT), 40);
+  assert.equal(fromCm(toCm(40, "in"), DEFAULT_MEASUREMENT_UNIT), 40);
+  assert.equal(inputToCm("101.6", "cm"), 101.6);
+  assert.equal(inputToCm("", DEFAULT_MEASUREMENT_UNIT), null);
+});
