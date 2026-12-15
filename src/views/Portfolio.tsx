@@ -160,7 +160,7 @@ export default function Portfolio() {
           />
         </SectionCard>
       ) : isLoading ? (
-        <div className="grid grid-cols-2 @min-[640px]:grid-cols-3 @min-[900px]:grid-cols-4 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
             <SkeletonCard
               key={i}
@@ -185,7 +185,7 @@ export default function Portfolio() {
           />
         </SectionCard>
       ) : (
-        <div className="grid grid-cols-2 @min-[640px]:grid-cols-3 @min-[900px]:grid-cols-4 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
           {galleryPage.items.map((order) => (
             <GalleryCard
               key={order.id}
