@@ -205,7 +205,6 @@ function MainDashboard() {
   const enabledMenus = useMenuSettings((s) => s.enabled);
   const trainer = isTrainer();
   const roleAccess = useRoleAccess(s=>s.data);
-  const [dashboardSection,setDashboardSection]=useState<"Overview"|"Actions"|"Attention"|"Search"|"Production"|"Reports">("Overview");
   const [assistantFilter,setAssistantFilter]=useState("all");
 
   const [workspaceSearch, setWorkspaceSearch] = useState("");
@@ -605,8 +604,7 @@ function MainDashboard() {
         <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
       )}
 
-      {owner&&<nav aria-label="Dashboard sections" className="mb-3 grid grid-cols-3 gap-1 sm:grid-cols-6">{(["Overview","Actions","Attention","Search","Production","Reports"] as const).map(section=><button key={section} type="button" aria-pressed={dashboardSection===section} onClick={()=>setDashboardSection(section)} className={`min-h-11 rounded-lg border px-2 text-xs font-semibold ${dashboardSection===section?"bg-[#800020] text-white":"bg-white text-[#580F2B]"}`}>{section}</button>)}</nav>}
-      <div hidden={owner&&dashboardSection!=="Overview"}>
+      <div>
       {/* ---------- Money row (Madam only) ---------- */}
       {owner && (
         <div className="grid grid-cols-2 gap-2 mb-4 @min-[880px]:grid-cols-4 @min-[880px]:gap-4 animate-fade-in-up motion-reduce:animate-none">
@@ -657,7 +655,7 @@ function MainDashboard() {
       {owner && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500"><span>Updated {new Date(dataUpdatedAt).toLocaleTimeString()}</span><button type="button" disabled={isFetching} onClick={()=>void refetch()} className="min-h-11 px-2 font-medium text-[#800020]">{isFetching?"Refreshing…":"Refresh dashboard"}</button></div>}
 
       </div>
-      <div hidden={owner&&dashboardSection!=="Actions"}>
+      <div>
       {/* ---------- Atelier quick actions ---------- */}
       {owner && (
         <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up motion-reduce:animate-none">
@@ -713,7 +711,7 @@ function MainDashboard() {
 
 
       </div>
-      <div hidden={owner&&dashboardSection!=="Attention"}>
+      <div>
       {owner && (
         <section aria-label="Needs attention" className="mb-4 rounded-2xl border border-[#EADDE0] bg-white p-4">
           <h2 className="mb-3 font-semibold text-[#351823]">Action centre</h2>
@@ -748,7 +746,7 @@ function MainDashboard() {
 
 
       </div>
-      <div hidden={owner&&dashboardSection!=="Search"}>
+      <div>
       {owner && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
         <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div>
@@ -777,7 +775,7 @@ function MainDashboard() {
 
 
       </div>
-      <div hidden={owner&&dashboardSection!=="Production"}>
+      <div>
       {/* ---------- Work + People grid ---------- */}
       <div className="grid grid-cols-1 xl:grid-cols-3 xl:items-start gap-4 mb-4">
         {/* Left 2/3 column — stack of section cards */}
@@ -1012,7 +1010,7 @@ function MainDashboard() {
 
 
       </div>
-      <div hidden={owner&&dashboardSection!=="Reports"}>
+      <div>
       {/* ---------- Madam-only premium sections ---------- */}
       {owner && (
         <>
