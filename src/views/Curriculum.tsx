@@ -473,7 +473,7 @@ function CourseContent({
       </div>
 
       {progress.units.length > 1 && (
-        <div role="group" aria-label="Filter units by status" className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0">
+        <div role="group" aria-label="Filter units by status" className="mt-3 flex flex-wrap gap-2">
           {chips
             .filter((c) => c.key === "all" || counts[c.key] > 0 || filter === c.key)
             .map((c) => (
@@ -504,7 +504,7 @@ function CourseContent({
             description="Your trainer is still setting up this programme. Check back soon."
           />
         ) : visible.length === 0 ? (
-          <EmptyState icon={Search} title="No units match" description="Try a different search or filter." />
+          <EmptyState icon={Search} title="No units match" description="Adjust filters." />
         ) : (
           visible.map((u) => (
             <div

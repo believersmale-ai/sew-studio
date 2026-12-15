@@ -74,7 +74,7 @@ const EMBELLISHMENT_COST: Record<Embellishment, number> = {
   "Hand-painted": 350,
 };
 
-// Starter suggestions have no assumed cost. The studio sets prices before adding them.
+// Standard items have no assumed cost. The studio sets prices before adding them.
 const STARTER_ITEMS = ["Zipper", "Buttons", "Thread", "Lining", "Interfacing", "Elastic", "Hook and eye", "Shoulder pads", "Boning", "Beads", "Sequins", "Appliqué", "Packaging"].map(name => ({ name, unitCost: 0 }));
 function mergeItemPresets(saved: {name:string;unitCost:number}[]) {
   const names = new Set(saved.map(x => x.name.trim().toLowerCase()));
@@ -421,7 +421,7 @@ export default function QuickQuote() {
           <div className="flex flex-wrap items-center justify-between gap-3"><div><Label htmlFor="qq-client-fabric">Client's own fabric</Label><p className="text-xs text-stone-500">Fabric cost becomes zero.</p></div><Switch id="qq-client-fabric" checked={clientFabric} onCheckedChange={setClientFabric} /></div>
           {clientFabric && <div className="grid gap-1"><Label htmlFor="qq-handling">Handling allowance  (studio currency)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-handling" type="number" inputMode="decimal" min={0} value={handlingCost} onChange={e => setHandlingCost(Math.max(0,Number(e.target.value)||0))} /></div>}
           <Separator />
-          <details className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">Other production items<span className="text-xs font-normal">{items.length} added <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="grid gap-2 px-3 pb-3">
+          <details className="group rounded-lg border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">Other production items<span className="text-xs font-normal">{items.length} added <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="grid gap-2 px-3 pb-3">
             <p className="text-xs text-stone-500">Choose a studio-saved item or starter suggestion, then enter its actual cost before adding.</p>
             <select aria-label="Choose production item" className="w-full min-w-0 min-h-12 border rounded-xl bg-white px-3 py-2" value="" onChange={e => { const x=itemPresets.find(x=>x.name===e.target.value); if(x){setItemName(x.name);setItemCost(x.unitCost);} }}><option value="">Choose a production item…</option><optgroup label="Your saved items">{itemPresets.filter(x=>!STARTER_ITEMS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.unitCost)}</option>)}</optgroup><optgroup label="Starter suggestions">{itemPresets.filter(x=>STARTER_ITEMS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.unitCost)}</option>)}</optgroup></select>
             <Label htmlFor="qq-item-name">Item name</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-item-name" placeholder="Zip, buttons, thread…" value={itemName} onChange={e=>setItemName(e.target.value)} />
@@ -430,7 +430,7 @@ export default function QuickQuote() {
             {items.map(x=><div key={x.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"><span>{x.name} × {x.quantity} · {formatCurrency(x.quantity*x.unitCost)}</span><button type="button" className="min-h-12 px-2 text-red-700 underline" onClick={()=>setItems(v=>v.filter(y=>y.id!==x.id))}>Remove</button></div>)}
           </div></details>
           <Separator />
-          <details className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">Optional extras<span className="text-xs font-normal">{extras.length} added <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="grid gap-2 px-3 pb-3">
+          <details className="group rounded-lg border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">Optional extras<span className="text-xs font-normal">{extras.length} added <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="grid gap-2 px-3 pb-3">
             <p className="text-xs text-stone-500">Choose a studio-saved extra or starter suggestion, then set its price and cost. Only accepted extras affect the total and profit.</p>
             <select aria-label="Choose optional extra" className="w-full min-w-0 min-h-12 border rounded-xl bg-white px-3 py-2" value="" onChange={e=>{const x=extraPresets.find(x=>x.name===e.target.value);if(x){setExtraName(x.name);setExtraPrice(x.price);setExtraCost(x.cost);}}}><option value="">Choose an optional extra…</option><optgroup label="Your saved extras">{extraPresets.filter(x=>!STARTER_EXTRAS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.price)}</option>)}</optgroup><optgroup label="Starter suggestions">{extraPresets.filter(x=>STARTER_EXTRAS.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).map(x=><option key={x.name} value={x.name}>{x.name} · {formatCurrency(x.price)}</option>)}</optgroup></select>
             <Label htmlFor="qq-extra-name">Extra name</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-extra-name" placeholder="Laundry, lining, fitting…" value={extraName} onChange={e=>setExtraName(e.target.value)} />
@@ -526,7 +526,7 @@ export default function QuickQuote() {
             {extras.filter(x => x.accepted).map(x => <LineItem key={x.id} label={"Extra cost · " + x.name} value={x.cost} />)}
             <LineItem label="Allocated overhead" value={calc.overhead} />
             <LineItem label="TRUE COST" value={calc.trueCost} emphasized />
-            <p className="text-xs text-stone-500">True Cost includes labour and overhead.</p>
+            
             <LineItem label={`Settings mark-up (${calc.markup}%)`} value={(calc.trueCost - calc.extrasCost) * calc.markup / 100} />
             <Separator />
 

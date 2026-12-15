@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -131,6 +132,7 @@ export default function ProductionBoard() {
   const [search,setSearch]=useState("");
   const [priorityFilter,setPriorityFilter]=useState("all");
   const [layout,setLayout]=useState<"board"|"list"|"quality">("board");
+  const [stageKey,setStageKey]=useState(BOARD_COLUMNS[0].key);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -199,6 +201,8 @@ export default function ProductionBoard() {
     return map;
   }, [orders,tasks]);
 
+  const selectedColumn=columns.find(c=>c.key===stageKey)??columns[0];
+  const paging=usePage(selectedColumn?.cards??[],1,JSON.stringify([stageKey,search,staffFilter,priorityFilter]));
   // Drag → PATCH status
   const statusMut = useMutation({
     mutationFn: ({ id, move }: { id: string; move: OrderMove }) =>
@@ -296,7 +300,7 @@ export default function ProductionBoard() {
       {!isLoading&&!ordersError&&<p role="status" className="mb-3 text-sm text-stone-600">{columns.reduce((n,c)=>n+c.cards.length,0)} matching orders</p>}
       {!isLoading&&!ordersError&&<section className="mb-4 rounded-xl border bg-white p-4" aria-label="Production priorities">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-[#35121D]">Production views</h2>
+          <h2 className="font-semibold text-[#35121D]">View</h2>
           <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list",...(canFilterByStaff?["quality"] as const:[])] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
         </div>
         <div role="group" aria-label="Filter production priorities" className="mt-3 flex flex-wrap gap-2">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><button key={f.key} type="button" aria-pressed={priorityFilter===f.key} onClick={()=>setPriorityFilter(f.key)} className={cn("rounded-xl min-h-12 border px-3 py-2 text-sm font-medium",priorityFilter===f.key?"bg-[#800020] text-white":"bg-white text-[#800020]")}>{f.label} · {(orders||[]).filter(o=>matchesPriority(o,f.key)).length}</button>)}</div>
@@ -356,40 +360,10 @@ export default function ProductionBoard() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveId(null)}
         >
-          {/* Phones: tap a stage to jump to it, so no stage hides off-screen. */}
-          <div role="group" aria-label="Jump to stage" className="mb-3 flex gap-2 overflow-x-auto pb-1 scroll-slim lg:hidden">
-            {columns.map((col) => (
-              <button
-                key={col.key}
-                type="button"
-                onClick={() =>
-                  document
-                    .getElementById(`board-col-${col.key}`)
-                    ?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" })
-                }
-                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-[#EEDFE3] bg-white px-3.5 text-xs font-medium text-[#2F151B] active:bg-[#FAF0F2]"
-              >
-                {col.title}
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FAF0F2] px-1.5 text-[11px] font-semibold tabular-nums text-[#800020]">
-                  {col.cards.length}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-5 snap-x snap-mandatory scroll-slim sm:mx-0 sm:gap-4 sm:px-0">
-            {columns.map((col) => (
-              <Column
-                key={col.key}
-                col={col}
-                cards={col.cards}
-                onOpen={(id) => go("order", { id })}
-                onMove={(id, value) => {if(!statusMut.isPending)statusMut.mutate({ id, move: moveFromValue(value) })}}
-                isUpdating={statusMut.isPending}
-              />
-            ))}
-          </div>
-
+          <label className="mb-2 block text-xs font-medium">Production stage<select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3 text-sm" value={stageKey} onChange={e=>setStageKey(e.target.value)}>{columns.map(col=><option key={col.key} value={col.key}>{col.title} ({col.cards.length})</option>)}</select></label>
+          {selectedColumn&&<Column col={selectedColumn} total={selectedColumn.cards.length} cards={paging.items} onOpen={id=>go("order",{id})} onMove={(id,value)=>{if(!statusMut.isPending)statusMut.mutate({id,move:moveFromValue(value)})}} isUpdating={statusMut.isPending}/>}
+          <PageControls {...paging}/>
+          {activeId && <div aria-label="Move to production stage" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{columns.filter(c=>c.key!==selectedColumn?.key).map(c=><StageDropTarget key={c.key} column={c}/>)}</div>}
           <DragOverlay dropAnimation={null}>
             {activeOrder ? (
               <Card
@@ -408,18 +382,25 @@ export default function ProductionBoard() {
   );
 }
 
+function StageDropTarget({column}:{column:ColumnDef}) {
+  const {setNodeRef,isOver}=useDroppable({id:column.key});
+  return <div ref={setNodeRef} className={cn("min-h-12 rounded-md border p-2 text-sm",isOver?"border-[#800020] bg-[#F9F0F2]":"bg-white")}>{column.title}</div>;
+}
+
 /* ---------- Column ---------- */
 
 type CardOrder = Order & { paid?: number };
 
 function Column({
   col,
+  total,
   cards,
   onOpen,
   onMove,
   isUpdating,
 }: {
   col: ColumnDef;
+  total: number;
   cards: CardOrder[];
   onOpen: (id: string) => void;
   onMove: (id: string, status: string) => void;
@@ -431,7 +412,7 @@ function Column({
       ref={setNodeRef}
       id={`board-col-${col.key}`}
       className={cn(
-        "w-[82vw] max-w-[340px] sm:w-[310px] lg:w-[320px] xl:w-[330px] shrink-0 snap-start rounded-lg border bg-[#F7F5F3] flex flex-col transition-colors",
+        "w-full min-w-0 rounded-lg border bg-[#F7F5F3] flex flex-col transition-colors",
         isOver
           ? "border-[#800020]/55 ring-2 ring-[#800020]/10 bg-[#F9F0F2]"
           : "border-[#E8DDE0]"
@@ -443,15 +424,15 @@ function Column({
           {col.title}
         </h3>
         <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold text-[#2F151B] tabular-nums bg-white border border-[#EEDFE3] rounded-full">
-          {cards.length}
+          {total}
         </span>
       </div>
 
       {/* Cards */}
-      <div className="max-h-[calc(100dvh-330px)] min-h-[220px] overflow-y-auto scroll-slim space-y-3 p-3">
+      <div className="space-y-2 p-2">
         {cards.length === 0 ? (
           <div className="text-xs text-stone-500 text-center py-8 italic">
-            Drop orders here
+            No orders
           </div>
         ) : col.group ? (
           // Production columns: cards grouped under the stage they are at now.

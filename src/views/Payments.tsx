@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useQuery } from "@tanstack/react-query";
 import { CashMovementSummary } from "@/components/atelier/CashMovementSummary";
 import { CashExpenses } from "@/components/atelier/CashExpenses";
@@ -27,7 +28,7 @@ export default function Payments() {
   const [search,setSearch] = useState("");
   const [period,setPeriod] = useState("all");
   const [method,setMethod] = useState("all");
-  const [limit,setLimit] = useState(50);
+
   const [receiptMonth,setReceiptMonth]=useState("all");
   const [balanceFilter,setBalanceFilter]=useState("all");
   const currency = settings?.currency || "GHS";
@@ -54,6 +55,8 @@ export default function Payments() {
   const monthKey=(date:string)=>{const d=new Date(date);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`};
   const filtered = payments.filter(p=> { const d=new Date(p.date), now=new Date(); return (receiptMonth==="all"||monthKey(p.date)===receiptMonth) && matches(p.order) && (method==="all" || p.method===method) && (period==="all" || (d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear())); });
   const balances = owing.filter(r=>matches(r.order)&&(balanceFilter==="all"||(balanceFilter==="large"?r.balance>=1000: r.balance<1000)));
+  const receiptsPage=usePage(filtered,3,JSON.stringify([search,period,method,receiptMonth]));
+  const balancesPage=usePage(balances,3,JSON.stringify([search,balanceFilter]));
   const exportPayments = () => {
     if (!canSee || isError || isLoading) return;
     const cell = (v: unknown) => { const raw=String(v??""); const safe=typeof v==="string" && /^\s*[=+@-]/.test(raw) ? "\u0027"+raw : raw; return '"'+safe.replace(/"/g,'""')+'"'; };
@@ -82,8 +85,8 @@ export default function Payments() {
       </section>
       <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">Receipt trends<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2 sm:px-3">{!isLoading&&!isError&&settings&&<SectionCard title="Receipt trends" className="mb-5">
         <div className="grid gap-5 @min-[760px]:grid-cols-2">
-          <div><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Last six months</h3><button type="button" onClick={()=>{setReceiptMonth("all");setPeriod("all");setLimit(50)}} className="inline-flex min-h-11 items-center text-sm text-[#580F2B] underline">All receipts</button></div>
-            <div className="grid min-w-0 grid-cols-6 gap-1 sm:gap-2 items-end">{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} aria-label={t.label+": "+formatCurrency(t.amount,currency)} onClick={()=>{setReceiptMonth(t.key);setPeriod("all");setLimit(50)}} className="min-w-0 rounded-md p-1 hover:bg-[#F8F0F2]"><div className="flex h-28 items-end justify-center"><div className={`w-full max-w-10 rounded-t ${receiptMonth===t.key?"bg-[#800020]":"bg-[#D8B5C2]"}`} style={{height:Math.max(2,Math.max(0,t.amount)/Math.max(1,...trend.map(x=>x.amount))*100)+"%"}}/></div><span className="mt-1 block break-words text-[10px] text-stone-600">{t.label}</span></button>)}</div>
+          <div><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Last six months</h3><button type="button" onClick={()=>{setReceiptMonth("all");setPeriod("all")}} className="inline-flex min-h-11 items-center text-sm text-[#580F2B] underline">All receipts</button></div>
+            <div className="grid min-w-0 grid-cols-6 gap-1 sm:gap-2 items-end">{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} aria-label={t.label+": "+formatCurrency(t.amount,currency)} onClick={()=>{setReceiptMonth(t.key);setPeriod("all")}} className="min-w-0 rounded-md p-1 hover:bg-[#F8F0F2]"><div className="flex h-28 items-end justify-center"><div className={`w-full max-w-10 rounded-t ${receiptMonth===t.key?"bg-[#800020]":"bg-[#D8B5C2]"}`} style={{height:Math.max(2,Math.max(0,t.amount)/Math.max(1,...trend.map(x=>x.amount))*100)+"%"}}/></div><span className="mt-1 block break-words text-[10px] text-stone-600">{t.label}</span></button>)}</div>
             <p className="mt-3 text-sm font-medium" aria-live="polite">{receiptMonth==="all"?"Select a month to explore receipts":formatCurrency(trend.find(t=>t.key===receiptMonth)?.amount||0,currency)+" recorded in selected month"}</p>
           </div>
           <div><h3 className="text-sm font-semibold">Largest outstanding balances</h3>{owing.length?owing.slice(0,3).map(r=><button key={r.order.id} type="button" onClick={()=>go("order",{id:r.order.id})} className="flex w-full items-center justify-between gap-3 border-b py-3 text-left text-sm"><span className="min-w-0 truncate">{r.order.customer?.name||r.order.garmentDesign}</span><span className="shrink-0 font-semibold text-[#800020]">{formatCurrency(r.balance,currency)}</span></button>):<p className="mt-2 text-sm text-stone-500">No outstanding balances recorded.</p>}</div>
@@ -93,7 +96,7 @@ export default function Payments() {
       </div></details>
       {isOwner()&&<details className="mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Cash movement</summary><CashMovementSummary orders={orders||[]} currency={currency} unavailable={isLoading||isError||!settings}/></details>}
       {isOwner()&&<>{(["supplier","wage"] as const).map(kind=><details key={kind} className="mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">{kind==="supplier"?"Suppliers":"Wages"}</summary><ResourceRegister kind={kind} currency={currency}/></details>)}</>}
-      <SectionCard className="mb-5"><div className="grid gap-3 sm:grid-cols-2 @min-[900px]:grid-cols-4"><input aria-label="Search payments and balances" placeholder="Customer or garment" className="min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={search} onChange={e=>{setSearch(e.target.value);setLimit(50);}}/><select aria-label="Payment period" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={period} onChange={e=>{setPeriod(e.target.value);setReceiptMonth("all");setLimit(50);}}><option value="all">All time</option><option value="month">This month</option></select><select aria-label="Payment method" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={method} onChange={e=>{setMethod(e.target.value);setLimit(50);}}><option value="all">All methods</option>{methods.map(m=><option key={m} value={m}>{m}</option>)}</select><PremiumButton disabled={isLoading||isError||!filtered.length} onClick={exportPayments}>Export payments</PremiumButton></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-stone-600">{receiptMonth!=="all"&&`Selected month: ${receiptMonth} · `}Filtered receipts: {isLoading||isError?"—":formatCurrency(filtered.reduce((n,p)=>n+Number(p.amount||0),0),currency)} · {isLoading||isError?"—":filtered.length} transactions</p><button type="button" className="min-h-12 text-sm text-[#800020] underline" onClick={()=>{setSearch("");setPeriod("all");setMethod("all");setReceiptMonth("all");setBalanceFilter("all");setLimit(50)}}>Reset filters</button></div></SectionCard>
+      <SectionCard className="mb-5"><div className="grid gap-3 sm:grid-cols-2 @min-[900px]:grid-cols-4"><input aria-label="Search payments and balances" placeholder="Customer or garment" className="min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={search} onChange={e=>{setSearch(e.target.value);}}/><select aria-label="Payment period" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={period} onChange={e=>{setPeriod(e.target.value);setReceiptMonth("all");}}><option value="all">All time</option><option value="month">This month</option></select><select aria-label="Payment method" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={method} onChange={e=>{setMethod(e.target.value);}}><option value="all">All methods</option>{methods.map(m=><option key={m} value={m}>{m}</option>)}</select><PremiumButton disabled={isLoading||isError||!filtered.length} onClick={exportPayments}>Export payments</PremiumButton></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-stone-600">{receiptMonth!=="all"&&`Selected month: ${receiptMonth} · `}Filtered receipts: {isLoading||isError?"—":formatCurrency(filtered.reduce((n,p)=>n+Number(p.amount||0),0),currency)} · {isLoading||isError?"—":filtered.length} transactions</p><button type="button" className="min-h-12 text-sm text-[#800020] underline" onClick={()=>{setSearch("");setPeriod("all");setMethod("all");setReceiptMonth("all");setBalanceFilter("all")}}>Reset filters</button></div></SectionCard>
       <details className="mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Expenses</summary><CashExpenses currency={currency}/></details>
       <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-2">
         <SectionCard title="Balances to collect">
@@ -102,7 +105,7 @@ export default function Payments() {
             <EmptyState icon={Wallet} title={owing.length?"No matching balances":"Nothing owed"} description={owing.length?"Try another search.":"Every order is paid up."} />
           ) : (
             <ul className="divide-y divide-[#EEDFE3]">
-              {balances.map(({ order, balance }) => (
+              {balancesPage.items.map(({ order, balance }) => (
                 <li key={order.id}>
                   <button type="button" onClick={() => go("order", { id: order.id })} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#FBF1F3]">
                     <span className="min-w-0"><span className="block truncate text-sm font-medium text-[#2F151B]">{order.garmentDesign}</span><span className="block text-xs text-stone-500">{order.customer?.name || "-"}</span></span>
@@ -112,6 +115,7 @@ export default function Payments() {
               ))}
             </ul>
           )}
+        {!isError&&!isLoading&&<PageControls {...balancesPage}/>}
         </SectionCard>
         <SectionCard title="Payment history">
           {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p> : isError ? <p role="alert" className="p-5 text-sm">Could not load payments. <button className="underline" onClick={()=>void refetch()}>Retry</button></p> : filtered.length === 0 ? (
@@ -119,7 +123,7 @@ export default function Payments() {
               action={<PremiumButton size="sm" onClick={() => go("orders")}>Open orders</PremiumButton>} />
           ) : (
             <ul className="divide-y divide-[#EEDFE3]">
-              {filtered.slice(0, limit).map((p) => (
+              {receiptsPage.items.map((p) => (
                 <li key={p.id}>
                   <button type="button" onClick={() => go("order", { id: p.order.id })} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#FBF1F3]">
                     <span className="min-w-0"><span className="block truncate text-sm font-medium text-[#2F151B]">{p.order.customer?.name || "-"} · {p.order.garmentDesign}</span><span className="block text-xs text-stone-500">{formatDate(p.date)}{p.method ? ` · ${p.method}` : ""}</span></span>
@@ -129,7 +133,7 @@ export default function Payments() {
               ))}
             </ul>
           )}
-          {!isError && !isLoading && filtered.length>limit && <div className="p-3"><PremiumButton variant="outline" onClick={()=>setLimit(v=>v+50)}>Load more payments</PremiumButton></div>}
+          {!isError&&!isLoading&&<PageControls {...receiptsPage}/>}
         </SectionCard>
       </div>
     </div>
