@@ -234,7 +234,7 @@ export default function OrderDetail() {
 
   // Payment mutation
   const payMut = useMutation({
-    mutationFn: (body: { amount: number; method?: string; note?: string }) =>
+    mutationFn: (body: { amount: number; method?: string; note?: string; requestId: string }) =>
       apiPost(`/api/orders/${selectedId}/payments`, body),
     onSuccess: async () => {
       toast.success("Payment recorded");
@@ -393,7 +393,7 @@ export default function OrderDetail() {
           {canSeeMoney ? (
           <SectionCard
             title="Financials"
-            action={<PaymentDialog onConfirm={(b) => payMut.mutate(b)} />}
+            action={<PaymentDialog key={selectedId} onConfirm={(b) => payMut.mutateAsync(b)} />}
           >
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
               <Stat
@@ -1218,19 +1218,23 @@ function NotesEditor({
 function PaymentDialog({
   onConfirm,
 }: {
-  onConfirm: (b: { amount: number; method?: string; note?: string }) => void;
+  onConfirm: (b: { amount: number; method?: string; note?: string; requestId: string }) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("Cash");
   const [note, setNote] = useState("");
+  const [pending,setPending]=useState(false);
+  const [requestId,setRequestId]=useState<string|null>(null);
 
   return (
     <Dialog
       open={open}
       onOpenChange={(v) => {
+        if(pending) return;
         setOpen(v);
         if (!v) {
+          setRequestId(null);
           setAmount("");
           setNote("");
           setMethod("Cash");
@@ -1286,19 +1290,26 @@ function PaymentDialog({
         <DialogFooter>
           <PremiumButton
             variant="outline"
-            onClick={() => setOpen(false)}
+            disabled={pending}
+            onClick={() => {setOpen(false);setRequestId(null);setAmount("");setNote("");setMethod("Cash");}}
           >
             Cancel
           </PremiumButton>
           <PremiumButton
+            loading={pending}
             disabled={!amount || Number(amount) <= 0}
-            onClick={() => {
-              onConfirm({
+            onClick={async () => {
+              if(pending) return;
+              const key=requestId??crypto.randomUUID();
+              setRequestId(key);setPending(true);
+              try { await onConfirm({
+                requestId:key,
                 amount: Number(amount),
                 method,
                 note: note || undefined,
               });
-              setOpen(false);
+              setOpen(false);setRequestId(null);setAmount("");setNote("");setMethod("Cash");
+              } catch { /* Mutation reports the error; retain request ID for retry. */ } finally {setPending(false);}
             }}
           >
             Save payment
