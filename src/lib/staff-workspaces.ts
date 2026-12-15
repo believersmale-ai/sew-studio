@@ -4,9 +4,12 @@ export function isWorkStatus(value: unknown): value is WorkStatus {
   return typeof value === "string" && (WORK_STATUSES as readonly string[]).includes(value);
 }
 
+export type WorkspaceAccess = Record<"staff" | "trainer", { view: boolean; edit: boolean }>;
+
 export interface StaffWorkspace {
   id: string;
   name: string;
+  role: "staff" | "trainer";
   canEdit: boolean;
 }
 export interface StaffWorkTask {

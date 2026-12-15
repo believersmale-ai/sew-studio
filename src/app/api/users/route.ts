@@ -102,7 +102,7 @@ export async function POST(req: Request) {
     if (conflict) {
       return Response.json({
         error: conflict.field === "email"
-          ? "This email already has a Sewsiness account. Studio owners can use Team → Add Member → Existing account (manual) to add staff without an invitation. They can manage assigned tasks using Other studios with their existing account. Do not create a second account or change the existing password."
+          ? "This email already has a Sewsiness account. Studio owners can use Team → Add existing account to link them as staff or trainer without an invitation. They can manage assigned tasks using Other studios with their existing account. Do not create a second account or change the existing password."
           : conflict.message,
         code: conflict.field === "email" ? "EXISTING_ACCOUNT_MEMBERSHIP_REQUIRED" : "IDENTITY_CONFLICT",
       }, { status: 409 });

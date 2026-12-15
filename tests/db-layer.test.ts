@@ -213,8 +213,12 @@ async function mkShop(admin: AppClient, name: string, email: string) {
 
   await t("manual staff only sees assigned work and keeps original identity", async () => {
     const pool=getPool(), email=`b-${tag}@t.com`;
-    const entry=await addManualStaff(A.shopId,A.userId,{fullName:"Beta Madam",email});
+    const access={staff:{view:true,edit:true},trainer:{view:true,edit:true}};
+    const deniedTrainer={...access,trainer:{view:false,edit:false}};
+    const entry=await addManualStaff(A.shopId,A.userId,{fullName:"Beta Madam",email,role:"trainer"});
     assert.ok(entry);
+    assert.equal(entry.role,"trainer");
+    assert.equal((await listManualStaff(A.shopId))[0].role,"trainer");
     const tasks:string[]=[];
     const original=(await pool.query("select plan,trial_ends_at,member_limit_override from public.shops where id=$1",[A.shopId])).rows[0];
     try {
@@ -225,26 +229,29 @@ async function mkShop(admin: AppClient, name: string, email: string) {
       assert.equal((await pool.query("select id from public.freelance_job_posts where task_id=$1 and status=\'Open\'",[assigned.id])).rowCount,0);
       const unrelated=(await pool.query("insert into public.tasks(shop_id,title) values($1,'Private work') returning id",[A.shopId])).rows[0];
       tasks.push(unrelated.id);
-      assert.deepEqual(await listStaffWorkspaces(A.userId,true),{studios:[],tasks:[]});
-      const workspace=await listStaffWorkspaces(B.userId,true);
+      assert.deepEqual(await listStaffWorkspaces(A.userId,access),{studios:[],tasks:[]});
+      const workspace=await listStaffWorkspaces(B.userId,access);
       assert.equal(workspace.studios[0].id,A.shopId);
+      assert.equal(workspace.studios[0].role,"trainer");
+      assert.deepEqual(await listStaffWorkspaces(B.userId,deniedTrainer),{studios:[],tasks:[]});
+      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"Done",deniedTrainer),"not_found");
       assert.equal(workspace.studios[0].canEdit,true);
       assert.deepEqual(workspace.tasks.map(t=>t.id),[assigned.id]);
-      assert.equal(await updateStaffWorkspaceTask(B.userId,unrelated.id,"Done"),"not_found");
-      assert.equal(await updateStaffWorkspaceTask(A.userId,assigned.id,"Done"),"not_found");
-      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"In Progress"),"updated");
+      assert.equal(await updateStaffWorkspaceTask(B.userId,unrelated.id,"Done",access),"not_found");
+      assert.equal(await updateStaffWorkspaceTask(A.userId,assigned.id,"Done",access),"not_found");
+      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"In Progress",access),"updated");
       assert.equal((await pool.query("select status from public.tasks where id=$1",[assigned.id])).rows[0].status,"In Progress");
       await assert.rejects(pool.query("insert into public.tasks(shop_id,title,manual_staff_id) values($1,'Wrong studio',$2)",[B.shopId,entry.id]),/not active in this studio/);
       await assert.rejects(pool.query("update public.tasks set max_score=10 where id=$1",[assigned.id]),/tasks_manual_staff_no_grading_check/);
       await pool.query("update public.shops set plan='trial',trial_ends_at=now()-interval '1 day' where id=$1",[A.shopId]);
-      assert.equal((await listStaffWorkspaces(B.userId,true)).studios[0].canEdit,false);
-      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"Done"),"view_only");
+      assert.equal((await listStaffWorkspaces(B.userId,access)).studios[0].canEdit,false);
+      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"Done",access),"view_only");
       await pool.query("update public.shops set plan='pro' where id=$1",[A.shopId]);
       const completed=(await pool.query("insert into public.tasks(shop_id,title,status,manual_staff_id) values($1,'Finished task','Done',$2) returning id",[A.shopId,entry.id])).rows[0];
       tasks.push(completed.id);
       assert.equal(await removeManualStaff(A.shopId,entry.id),true);
-      assert.deepEqual(await listStaffWorkspaces(B.userId,true),{studios:[],tasks:[]});
-      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"Done"),"not_found");
+      assert.deepEqual(await listStaffWorkspaces(B.userId,access),{studios:[],tasks:[]});
+      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"Done",access),"not_found");
       const released=(await pool.query("select manual_staff_id,manual_staff_name from public.tasks where id=$1",[assigned.id])).rows[0];
       assert.equal(released.manual_staff_id,entry.id);
       assert.equal(released.manual_staff_name,"Beta Madam");
