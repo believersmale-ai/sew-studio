@@ -198,7 +198,7 @@ export default function Orders() {
       )}
 
       {/* Premium stat strip */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-4 @min-[900px]:grid-cols-4">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 sm:gap-4">
         <PremiumMetric
           label="Total Orders"
           value={isLoading || isError ? "—" : stats.total}
@@ -239,7 +239,7 @@ export default function Orders() {
         </div>
         <details className="group mt-2 rounded-xl border border-[#EEDFE3]">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Filters &amp; sorting</span><span className="text-xs font-normal">{[statusFilter!=="all",!scopeToMine&&staffFilter!=="all",deadline!=="all",sort!=="newest"].filter(Boolean).length || "No"} active <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary>
-          <div className="px-3 pb-3"><div className="grid gap-2 sm:grid-cols-2">
+          <div className="px-3 pb-3"><div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger aria-label="Filter by status" className="w-full @min-[680px]:w-[190px] rounded-xl min-h-12 text-sm bg-white">
               <SelectValue placeholder="All statuses" />
@@ -269,7 +269,7 @@ export default function Orders() {
             </Select>
           )}
         </div>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label="Delivery filter" value={deadline} onChange={e=>setDeadline(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="all">All deadlines</option><option value="late">Overdue</option><option value="soon">Due within 7 days</option><option value="priority">High priority</option><option value="missing">No delivery date</option></select><select aria-label="Sort orders" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="newest">Newest first</option><option value="deadline">Earliest delivery first</option></select></div>
+        <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2"><select aria-label="Delivery filter" value={deadline} onChange={e=>setDeadline(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="all">All deadlines</option><option value="late">Overdue</option><option value="soon">Due within 7 days</option><option value="priority">High priority</option><option value="missing">No delivery date</option></select><select aria-label="Sort orders" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="newest">Newest first</option><option value="deadline">Earliest delivery first</option></select></div>
 </div></details>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span role="status" className="text-stone-600">{isLoading||isError?"":`${rows.length} of ${enriched.length} orders`}</span><button type="button" onClick={clearFilters} className="text-xs min-h-12 font-medium underline text-[#800020]">Reset filters</button></div>
       </SectionCard>
