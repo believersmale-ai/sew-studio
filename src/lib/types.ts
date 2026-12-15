@@ -145,6 +145,8 @@ export interface Task {
   order?: Order | null;
   staffId?: string | null;
   staff?: User | null;
+  manualStaffId?: string | null;
+  manualStaffName?: string | null;
   status: string;
   priority: string;
   dueDate?: string | null;

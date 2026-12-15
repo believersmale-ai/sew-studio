@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { AppClient } from "../src/lib/db/appClient";
 import { SESSION_COOKIE, type CookieAdapter } from "../src/lib/db/auth";
 import { getPool } from "../src/lib/db/pool";
+import { listStaffWorkspaces, updateStaffWorkspaceTask } from "../src/lib/staff-workspaces.server";
+import { addManualStaff, listManualStaff, removeManualStaff, ManualStaffCapacityError } from "../src/lib/manual-staff.server";
 
 const jar = new Map<string, string>();
 const cookies: CookieAdapter = {
@@ -172,6 +174,97 @@ async function mkShop(admin: AppClient, name: string, email: string) {
     const raw = jar.get(SESSION_COOKIE)!;
     const rows = await getPool().query("select token_hash from private.sessions where user_id=$1", [A.userId]);
     assert.ok(rows.rows.length >= 1 && rows.rows.every((r) => r.token_hash !== raw));
+  });
+
+  await t("new staff appears in the owner's current active profile roster", async () => {
+    const result = await req().from("profiles").select("id, full_name, role")
+      .eq("shop_id", A.shopId).eq("is_active", true);
+    assert.ifError(result.error);
+    assert.ok(result.data?.some((p: any) => p.full_name === "Test Staff" && p.role === "staff"));
+    assert.equal(result.data?.some((p: any) => p.id === B.userId), false);
+  });
+
+  await t("manual staff entries are scoped, deduplicated, and do not grant tenant access", async () => {
+    const email = `b-${tag}@t.com`;
+    const entry = await addManualStaff(A.shopId, A.userId, {fullName:"Beta Madam", email});
+    assert.ok(entry);
+    assert.equal(entry.role, "staff");
+    assert.equal(entry.manual, true);
+    assert.notEqual(entry.id, B.userId);
+    assert.deepEqual(await listManualStaff(A.shopId), [entry]);
+    assert.deepEqual(await listManualStaff(B.shopId), []);
+    assert.equal(await addManualStaff(A.shopId, A.userId, {fullName:"Duplicate",email}), null);
+    assert.equal(await addManualStaff(A.shopId, A.userId, {fullName:"Same studio",email:`a-${tag}@t.com`}), null);
+
+    const identity = await getPool().query("select shop_id, role from public.profiles where id=$1", [B.userId]);
+    assert.equal(identity.rows[0].shop_id, B.shopId);
+    assert.equal(identity.rows[0].role, "madam");
+    const membership = await getPool().query("select id from public.studio_memberships where user_id=$1 and shop_id=$2", [B.userId,A.shopId]);
+    assert.equal(membership.rowCount, 0);
+    const invitations = await getPool().query("select id from private.studio_invitations where user_id=$1 and shop_id=$2", [B.userId,A.shopId]);
+    assert.equal(invitations.rowCount, 0);
+    assert.equal(await removeManualStaff(B.shopId, entry.id), false);
+    assert.equal(await removeManualStaff(A.shopId, entry.id), true);
+    assert.deepEqual(await listManualStaff(A.shopId), []);
+    const unchanged = await getPool().query("select role,shop_id from public.profiles where id=$1", [B.userId]);
+    assert.equal(unchanged.rows[0].role, "madam");
+    assert.equal(unchanged.rows[0].shop_id, B.shopId);
+  });
+
+  await t("manual staff only sees assigned work and keeps original identity", async () => {
+    const pool=getPool(), email=`b-${tag}@t.com`;
+    const entry=await addManualStaff(A.shopId,A.userId,{fullName:"Beta Madam",email});
+    assert.ok(entry);
+    const tasks:string[]=[];
+    const original=(await pool.query("select plan,trial_ends_at,member_limit_override from public.shops where id=$1",[A.shopId])).rows[0];
+    try {
+      await pool.query("update public.shops set plan='pro' where id=$1",[A.shopId]);
+      const assigned=(await pool.query("insert into public.tasks(shop_id,title,manual_staff_id,manual_staff_name) values($1,'Cut fabric',$2,'Spoofed') returning id,manual_staff_name",[A.shopId,entry.id])).rows[0];
+      tasks.push(assigned.id);
+      assert.equal(assigned.manual_staff_name,"Beta Madam");
+      assert.equal((await pool.query("select id from public.freelance_job_posts where task_id=$1 and status=\'Open\'",[assigned.id])).rowCount,0);
+      const unrelated=(await pool.query("insert into public.tasks(shop_id,title) values($1,'Private work') returning id",[A.shopId])).rows[0];
+      tasks.push(unrelated.id);
+      assert.deepEqual(await listStaffWorkspaces(A.userId,true),{studios:[],tasks:[]});
+      const workspace=await listStaffWorkspaces(B.userId,true);
+      assert.equal(workspace.studios[0].id,A.shopId);
+      assert.equal(workspace.studios[0].canEdit,true);
+      assert.deepEqual(workspace.tasks.map(t=>t.id),[assigned.id]);
+      assert.equal(await updateStaffWorkspaceTask(B.userId,unrelated.id,"Done"),"not_found");
+      assert.equal(await updateStaffWorkspaceTask(A.userId,assigned.id,"Done"),"not_found");
+      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"In Progress"),"updated");
+      assert.equal((await pool.query("select status from public.tasks where id=$1",[assigned.id])).rows[0].status,"In Progress");
+      await assert.rejects(pool.query("insert into public.tasks(shop_id,title,manual_staff_id) values($1,'Wrong studio',$2)",[B.shopId,entry.id]),/not active in this studio/);
+      await assert.rejects(pool.query("update public.tasks set max_score=10 where id=$1",[assigned.id]),/tasks_manual_staff_no_grading_check/);
+      await pool.query("update public.shops set plan='trial',trial_ends_at=now()-interval '1 day' where id=$1",[A.shopId]);
+      assert.equal((await listStaffWorkspaces(B.userId,true)).studios[0].canEdit,false);
+      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"Done"),"view_only");
+      await pool.query("update public.shops set plan='pro' where id=$1",[A.shopId]);
+      const completed=(await pool.query("insert into public.tasks(shop_id,title,status,manual_staff_id) values($1,'Finished task','Done',$2) returning id",[A.shopId,entry.id])).rows[0];
+      tasks.push(completed.id);
+      assert.equal(await removeManualStaff(A.shopId,entry.id),true);
+      assert.deepEqual(await listStaffWorkspaces(B.userId,true),{studios:[],tasks:[]});
+      assert.equal(await updateStaffWorkspaceTask(B.userId,assigned.id,"Done"),"not_found");
+      const released=(await pool.query("select manual_staff_id,manual_staff_name from public.tasks where id=$1",[assigned.id])).rows[0];
+      assert.equal(released.manual_staff_id,entry.id);
+      assert.equal(released.manual_staff_name,"Beta Madam");
+      assert.equal((await pool.query("select id from public.freelance_job_posts where task_id=$1 and status=\'Open\'",[assigned.id])).rowCount,0);
+      const retained=(await pool.query("select manual_staff_id,manual_staff_name from public.tasks where id=$1",[completed.id])).rows[0];
+      assert.equal(retained.manual_staff_name,"Beta Madam");
+      assert.equal(retained.manual_staff_id,entry.id);
+      await pool.query("update public.shops set member_limit_override=1 where id=$1",[A.shopId]);
+      await assert.rejects(addManualStaff(A.shopId,A.userId,{fullName:"Beta Madam",email}),ManualStaffCapacityError);
+      assert.deepEqual(await listManualStaff(A.shopId),[]);
+      await pool.query("update public.shops set member_limit_override=100 where id=$1",[A.shopId]);
+      assert.equal((await addManualStaff(A.shopId,A.userId,{fullName:"Beta Madam",email}))?.id,entry.id);
+      const identity=(await pool.query("select role,shop_id from public.profiles where id=$1",[B.userId])).rows[0];
+      assert.equal(identity.role,"madam");
+      assert.equal(identity.shop_id,B.shopId);
+    }finally{
+      await pool.query("delete from public.tasks where id=any($1::uuid[])",[tasks]);
+      await removeManualStaff(A.shopId,entry.id);
+      await pool.query("update public.shops set plan=$2,trial_ends_at=$3,member_limit_override=$4 where id=$1",[A.shopId,original.plan,original.trial_ends_at,original.member_limit_override]);
+    }
   });
 
   const cust = await admin.from("customers").insert({ shop_id: A.shopId, name: "Ama" }).select("id").single();

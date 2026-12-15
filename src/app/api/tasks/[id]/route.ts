@@ -1,6 +1,8 @@
 import { getTenant } from "@/lib/db/session";
 import type { Database } from "@/lib/db/database.types";
 import { serializeTask } from "@/lib/db/serializers";
+import { isActiveManualStaff } from "@/lib/manual-staff.server";
+import { isRosterId } from "@/lib/manual-staff";
 
 export async function PATCH(
   req: Request,
@@ -20,7 +22,7 @@ export async function PATCH(
 
     const { data: existing } = await ctx.db
       .from("tasks")
-      .select("id, staff_id, staff:profiles!tasks_staff_id_fkey(role, mentor_id)")
+      .select("id, staff_id, manual_staff_id, competency_unit_id, score, max_score, graded_by_id, graded_at, feedback, staff:profiles!tasks_staff_id_fkey(role, mentor_id)")
       .eq("id", id)
       .eq("shop_id", ctx.shopId)
       .maybeSingle();
@@ -62,13 +64,21 @@ export async function PATCH(
         data.order_id = null;
       }
     }
-    if ("staffId" in body) {
+    if ("manualStaffId" in body && ctx.role !== "madam") return Response.json({error:"Only the studio owner can assign manual staff"},{status:403});
+    if (body.manualStaffId && body.staffId) return Response.json({error:"Choose one assignee"},{status:400});
+    if (body.manualStaffId) {
+      if (!isRosterId(body.manualStaffId) || !(await isActiveManualStaff(ctx.shopId,body.manualStaffId))) return Response.json({error:"Manual staff member not found"},{status:404});
+      if (existing.competency_unit_id || existing.score!=null || existing.max_score!=null || existing.graded_by_id || existing.graded_at || existing.feedback!=null) return Response.json({error:"Training assignments cannot be assigned to manual staff"},{status:400});
+      data.manual_staff_id=body.manualStaffId;
+      data.staff_id=null;
+    } else if ("staffId" in body) {
+      if(ctx.role==="madam") data.manual_staff_id=null;
       if (body.staffId) {
         const { data: staff } = await ctx.db
           .from("profiles")
           .select("id, role, mentor_id")
           .eq("id", String(body.staffId))
-          .eq("shop_id", ctx.shopId)
+          .eq("shop_id", ctx.shopId).eq("is_active",true)
           .maybeSingle();
         const allowed =
           !!staff &&
@@ -80,6 +90,7 @@ export async function PATCH(
         data.staff_id = null;
       }
     }
+    if ("manualStaffId" in body && !body.manualStaffId && !("staffId" in body)) data.manual_staff_id=null;
     if ("dueDate" in body) {
       data.due_date = body.dueDate ? new Date(body.dueDate).toISOString() : null;
     }
@@ -93,6 +104,7 @@ export async function PATCH(
       "feedback" in body ||
       "gradedById" in body ||
       "competencyUnitId" in body;
+    if (isGradingAttempt && (body.manualStaffId || (existing.manual_staff_id && data.manual_staff_id !== null))) return Response.json({error:"Staff tasks cannot be graded"},{status:400});
     if (isGradingAttempt && ctx.role !== "trainer" && ctx.role !== "madam") {
       return Response.json(
         { error: "Only trainers or the studio owner can grade assignments." },

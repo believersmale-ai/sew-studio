@@ -120,6 +120,8 @@ export function serializeTask(t: Record<string, any>) {
     order: t.order ? serializeOrder(t.order) : undefined,
     staffId: t.staff_id,
     staff: t.staff ? serializeUser(t.staff) : undefined,
+    manualStaffId: t.manual_staff_id ?? null,
+    manualStaffName: t.manual_staff_name ?? null,
     status: t.status,
     priority: t.priority,
     dueDate: t.due_date,
