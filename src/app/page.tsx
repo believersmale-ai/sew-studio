@@ -22,9 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const dynamic = "force-dynamic";
 
-const wrap = "mx-auto max-w-7xl px-5 sm:px-8";
-const h2 = `${heading} text-[2rem] font-semibold leading-[1.12] text-[#35121d] sm:text-5xl lg:text-[3.4rem]`;
-const pill = "inline-flex h-12 items-center justify-center gap-2.5 rounded-lg px-5 sm:h-14 sm:px-7 text-[15px] font-semibold transition-colors";
+const wrap = "mx-auto w-full min-w-0 max-w-7xl px-3 sm:px-6 lg:px-8";
+const h2 = `${heading} text-[clamp(1.75rem,4vw,3.4rem)] font-semibold leading-[1.12] text-[#35121d] break-words`;
+const pill = "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-center sm:min-h-14 sm:px-7 text-[15px] font-semibold transition-colors";
 
 const AUDIENCE_ICONS = [PenTool, Scissors, Gem, Shirt];
 const PRODUCT_ICONS: Record<string, typeof Ruler> = {
@@ -54,7 +54,7 @@ export default async function HomePage() {
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#260711]/95 via-[#260711]/80 to-[#260711]/35" />
         <div className={`${wrap} flex min-h-[440px] items-center py-14 sm:min-h-[520px] sm:py-20 lg:min-h-[580px]`}>
           <div className="max-w-3xl">
-            <h1 className={`${heading} text-[2.7rem] font-semibold leading-[1.05] text-white sm:text-6xl lg:text-7xl`}>
+            <h1 className={`${heading} text-[clamp(2rem,5.5vw,4.5rem)] font-semibold leading-[1.05] text-white break-words`}>
               {home.heroHeadline}
             </h1>
             <p className="mt-4 max-w-lg text-sm leading-6 sm:mt-7 sm:leading-8 text-white/75 sm:text-lg">
