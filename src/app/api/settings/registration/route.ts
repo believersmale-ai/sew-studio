@@ -1,7 +1,7 @@
 import { getTenant } from "@/lib/db/session";
 import { getPool } from "@/lib/db/pool";
 import { isInvitationOriginAllowed } from "@/lib/invitation-origin";
-import { emptyStudioDetails, validateStudioDetails } from "@/lib/studio-registration";
+import { emptyStudioDetails, normalizeStudioActivities, validateStudioDetails } from "@/lib/studio-registration";
 
 export const dynamic="force-dynamic";
 const reply=(body:object,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -18,7 +18,7 @@ export async function GET(){
     const {rows}=await getPool().query(`with allowed as (${owner})
       select r.details from allowed a left join private.studio_registration_details r on r.shop_id=a.id`,[ctx.shopId,ctx.userId]);
     if(!rows.length)return reply({error:"Studio owner access required."},403);
-    return reply({details:{...emptyStudioDetails,...rows[0].details}});
+    return reply({details:{...emptyStudioDetails,...rows[0].details,businessActivities:normalizeStudioActivities(rows[0].details?.businessActivities)??[]}});
   }catch{return reply({error:"Could not load studio registration."},500);}
 }
 export async function PATCH(req:Request){

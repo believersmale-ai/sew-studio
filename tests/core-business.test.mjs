@@ -194,3 +194,49 @@ test("final registration submission returns the earliest invalid visited step",(
   assert.deepEqual(visited,[0,1]);
   assert.equal(firstInvalidRegistrationStep(3,()=>null),null);
 });
+
+import { normalizeStudioActivities, hasPersonalizedWorkspace, hasBespokeWorkflow, workspaceIncludesView, workspacePriority } from "../src/lib/studio-registration.ts";
+
+test("multi-activity registration preserves ordering and legacy primary type without granting access",()=>{
+  const selected=["Ready-to-wear brand","Training / apprenticeship studio","Ready-to-wear brand"];
+  const result=validateStudioDetails({businessActivities:selected,academyEnabled:true,plan:"enterprise"});
+  assert.deepEqual(result.details.businessActivities,selected.slice(0,2));
+  assert.equal(result.details.businessType,selected[0]);
+  assert.equal(result.details.academyEnabled,undefined);
+  assert.equal(result.details.plan,undefined);
+});
+test("reject malformed and unsupported activity choices",()=>{
+  for(const raw of [null,"Ready-to-wear brand",["admin"],[1],["Other","Alterations studio"],Array(7).fill("Other")]){
+    assert.equal(normalizeStudioActivities(raw),null);
+    assert.ok(validateStudioDetails({businessActivities:raw}).error);
+  }
+});
+test("legacy single types retain full workspace until owner chooses activities",()=>{
+  const result=validateStudioDetails({businessType:"Alterations studio"});
+  assert.equal(result.details.businessType,"Alterations studio");
+  assert.deepEqual(result.details.businessActivities,[]);
+  for(const selected of [[],["Other"]]){
+    assert.equal(hasPersonalizedWorkspace(selected),false);
+    assert.equal(workspaceIncludesView(selected,"ready-to-wear"),true);
+    assert.equal(workspaceIncludesView(selected,"orders"),true);
+  }
+});
+test("workspace tools are the union of selected activities, not an authorization rule",()=>{
+  const retail=["Ready-to-wear brand"];
+  const training=["Training / apprenticeship studio"];
+  assert.equal(hasBespokeWorkflow(retail),false);
+  assert.equal(hasBespokeWorkflow(training),false);
+  assert.equal(workspaceIncludesView(retail,"orders"),false);
+  assert.equal(workspaceIncludesView(retail,"ready-to-wear"),true);
+  assert.equal(workspaceIncludesView(training,"curriculum"),true);
+  assert.equal(workspaceIncludesView(training,"team"),true);
+  assert.equal(workspaceIncludesView(training,"settings"),true);
+  assert.equal(workspaceIncludesView(training,"orders"),false);
+  assert.deepEqual(workspacePriority(retail).slice(0,2),["dashboard","ready-to-wear"]);
+  assert.ok(workspacePriority(training).includes("team"));
+  const mixed=["Alterations studio",...retail,...training];
+  assert.equal(hasBespokeWorkflow(mixed),true);
+  for(const view of ["orders","ready-to-wear","curriculum","settings"])assert.equal(workspaceIncludesView(mixed,view),true,view);
+  assert.equal(workspaceIncludesView(mixed,"style-assist"),false);
+  assert.equal(workspaceIncludesView(["Fashion design atelier"],"style-assist"),true);
+});

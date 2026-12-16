@@ -66,6 +66,9 @@ import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { useAuth } from "@/stores/auth";
 import { FirstSteps } from "@/components/atelier/FirstSteps";
+import { ActivityOverview } from "@/components/atelier/ActivityOverview";
+import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
+import { hasPersonalizedWorkspace, hasBespokeWorkflow, workspaceIncludesView } from "@/lib/studio-registration";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -203,6 +206,9 @@ function MainDashboard() {
   // (madam) sees the full atelier overview with money + business health.
   const staff = isStaff() || isTrainer();
   const owner = isOwner();
+  const activities = useWorkspaceActivities();
+  const personalized = owner && hasPersonalizedWorkspace(activities);
+  const [showFullDashboard,setShowFullDashboard] = useState(false);
   const enabledMenus = useMenuSettings((s) => s.enabled);
   const trainer = isTrainer();
   const roleAccess = useRoleAccess(s=>s.data);
@@ -214,7 +220,7 @@ function MainDashboard() {
   const [insightsLoading, setInsightsLoading] = useState(false);
 
   const { data, isLoading, isError, refetch, isFetching, dataUpdatedAt } = useQuery<DashboardData>({
-    queryKey: ["dashboard"],
+    queryKey: ["dashboard",user?.shopId,user?.id],
     queryFn: () => apiGet<DashboardData>("/api/dashboard"),
     retry: 1,
     refetchOnMount: true,
@@ -526,6 +532,17 @@ function MainDashboard() {
     year: "numeric",
   });
 
+  if (personalized && !hasBespokeWorkflow(activities) && !showFullDashboard) {
+    return <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:px-6 max-w-[1400px] mx-auto w-full min-w-0">
+      <PageHeader eyebrow={`Dashboard · ${today}`} eyebrowIcon={CalendarDays} title={data?.settings?.studioName || user?.shop?.name || "Your Studio"}/>
+      <ActivityOverview activities={activities} users={data?.users??[]}/>
+      <div className="flex flex-wrap gap-2">
+        {enabledMenus?.settings!==false && roleAccess?.access.settings?.view!==false && <PremiumButton variant="outline" onClick={()=>go("settings")}>Workspace settings</PremiumButton>}
+        <PremiumButton variant="outline" onClick={()=>setShowFullDashboard(true)}>Full studio dashboard</PremiumButton>
+      </div>
+    </div>;
+  }
+
   // First-steps state: derived from the studio's real data, so it ticks off
   // by itself as the owner works.
   const firstStepsProps = {
@@ -553,6 +570,8 @@ function MainDashboard() {
           title={data?.settings?.studioName || user?.shop?.name || "Your Studio"}
           subtitle="Set up your studio."
         />
+        {personalized && <ActivityOverview activities={activities} users={data?.users??[]}/>}
+        {personalized && showFullDashboard && <button type="button" onClick={()=>setShowFullDashboard(false)} className="mb-3 text-sm font-semibold text-[#800020]">Back to activity overview</button>}
         <FirstSteps {...firstStepsProps} className="animate-fade-in-up motion-reduce:animate-none" />
       </div>
     );
@@ -598,6 +617,8 @@ function MainDashboard() {
         }
       />
 
+      {personalized && <ActivityOverview activities={activities} users={data?.users??[]}/>}
+      {personalized && showFullDashboard && <button type="button" onClick={()=>setShowFullDashboard(false)} className="mb-3 text-sm font-semibold text-[#800020]">Back to activity overview</button>}
       {owner && !firstStepsDone && (
         <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
       )}
@@ -685,7 +706,7 @@ function MainDashboard() {
                 { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
                 { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
               ];
-              const available = items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
+              const available = items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false && roleAccess?.access[i.key as MenuKey]?.view!==false && (!personalized || showFullDashboard || showAllQuickActions || workspaceIncludesView(activities,i.key)));
               const priority = ["New order", "Add client", "Quick Quote", "Record a measurement"];
               const ordered = [...available].sort((a, b) => priority.indexOf(a.label) === -1 ? (priority.indexOf(b.label) === -1 ? 0 : 1) : priority.indexOf(b.label) === -1 ? -1 : priority.indexOf(a.label) - priority.indexOf(b.label));
               return showAllQuickActions ? ordered : ordered.slice(0, 4);
