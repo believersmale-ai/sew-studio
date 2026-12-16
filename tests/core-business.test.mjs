@@ -180,3 +180,17 @@ test("invalid contacts, unsupported currencies and malformed phone values fail c
   assert.equal(validStudioPhone(""),true);
   assert.equal(validStudioPhone("a1234567"),false);
 });
+
+import { firstInvalidRegistrationStep } from "../src/lib/registration-steps.ts";
+
+test("registration may advance without validating a future required field",()=>{
+  const visited=[];
+  assert.equal(firstInvalidRegistrationStep(1,index=>{visited.push(index);return index===3?"Email required":null;}),null);
+  assert.deepEqual(visited,[0,1]);
+});
+test("final registration submission returns the earliest invalid visited step",()=>{
+  const visited=[];
+  assert.deepEqual(firstInvalidRegistrationStep(3,index=>{visited.push(index);return index===1?"Invalid location":index===3?"Invalid email":null;}),{step:1,message:"Invalid location"});
+  assert.deepEqual(visited,[0,1]);
+  assert.equal(firstInvalidRegistrationStep(3,()=>null),null);
+});

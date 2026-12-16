@@ -1,55 +1,51 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useEffect, useId, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
+import { RegistrationError, RegistrationField, RegistrationSection, registrationControl, registrationTextarea, registrationGrid, registrationDialog, registrationDialogHeader, registrationDialogBody, registrationDialogFooter, registrationButtons } from "@/components/atelier/RegistrationForm";
 import { apiGet, apiPatch, apiErrorMessage } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { BUSINESS_STRUCTURES, STUDIO_TYPES, emptyStudioDetails, studioDetailLimits, validateStudioDetails, type StudioRegistrationDetails } from "@/lib/studio-registration";
 
-export function StudioRegistrationFields({details,onChange,section="all",auth=false,disabled=false}:{
+export function StudioRegistrationFields({details,onChange,section="all",disabled=false}:{
   details:StudioRegistrationDetails;onChange:(details:StudioRegistrationDetails)=>void;
-  section?:"business"|"location"|"team"|"all";auth?:boolean;disabled?:boolean;
+  section?:"business"|"location"|"team"|"all";disabled?:boolean;
 }){
+  const id=useId();
   const update=(key:keyof StudioRegistrationDetails,value:string)=>onChange({...details,[key]:value});
-  const style="w-full min-h-12 rounded-xl bg-white border border-[#ECDEE1] px-3 py-2 text-base text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/20 sm:text-sm";
-  const labelStyle=cn("block space-y-1.5 text-[13px] font-semibold text-[#4F3138]",auth&&"max-sm:text-white!");
-  const titleStyle=cn("text-sm font-semibold text-[#2F151B]",auth&&"max-sm:text-white!");
   const field=(key:keyof StudioRegistrationDetails,label:string,type="text")=>(
-    <label className={labelStyle}><span>{label}</span>
-      <input type={type} className={style} value={details[key]} onChange={e=>update(key,e.target.value)}
-        maxLength={studioDetailLimits[key]} {...(type==="number"?{min:key==="establishedYear"?1900:0,max:key==="establishedYear"?new Date().getUTCFullYear():10000,step:1}:{})}/>
-    </label>
+    <RegistrationField label={label} htmlFor={`${id}-${key}`}>
+      <input id={`${id}-${key}`} type={type} className={registrationControl} value={details[key]} onChange={e=>update(key,e.target.value)}
+        maxLength={studioDetailLimits[key]} {...(type==="number"?{inputMode:"numeric" as const,min:key==="establishedYear"?1900:0,max:key==="establishedYear"?new Date().getUTCFullYear():10000,step:1}:{})}/>
+    </RegistrationField>
   );
   const select=(key:keyof StudioRegistrationDetails,label:string,options:readonly string[])=>(
-    <label className={labelStyle}><span>{label}</span>
-      <select className={style} value={details[key]} onChange={e=>update(key,e.target.value)}><option value="">Select (optional)</option>{options.map(option=><option key={option}>{option}</option>)}</select>
-    </label>
+    <RegistrationField label={label} htmlFor={`${id}-${key}`}>
+      <select id={`${id}-${key}`} className={registrationControl} value={details[key]} onChange={e=>update(key,e.target.value)}>
+        <option value="">Select</option>{options.map(option=><option key={option}>{option}</option>)}
+      </select>
+    </RegistrationField>
   );
-  return <fieldset disabled={disabled} className="min-w-0 space-y-4">
-    {(section==="business"||section==="all")&&<section className="space-y-3">
-      {section==="all"&&<h3 className={titleStyle}>Business profile</h3>}
+  return <fieldset disabled={disabled} className="min-w-0 space-y-5">
+    {(section==="business"||section==="all")&&<RegistrationSection title={section==="all"?"Business profile":undefined}>
       {select("businessType","Studio type",STUDIO_TYPES)}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {select("businessStructure","Business structure",BUSINESS_STRUCTURES)}
-        {field("establishedYear","Year established","number")}
-      </div>
-      <label className={labelStyle}><span>Services & specialities</span><textarea className={cn(style,"min-h-20")} value={details.specialities} maxLength={500} onChange={e=>update("specialities",e.target.value)} placeholder="e.g. bridal, bespoke, ready-to-wear"/></label>
-    </section>}
-    {(section==="location"||section==="all")&&<section className="space-y-3">
-      <h3 className={titleStyle}>Studio location</h3>
+      <div className={registrationGrid}>{select("businessStructure","Business structure",BUSINESS_STRUCTURES)}{field("establishedYear","Year established","number")}</div>
+      <RegistrationField label="Services & specialities" htmlFor={`${id}-specialities`}>
+        <textarea id={`${id}-specialities`} className={registrationTextarea} value={details.specialities} maxLength={500} onChange={e=>update("specialities",e.target.value)} placeholder="e.g. bridal, bespoke, ready-to-wear"/>
+      </RegistrationField>
+    </RegistrationSection>}
+    {(section==="location"||section==="all")&&<RegistrationSection title={section==="all"?"Location":undefined}>
       {field("country","Country")}
-      <div className="grid gap-3 sm:grid-cols-2">{field("region","Region / state")}{field("town","Town / city")}</div>
-    </section>}
-    {(section==="team"||section==="all")&&<section className="space-y-3">
-      <h3 className={titleStyle}>Studio team</h3>
-      <div className="grid gap-3 sm:grid-cols-2">{field("staffCount","Number of staff","number")}{field("apprenticeCount","Number of trainees / apprentices","number")}</div>
-      <p className={cn("text-xs text-stone-600",auth&&"max-sm:text-white/85!")}>These counts describe your studio; they do not create team accounts or change your plan.</p>
-    </section>}
+      <div className={registrationGrid}>{field("region","Region / state")}{field("town","Town / city")}</div>
+    </RegistrationSection>}
+    {(section==="team"||section==="all")&&<RegistrationSection title="Studio team">
+      <div className={registrationGrid}>{field("staffCount","Staff","number")}{field("apprenticeCount","Trainees / apprentices","number")}</div>
+      <p className="text-xs text-stone-600">Headcounts only; no accounts or plan changes.</p>
+    </RegistrationSection>}
   </fieldset>;
 }
 
-/** Details are loaded only inside an owner-requested dialog, not the shared settings cache. */
+/** Owner-only details are loaded inside this dialog, not the shared settings cache. */
 export function StudioRegistrationDialog({onClose}:{onClose:()=>void}){
   const [details,setDetails]=useState<StudioRegistrationDetails|null>(null);
   const [loading,setLoading]=useState(true);
@@ -74,13 +70,15 @@ export function StudioRegistrationDialog({onClose}:{onClose:()=>void}){
     finally{savingRef.current=false;setSaving(false);}
   }
   return <Dialog open onOpenChange={v=>{if(!v&&!savingRef.current)onClose();}}>
-    <DialogContent className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
-      <DialogHeader><DialogTitle>Studio registration</DialogTitle><DialogDescription>Business profile, location and team information.</DialogDescription></DialogHeader>
-      {loading?<p role="status" className="text-sm p-4">Loading registration…</p>:details?<div className="space-y-4">
-        <StudioRegistrationFields details={details} onChange={setDetails} disabled={saving}/>
-        {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        <DialogFooter><PremiumButton type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</PremiumButton><PremiumButton type="button" loading={saving} onClick={()=>void save()}>Save registration</PremiumButton></DialogFooter>
-      </div>:<div className="space-y-3"><p role="alert" className="text-sm text-red-800">{error}</p><PremiumButton type="button" variant="outline" onClick={()=>setRetry(n=>n+1)}>Retry</PremiumButton></div>}
+    <DialogContent className={registrationDialog}>
+      <DialogHeader className={registrationDialogHeader}><DialogTitle>Studio registration</DialogTitle><DialogDescription>Business profile, location and team.</DialogDescription></DialogHeader>
+      {loading?<p role="status" className={registrationDialogBody}>Loading registration…</p>:details?<div className="flex min-h-0 flex-col">
+        <div className={registrationDialogBody}><StudioRegistrationFields details={details} onChange={setDetails} disabled={saving}/></div>
+        <div className={registrationDialogFooter}>
+          <RegistrationError message={error}/>
+          <div className={registrationButtons}><PremiumButton type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</PremiumButton><PremiumButton type="button" loading={saving} className="flex-1 sm:flex-none" onClick={()=>void save()}>Save registration</PremiumButton></div>
+        </div>
+      </div>:<div className={registrationDialogBody}><RegistrationError message={error}/><PremiumButton type="button" variant="outline" className="mt-3" onClick={()=>setRetry(n=>n+1)}>Retry</PremiumButton></div>}
     </DialogContent>
   </Dialog>;
 }
