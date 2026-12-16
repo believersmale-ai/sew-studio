@@ -31,6 +31,7 @@ import {
   ShoppingBag,
   LayoutGrid,
   Copy,
+  KeyRound,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
@@ -41,6 +42,8 @@ import { PremiumMetric } from "@/components/atelier/PremiumMetric";
 import { AnimatedNumber } from "@/components/atelier/AnimatedNumber";
 import { EmptyState, SkeletonList } from "@/components/atelier/EmptyState";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
+import { TeamPasswordResetDialog } from "@/components/atelier/TeamPasswordResetDialog";
+import { canOfferTeamPasswordReset } from "@/lib/team-password-reset";
 import { StatusBadge } from "@/components/atelier/StatusBadge";
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -179,6 +182,7 @@ export default function Team() {
   const [createdFreelancerCredentials, setCreatedFreelancerCredentials] =
     useState<{ email: string; password: string } | null>(null);
   const [editMember, setEditMember] = useState<User | null>(null);
+  const [resetMember, setResetMember] = useState<User | null>(null);
   const [removeMember, setRemoveMember] = useState<User | null>(null);
   const [removeManual, setRemoveManual] = useState<RosterUser | null>(null);
 
@@ -355,6 +359,7 @@ export default function Team() {
             onAdd={() => openMember(false)}
             isOwnerViewer={role.isOwner()}
             onEdit={(u) => setEditMember(u)}
+            onResetPassword={setResetMember}
             onRemove={(u) => u.manual ? setRemoveManual(u) : setRemoveMember(u)}
             onToggleFreelancerAccess={(id, v) =>
               permissionMutation.mutate({ id, canManageFreelancers: v })
@@ -377,6 +382,8 @@ export default function Team() {
             canAdd={traineeState.canAdd}
             canEdit={canEditTrainees}
             isOwnerViewer={role.isOwner()}
+            ownerId={owner?.id}
+            onResetPassword={setResetMember}
             rosterState={traineeState.roster}
             progressState={traineeState.progress}
             onAdd={openTrainee}
@@ -426,6 +433,7 @@ export default function Team() {
         }}
         mentors={mentors}
       />}
+      {role.isOwner() && resetMember && <TeamPasswordResetDialog key={resetMember.id} member={resetMember} onClose={() => setResetMember(null)} />}
       <RemoveMemberDialog member={removeMember} onClose={() => setRemoveMember(null)} />
       <EditMemberDialog
         key={editMember?.id ?? "none"}
@@ -516,6 +524,7 @@ function StaffTrainersCard({
   onAdd,
   isOwnerViewer,
   onEdit,
+  onResetPassword,
   onRemove,
   onToggleFreelancerAccess,
   togglingId,
@@ -526,6 +535,7 @@ function StaffTrainersCard({
   onAdd: () => void;
   isOwnerViewer: boolean;
   onEdit: (u: User) => void;
+  onResetPassword: (u: User) => void;
   onRemove: (u: RosterUser) => void;
   onToggleFreelancerAccess: (id: string, value: boolean) => void;
   togglingId?: string | null;
@@ -648,6 +658,13 @@ function StaffTrainersCard({
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">Edit</span>
+                    </button>
+                  )}
+                  {canOfferTeamPasswordReset(isOwnerViewer, ownerId, u) && (
+                    <button type="button" onClick={() => onResetPassword(u)}
+                      aria-label={`Reset password for ${u.fullName}`}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-[#EEDFE3] bg-white px-2.5 text-xs font-medium text-[#800020] hover:bg-[#FAF0F2]">
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Reset password
                     </button>
                   )}
                   {isOwnerViewer && !isOwner && (
@@ -894,6 +911,8 @@ function TraineesCard({
   canAdd,
   canEdit,
   isOwnerViewer,
+  ownerId,
+  onResetPassword,
   onAdd,
   onView,
 }: {
@@ -905,6 +924,8 @@ function TraineesCard({
   canAdd: boolean;
   canEdit: boolean;
   isOwnerViewer: boolean;
+  ownerId?: string;
+  onResetPassword: (u: User) => void;
   onAdd: () => void;
   onView: (id: string) => void;
 }) {
@@ -1191,7 +1212,7 @@ function TraineesCard({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0 pl-14 sm:pl-0">
+                  <div className="flex flex-wrap items-center sm:justify-end gap-2 shrink-0 pl-14 sm:pl-0">
                     {canEdit && (
                       <PremiumButton
                         variant="outline"
@@ -1202,6 +1223,13 @@ function TraineesCard({
                         <Pencil className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Edit profile</span>
                       </PremiumButton>
+                    )}
+                    {canOfferTeamPasswordReset(isOwnerViewer, ownerId, t) && (
+                      <button type="button" onClick={() => onResetPassword(t)}
+                        aria-label={`Reset password for ${t.fullName}`}
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-[#EEDFE3] bg-white px-2.5 text-xs font-medium text-[#800020] hover:bg-[#FAF0F2]">
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Reset password
+                      </button>
                     )}
                     {progressState !== "restricted" && <PremiumButton
                       variant="outline"

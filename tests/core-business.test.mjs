@@ -121,3 +121,26 @@ test("coordinators manage training and admissions but have no broad admin author
     }
   }
 });
+
+import { canOfferTeamPasswordReset, canResetTeamCredential } from "../src/lib/team-password-reset.ts";
+
+test("studio owner sees password reset for each eligible account role", () => {
+  for (const role of ["staff", "trainer", "trainee"]) {
+    assert.equal(canOfferTeamPasswordReset(true, "owner", { id: "member", role }), true);
+    assert.equal(canOfferTeamPasswordReset(false, "owner", { id: "member", role }), false);
+    assert.equal(canOfferTeamPasswordReset(true, "owner", { id: "owner", role }), false);
+    assert.equal(canOfferTeamPasswordReset(true, "owner", { id: "member", role, manual: true }), false);
+  }
+  for (const role of ["madam", "freelancer", "customer"]) {
+    assert.equal(canOfferTeamPasswordReset(true, "owner", { id: "member", role }), false);
+  }
+});
+test("credential reset requires an active exclusive studio account", () => {
+  const valid = { active: true, sameStudio: true, role: "trainer", membershipRole: "trainer",
+    shared: false, hasCredential: true, protectedIdentity: false };
+  assert.equal(canResetTeamCredential(valid), true);
+  for (const rejected of [
+    { active: false }, { sameStudio: false }, { shared: true }, { hasCredential: false },
+    { protectedIdentity: true }, { membershipRole: "staff" }, { role: "madam", membershipRole: "madam" },
+  ]) assert.equal(canResetTeamCredential({ ...valid, ...rejected }), false);
+});
