@@ -52,6 +52,8 @@ import { useAuth } from "@/stores/auth";
 import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
 import { menuForView } from "@/lib/menu-config";
+import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
+import { hasPersonalizedWorkspace, prioritizeWorkspaceViews } from "@/lib/studio-registration";
 import { cn } from "@/lib/utils";
 import { BrandLogo, BrandMark } from "@/components/atelier/BrandMark";
 import { ForcePasswordChange } from "@/components/atelier/ForcePasswordChange";
@@ -321,6 +323,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { role, studioName } = useRole();
   const { view, go } = useNav();
   const { user, logout } = useAuth();
+  const activities = useWorkspaceActivities();
+  const personalized = role==="madam" && hasPersonalizedWorkspace(activities);
   const otherStudios=useQuery<StaffWorkspaceResponse>({queryKey:["staff-workspaces-summary",user?.id],queryFn:()=>apiGet<StaffWorkspaceResponse>("/api/staff-workspaces?summary=1"),enabled:!!user?.id&&user.role!=="freelancer",refetchInterval:60000,staleTime:0,gcTime:0,retry:false});
   const { enabled, error: menuSettingsError, load: loadMenuSettings } = useMenuSettings();
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -449,10 +453,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const mobileMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(moreSearch.trim().toLowerCase())));
 
   // Mobile priority: filter the default list to only items the trainee can access.
-  const basePriority = MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
+  const basePriority = personalized ? prioritizeWorkspaceViews(activities,allItems.map(item=>item.to)) : MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
   const priorityKeys = basePriority.filter((k) =>
     allItems.some((i) => i.to === k)
-  );
+  ).slice(0,personalized ? 4 : basePriority.length);
   const mobileItems = priorityKeys
     .map((k) => allItems.find((i) => i.to === k))
     .filter(Boolean) as NavItem[];
@@ -826,7 +830,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             {!moreSearch.trim()&&<div className="shrink-0 border-b border-[#eee5e6] px-4 py-3">
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Quick access</h3>
-              <div className="grid grid-cols-2 gap-2">{(["orders","customers","quote","board","fittings","payments"] as ViewKey[]).map(key=>allItems.find(item=>item.to===key)).filter((item):item is NavItem=>!!item).slice(0,4).map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] bg-[#FCF8F9] px-2.5 text-left text-xs font-semibold text-[#800020]"><Icon className="size-4 shrink-0"/><span className="min-w-0">{label}</span></button>)}</div>
+              <div className="grid grid-cols-2 gap-2">{(personalized ? prioritizeWorkspaceViews(activities,allItems.map(item=>item.to)).filter(k=>k!=="dashboard") : ["orders","customers","quote","board","fittings","payments"] as ViewKey[]).map(key=>allItems.find(item=>item.to===key)).filter((item):item is NavItem=>!!item).slice(0,4).map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] bg-[#FCF8F9] px-2.5 text-left text-xs font-semibold text-[#800020]"><Icon className="size-4 shrink-0"/><span className="min-w-0">{label}</span></button>)}</div>
             </div>}
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
               {sections.map(section=>{

@@ -194,3 +194,48 @@ test("final registration submission returns the earliest invalid visited step",(
   assert.deepEqual(visited,[0,1]);
   assert.equal(firstInvalidRegistrationStep(3,()=>null),null);
 });
+
+import { normalizeStudioActivities, hasPersonalizedWorkspace, hasBespokeWorkflow, prioritizeWorkspaceViews, workspacePriority } from "../src/lib/studio-registration.ts";
+
+test("multi-activity registration preserves ordering and legacy primary type without granting access",()=>{
+  const selected=["Ready-to-wear brand","Training / apprenticeship studio","Ready-to-wear brand"];
+  const result=validateStudioDetails({businessActivities:selected,academyEnabled:true,plan:"enterprise"});
+  assert.deepEqual(result.details.businessActivities,selected.slice(0,2));
+  assert.equal(result.details.businessType,selected[0]);
+  assert.equal(result.details.academyEnabled,undefined);
+  assert.equal(result.details.plan,undefined);
+});
+test("reject malformed and unsupported activity choices",()=>{
+  for(const raw of [null,"Ready-to-wear brand",["admin"],[1],["Other","Alterations studio"],Array(7).fill("Other")]){
+    assert.equal(normalizeStudioActivities(raw),null);
+    assert.ok(validateStudioDetails({businessActivities:raw}).error);
+  }
+});
+test("legacy single types remain valid and do not create an activity preference",()=>{
+  const result=validateStudioDetails({businessType:"Alterations studio"});
+  assert.equal(result.details.businessType,"Alterations studio");
+  assert.deepEqual(result.details.businessActivities,[]);
+  for(const selected of [[],["Other"]])assert.equal(hasPersonalizedWorkspace(selected),false);
+});
+test("every activity retains all permitted core and specialist tools without granting disabled ones",()=>{
+  const permitted=["dashboard","orders","customers","board","fittings","quote","payments","costing","assets","asset-register","accra-runs","contacts","team","tasks","projection","style-assist","messages","community","ready-to-wear","settings"];
+  for(const selected of [[],["Dressmaking / tailoring"],["Fashion design atelier"],["Ready-to-wear brand"],["Alterations studio"],["Training / apprenticeship studio"],["Other"],["Ready-to-wear brand","Training / apprenticeship studio"]]){
+    const ordered=prioritizeWorkspaceViews(selected,permitted);
+    assert.equal(ordered.length,permitted.length);
+    assert.deepEqual(new Set(ordered),new Set(permitted));
+    assert.equal(ordered.includes("curriculum"),false,"activity must not grant Academy access");
+    assert.ok(ordered.includes("orders"),"core orders are always available");
+    const authorized=[...permitted,"curriculum","progress","certificate"];
+    assert.deepEqual(new Set(prioritizeWorkspaceViews(selected,authorized)),new Set(authorized));
+  }
+});
+test("activity shortcuts prioritize relevant permitted destinations while retaining normal operations",()=>{
+  const retail=["Ready-to-wear brand"];
+  const training=["Training / apprenticeship studio"];
+  assert.equal(hasBespokeWorkflow(retail),false);
+  assert.equal(hasBespokeWorkflow(training),false);
+  assert.deepEqual(workspacePriority(retail).slice(0,2),["dashboard","ready-to-wear"]);
+  assert.ok(workspacePriority(training).includes("team"));
+  assert.deepEqual(prioritizeWorkspaceViews(retail,["orders","dashboard","ready-to-wear","customers"]).slice(0,2),["dashboard","ready-to-wear"]);
+  assert.deepEqual(prioritizeWorkspaceViews(training,["orders","dashboard","team","customers"]).slice(0,2),["dashboard","team"]);
+});

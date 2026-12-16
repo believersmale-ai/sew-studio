@@ -66,6 +66,9 @@ import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { useAuth } from "@/stores/auth";
 import { FirstSteps } from "@/components/atelier/FirstSteps";
+import { ActivityOverview } from "@/components/atelier/ActivityOverview";
+import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
+import { hasPersonalizedWorkspace } from "@/lib/studio-registration";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -203,6 +206,8 @@ function MainDashboard() {
   // (madam) sees the full atelier overview with money + business health.
   const staff = isStaff() || isTrainer();
   const owner = isOwner();
+  const activities = useWorkspaceActivities();
+  const personalized = owner && hasPersonalizedWorkspace(activities);
   const enabledMenus = useMenuSettings((s) => s.enabled);
   const trainer = isTrainer();
   const roleAccess = useRoleAccess(s=>s.data);
@@ -214,7 +219,7 @@ function MainDashboard() {
   const [insightsLoading, setInsightsLoading] = useState(false);
 
   const { data, isLoading, isError, refetch, isFetching, dataUpdatedAt } = useQuery<DashboardData>({
-    queryKey: ["dashboard"],
+    queryKey: ["dashboard",user?.shopId,user?.id],
     queryFn: () => apiGet<DashboardData>("/api/dashboard"),
     retry: 1,
     refetchOnMount: true,
@@ -542,22 +547,6 @@ function MainDashboard() {
     firstStepsProps.hasPayment &&
     firstStepsProps.hasMovedOrder;
 
-  // A studio with no orders yet sees only the basics. The full dashboard
-  // appears as soon as the first order exists.
-  if (owner && m.orders.length === 0) {
-    return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[860px] mx-auto w-full">
-        <PageHeader
-          eyebrow={`Welcome · ${today}`}
-          eyebrowIcon={CalendarDays}
-          title={data?.settings?.studioName || user?.shop?.name || "Your Studio"}
-          subtitle="Set up your studio."
-        />
-        <FirstSteps {...firstStepsProps} className="animate-fade-in-up motion-reduce:animate-none" />
-      </div>
-    );
-  }
-
   const healthPillClass =
     m.healthStatus === "On Track"
       ? "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -598,9 +587,6 @@ function MainDashboard() {
         }
       />
 
-      {owner && !firstStepsDone && (
-        <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
-      )}
 
       <div>
       {/* ---------- Money row (Madam only) ---------- */}
@@ -654,6 +640,7 @@ function MainDashboard() {
 
       </div>
       <div>
+      {personalized && <ActivityOverview activities={activities} users={data?.users??[]}/>}
       {/* ---------- Atelier quick actions ---------- */}
       {owner && (
         <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up motion-reduce:animate-none">
@@ -685,7 +672,7 @@ function MainDashboard() {
                 { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
                 { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
               ];
-              const available = items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false);
+              const available = items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false && roleAccess?.access[i.key as MenuKey]?.view!==false);
               const priority = ["New order", "Add client", "Quick Quote", "Record a measurement"];
               const ordered = [...available].sort((a, b) => priority.indexOf(a.label) === -1 ? (priority.indexOf(b.label) === -1 ? 0 : 1) : priority.indexOf(b.label) === -1 ? -1 : priority.indexOf(a.label) - priority.indexOf(b.label));
               return showAllQuickActions ? ordered : ordered.slice(0, 4);
@@ -710,6 +697,10 @@ function MainDashboard() {
           </div>
         </section>
       )}
+      {owner && !firstStepsDone && (
+        <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
+      )}
+
 
 
       </div>
