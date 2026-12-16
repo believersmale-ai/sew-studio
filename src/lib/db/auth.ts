@@ -106,12 +106,37 @@ export class AuthApi {
 
   // ----- sessions -----
 
-  private async createSession(userId: string, ttlMs: number, persistent: boolean) {
+  // Serialize login/recovery session creation with credential updates. A password
+  // verified just before an owner reset must not mint a new session afterward.
+  private async createSession(userId: string, ttlMs: number, persistent: boolean, proof: { passwordHash: string } | { resetTokenHash: string }): Promise<boolean> {
     const token = newToken();
-    await getPool().query(
-      `insert into private.sessions (token_hash, user_id, expires_at) values ($1, $2, now() + ($3 || ' milliseconds')::interval)`,
-      [sha256(token), userId, String(ttlMs)]
-    );
+    const client = await getPool().connect();
+    try {
+      await client.query("begin");
+      const identity = await client.query("select id from auth.users where id=$1 and (banned_until is null or banned_until<=now()) for update", [userId]);
+      if (!identity.rowCount) { await client.query("rollback"); return false; }
+      const { rows } = await client.query("select password_hash from private.credentials where user_id=$1 for share", [userId]);
+      if ("passwordHash" in proof && rows[0]?.password_hash !== proof.passwordHash) {
+        await client.query("rollback");
+        return false;
+      }
+      if ("resetTokenHash" in proof) {
+        const redeemed = await client.query(
+          `update private.password_resets set used_at=now()
+             where token_hash=$1 and user_id=$2 and used_at is null and expires_at>now() returning user_id`,
+          [proof.resetTokenHash, userId]
+        );
+        if (!redeemed.rowCount) { await client.query("rollback"); return false; }
+      }
+      await client.query(
+        `insert into private.sessions (token_hash, user_id, expires_at) values ($1, $2, now() + ($3 || ' milliseconds')::interval)`,
+        [sha256(token), userId, String(ttlMs)]
+      );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback").catch(() => {});
+      throw error;
+    } finally { client.release(); }
     // opportunistic cleanup of expired rows
     getPool().query(`delete from private.sessions where expires_at < now()`).catch(() => {});
     if (this.cookies) {
@@ -123,6 +148,7 @@ export class AuthApi {
         ...(persistent ? { maxAge: Math.floor(ttlMs / 1000) } : {}),
       });
     }
+    return true;
   }
 
   private currentToken(): string | undefined {
@@ -179,7 +205,7 @@ export class AuthApi {
       return { data: { user: { id: row.id, email: row.email }, session: null }, error: null };
     }
     const remember = this.opts.rememberMe === true;
-    await this.createSession(row.id, remember ? 30 * DAY : DAY, remember);
+    if (!(await this.createSession(row.id, remember ? 30 * DAY : DAY, remember, { passwordHash: row.password_hash }))) return fail();
     this.onUser?.(row.id);
     return { data: { user: { id: row.id, email: row.email }, session: {} }, error: null };
   }
@@ -247,13 +273,29 @@ export class AuthApi {
     const user = await this.lookup();
     if (!user) return { data: { user: null }, error: { message: "Auth session missing!", status: 401 } };
     if (attrs.password) {
-      await setPassword(user.id, attrs.password);
-      // sign out every other device, keep this one
       const token = this.currentToken();
-      await getPool().query(`delete from private.sessions where user_id = $1 and token_hash <> $2`, [
-        user.id,
-        sha256(token ?? ""),
-      ]);
+      const passwordHash = await argonHash(String(attrs.password));
+      const client = await getPool().connect();
+      try {
+        await client.query("begin");
+        // An owner reset and a member password change cannot race each other.
+        const identity = await client.query("select id from auth.users where id=$1 and (banned_until is null or banned_until<=now()) for update", [user.id]);
+        await client.query("select user_id from private.credentials where user_id=$1 for update", [user.id]);
+        const session = token && await client.query("select 1 from private.sessions where user_id=$1 and token_hash=$2 and expires_at>now()", [user.id, sha256(token)]);
+        if (!identity.rowCount || !session || !session.rowCount) {
+          await client.query("rollback");
+          return { data: { user: null }, error: { message: "Auth session missing!", status: 401 } };
+        }
+        await client.query(`insert into private.credentials(user_id,password_hash,must_change_password) values($1,$2,false)
+          on conflict(user_id) do update set password_hash=excluded.password_hash,must_change_password=false,updated_at=now()`, [user.id,passwordHash]);
+        // Sign out every other device and retire any remaining recovery links.
+        await client.query("delete from private.sessions where user_id=$1 and token_hash<>$2", [user.id, sha256(token!)]);
+        await client.query("update private.password_resets set used_at=now() where user_id=$1 and used_at is null", [user.id]);
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback").catch(() => {});
+        throw error;
+      } finally { client.release(); }
     }
     return { data: { user }, error: null };
   }
@@ -283,14 +325,15 @@ export class AuthApi {
 
   /** Redeems a one-time reset link and signs the person in for a short window. */
   async exchangeCodeForSession(code: string): Promise<{ error: AuthError | null }> {
+    const tokenHash = sha256(code);
     const { rows } = await getPool().query(
-      `update private.password_resets set used_at = now()
-        where token_hash = $1 and used_at is null and expires_at > now()
-        returning user_id`,
-      [sha256(code)]
+      `select user_id from private.password_resets
+        where token_hash = $1 and used_at is null and expires_at > now()`,
+      [tokenHash]
     );
-    if (!rows[0]) return { error: { message: "Invalid or expired link", status: 400 } };
-    await this.createSession(rows[0].user_id, 60 * 60 * 1000, false);
+    if (!rows[0] || !(await this.createSession(rows[0].user_id, 60 * 60 * 1000, false, { resetTokenHash: tokenHash }))) {
+      return { error: { message: "Invalid or expired link", status: 400 } };
+    }
     this.onUser?.(rows[0].user_id);
     return { error: null };
   }
