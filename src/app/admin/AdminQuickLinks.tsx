@@ -14,6 +14,8 @@ const LINKS: LinkDef[] = [
   { href: "/admin/roles", label: "Role access", hint: "Who sees and changes what", icon: ShieldCheck, area: "roles" },
   { href: "/admin/experience", label: "Experience & releases", hint: "Pages on/off, updates", icon: SlidersHorizontal, area: "experience" },
   { href: "/admin/academy", label: "Academy", hint: "Courses and live classes", icon: BookOpen, area: "academy" },
+  { href: "/admin/academy/staff", label: "Academy staff", hint: "Create and manage Academy accounts", icon: UsersRound, area: "super" },
+  { href: "/admin/academy/assessments/moderation", label: "Assessment moderation", hint: "Review pending grades", icon: BookOpen, area: "academy_assessor" },
   { href: "/admin/trainings/interest", label: "Training interest", hint: "Review prospective trainees", icon: UsersRound, area: "trainings" },
   { href: "/admin/trainings", label: "Public trainings", hint: "Free sessions and sign-ups", icon: Megaphone, area: "trainings" },
   { href: "/admin/team", label: "Admin team", hint: "Add admins, set their access", icon: UsersRound, area: "super" },
@@ -49,7 +51,7 @@ export function AdminQuickLinks() {
 
   const visible=links.filter(l=>(l.label+" "+l.hint).toLowerCase().includes(query.trim().toLowerCase()));
   const current=links.filter(l=>pathname===l.href|| (l.href!=="/admin"&&pathname?.startsWith(l.href+"/"))).sort((a,b)=>b.href.length-a.href.length)[0];
-  const groups=[{label:"Workspace",paths:["/admin"]},{label:"Content & learning",paths:["/admin/website","/admin/academy","/admin/trainings/interest","/admin/trainings"]},{label:"System & security",paths:["/admin/integrations","/admin/roles","/admin/experience","/admin/team"]}];
+  const groups=[{label:"Workspace",paths:["/admin"]},{label:"Content & learning",paths:["/admin/website","/admin/academy","/admin/academy/staff","/admin/academy/assessments/moderation","/admin/trainings/interest","/admin/trainings"]},{label:"System & security",paths:["/admin/integrations","/admin/roles","/admin/experience","/admin/team"]}];
   return (
     <div ref={box} className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[60]">
       {open && (

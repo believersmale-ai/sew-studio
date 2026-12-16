@@ -65,3 +65,14 @@ Sessions can still use an outside link: set Delivery to "Outside link".
 - Adaptive streaming (HLS) and automatic video compression: needs ffmpeg on the server.
 - Paid courses or per-course access rules (everything is free today).
 - Certificate QR code.
+
+## Academy staff accounts
+
+Sign in as the main platform administrator and open `/admin/academy/staff` (Academy → Academy staff). Create an account with the person's name, email and a fixed role. Share the generated temporary password privately, and ask the person to change it after sign-in.
+
+- **Academy Administrator**: `/admin`; official curriculum, courses, materials, assessments and existing certification tools. Academy administrators retain the ability to moderate grades and host live classes.
+- **Academy Coordinator**: `/admin`; public training sessions, applications, participant allocations and attendance. Cannot author official curriculum or moderate grades.
+- **Academy Assessor**: `/admin`; pending moderation and practical evidence, approve or return grades. Cannot author assessments or curriculum, issue certificates or manage training sessions.
+- **Studio Trainer**: `/studio`; choose an active Academy-enabled studio with an eligible plan and available membership capacity when creating a new account. The existing studio Trainer role grades assigned apprentices and recommends curriculum changes. No platform administrator identity is created. The studio owner manages existing-account invitations, trainee assignments and ongoing membership access through Team.
+
+The main administrator controls account creation, password resets and activation for delegated platform staff. Mixed/custom platform permissions remain managed in Admin team. Existing Academy administrator permissions are preserved; no additional database migration is needed.

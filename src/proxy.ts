@@ -5,7 +5,7 @@ import { getPool } from "@/lib/db/pool";
 import { menuForApiPath, menuForPagePath, ACADEMY_MENU_KEYS } from "@/lib/menu-config";
 import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { effectiveAccess } from "@/lib/role-access.server";
-import { adminAreaForPath } from "@/lib/admin-access";
+import { adminAreaForPath, adminHasArea } from "@/lib/admin-access";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -78,7 +78,7 @@ export async function proxy(request: NextRequest) {
           if (admin.disabled_at) {
             return NextResponse.json({ error: "This admin account has been disabled." }, { status: 403 });
           }
-          const allowed = admin.is_super || (adminArea !== "super" && (admin.areas ?? []).includes(adminArea));
+          const allowed = admin.is_super || (adminArea !== "super" && adminHasArea({ isSuper: false, areas: admin.areas ?? [] }, adminArea));
           if (!allowed) {
             return NextResponse.json(
               { error: "You do not have access to this area. Ask the main administrator.", code: "ADMIN_NO_ACCESS" },

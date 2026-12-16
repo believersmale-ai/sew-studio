@@ -76,3 +76,48 @@ test("receipt formatting preserves both decimal places and currency code", () =>
   assert.equal(formatReceiptAmount(125.5, "GHS").replace(/\s/g, " "), "GHS 125.50");
   assert.equal(formatReceiptAmount(10.01, "USD").replace(/\s/g, " "), "USD 10.01");
 });
+
+import { ACADEMY_STAFF_ROLES, academyStaffRole, adminHasArea, adminAreaForPath } from "../src/lib/admin-access.ts";
+const academyAdmin = { isSuper: false, areas: ["academy"] };
+const academyAssessor = { isSuper: false, areas: ["academy_assessor"] };
+const academyCoordinator = { isSuper: false, areas: ["academy_coordinator"] };
+function academyAllows(admin, path) {
+  const area = adminAreaForPath(path);
+  return admin.isSuper || (area !== null && area !== "super" && adminHasArea(admin, area));
+}
+test("Academy staff presets contain only one narrowly scoped platform area", () => {
+  assert.equal(ACADEMY_STAFF_ROLES.length, 3);
+  assert.equal(academyStaffRole(["academy"]).key, "administrator");
+  assert.equal(academyStaffRole(["academy_assessor"]).key, "assessor");
+  assert.equal(academyStaffRole(["academy_coordinator"]).key, "coordinator");
+  assert.equal(academyStaffRole(["academy", "integrations"]), undefined);
+  assert.equal(academyStaffRole(["trainer"]), undefined);
+});
+test("only Academy administrators author official programmes, assessments and materials", () => {
+  for (const path of ["/api/admin/academy/curriculum", "/api/admin/academy/courses", "/api/admin/academy/assessments", "/api/admin/academy/materials", "/api/admin/academy/certification/issue", "/api/admin/academy/live"]) {
+    assert.equal(academyAllows(academyAdmin, path), true, path);
+    assert.equal(academyAllows(academyAssessor, path), false, path);
+    assert.equal(academyAllows(academyCoordinator, path), false, path);
+  }
+});
+test("assessors may review pending moderation and evidence but not manage training", () => {
+  for (const path of ["/api/admin/academy/assessments/moderation", "/api/admin/academy/assessments/moderation/evidence", "/api/admin/academy/assessments/moderation/"]) {
+    assert.equal(academyAllows(academyAssessor, path), true);
+    assert.equal(academyAllows(academyAdmin, path), true);
+    assert.equal(academyAllows(academyCoordinator, path), false);
+  }
+  assert.equal(academyAllows(academyAssessor, "/api/admin/academy/assessments/moderation/unrecognized"), false);
+  assert.equal(academyAllows(academyAssessor, "/api/admin/trainings"), false);
+});
+test("coordinators manage training and admissions but have no broad admin authority", () => {
+  for (const path of ["/api/admin/trainings", "/api/admin/trainings/interest", "/api/admin/trainings/interest/allocations"]) {
+    assert.equal(academyAllows(academyCoordinator, path), true);
+    assert.equal(academyAllows(academyAssessor, path), false);
+  }
+  for (const admin of [academyAdmin, academyAssessor, academyCoordinator]) {
+    for (const path of ["/api/admin/admins", "/api/admin/academy-staff/trainers", "/api/admin/integrations", "/api/admin/roles", "/api/admin/shops"]) {
+      assert.equal(academyAllows(admin, path), false, path);
+      assert.equal(academyAllows({isSuper: true, areas: []}, path), true, path);
+    }
+  }
+});

@@ -1,6 +1,7 @@
 import { getPool } from "@/lib/db/pool";
 import { getSystemAdminSession } from "@/lib/db/session";
 import { getLearner } from "./auth";
+import { adminHasArea } from "@/lib/admin-access";
 
 export type MediaRow = { id: string; kind: string; content_type: string; storage_key: string; status: string };
 
@@ -22,6 +23,7 @@ export async function mediaAccess(media: MediaRow): Promise<{ allowed: boolean; 
   const needsSignIn = lesson.rowCount
     || (await pool.query("select 1 from public.system_public_trainings where (media_id = $1 or captions_media_id = $1) and published limit 1", [media.id])).rowCount;
   if (needsSignIn && (await getLearner())) return { allowed: true, cache: "private, max-age=3600" };
-  if (await getSystemAdminSession()) return { allowed: true, cache: "private, no-store" };
+  const admin = await getSystemAdminSession();
+  if (admin && adminHasArea(admin, "academy")) return { allowed: true, cache: "private, no-store" };
   return { allowed: false, cache: "no-store" };
 }
