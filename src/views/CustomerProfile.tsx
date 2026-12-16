@@ -21,6 +21,7 @@ import {
   MoreVertical,
   ChevronRight,
   CalendarDays,
+  Clock3,
   ImageIcon,
   FileText,
   Activity,
@@ -180,7 +181,7 @@ export default function CustomerProfile() {
   const [documentCategory, setDocumentCategory] = useState("other");
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [documentUploading, setDocumentUploading] = useState(false);
-  const { data: interactions = [] } = useQuery<{ id: string; kind: string; subject: string; details: string | null; occurredAt: string }[]>({
+  const { data: interactions = [], isLoading: interactionsLoading, isError: interactionsError } = useQuery<{ id: string; kind: string; subject: string; details: string | null; occurredAt: string }[]>({
     queryKey: ["customer-interactions", selectedId],
     queryFn: () => apiGet(`/api/customers/${selectedId}/interactions`),
     enabled: !!selectedId,
@@ -367,7 +368,8 @@ export default function CustomerProfile() {
   const completedOrders = orders.filter((o) => FINISHED.has(o.status)).length;
   const pendingOrders = orders.filter((o) => /pending|new|quoted|awaiting/i.test(o.status)).length;
   const fittings = orders.flatMap((o) => (o.fittings ?? []).map((f) => ({ ...f, garment: o.garmentDesign, orderId: o.id })));
-  const upcomingFittings = fittings.filter((f) => !/complete|done|cancel/i.test(f.status) && new Date(f.date).getTime() >= new Date().setHours(0,0,0,0));
+  const upcomingFittings = fittings.filter((f) => !/complete|done|cancel/i.test(f.status) && new Date(f.date).getTime() >= new Date().setHours(0,0,0,0)).sort((a,b) => Date.parse(a.date) - Date.parse(b.date));
+  const nextFitting = upcomingFittings[0];
   const completedFittings = fittings.filter((f) => /complete|done/i.test(f.status));
   const alterations = alterationRecords.filter((a) => !["Completed","Cancelled"].includes(a.status));
   const overdueAlterations = alterations.filter((a) => a.dueDate && new Date(a.dueDate).getTime() < new Date().setHours(0,0,0,0));
@@ -385,6 +387,8 @@ export default function CustomerProfile() {
     ...feedback.map((f) => ({ id: `feedback-${f.id}`, title: `Customer feedback · ${f.rating}/5`, date: f.date, tab: "feedback" })),
     ...fittings.map((f) => ({ id: `fitting-${f.id}`, title: `Fitting: ${f.garment}`, date: f.date, tab: "fittings" })),
   ].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const pastActivity = recentActivity.filter((a) => Date.parse(a.date) <= Date.now());
+  const nextAppointment = upcomingAppointments[0];
   const snapshotCards = [
     { key: "personal", title: "Personal details", icon: UserRound, summary: customer.name, lines: [customer.phone, customer.email, [customer.city, customer.country].filter(Boolean).join(", ")].filter(Boolean) as string[], action: "View details" },
     { key: "measurements", title: "Measurements", icon: Ruler, summary: latestMeasurements ? `Updated ${shortDate(latestMeasurements.dateTaken)}` : "No measurements recorded", lines: latestMeasurements ? (["bust", "waist", "hip"] as const).filter((k) => latestMeasurements[k] != null).map((k) => `${k}: ${fromCm(toCm(latestMeasurements[k], latestMeasurements.unit || "cm"), DEFAULT_MEASUREMENT_UNIT)} ${DEFAULT_MEASUREMENT_UNIT}`) : [], action: "View measurements" },
@@ -395,7 +399,7 @@ export default function CustomerProfile() {
     { key: "gallery", title: "Gallery", icon: ImageIcon, summary: `${gallery.length} saved images`, lines: gallery.slice(0,2).map((g) => g.title), action: "View gallery" },
     { key: "documents", title: "Documents", icon: FileText, summary: `${quotes.length} quotations · ${customerDocuments.length} files`, lines: [...quotes.slice(0,1).map((q) => `${q.garment} · ${shortDate(q.createdAt)}`), ...customerDocuments.slice(0,2).map((d) => `${d.category}: ${d.name}`)], action: "View documents" },
     { key: "feedback", title: "Feedback", icon: Heart, summary: `${feedback.length} feedback entries`, lines: [...feedback].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0,1).map((f) => `${f.rating}/5 · ${f.feedback || f.type}`), action: "View feedback" },
-    { key: "activity", title: "Recent activity", icon: Activity, summary: `${recentActivity.length} recorded events`, lines: [upcomingAppointments.length ? `${upcomingAppointments.length} upcoming appointments` : "", ...recentActivity.slice(0,2).map((a) => `${shortDate(a.date)} · ${a.title}`)].filter(Boolean), action: "View activity" },
+    { key: "activity", title: "Recent activity", icon: Activity, summary: `${recentActivity.length} recorded events`, lines: [upcomingAppointments.length ? `${upcomingAppointments.length} upcoming appointments` : "", ...pastActivity.slice(0,2).map((a) => `${shortDate(a.date)} · ${a.title}`)].filter(Boolean), action: "View activity" },
   ];
   const quickAction =
     "grid size-10 shrink-0 place-items-center rounded-lg border border-[#E6D4D8] bg-white text-[#650019] transition-colors hover:bg-[#FBF1F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45]";
@@ -567,42 +571,44 @@ export default function CustomerProfile() {
 
         {/* Customer 360: all ten sections at a glance, with direct navigation. */}
         <TabsContent value="overview" className="mt-4">
-          <section className="mb-4 rounded-xl border border-[#EADDE0] bg-white p-4" aria-label="Customer command centre">
-            <div className="rounded-xl bg-[#580F2B] p-4 sm:p-5 text-white">
-              <p className="text-sm font-medium text-[#580F2B]">{canSeeMoney?"Total booked value":"Customer orders"}</p>
-              <h3 className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3">
-                <div><p className="text-xs text-stone-600">Active orders</p><p className="text-xl font-semibold">{inProgress}</p></div>
-                <div><p className="text-xs text-stone-600">Completed orders</p><p className="text-xl font-semibold">{completedOrders}</p></div>
-              </div>
+          <section aria-label="Upcoming customer work" className="mb-4 rounded-lg border border-[#E4DEDD] bg-white p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[#351322]">Coming up</h3>
+              {owner && <button type="button" onClick={() => setMeasureOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#E6D4D8] px-3 text-sm font-medium text-[#800020] hover:bg-[#FCF8F9] focus-visible:ring-2 focus-visible:ring-[#800020]"><Ruler className="size-4" aria-hidden="true"/>Record measurements</button>}
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {canCreate && <button type="button" onClick={newOrder} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#580F2B] px-3 text-sm font-medium text-white"><Plus className="size-4"/>New order</button>}
-              {owner && <button type="button" onClick={()=>setMeasureOpen(true)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[#580F2B] px-3 text-sm font-medium text-[#580F2B]"><Ruler className="size-4"/>Measurements</button>}
-              {customer.phone && <a href={`tel:${customer.phone.replace(/[^\d+]/g,"")}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium"><Phone className="size-4"/>Call</a>}
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <button type="button" onClick={() => nextFitting ? openOrder(nextFitting.orderId) : setTab("fittings")} className="flex min-h-16 w-full items-center gap-3 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9] focus-visible:ring-2 focus-visible:ring-[#800020]">
+                <CalendarDays className="size-5 shrink-0 text-[#800020]" aria-hidden="true"/>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-medium text-stone-600">Next fitting</span><span className="block break-words text-sm font-semibold text-[#351322]">{nextFitting ? nextFitting.garment : "None scheduled"}</span>{nextFitting && <span className="block text-xs text-stone-600">{shortDate(nextFitting.date)} · {nextFitting.status}</span>}</span>
+                <ChevronRight className="size-4 shrink-0 text-stone-400" aria-hidden="true"/>
+              </button>
+              <button type="button" onClick={() => setTab("activity")} className="flex min-h-16 w-full items-center gap-3 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9] focus-visible:ring-2 focus-visible:ring-[#800020]">
+                <Clock3 className="size-5 shrink-0 text-[#800020]" aria-hidden="true"/>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-medium text-stone-600">Next appointment</span><span className="block break-words text-sm font-semibold text-[#351322]">{interactionsLoading ? "Loading…" : interactionsError ? "Unavailable" : nextAppointment ? nextAppointment.subject : "None scheduled"}</span>{!interactionsError && nextAppointment && <span className="block text-xs text-stone-600">{shortDate(nextAppointment.occurredAt)}</span>}</span>
+                <ChevronRight className="size-4 shrink-0 text-stone-400" aria-hidden="true"/>
+              </button>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Measurements",detail:latestMeasurements?shortDate(latestMeasurements.dateTaken):"Not recorded",tab:"measurements"},{label:"Orders",detail:inProgress+" active",tab:"orders"},{label:"Fittings",detail:upcomingFittings.length+" upcoming",tab:"fittings"},{label:"Style profile",detail:customer.preferredStyles||"Review preferences",tab:"style"}].map(x=><button key={x.tab} type="button" onClick={()=>setTab(x.tab)} className="min-h-16 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#F8F0F2]"><span className="block text-sm font-semibold text-[#800020]">{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></button>)}</div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2"><div><h4 className="text-sm font-semibold">Next fitting</h4>{(()=>{const next=[...upcomingFittings].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];return next?<button type="button" onClick={()=>openOrder(next.orderId)} className="mt-2 w-full rounded-md border p-3 text-left text-sm"><span className="block font-medium">{next.garment}</span><span className="text-xs text-stone-500">{shortDate(next.date)} · {next.status}</span></button>:<p className="mt-2 text-xs text-stone-500">No upcoming fittings recorded.</p>})()}</div><div><h4 className="text-sm font-semibold">Recent activity</h4>{recentActivity.filter(a=>Date.parse(a.date)<=Date.now()).slice(0,3).map(a=><button key={a.id} type="button" onClick={()=>setTab(a.tab)} className="mt-1 flex w-full items-center justify-between gap-2 border-b py-2 text-left text-xs"><span>{a.title}</span><span className="shrink-0 text-stone-500">{shortDate(a.date)}</span></button>)}</div></div>
+            {(owner || canCreate) && overdueAlterations.length > 0 && <button type="button" onClick={() => setTab("alterations")} className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 text-left text-sm font-medium text-amber-900 focus-visible:ring-2 focus-visible:ring-[#800020]"><span>{overdueAlterations.length} overdue {overdueAlterations.length === 1 ? "alteration" : "alterations"}</span><ChevronRight className="size-4 shrink-0" aria-hidden="true"/></button>}
           </section>
-          {owner && <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>}
-          {owner && <><RemoteClientPreferences key={customer.id} customerId={customer.id}/><RemoteAppointments key={"appointments-"+customer.id} customerId={customer.id}/></>}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-base font-semibold text-[#351322]">Profile details</h3></div>
-            
-          </div>
+          <h3 className="mb-2 text-base font-semibold text-[#351322]">Profile details</h3>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {snapshotCards.map((card) => {
               const Icon = card.icon;
               return <button key={card.key} type="button" onClick={() => card.key === "personal" ? setEditOpen(true) : card.key === "fit" ? setTab("measurements") : setTab(card.key)}
-                className="group flex min-h-[140px] flex-col rounded-lg border border-[#E4DEDD] bg-white p-4 text-left transition-colors hover:bg-[#FAF8F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]">
+                className="group flex min-w-0 flex-col rounded-lg border border-[#E4DEDD] bg-white p-3 sm:p-4 text-left transition-colors hover:bg-[#FAF8F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]">
                 <div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-lg bg-[#800020]/10 text-[#800020]"><Icon className="size-4.5" /></span><h4 className="text-sm font-semibold text-[#351322]">{card.title}</h4><ChevronRight className="ml-auto size-4 text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-[#800020]"/></div>
-                <p className="mt-3 line-clamp-2 text-sm font-medium text-[#493A40]">{card.summary}</p>
+                <p className="mt-2 break-words line-clamp-2 text-sm font-medium text-[#493A40]">{card.summary}</p>
                 <div className="mt-1 space-y-0.5">{card.lines.slice(0,3).map((line,i) => <p key={i} className="break-words text-xs text-stone-600">{line}</p>)}</div>
                 {card.key === "gallery" && gallery.length > 0 && <div className="mt-2 flex gap-1.5">{gallery.slice(0,3).map((image) => <img decoding="async" key={image.id} src={image.url} alt={image.title} loading="lazy" className="size-11 rounded-md border border-[#EEDFE3] object-cover"/>)}</div>}
-                <span className="mt-auto pt-3 text-xs font-semibold text-[#800020]">{card.action} →</span>
               </button>;
             })}
           </div>
+          {owner && <section className="mt-4" aria-label="Remote client tools">
+            <h3 className="mb-2 text-base font-semibold text-[#351322]">Remote client tools</h3>
+            <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>
+            <RemoteClientPreferences key={customer.id} customerId={customer.id}/>
+            <RemoteAppointments key={"appointments-"+customer.id} customerId={customer.id}/>
+          </section>}
         </TabsContent>
 
         {/* Orders */}
@@ -807,17 +813,17 @@ export default function CustomerProfile() {
           </SectionCard>
         </TabsContent>
 
-        <TabsContent value="fittings" className="mt-3"><section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Upcoming fittings</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingFittings.length}</h3>{upcomingFittings.length>0&&<p className="mt-3 border-t border-[#EEDFE3] pt-3 text-sm">Next: {shortDate([...upcomingFittings].sort((a,b)=>new Date(a.date).getTime()-new Date(b.date).getTime())[0].date)}</p>}</section>
+        <TabsContent value="fittings" className="mt-3">
           <section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]">
             <p className="text-sm text-[#580F2B]">Upcoming fittings</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingFittings.length}</h3>
-            {upcomingFittings.length>0 && (()=>{const next=[...upcomingFittings].sort((a,b)=>new Date(a.date).getTime()-new Date(b.date).getTime())[0];return <button type="button" onClick={()=>openOrder(next.orderId)} className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg bg-white/10 p-3 text-left"><span><span className="block text-xs text-[#580F2B]">Next fitting · {shortDate(next.date)}</span><span className="block font-medium">{next.garment}</span></span><ChevronRight className="size-4 shrink-0"/></button>})()}
+            {nextFitting && <button type="button" onClick={()=>openOrder(nextFitting.orderId)} className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-[#EEDFE3] p-3 text-left hover:bg-[#FCF8F9]"><span className="min-w-0"><span className="block text-xs text-[#580F2B]">Next fitting · {shortDate(nextFitting.date)}</span><span className="block break-words font-medium">{nextFitting.garment}</span></span><ChevronRight className="size-4 shrink-0"/></button>}
           </section>
           <SectionCard title="Fitting history">
             {fittings.length ? <div className="divide-y divide-[#EEDFE3]">{[...fittings].sort((a,b)=>new Date(b.date).getTime()-new Date(a.date).getTime()).map(f=><button type="button" key={f.id} onClick={()=>openOrder(f.orderId)} className="flex min-h-16 w-full items-start gap-3 py-3 text-left"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#FAF0F2] text-[#580F2B]"><CalendarDays className="size-5"/></span><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{f.garment}</span><span className="block text-xs text-stone-600">{shortDate(f.date)} · {f.status}</span>{f.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-xs text-stone-600">{f.notes}</span>}</span><ChevronRight className="mt-2 size-4 shrink-0"/></button>)}</div> : <p className="text-sm text-stone-500">No fittings linked to recorded orders.</p>}
           </SectionCard>
         </TabsContent>
-        <TabsContent value="alterations" className="mt-3">{(owner||canCreate)&&<section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Open alterations</p><h3 className="mt-1 text-3xl font-semibold">{alterations.length}</h3><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3"><div><p className="text-xs text-stone-600">Overdue</p><p className="text-xl font-semibold">{overdueAlterations.length}</p></div><div><p className="text-xs text-stone-600">Completed</p><p className="text-xl font-semibold">{alterationRecords.filter(a=>a.status==="Completed").length}</p></div></div></section>}
+        <TabsContent value="alterations" className="mt-3">
           {(owner || canCreate) && <section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322]"><p className="text-sm text-[#580F2B]">Open alterations</p><h3 className="mt-1 text-3xl font-semibold">{alterations.length}</h3><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#EEDFE3] pt-3"><div><p className="text-xs text-stone-600">Overdue</p><p className="text-xl font-semibold">{overdueAlterations.length}</p></div><div><p className="text-xs text-stone-600">Completed</p><p className="text-xl font-semibold">{alterationRecords.filter(a=>a.status==="Completed").length}</p></div></div></section>}
           <SectionCard title={`Alterations · ${alterationRecords.length}`}>
           {(owner || canCreate) && <form onSubmit={(e)=>{e.preventDefault();addAlteration.mutate();}} className="mb-5 space-y-3 rounded-lg border border-[#EEDFE3] bg-[#FDF9FA] p-4">
