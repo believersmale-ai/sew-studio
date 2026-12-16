@@ -15,6 +15,9 @@ export async function POST(req: Request) {
   if (!currentPassword) {
     return NextResponse.json({ error: "Enter your current password." }, { status: 400 });
   }
+  if (newPassword === currentPassword) {
+    return NextResponse.json({ error: "Choose a password different from your current password." }, { status: 400 });
+  }
   if (newPassword.length < 8) {
     return NextResponse.json({ error: "Use a new password with at least 8 characters." }, { status: 400 });
   }
