@@ -7,7 +7,9 @@ export const ADMIN_AREAS = [
   { key: "integrations", label: "Integrations & keys", hint: "Email, notification webhook and AI keys", href: "/admin/integrations" },
   { key: "roles", label: "Role access", hint: "Choose what each studio role sees and changes", href: "/admin/roles" },
   { key: "experience", label: "Experience & releases", hint: "Switch pages on/off, publish updates", href: "/admin/experience" },
-  { key: "academy", label: "Academy", hint: "Courses, lessons and live classes", href: "/admin/academy" },
+  { key: "academy", label: "Academy Administrator", hint: "Official curricula, courses, lessons and assessments", href: "/admin/academy" },
+  { key: "academy_coordinator", label: "Academy Coordinator", hint: "Training schedules, admissions and attendance", href: "/admin/academy" },
+  { key: "academy_assessor", label: "Academy Assessor", hint: "Review and moderate submitted grades", href: "/admin/academy/assessments/moderation" },
   { key: "trainings", label: "Public trainings", hint: "Free sessions and sign-ups", href: "/admin/trainings" },
   { key: "studios", label: "Studios", hint: "View studios, suspend or reinstate them", href: "/admin" },
   { key: "audit", label: "Activity log", hint: "See who changed what", href: "/admin" },
@@ -17,7 +19,9 @@ export type AdminArea = (typeof ADMIN_AREAS)[number]["key"];
 export const ADMIN_AREA_KEYS: readonly string[] = ADMIN_AREAS.map((a) => a.key);
 
 export const adminHasArea = (admin: { isSuper: boolean; areas: readonly string[] }, area: AdminArea) =>
-  admin.isSuper || admin.areas.includes(area);
+  admin.isSuper || admin.areas.includes(area) ||
+  (area === "trainings" && admin.areas.includes("academy_coordinator")) ||
+  (area === "academy_assessor" && admin.areas.includes("academy"));
 
 /** Which area guards an admin API path. "super" = only super admins. null = not an admin API. */
 export function adminAreaForPath(pathname: string): AdminArea | "super" | null {
@@ -29,10 +33,25 @@ export function adminAreaForPath(pathname: string): AdminArea | "super" | null {
     case "integrations": return "integrations";
     case "role-access": return "roles";
     case "menus": case "platform-settings": case "releases": return "experience";
-    case "academy": return "academy";
+    case "academy": {
+      const path = rest.replace(/\/+$/, "");
+      if (path === "academy/assessments/moderation" || path === "academy/assessments/moderation/evidence") return "academy_assessor";
+      return "academy";
+    }
     case "trainings": return "trainings";
     case "shops": return "studios";
     case "audit-log": return "audit";
     default: return "super"; // includes /api/admin/admins and anything added later
   }
+}
+
+/** Fixed single-area presets for delegated Academy staff; trainers remain studio members. */
+export const ACADEMY_STAFF_ROLES = [
+  { key: "administrator", label: "Academy Administrator", area: "academy", description: "Create curricula, courses, materials and official assessments." },
+  { key: "coordinator", label: "Academy Coordinator", area: "academy_coordinator", description: "Manage public training sessions, applications, allocations and attendance." },
+  { key: "assessor", label: "Academy Assessor", area: "academy_assessor", description: "Review trainer grades and practical evidence; approve or return moderated results." },
+] as const;
+export type AcademyStaffRole = typeof ACADEMY_STAFF_ROLES[number]["key"];
+export function academyStaffRole(areas: readonly string[]) {
+  return areas.length === 1 ? ACADEMY_STAFF_ROLES.find(role => role.area === areas[0]) : undefined;
 }

@@ -1,10 +1,12 @@
 import { json } from "@/lib/academy/http";
 import { getPool } from "@/lib/db/pool";
 import { getSystemAdminSession } from "@/lib/db/session";
+import { adminHasArea } from "@/lib/admin-access";
 
 // Host controls: pin a message, mark a question answered, or hide a message.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string; mid: string }> }) {
-  if (!(await getSystemAdminSession())) return json({ error: "Only the host can do this." }, 403);
+  const admin = await getSystemAdminSession();
+  if (!admin || !adminHasArea(admin, "academy")) return json({ error: "Only the host can do this." }, 403);
   const { id, mid } = await params;
   if (!/^\d{1,12}$/.test(mid)) return json({ error: "Message not found." }, 404);
   const b = await req.json().catch(() => ({}));
