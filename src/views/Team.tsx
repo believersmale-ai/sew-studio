@@ -2,7 +2,7 @@
 import {InviteExistingAccount} from "@/components/atelier/StudioInvitations";
 
 import { ImageUpload } from "@/components/atelier/ImageUpload";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -79,6 +79,11 @@ import { Switch } from "@/components/ui/switch";
 
 import { apiDelete, apiGet, apiPatch, apiPost, apiErrorMessage, ApiHttpError } from "@/lib/api";
 import { traineeTeamState, validateMemberIdentity } from "@/lib/trainee-registration";
+import { emptyRegistration, validateRegistration, validateTrainingSchedule, type RegistrationDetails } from "@/lib/trainee-registration-details";
+import { RegistrationFields, TraineeRegistrationDialog } from "@/components/atelier/TraineeRegistrationFields";
+import { firstInvalidRegistrationStep } from "@/lib/registration-steps";
+import { RegistrationError, RegistrationField, RegistrationSection, RegistrationSteps, registrationControl, registrationGrid, registrationDialog, registrationDialogHeader, registrationDialogBody, registrationDialogFooter, registrationButtons } from "@/components/atelier/RegistrationForm";
+import { validStudioPhone } from "@/lib/studio-registration";
 import { upsertRosterMember, type ManualStaff } from "@/lib/manual-staff";
 import { formatDate } from "@/lib/format";
 import type { Freelancer, FreelanceJob, TrainingLog, TrainingProgram, User } from "@/lib/types";
@@ -426,6 +431,7 @@ export default function Team() {
       {traineeState.canAdd && addTraineeOpen && <AddTraineeDialog
         open={addTraineeOpen}
         defaultMentorId={owner?.role === "trainer" ? owner.id : ""}
+        isOwnerViewer={role.isOwner()}
         onOpenChange={setAddTraineeOpen}
         onDone={(member) => {
           showAddedMember(member);
@@ -930,6 +936,7 @@ function TraineesCard({
   onView: (id: string) => void;
 }) {
   const [editTrainee, setEditTrainee] = useState<User | null>(null);
+  const [registrationTrainee, setRegistrationTrainee] = useState<User | null>(null);
 
   const trainees = useMemo(
     () =>
@@ -1224,6 +1231,9 @@ function TraineesCard({
                         <span className="hidden sm:inline">Edit profile</span>
                       </PremiumButton>
                     )}
+                    {(isOwnerViewer || (canEdit && !!ownerId && t.mentorId === ownerId)) && (
+                      <PremiumButton type="button" variant="outline" size="sm" onClick={() => setRegistrationTrainee(t)} aria-label={`Registration details for ${t.fullName}`}>Registration</PremiumButton>
+                    )}
                     {canOfferTeamPasswordReset(isOwnerViewer, ownerId, t) && (
                       <button type="button" onClick={() => onResetPassword(t)}
                         aria-label={`Reset password for ${t.fullName}`}
@@ -1249,6 +1259,7 @@ function TraineesCard({
         )}
       </SectionCard>
 
+      {registrationTrainee && <TraineeRegistrationDialog key={registrationTrainee.id} trainee={registrationTrainee} onClose={()=>setRegistrationTrainee(null)} />}
       <EditTraineeDialog
         key={editTrainee?.id ?? "closed"}
         open={!!editTrainee}
@@ -1492,223 +1503,193 @@ function AddMemberDialog({
 interface TraineeForm {
   fullName: string;
   email: string;
-  mentorId: string; // assigns the mentor who can grade this trainee's work
+  mentorId: string;
   gender: string;
   phone: string;
   password: string;
+  avatarUrl: string;
+  programId: string;
+  trainingStartedAt: string;
+  trainingDurationWeeks: string;
+  canAccessOrders: boolean;
+  canAccessBoard: boolean;
+  registration: RegistrationDetails;
 }
 
 const EMPTY_TRAINEE: TraineeForm = {
-  fullName: "",
-  email: "",
-  mentorId: "",
-  gender: "",
-  phone: "",
-  password: "",
+  fullName:"",email:"",mentorId:"",gender:"",phone:"",password:"",avatarUrl:"",
+  programId:"",trainingStartedAt:"",trainingDurationWeeks:"",
+  canAccessOrders:false,canAccessBoard:false,registration:{...emptyRegistration},
 };
 
+const TRAINEE_STEPS=["Profile","Background","Training","Login"] as const;
+
 function AddTraineeDialog({
-  open,
-  defaultMentorId,
-  onOpenChange,
-  onDone,
-  mentors,
+  open, defaultMentorId, isOwnerViewer, onOpenChange, onDone, mentors,
 }: {
   open: boolean;
   defaultMentorId: string;
+  isOwnerViewer: boolean;
   onOpenChange: (v: boolean) => void;
   onDone: (member: User) => void;
   mentors: User[];
 }) {
-  const [form, setForm] = useState<TraineeForm>(() => ({...EMPTY_TRAINEE, mentorId: defaultMentorId}));
-  const [error, setError] = useState("");
-  const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
-
-  const createMutation = useMutation({
-    mutationFn: (body: TraineeForm) =>
-      apiPost<User & { temporaryPassword?: string }>("/api/users", {
-        fullName: body.fullName.trim(),
-        email: body.email.trim().toLowerCase(),
-        role: "trainee",
-        gender: body.gender || undefined,
-        phone: body.phone || undefined,
-        password: body.password || undefined,
-        mentorId: body.mentorId || undefined,
-      }),
-    onSuccess: ({ temporaryPassword, ...u }) => {
-      toast.success(`${u.fullName} added as a trainee.`);
-      onDone(u);
-      setError("");
-      if (temporaryPassword) setCredentials({email:u.email, password:temporaryPassword});
-      else onOpenChange(false);
-    },
-    onError: (err) => setError(apiErrorMessage(err, "Could not add trainee. Please try again.")),
+  const [form,setForm]=useState<TraineeForm>(()=>({...EMPTY_TRAINEE,registration:{...emptyRegistration},mentorId:defaultMentorId}));
+  const [step,setStep]=useState(0);
+  const [error,setError]=useState("");
+  const [credentials,setCredentials]=useState<{email:string;password:string}|null>(null);
+  const [copied,setCopied]=useState(false);
+  const bodyRef=useRef<HTMLDivElement>(null);
+  const activeStep=useRef<HTMLLIElement>(null);
+  const programsQ=useQuery<TrainingProgram[]>({
+    queryKey:["training-programs"],queryFn:()=>apiGet<TrainingProgram[]>("/api/training-programs"),
+    enabled:open,retry:(count,error)=>!(error instanceof ApiHttpError&&[401,403].includes(error.status))&&count<2,
   });
+  const [pending,setPending]=useState(false);
+  const submitting=useRef(false);
 
-  const set = <K extends keyof TraineeForm>(k: K, v: TraineeForm[K]) =>
-    setForm((f) => ({ ...f, [k]: v }));
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (createMutation.isPending || credentials) return;
-    const invalid = validateMemberIdentity(form.fullName, form.email);
-    if (invalid) {setError(invalid); return;}
-    if (form.password && form.password.length < 8) {setError("Password must be at least 8 characters."); return;}
-    setError("");
-    createMutation.mutate(form);
+  async function createTrainee(body:TraineeForm){
+    if(submitting.current)return;
+    submitting.current=true;setPending(true);
+    try{
+      const {temporaryPassword,...u}=await apiPost<User & {temporaryPassword?:string}>("/api/users",{
+        fullName:body.fullName.trim(),email:body.email.trim().toLowerCase(),role:"trainee",
+        gender:body.gender||undefined,phone:body.phone.trim()||undefined,password:body.password||undefined,
+        mentorId:body.mentorId||undefined,avatarUrl:body.avatarUrl||undefined,programId:body.programId||undefined,
+        trainingStartedAt:body.trainingStartedAt||null,trainingDurationWeeks:body.trainingDurationWeeks||null,
+        canAccessOrders:isOwnerViewer&&body.canAccessOrders,canAccessBoard:isOwnerViewer&&body.canAccessBoard,
+        registration:body.registration,
+      });
+      toast.success(`${u.fullName} registered as a trainee.`);
+      onDone(u);setError("");
+      if(temporaryPassword){setCredentials({email:u.email,password:temporaryPassword});setForm({...EMPTY_TRAINEE,registration:{...emptyRegistration}});}
+      else onOpenChange(false);
+    }catch(err){setError(apiErrorMessage(err,"Could not register trainee. Please try again."));}
+    finally{submitting.current=false;setPending(false);}
   }
-
-  function handleOpenChange(v: boolean) {
-    if (!v && createMutation.isPending) return;
-    if (!v) {setCredentials(null); setError("");}
+  const set=<K extends keyof TraineeForm>(key:K,value:TraineeForm[K])=>setForm(f=>({...f,[key]:value}));
+  function goStep(next:number){
+    setError("");setStep(next);
+    requestAnimationFrame(()=>{bodyRef.current?.scrollTo({top:0});activeStep.current?.focus({preventScroll:true});});
+  }
+  function stepError(index:number):string|null{
+    if(index===0){
+      if(!form.fullName.trim()||form.fullName.trim().length>120)return "Enter the trainee’s full name (up to 120 characters).";
+      if(!validStudioPhone(form.phone.trim()))return "Enter a valid trainee phone number.";
+      const {dateOfBirth,residentialAddress,town}=form.registration;
+      return validateRegistration({...emptyRegistration,dateOfBirth,residentialAddress,town}).error??null;
+    }
+    if(index===1)return validateRegistration(form.registration).error??null;
+    if(index===2)return validateTrainingSchedule(form.trainingStartedAt,form.trainingDurationWeeks).error??null;
+    const identity=validateMemberIdentity(form.fullName,form.email);
+    if(identity)return identity;
+    if(form.password&&(form.password.length<8||form.password.length>1024))return "Use a temporary password with 8 to 1024 characters.";
+    return null;
+  }
+  function handleSubmit(e:React.FormEvent){
+    e.preventDefault();
+    if(submitting.current||credentials)return;
+    const invalid=firstInvalidRegistrationStep(step,stepError);
+    if(invalid){if(invalid.step!==step)goStep(invalid.step);setError(invalid.message);return;}
+    if(step<TRAINEE_STEPS.length-1){goStep(step+1);return;}
+    setError("");void createTrainee(form);
+  }
+  function handleOpenChange(v:boolean){
+    if(!v&&(submitting.current||credentials))return;
     onOpenChange(v);
   }
+  async function copyPassword(){
+    if(!credentials)return;
+    try{await navigator.clipboard.writeText(credentials.password);setCopied(true);setError("");}
+    catch{setError("Could not copy. Select the password and copy it manually.");}
+  }
 
-  return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{credentials ? "Trainee added" : "Add trainee"}</DialogTitle>
-          <DialogDescription>
-            {credentials ? "Share these sign-in details securely. The temporary password must be changed at first login." : "Create an apprentice’s own sign-in. Name and email are required."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {credentials ? <div className="space-y-4">
-          <div className="rounded-lg border bg-stone-50 p-4 space-y-3 text-sm">
-            <p className="break-all"><strong>Email:</strong> {credentials.email}</p>
-            <p className="break-all"><strong>Temporary password:</strong> <span className="font-mono select-all">{credentials.password}</span></p>
+  return <Dialog open={open} onOpenChange={handleOpenChange}>
+    <DialogContent className={registrationDialog} showCloseButton={!credentials}>
+      <DialogHeader className={registrationDialogHeader}>
+        <DialogTitle>{credentials?"Trainee registered":"Register trainee"}</DialogTitle>
+        <DialogDescription>{credentials?"Share these sign-in details privately.":"Name and email are required; other details can be updated later."}</DialogDescription>
+        {!credentials&&<div className="mt-3"><RegistrationSteps labels={TRAINEE_STEPS} current={step} activeRef={activeStep}/></div>}
+      </DialogHeader>
+      {credentials?<div className="flex min-h-0 flex-col">
+        <div className={registrationDialogBody}>
+          <div className="space-y-4 rounded-xl border border-[#E8DEE1] bg-[#FAF7F7] p-4">
+            <div><p className="text-xs font-medium text-stone-600">Sign-in email</p><p className="mt-1 break-all text-sm font-semibold">{credentials.email}</p></div>
+            <div><p className="text-xs font-medium text-stone-600">Temporary password</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 select-all break-all rounded-lg border border-[#DED5D8] bg-white p-3 text-base">{credentials.password}</code><PremiumButton type="button" variant="outline" onClick={()=>void copyPassword()}><Copy className="size-4" aria-hidden="true"/>{copied?"Copied":"Copy"}</PremiumButton></div>
+            </div>
           </div>
-          <DialogFooter><PremiumButton onClick={() => handleOpenChange(false)}>Done</PremiumButton></DialogFooter>
-        </div> : <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Full Name" required>
-              <Input
-                aria-label="Full name"
-                maxLength={120}
-                value={form.fullName}
-                onChange={(e) => set("fullName", e.target.value)}
-                placeholder="e.g. Ama Mensah"
-                className="h-10 bg-white border-[#EEDFE3] rounded-md"
-                required
-                autoFocus
-              />
-            </Field>
-            <Field label="Email" required>
-              <Input
-                type="email"
-                aria-label="Email"
-                maxLength={254}
-                autoComplete="off"
-                value={form.email}
-                onChange={(e) => set("email", e.target.value)}
-                placeholder="name@studio.com"
-                className="h-10 bg-white border-[#EEDFE3] rounded-md"
-                required
-              />
-            </Field>
+          <p className="mt-3 text-sm text-stone-600">The password is shown once. The trainee must change it at first sign-in.</p>
+        </div>
+        <div className={registrationDialogFooter}><RegistrationError message={error}/><div className={registrationButtons}><PremiumButton type="button" className="w-full sm:w-auto" onClick={()=>{setCredentials(null);onOpenChange(false);}}>Done</PremiumButton></div></div>
+      </div>:<form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+        <div ref={bodyRef} className={registrationDialogBody}>
+          <fieldset disabled={pending} className="min-w-0 space-y-5">
+            {step===0&&<>
+              <RegistrationSection>
+                <ImageUpload kind="avatar" value={form.avatarUrl} onChange={v=>set("avatarUrl",v)} label="Profile photo (optional)"/>
+                <RegistrationField label="Full name" htmlFor="trainee-name" required><input id="trainee-name" value={form.fullName} maxLength={120} onChange={e=>set("fullName",e.target.value)} className={registrationControl} required autoComplete="name"/></RegistrationField>
+                <div className={registrationGrid}>
+                  <RegistrationField label="Phone" htmlFor="trainee-phone"><input id="trainee-phone" type="tel" value={form.phone} maxLength={40} onChange={e=>set("phone",e.target.value)} className={registrationControl} placeholder="+233 …"/></RegistrationField>
+                  <RegistrationField label="Gender" htmlFor="trainee-gender"><Select value={form.gender} onValueChange={v=>set("gender",v)}>
+                    <SelectTrigger id="trainee-gender" className={registrationControl+" data-[size=default]:h-12"}><SelectValue placeholder="Select gender"/></SelectTrigger>
+                    <SelectContent>{GENDER_OPTIONS.map(g=><SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
+                  </Select></RegistrationField>
+                </div>
+              </RegistrationSection>
+              <RegistrationFields details={form.registration} onChange={v=>set("registration",v)} section="personal"/>
+            </>}
+            {step===1&&<>
+              <RegistrationFields details={form.registration} onChange={v=>set("registration",v)} section="emergency"/>
+              <RegistrationFields details={form.registration} onChange={v=>set("registration",v)} section="background"/>
+            </>}
+            {step===2&&<>
+              <RegistrationSection title="Apprenticeship programme">
+                <RegistrationField label="Training programme" htmlFor="trainee-programme">
+                  <Select value={form.programId||NO_PROGRAM} disabled={!programsQ.isSuccess} onValueChange={v=>{
+                    const id=v===NO_PROGRAM?"":v;const program=programsQ.data?.find(p=>p.id===id);
+                    setForm(f=>({...f,programId:id,trainingDurationWeeks:f.trainingDurationWeeks||(program?.durationWeeks?String(program.durationWeeks):"")}));
+                  }}>
+                    <SelectTrigger id="trainee-programme" className={registrationControl+" data-[size=default]:h-12"}><SelectValue placeholder="Choose programme"/></SelectTrigger>
+                    <SelectContent><SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>{(programsQ.data??[]).map(p=><SelectItem key={p.id} value={p.id}>{p.name} · {p.level}</SelectItem>)}</SelectContent>
+                  </Select>
+                </RegistrationField>
+                {!programsQ.isSuccess&&<p className="text-xs text-stone-600">{programsQ.isLoading?"Loading programmes…":"Programmes unavailable. Assign one later."}</p>}
+                <RegistrationField label="Mentor" htmlFor="trainee-mentor">
+                  <Select value={form.mentorId||UNASSIGNED_MENTOR} onValueChange={v=>set("mentorId",v===UNASSIGNED_MENTOR?"":v)}>
+                    <SelectTrigger id="trainee-mentor" className={registrationControl+" data-[size=default]:h-12"}><SelectValue placeholder="Assign mentor"/></SelectTrigger>
+                    <SelectContent><SelectItem value={UNASSIGNED_MENTOR}>Unassigned</SelectItem>{mentors.map(m=><SelectItem key={m.id} value={m.id}>{m.fullName} · {roleLabel(m.role)}</SelectItem>)}</SelectContent>
+                  </Select>
+                </RegistrationField>
+                <div className={registrationGrid}>
+                  <RegistrationField label="Training start date" htmlFor="trainee-start"><input id="trainee-start" type="date" value={form.trainingStartedAt} onChange={e=>set("trainingStartedAt",e.target.value)} className={registrationControl}/></RegistrationField>
+                  <RegistrationField label="Duration (weeks)" htmlFor="trainee-duration"><input id="trainee-duration" type="number" inputMode="numeric" min="1" max="520" step="1" value={form.trainingDurationWeeks} onChange={e=>set("trainingDurationWeeks",e.target.value)} className={registrationControl}/></RegistrationField>
+                </div>
+              </RegistrationSection>
+              {isOwnerViewer&&<RegistrationSection title="Additional studio access">
+                <div className="divide-y divide-[#EDE5E7] rounded-lg border border-[#EDE5E7] px-3">
+                  <label className="flex min-h-12 items-center justify-between gap-3 text-sm"><span>Orders</span><Switch checked={form.canAccessOrders} onCheckedChange={v=>set("canAccessOrders",v)} aria-label="Orders access"/></label>
+                  <label className="flex min-h-12 items-center justify-between gap-3 text-sm"><span>Production board</span><Switch checked={form.canAccessBoard} onCheckedChange={v=>set("canAccessBoard",v)} aria-label="Production board access"/></label>
+                </div>
+                <p className="text-xs text-stone-600">Assigned tasks only by default.</p>
+              </RegistrationSection>}
+            </>}
+            {step===3&&<RegistrationSection title="Trainee portal login">
+              <RegistrationField label="Email address" htmlFor="trainee-email" required><input id="trainee-email" type="email" inputMode="email" value={form.email} maxLength={254} onChange={e=>set("email",e.target.value)} className={registrationControl} autoComplete="off" required/></RegistrationField>
+              <RegistrationField label="Temporary password" htmlFor="trainee-password" hint="Leave blank to generate a secure temporary password."><input id="trainee-password" type="password" autoComplete="new-password" maxLength={1024} aria-describedby="trainee-password-hint" value={form.password} onChange={e=>set("password",e.target.value)} className={registrationControl}/></RegistrationField>
+            </RegistrationSection>}
+          </fieldset>
+        </div>
+        <div className={registrationDialogFooter}>
+          <RegistrationError message={error}/>
+          <div className={registrationButtons}>
+            <PremiumButton type="button" variant="outline" onClick={()=>step>0?goStep(step-1):handleOpenChange(false)} disabled={pending}>{step>0?"Back":"Cancel"}</PremiumButton>
+            <PremiumButton type="submit" loading={pending} className="flex-1 sm:flex-none">{pending?"Registering…":step<TRAINEE_STEPS.length-1?"Continue":"Register trainee"}</PremiumButton>
           </div>
-
-          <Field label="Mentor">
-            <Select
-              value={form.mentorId || UNASSIGNED_MENTOR}
-              onValueChange={(v) => set("mentorId", v === UNASSIGNED_MENTOR ? "" : v)}
-            >
-              <SelectTrigger className="h-10 bg-white border-[#EEDFE3] rounded-md w-full">
-                <SelectValue placeholder="Assign a mentor" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={UNASSIGNED_MENTOR}>Unassigned</SelectItem>
-                {mentors.length === 0 ? (
-                  <SelectItem value="__none" disabled>
-                    No trainers or madam available
-                  </SelectItem>
-                ) : (
-                  mentors.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.fullName} · {roleLabel(m.role)}
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </Field>
-          <p className="text-xs text-stone-400 -mt-2">
-            The assigned mentor is the only trainer who can grade this
-            trainee&rsquo;s tasks. You can change this later from Team →
-            Edit trainee profile.
-          </p>
-
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Gender">
-              <Select
-                value={form.gender}
-                onValueChange={(v) => set("gender", v)}
-              >
-                <SelectTrigger className="h-10 bg-white border-[#EEDFE3] rounded-md w-full">
-                  <SelectValue placeholder="Select gender" />
-                </SelectTrigger>
-                <SelectContent>
-                  {GENDER_OPTIONS.map((g) => (
-                    <SelectItem key={g} value={g}>
-                      {g}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field label="Phone">
-              <Input
-                value={form.phone}
-                onChange={(e) => set("phone", e.target.value)}
-                placeholder="+233 …"
-                className="h-10 bg-white border-[#EEDFE3] rounded-md"
-              />
-            </Field>
-          </div>
-
-          <Field label="Password">
-            <Input
-              type="password"
-              aria-label="Temporary password"
-              autoComplete="new-password"
-              value={form.password}
-              onChange={(e) => set("password", e.target.value)}
-              placeholder="Leave blank to generate one"
-              className="h-10 bg-white border-[#EEDFE3] rounded-md tabular-nums"
-            />
-          </Field>
-          <p className="text-xs text-stone-400 -mt-1">
-            Leave the password blank and a unique temporary one is generated
-            and shown once after you add the trainee. Passwords you set must be
-            at least 8 characters.
-          </p>
-
-          {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-          <DialogFooter>
-            <PremiumButton
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => handleOpenChange(false)}
-              disabled={createMutation.isPending}
-            >
-              Cancel
-            </PremiumButton>
-            <PremiumButton
-              type="submit"
-              variant="primary"
-              size="md"
-              loading={createMutation.isPending}
-              disabled={createMutation.isPending}
-            >
-              <GraduationCap className="w-4 h-4" /> {createMutation.isPending ? "Adding trainee…" : "Add trainee"}
-            </PremiumButton>
-          </DialogFooter>
-        </form>}
-      </DialogContent>
-    </Dialog>
-  );
+        </div>
+      </form>}
+    </DialogContent>
+  </Dialog>;
 }
 
 /* ======================= Add Freelancer Dialog ====================== */

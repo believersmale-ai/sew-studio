@@ -144,3 +144,53 @@ test("credential reset requires an active exclusive studio account", () => {
     { protectedIdentity: true }, { membershipRole: "staff" }, { role: "madam", membershipRole: "madam" },
   ]) assert.equal(canResetTeamCredential({ ...valid, ...rejected }), false);
 });
+
+import { emptyStudioDetails, emptyStudioContact, validateStudioDetails, validateStudioContact, validStudioPhone } from "../src/lib/studio-registration.ts";
+
+test("legacy studio signup preserves optional registration and GHS defaults",()=>{
+  assert.deepEqual(validateStudioDetails({}).details,emptyStudioDetails);
+  assert.deepEqual(validateStudioContact({}).contact,emptyStudioContact);
+});
+test("studio registration validates and normalizes business details without accepting privileges",()=>{
+  const result=validateStudioDetails({businessType:"Fashion design atelier",businessStructure:"Sole proprietor",establishedYear:"2018",country:" Ghana ",town:"Accra",staffCount:"04",apprenticeCount:"0",specialities:"Bridal",plan:"enterprise",role:"admin",academyEnabled:true},2026);
+  assert.equal(result.error,undefined);
+  assert.equal(result.details.country,"Ghana");
+  assert.equal(result.details.staffCount,"4");
+  assert.equal(result.details.apprenticeCount,"0");
+  assert.equal(result.details.plan,undefined);
+  assert.equal(result.details.role,undefined);
+  assert.equal(result.details.academyEnabled,undefined);
+});
+test("invalid business profile fields are rejected before studio creation",()=>{
+  for(const item of [null,[],{businessType:"admin"},{businessStructure:"unknown"},{establishedYear:"2027"},{establishedYear:"1899"},{staffCount:"1.5"},{apprenticeCount:"-1"},{staffCount:"10001"},{region:"x".repeat(101)},{town:123}]){
+    assert.ok(validateStudioDetails(item,2026).error,JSON.stringify(item));
+  }
+});
+test("studio contacts are independent of owner identity and support selected currency",()=>{
+  const result=validateStudioContact({contactPhone:"+233 24 123 4567",contactEmail:" studio@example.com ",address:"Accra",taxId:"BR-123",currency:"usd",email:"owner@example.com",phone:"+233 20 000 0000"});
+  assert.deepEqual(result.contact,{contactPhone:"+233 24 123 4567",contactEmail:"studio@example.com",address:"Accra",taxId:"BR-123",currency:"USD"});
+  assert.equal(validateStudioContact({email:"owner@example.com",phone:"+233 20 000 0000"}).contact.contactEmail,"");
+  assert.equal(validateStudioContact({email:"owner@example.com",phone:"+233 20 000 0000"}).contact.contactPhone,"");
+});
+test("invalid contacts, unsupported currencies and malformed phone values fail closed",()=>{
+  for(const item of [{contactPhone:"abcd 1234567"},{contactPhone:"123"},{contactEmail:"name@"},{currency:"ZZZ"},{currency:""},{taxId:"x".repeat(101)},{address:123}]){
+    assert.ok(validateStudioContact(item).error,JSON.stringify(item));
+  }
+  assert.equal(validStudioPhone("+233 24 123 4567"),true);
+  assert.equal(validStudioPhone(""),true);
+  assert.equal(validStudioPhone("a1234567"),false);
+});
+
+import { firstInvalidRegistrationStep } from "../src/lib/registration-steps.ts";
+
+test("registration may advance without validating a future required field",()=>{
+  const visited=[];
+  assert.equal(firstInvalidRegistrationStep(1,index=>{visited.push(index);return index===3?"Email required":null;}),null);
+  assert.deepEqual(visited,[0,1]);
+});
+test("final registration submission returns the earliest invalid visited step",()=>{
+  const visited=[];
+  assert.deepEqual(firstInvalidRegistrationStep(3,index=>{visited.push(index);return index===1?"Invalid location":index===3?"Invalid email":null;}),{step:1,message:"Invalid location"});
+  assert.deepEqual(visited,[0,1]);
+  assert.equal(firstInvalidRegistrationStep(3,()=>null),null);
+});

@@ -8,6 +8,9 @@ import { findIdentityConflict, identityErrorMessage, isPlausiblePhone, MESSAGES 
 import { getPlanEntitlements } from "@/lib/plans";
 import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT, generateTempPassword } from "@/lib/security";
 import { validateMemberIdentity } from "@/lib/trainee-registration";
+import { validateRegistration, validateTrainingSchedule } from "@/lib/trainee-registration-details";
+import { cleanImageRef } from "@/lib/image-ref";
+import { isInvitationOriginAllowed } from "@/lib/invitation-origin";
 
 export async function GET() {
   try {
@@ -84,6 +87,21 @@ export async function POST(req: Request) {
     }
     const emailNorm = String(email).toLowerCase().trim();
 
+    const isTrainee = finalRole === "trainee";
+    // Extended registration is optional for existing callers, but every supplied
+    // field is checked before an account or related record can be created.
+    const registration = isTrainee && body.registration !== undefined ? validateRegistration(body.registration) : null;
+    if (registration && (!isInvitationOriginAllowed(req) || req.headers.get("sec-fetch-site")==="cross-site" || !req.headers.get("content-type")?.startsWith("application/json"))) return Response.json({error:"Invalid request origin."},{status:403});
+    if (registration?.error) return Response.json({error:registration.error},{status:400});
+    const schedule = validateTrainingSchedule(isTrainee ? body.trainingStartedAt : null, isTrainee ? body.trainingDurationWeeks : null);
+    if (schedule.error) return Response.json({error:schedule.error},{status:400});
+    const programId = isTrainee && body.programId ? body.programId : null;
+    if (programId && (typeof programId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(programId))) return Response.json({error:"Choose a valid training programme."},{status:400});
+    const avatar = isTrainee && body.avatarUrl ? cleanImageRef(body.avatarUrl) : null;
+    if (avatar === undefined) return Response.json({error:"Choose a valid profile picture."},{status:400});
+    const ordersAccess = isTrainee && ctx.role === "madam" && body.canAccessOrders === true;
+    const boardAccess = isTrainee && ctx.role === "madam" && body.canAccessBoard === true;
+
     if (phone && !isPlausiblePhone(phone)) {
       return Response.json({ error: MESSAGES.badPhone }, { status: 400 });
     }
@@ -142,11 +160,19 @@ export async function POST(req: Request) {
             `PLAN_LIMIT: Your ${entitlements.plan} plan includes up to ${entitlements.maxMembers} studio members. Upgrade to add more.`
           );
         }
+        if (programId) {
+          const program = await client.query("select id from public.training_programs where id=$1 and shop_id=$2 for share", [programId,ctx.shopId]);
+          if (!program.rowCount) throw new Error("REGISTRATION: Choose a training programme available in this studio.");
+        }
+        if (finalMentorId) {
+          const mentor = await client.query("select id from public.profiles where id=$1 and shop_id=$2 and is_active and role in ('madam','trainer') for share",[finalMentorId,ctx.shopId]);
+          if (!mentor.rowCount) throw new Error("REGISTRATION: Choose an active mentor from this studio.");
+        }
         const result = await client.query(
           `insert into public.profiles
-            (id, shop_id, full_name, email, role, gender, phone, mentor_id)
-           values ($1, $2, $3, $4, $5, $6, $7, $8)
-           returning id, email, full_name, role, gender, phone, shop_id, mentor_id, created_at, updated_at`,
+            (id, shop_id, full_name, email, role, gender, phone, mentor_id, avatar_url, program_id, training_duration_weeks, training_started_at, can_access_orders, can_access_board)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+           returning *`,
           [
             user.id,
             ctx.shopId,
@@ -156,8 +182,17 @@ export async function POST(req: Request) {
             gender || null,
             phone ? String(phone).trim().slice(0, 40) : null,
             finalMentorId,
+            avatar,
+            programId,
+            schedule.durationWeeks ?? null,
+            schedule.startDate ?? null,
+            ordersAccess,
+            boardAccess,
           ]
         );
+        if (registration?.details) {
+          await client.query("insert into private.trainee_registration_details(trainee_id,shop_id,details) values($1,$2,$3::jsonb)",[user.id,ctx.shopId,JSON.stringify(registration.details)]);
+        }
         return result.rows[0];
       },
     });
@@ -165,6 +200,7 @@ export async function POST(req: Request) {
       if (authError?.message.startsWith("PLAN_LIMIT:")) {
         return Response.json({ error: authError.message.slice("PLAN_LIMIT:".length).trim() }, { status: 403 });
       }
+      if (authError?.message.startsWith("REGISTRATION:")) return Response.json({error:authError.message.slice("REGISTRATION:".length).trim()},{status:400});
       const message = authError?.message ?? "";
       if (message.toLowerCase().includes("already")) {
         return Response.json(
@@ -179,19 +215,10 @@ export async function POST(req: Request) {
     if (!profile) throw new Error("Account was created without a member profile.");
 
     return Response.json({
-      id: profile.id,
-      email: profile.email,
-      fullName: profile.full_name,
-      role: profile.role,
-      gender: profile.gender,
-      phone: profile.phone,
-      shopId: profile.shop_id,
-      mentorId: profile.mentor_id,
-      createdAt: profile.created_at,
-      updatedAt: profile.updated_at,
+      ...serializeUser(profile),
       // Returned once, only when the server generated it.
       ...(providedPassword ? {} : { temporaryPassword: memberPassword }),
-    });
+    },{headers:{"Cache-Control":"private, no-store"}});
   } catch (err) {
     if (createdAuthUserId) {
       const { error: cleanupError } = await admin.auth.admin.deleteUser(createdAuthUserId);

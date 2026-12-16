@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Eye, EyeOff, Lock, Mail, Store, User as UserIcon, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useAuth } from "@/stores/auth";
 import { toast } from "sonner";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { cn } from "@/lib/utils";
+import { StudioRegistrationFields } from "@/components/atelier/StudioRegistrationFields";
+import { firstInvalidRegistrationStep } from "@/lib/registration-steps";
+import { RegistrationError, RegistrationField, RegistrationSection, RegistrationSteps, registrationControl, registrationGrid } from "@/components/atelier/RegistrationForm";
+import { STUDIO_CURRENCIES, emptyStudioContact, emptyStudioDetails, validStudioPhone, validateStudioContact, validateStudioDetails, type StudioContact } from "@/lib/studio-registration";
 import {
   Select,
   SelectContent,
@@ -62,14 +66,26 @@ export function LoginPage() {
   const [shopName, setShopName] = useState("");
   const [fullName, setFullName] = useState("");
   const [gender, setGender] = useState<string>("Female");
+  const [ownerPhone,setOwnerPhone]=useState("");
+  const [confirmPassword,setConfirmPassword]=useState("");
+  const [step,setStep]=useState(0);
+  const [details,setDetails]=useState({...emptyStudioDetails});
+  const [studioContact,setStudioContact]=useState({...emptyStudioContact});
+  const registrationInFlight=useRef(false);
+  const activeStep=useRef<HTMLLIElement>(null);
+  const updateContact=(key:keyof StudioContact,value:string)=>setStudioContact(v=>({...v,[key]:value}));
+  const stepLabels=["Studio","Location","Setup","Owner"] as const;
 
   useEffect(() => {
     if (status === "loading") hydrate();
   }, [status, hydrate]);
 
   const switchMode = (m: Mode) => {
+    if(submitting||registrationInFlight.current||m===mode)return;
     setMode(m);
     setError("");
+    setPassword("");setConfirmPassword("");setShowPassword(false);
+    setStep(0);
   };
 
   const submitLogin = async (e: React.FormEvent) => {
@@ -88,41 +104,49 @@ export function LoginPage() {
     }
   };
 
-  const submitRegister = async (e: React.FormEvent) => {
+  function goStep(next:number){
+    setError("");setStep(next);
+    requestAnimationFrame(()=>activeStep.current?.focus());
+  }
+  function stepError(index:number):string|null{
+    if(index===0){
+      if(!shopName.trim()||shopName.trim().length>120)return "Enter your studio name (up to 120 characters).";
+      const {businessType,businessStructure,establishedYear,specialities}=details;
+      return validateStudioDetails({...emptyStudioDetails,businessType,businessStructure,establishedYear,specialities}).error??null;
+    }
+    if(index===1){
+      const {country,region,town}=details;
+      if(studioContact.address.trim().length>300)return "Enter a business address of up to 300 characters.";
+      return validateStudioDetails({...emptyStudioDetails,country,region,town}).error??null;
+    }
+    if(index===2)return validateStudioContact(studioContact).error??validateStudioDetails({...emptyStudioDetails,staffCount:details.staffCount,apprenticeCount:details.apprenticeCount}).error??null;
+    if(!fullName.trim()||fullName.trim().length>120)return "Enter your full name (up to 120 characters).";
+    if(email.trim().length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email.trim())||email.trim().split("@").length!==2)return "Enter a valid email address.";
+    if(!validStudioPhone(ownerPhone.trim()))return "Enter a valid owner phone number.";
+    if(password.length<8||password.length>1024)return "Use a password with 8 to 1024 characters.";
+    if(password!==confirmPassword)return "Your passwords do not match.";
+    return null;
+  }
+  const submitRegister=async(e:React.FormEvent)=>{
     e.preventDefault();
-    setError("");
-
-    if (password.length < 8) {
-      const msg = "Password must be at least 8 characters.";
-      setError(msg);
-      toast.error(msg);
-      return;
-    }
-    if (!shopName.trim() || !fullName.trim() || !email.trim()) {
-      const msg = "Please fill in all required fields.";
-      setError(msg);
-      toast.error(msg);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const user = await register({
-        shopName: shopName.trim(),
-        fullName: fullName.trim(),
-        email: email.trim(),
-        password,
-        gender,
+    if(registrationInFlight.current)return;
+    const invalid=firstInvalidRegistrationStep(step,stepError);
+    if(invalid){if(invalid.step!==step)goStep(invalid.step);setError(invalid.message);return;}
+    if(step<stepLabels.length-1){goStep(step+1);return;}
+    const registration=validateStudioDetails(details);
+    const contact=validateStudioContact(studioContact);
+    if(registration.error||contact.error){setError(registration.error||contact.error||"Check your registration details.");return;}
+    registrationInFlight.current=true;setSubmitting(true);setError("");
+    try{
+      const user=await register({
+        shopName:shopName.trim(),fullName:fullName.trim(),email:email.trim(),password,gender,
+        phone:ownerPhone.trim()||undefined,registration:registration.details,...contact.contact,
       });
-      const shopLabel = user.shop?.name || shopName.trim();
-      toast.success(`Welcome to ${shopLabel}!`);
-    } catch (err) {
-      const msg = extractApiError(err, "Could not create your shop.");
-      setError(msg);
-      toast.error(msg);
-    } finally {
-      setSubmitting(false);
-    }
+      toast.success(`Welcome to ${user.shop?.name||shopName.trim()}!`);
+    }catch(err){
+      const msg=extractApiError(err,"Could not create your studio.");
+      setError(msg);toast.error(msg);
+    }finally{registrationInFlight.current=false;setSubmitting(false);}
   };
 
   return (
@@ -219,113 +243,78 @@ export function LoginPage() {
           </div>
         </section>
       ) : (
-        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="animate-fade-in motion-reduce:animate-none">
-          <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
-            Start creating
-          </p>
-          <h2 className="font-serif text-2xl font-medium tracking-tight text-[#2F151B] max-sm:text-white! sm:mt-3 sm:text-4xl">
-            Create your studio account
-          </h2>
-          
-
-          <form onSubmit={submitRegister} className="mt-3 space-y-2.5 [@media(max-height:700px)]:space-y-2 sm:mt-8 sm:space-y-5">
-            <Field label="Shop name" htmlFor="shopName" required icon={Store}>
-              <input
-                id="shopName"
-                type="text"
-                required
-                autoComplete="organization"
-                value={shopName}
-                onChange={(e) => setShopName(e.target.value)}
-                className={inputClass}
-                placeholder="Shop name"
-              />
-            </Field>
-
-            <Field label="Your name" htmlFor="fullName" required icon={UserIcon}>
-              <input
-                id="fullName"
-                type="text"
-                required
-                autoComplete="name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className={inputClass}
-                placeholder="Your name"
-              />
-            </Field>
-
-            <Field label="Email" htmlFor="reg-email" required icon={Mail}>
-              <input
-                id="reg-email"
-                type="email"
-                inputMode="email"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass}
-                placeholder="Email address"
-              />
-            </Field>
-
-            <Field label="Password" htmlFor="reg-password" required hint="At least 8 characters" icon={Lock}>
-              <PasswordInput
-                id="reg-password"
-                value={password}
-                onChange={setPassword}
-                show={showPassword}
-                onToggle={() => setShowPassword((v) => !v)}
-                autoComplete="new-password"
-                minLength={8}
-              />
-            </Field>
-
-            <Field
-              label="Gender"
-              htmlFor="gender"
-              icon={Users}
-              hint="Used to address you as Madam / Master throughout the studio."
-            >
-              <Select value={gender} onValueChange={setGender}>
-                <SelectTrigger
-                  id="gender"
-                  className="h-[52px] w-full rounded-xl border-[#ECDEE1] bg-white text-base font-normal data-[size=default]:h-12 sm:h-[52px] sm:data-[size=default]:h-[52px] text-[#2F151B] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:text-sm max-sm:rounded-2xl max-sm:border-0 max-sm:pl-12 max-sm:shadow-[0_6px_16px_rgba(49,10,19,0.22)]"
-                >
-                  <SelectValue placeholder="Select gender" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#ECDEE1]">
-                  <SelectItem value="Female" className="text-sm">Female</SelectItem>
-                  <SelectItem value="Male" className="text-sm">Male</SelectItem>
-                  <SelectItem value="Other" className="text-sm">Other</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-
-            {error && <ErrorNote>{error}</ErrorNote>}
-
-            <PremiumButton
-              type="submit"
-              size="lg"
-              loading={submitting}
-              className={cn("h-[52px] w-full rounded-xl bg-[#800020] text-white shadow-[0_8px_18px_rgba(131,33,56,0.2)] hover:bg-[#650019] sm:h-[52px]", phoneButton)}
-            >
-              {submitting ? "Creating your shop…" : "Create shop"}
-            </PremiumButton>
+        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="min-w-0 animate-fade-in text-[#30272A] motion-reduce:animate-none max-sm:rounded-2xl max-sm:bg-white max-sm:p-4 max-sm:shadow-[0_12px_36px_rgba(31,7,14,0.2)]">
+          <h2 className="font-serif text-[28px] font-medium leading-tight tracking-tight text-[#2F151B] sm:text-[36px]">Register your studio</h2>
+          <p className="mt-1 text-xs text-stone-600">Complete your business and owner details.</p>
+          <div className="mt-5 border-b border-[#EDE5E7] pb-4">
+            <RegistrationSteps labels={stepLabels} current={step} activeRef={activeStep}/>
+          </div>
+          <form noValidate onSubmit={submitRegister} className="mt-5 space-y-5">
+            <fieldset disabled={submitting} className="min-w-0 space-y-5">
+              {step===0&&<RegistrationSection>
+                <RegistrationField label="Studio / business name" htmlFor="shopName" required>
+                  <input id="shopName" type="text" required maxLength={120} autoComplete="organization" value={shopName} onChange={e=>setShopName(e.target.value)} className={registrationControl} placeholder="e.g. Adom Couture"/>
+                </RegistrationField>
+                <StudioRegistrationFields details={details} onChange={setDetails} section="business"/>
+              </RegistrationSection>}
+              {step===1&&<RegistrationSection>
+                <StudioRegistrationFields details={details} onChange={setDetails} section="location"/>
+                <RegistrationField label="Business address / digital address" htmlFor="studio-address" hint="Displayed on studio invoices and receipts.">
+                  <input id="studio-address" autoComplete="street-address" value={studioContact.address} onChange={e=>updateContact("address",e.target.value)} maxLength={300} className={registrationControl} placeholder="Street or digital address" aria-describedby="studio-address-hint"/>
+                </RegistrationField>
+              </RegistrationSection>}
+              {step===2&&<>
+                <RegistrationSection title="Business contacts">
+                  <div className={registrationGrid}>
+                    <RegistrationField label="Studio phone / WhatsApp" htmlFor="studio-phone">
+                      <input id="studio-phone" type="tel" autoComplete="tel" value={studioContact.contactPhone} onChange={e=>updateContact("contactPhone",e.target.value)} maxLength={40} className={registrationControl} placeholder="+233 …"/>
+                    </RegistrationField>
+                    <RegistrationField label="Studio email" htmlFor="studio-email">
+                      <input id="studio-email" type="email" autoComplete="off" value={studioContact.contactEmail} onChange={e=>updateContact("contactEmail",e.target.value)} maxLength={254} className={registrationControl}/>
+                    </RegistrationField>
+                  </div>
+                  <p className="text-xs text-stone-600">Business contacts are used on customer documents.</p>
+                </RegistrationSection>
+                <RegistrationSection title="Business settings">
+                  <RegistrationField label="Tax / business registration no." htmlFor="studio-tax-id">
+                    <input id="studio-tax-id" value={studioContact.taxId} onChange={e=>updateContact("taxId",e.target.value)} maxLength={100} className={registrationControl} placeholder="Optional"/>
+                  </RegistrationField>
+                  <RegistrationField label="Studio currency" htmlFor="studio-currency" required>
+                    <select id="studio-currency" value={studioContact.currency} onChange={e=>updateContact("currency",e.target.value)} className={registrationControl}>{STUDIO_CURRENCIES.map(([code,name])=><option key={code} value={code}>{code} — {name}</option>)}</select>
+                  </RegistrationField>
+                </RegistrationSection>
+                <StudioRegistrationFields details={details} onChange={setDetails} section="team"/>
+              </>}
+              {step===3&&<>
+                <RegistrationSection title="Owner details">
+                  <RegistrationField label="Owner's full name" htmlFor="fullName" required>
+                    <input id="fullName" type="text" required maxLength={120} autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} className={registrationControl}/>
+                  </RegistrationField>
+                  <div className={registrationGrid}>
+                    <RegistrationField label="Owner's phone" htmlFor="owner-phone"><input id="owner-phone" type="tel" autoComplete="tel" value={ownerPhone} onChange={e=>setOwnerPhone(e.target.value)} maxLength={40} className={registrationControl} placeholder="+233 …"/></RegistrationField>
+                    <RegistrationField label="Gender / owner title" htmlFor="gender">
+                      <Select value={gender} onValueChange={setGender}>
+                        <SelectTrigger id="gender" className={registrationControl+" data-[size=default]:h-12"}><SelectValue/></SelectTrigger>
+                        <SelectContent><SelectItem value="Female">Female · Madam</SelectItem><SelectItem value="Male">Male · Master</SelectItem></SelectContent>
+                      </Select>
+                    </RegistrationField>
+                  </div>
+                </RegistrationSection>
+                <RegistrationSection title="Sign-in details">
+                  <RegistrationField label="Sign-in email" htmlFor="reg-email" required><input id="reg-email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} required maxLength={254} autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className={registrationControl}/></RegistrationField>
+                  <RegistrationField label="Password" htmlFor="reg-password" required hint="At least 8 characters."><PasswordInput id="reg-password" value={password} onChange={setPassword} show={showPassword} onToggle={()=>setShowPassword(v=>!v)} autoComplete="new-password" minLength={8} maxLength={1024} controlClassName={registrationControl}/></RegistrationField>
+                  <RegistrationField label="Confirm password" htmlFor="reg-confirm" required><PasswordInput id="reg-confirm" value={confirmPassword} onChange={setConfirmPassword} show={showPassword} onToggle={()=>setShowPassword(v=>!v)} autoComplete="new-password" minLength={8} maxLength={1024} controlClassName={registrationControl}/></RegistrationField>
+                </RegistrationSection>
+                <p className="rounded-lg border border-[#EFE2C9] bg-[#FBF7ED] px-3 py-2.5 text-xs leading-relaxed text-[#6B5028]">Your two-month studio trial starts when you create your account.</p>
+              </>}
+            </fieldset>
+            <RegistrationError message={error}/>
+            <div className="flex items-center gap-3 border-t border-[#EDE5E7] pt-4">
+              {step>0&&<PremiumButton type="button" variant="outline" size="lg" disabled={submitting} onClick={()=>goStep(step-1)} className="min-h-12 shrink-0 rounded-lg">Back</PremiumButton>}
+              <PremiumButton type="submit" size="lg" loading={submitting} className="min-h-12 flex-1 rounded-lg">{submitting?"Creating studio…":step<stepLabels.length-1?"Continue":"Create studio account"}</PremiumButton>
+            </div>
           </form>
-
-          <p className="mt-4 border-t border-[#F3E7EA] pt-4 text-sm text-[#776267] max-sm:hidden sm:mt-7 sm:pt-6">
-            Already have a studio?{" "}
-            <button
-              type="button"
-              onClick={() => switchMode("login")}
-              className="font-medium text-[#800020] underline-offset-4 hover:underline"
-            >
-              Back to sign in
-            </button>
-          </p>
+          <p className="mt-5 text-center text-sm text-stone-600 max-sm:hidden">Already have a studio?{" "}<button type="button" disabled={submitting} onClick={()=>switchMode("login")} className="font-semibold text-[#800020] underline-offset-4 hover:underline">Sign in</button></p>
         </section>
       )}
     </>
@@ -375,6 +364,8 @@ export function PasswordInput({
   onToggle,
   autoComplete,
   minLength,
+  maxLength,
+  controlClassName,
 }: {
   id: string;
   value: string;
@@ -383,6 +374,8 @@ export function PasswordInput({
   onToggle: () => void;
   autoComplete: string;
   minLength?: number;
+  maxLength?: number;
+  controlClassName?: string;
 }) {
   return (
     <div className="relative">
@@ -391,10 +384,11 @@ export function PasswordInput({
         type={show ? "text" : "password"}
         required
         minLength={minLength}
+        maxLength={maxLength}
         autoComplete={autoComplete}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={inputClass + " pr-14"}
+        className={cn(controlClassName??inputClass,"pr-14")}
         placeholder="Password"
       />
       <button

@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { createAdminClient } from "@/lib/db/adminClient";
 import { createRequestClient } from "@/lib/db/requestClient";
 import { findIdentityConflict, identityErrorMessage, isPlausiblePhone, MESSAGES } from "@/lib/identity";
+import { validateStudioContact, validateStudioDetails, validStudioPhone } from "@/lib/studio-registration";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -56,9 +57,15 @@ export async function POST(req: Request) {
     if (password.length < 8) {
       return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
     }
-    if (body.phone && !isPlausiblePhone(body.phone)) {
+    if (body.phone != null && (typeof body.phone !== "string" || !validStudioPhone(body.phone.trim()) || (body.phone.trim() && !isPlausiblePhone(body.phone)))) {
       return NextResponse.json({ error: MESSAGES.badPhone }, { status: 400 });
     }
+
+    const registration = body.registration === undefined ? null : validateStudioDetails(body.registration);
+    if (registration?.error) return NextResponse.json({error:registration.error},{status:400});
+    const contactResult = validateStudioContact(body);
+    if (contactResult.error) return NextResponse.json({error:contactResult.error},{status:400});
+    const contact = contactResult.contact!;
 
     // One account per email (Gmail dots / "+tags" count as the same address).
     const emailConflict = await findIdentityConflict(admin, { email: emailNorm, phone: body.phone });
@@ -69,7 +76,7 @@ export async function POST(req: Request) {
     if (!["Male","Female"].includes(gender)) return NextResponse.json({error:"Invalid gender selection."},{status:400});
     const ownerGender = gender;
     const ownerLabel = ownerGender === "Male" ? "Master" : "Madam";
-    const normalizedPhone = body.phone ? String(body.phone).trim().slice(0, 40) : null;
+    const normalizedPhone = typeof body.phone === "string" ? body.phone.trim() || null : null;
 
     // Keep the auth identity, shop, default settings and owner profile in the
     // same transaction so a failed insert cannot leave a partial shop behind.
@@ -95,18 +102,18 @@ export async function POST(req: Request) {
           const candidate = `${baseSlug.slice(0, 40 - suffixText.length)}${suffixText}`;
           const result = await client.query(
             `insert into public.shops (name, slug, plan, currency, trial_started_at, trial_ends_at)
-             values ($1, $2, 'trial', 'GHS', now(), now() + interval '2 months')
+             values ($1, $2, 'trial', $3, now(), now() + interval '2 months')
              on conflict (slug) do nothing
              returning id, name, slug, currency, plan, trial_started_at, trial_ends_at`,
-            [shopName, candidate]
+            [shopName, candidate, contact.currency]
           );
           shop = result.rows[0];
         }
         if (!shop) throw new Error("Could not allocate a unique shop address.");
         await client.query(
-          `insert into public.settings (shop_id, owner_gender, studio_name)
-           values ($1, $2, $3)`,
-          [shop.id, ownerLabel, shopName]
+          `insert into public.settings (shop_id, owner_gender, studio_name, currency, contact_phone, contact_email, address, tax_id)
+           values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [shop.id,ownerLabel,shopName,contact.currency,contact.contactPhone,contact.contactEmail,contact.address,contact.taxId]
         );
         await client.query(
           `insert into public.profiles
@@ -114,6 +121,9 @@ export async function POST(req: Request) {
            values ($1, $2, $3, 'madam', $4, $5, $6)`,
           [user.id, emailNorm, fullName, ownerGender, normalizedPhone, shop.id]
         );
+        if (registration?.details) {
+          await client.query("insert into private.studio_registration_details(shop_id,details) values($1,$2::jsonb)",[shop.id,JSON.stringify(registration.details)]);
+        }
         return shop;
       },
     });
@@ -134,7 +144,7 @@ export async function POST(req: Request) {
 
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("id, email, full_name, role, gender, shop_id")
+      .select("id, email, full_name, role, gender, phone, shop_id")
       .eq("id", createdAuthUserId)
       .single();
     if (profileError || !profile) throw profileError ?? new Error("Could not load the owner profile.");
@@ -155,6 +165,7 @@ export async function POST(req: Request) {
         fullName: profile.full_name,
         role: profile.role,
         gender: profile.gender,
+        phone: profile.phone,
         shopId: shop.id,
         shop: {
           id: shop.id,
@@ -166,9 +177,9 @@ export async function POST(req: Request) {
           trial_ends_at: shop.trial_ends_at,
         },
       },
-    });
+    }, {headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
-    console.error("[auth/register]", error);
+    console.error("[auth/register] registration failed");
     // Auth/profile creation is transactional; this cleanup only covers a
     // failure after commit (for example, when the session cookie cannot be set).
     if (createdShopId) {

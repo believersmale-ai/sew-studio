@@ -42,30 +42,13 @@ import { formatCurrency, setStudioCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { OverheadItem, Settings as ShopSettings } from "@/lib/types";
 import { PlanSettingsPanel } from "@/views/PlanSettingsPanel";
+import { StudioRegistrationDialog } from "@/components/atelier/StudioRegistrationFields";
+import { STUDIO_CURRENCIES } from "@/lib/studio-registration";
 import { DEFAULT_GARMENT_LABOUR, DEFAULT_QUOTE_COMPLEXITIES, parseGarmentLabour, parseQuoteComplexities, validateQuotePricing, type GarmentLabourRate, type QuoteComplexityLevel } from "@/lib/quote-pricing";
 
 // ISO 4217 currency codes. Formatting itself is done by Intl.NumberFormat, so
 // symbols/placement are always correct for whichever code is chosen.
-const CURRENCIES = [
-  { value: "GHS", label: "GHS — Ghanaian Cedi" },
-  { value: "NGN", label: "NGN — Nigerian Naira" },
-  { value: "KES", label: "KES — Kenyan Shilling" },
-  { value: "UGX", label: "UGX — Ugandan Shilling" },
-  { value: "TZS", label: "TZS — Tanzanian Shilling" },
-  { value: "RWF", label: "RWF — Rwandan Franc" },
-  { value: "ZAR", label: "ZAR — South African Rand" },
-  { value: "XOF", label: "XOF — West African CFA Franc" },
-  { value: "XAF", label: "XAF — Central African CFA Franc" },
-  { value: "EGP", label: "EGP — Egyptian Pound" },
-  { value: "MAD", label: "MAD — Moroccan Dirham" },
-  { value: "USD", label: "USD — US Dollar" },
-  { value: "EUR", label: "EUR — Euro" },
-  { value: "GBP", label: "GBP — British Pound" },
-  { value: "CAD", label: "CAD — Canadian Dollar" },
-  { value: "AUD", label: "AUD — Australian Dollar" },
-  { value: "AED", label: "AED — UAE Dirham" },
-  { value: "INR", label: "INR — Indian Rupee" },
-] as const;
+const CURRENCIES = STUDIO_CURRENCIES.map(([value,name])=>({value,label:`${value} — ${name}`}));
 
 const SETTINGS_TABS = [
   { key: "general", label: "General & business", icon: Store },
@@ -108,6 +91,7 @@ export default function Settings() {
   });
 
   const [tab, setTab] = useState<SettingsTab>("general");
+  const [registrationOpen,setRegistrationOpen]=useState(false);
   const [studioName, setStudioNameField] = useState("");
   const [ownerGender, setOwnerGender] = useState("Female");
   const [currency, setCurrency] = useState("GHS");
@@ -471,6 +455,10 @@ export default function Settings() {
             </div>
           </div>
         </SectionCard>
+        {canManageQuotePricing&&<SectionCard title="Studio registration" action={<PremiumButton type="button" variant="outline" size="sm" onClick={()=>setRegistrationOpen(true)}>Edit registration</PremiumButton>}>
+          <p className="text-sm text-stone-600">Business type, year established, services, location and team details.</p>
+        </SectionCard>}
+        {canManageQuotePricing&&registrationOpen&&<StudioRegistrationDialog onClose={()=>setRegistrationOpen(false)} />}
           </div>
           <div id="settings-costing" className={tab === "costing" ? "grid gap-5" : "hidden"}>
             <div className="pb-1">
