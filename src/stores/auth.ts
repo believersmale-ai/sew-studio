@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { apiPost, apiGet, apiPatch } from "@/lib/api";
 import { useRole, type Role } from "@/stores/role";
 import { setStudioCurrency } from "@/lib/format";
+import type { StudioSignup } from "@/lib/studio-registration";
 
 export interface AuthShop {
   id: string;
@@ -42,13 +43,7 @@ interface AuthState {
   hydrate: () => Promise<void>;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
   updateProfile: (patch: { fullName: string; phone: string | null; gender: string | null; avatarUrl?: string | null; certification?: string | null; yearsExperience?: string | number | null; country?: string | null }) => Promise<AuthUser>;
-  register: (data: {
-    shopName: string;
-    fullName: string;
-    email: string;
-    password: string;
-    gender?: string;
-  }) => Promise<AuthUser>;
+  register: (data: StudioSignup) => Promise<AuthUser>;
   logout: () => Promise<void>;
 }
 
