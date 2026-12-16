@@ -20,6 +20,7 @@ import {
   Image as ImageIcon,
   Link2,
   Printer,
+  ReceiptText,
   FileText,
   Scissors,
   Calculator,
@@ -46,6 +47,8 @@ import {
 import type { Order, Settings } from "@/lib/types";
 
 import { Invoice } from "@/components/atelier/Invoice";
+import { PaymentReceipts } from "@/components/atelier/PaymentReceipts";
+import { receiptPayments } from "@/lib/payment-receipt";
 import { OrderCostReconciliation } from "@/components/atelier/OrderCostReconciliation";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -115,7 +118,8 @@ export default function OrderDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [generatingPortal, setGeneratingPortal] = useState(false);
-  const [tab, setTab] = useState<"invoice" | "production" | "costing" | null>(null);
+  const [tab, setTab] = useState<"invoice" | "receipts" | "production" | "costing" | null>(null);
+  const [receiptPaymentId, setReceiptPaymentId] = useState<string | null>(null);
 
   const { data: order, isLoading, isError, error, refetch } = useQuery<Order>({
     queryKey: ["order", selectedId],
@@ -124,7 +128,7 @@ export default function OrderDetail() {
     retry: 1,
   });
 
-  const { data: settings } = useQuery<Settings>({
+  const { data: settings, isLoading: settingsLoading, isError: settingsError, refetch: refetchSettings } = useQuery<Settings>({
     queryKey: ["settings"],
     queryFn: () => apiGet<Settings>("/api/settings"),
   });
@@ -380,21 +384,22 @@ export default function OrderDetail() {
     ];
 
 
-  const activeTab: "invoice" | "production" | "costing" =
-    tab ?? "production";
+  const activeTab: "invoice" | "receipts" | "production" | "costing" =
+    !canSeeMoney && (tab === "invoice" || tab === "receipts" || tab === "costing") ? "production" : tab ?? "production";
   const TABS = [
     { key: "production" as const, label: "Order Journey", icon: Scissors },
-    ...(canSeeMoney ? [{ key: "invoice" as const, label: "Invoice", icon: FileText }] : []),
+    ...(canSeeMoney ? [{ key: "invoice" as const, label: "Invoice", icon: FileText }, { key: "receipts" as const, label: "Receipts", icon: ReceiptText }] : []),
     ...(canSeeMoney ? [{ key: "costing" as const, label: "Costing", icon: Calculator }] : []),
   ];
 
+  const receiptableIds = new Set(receiptPayments(order.payments, order.id).map(p => p.id));
   const financialsBlock = (
     <>
           
           {canSeeMoney ? (
           <SectionCard
             title="Financials"
-            action={<PaymentDialog key={selectedId} onConfirm={(b) => payMut.mutateAsync(b)} />}
+            action={<PaymentDialog key={selectedId} currency={currency} onConfirm={(b) => payMut.mutateAsync(b)} />}
           >
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
               <Stat
@@ -507,6 +512,7 @@ export default function OrderDetail() {
                             </div>
                           </div>
                         </div>
+                        {receiptableIds.has(p.id) && <button type="button" className="shrink-0 min-h-11 rounded-md border border-[#E4DEDD] px-3 text-xs font-semibold text-[#800020] hover:bg-[#FCF8F9] print:hidden" onClick={() => { setReceiptPaymentId(p.id); setTab("receipts"); }}>Receipt</button>}
                       </div>
                     ))}
                 </div>
@@ -652,12 +658,18 @@ export default function OrderDetail() {
             order={order}
             settings={settings}
             currency={currency}
-            paymentAction={<PaymentDialog onConfirm={(b) => payMut.mutateAsync(b)} />}
+            paymentAction={<PaymentDialog currency={currency} onConfirm={(b) => payMut.mutateAsync(b)} />}
           />
         </div>
       )}
 
-      {owner&&<button type="button" className="mb-3 min-h-11 rounded-lg border px-3 text-sm text-[#800020]" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}
+      {activeTab === "receipts" && canSeeMoney && (
+        <div className="mx-auto w-full max-w-[760px]">
+          {settingsLoading ? <p role="status" className="p-3 text-sm text-stone-600">Loading studio details…</p> : settingsError || !settings ? <p role="alert" className="p-3 text-sm text-stone-600">Studio details unavailable. <button type="button" className="font-semibold text-[#800020] underline" onClick={() => void refetchSettings()}>Retry</button></p> : <PaymentReceipts key={order.id} order={order} settings={settings} selectedPaymentId={receiptPaymentId} onSelectPayment={setReceiptPaymentId} onViewInvoice={() => setTab("invoice")}/>}
+        </div>
+      )}
+
+      {owner&&activeTab !== "receipts"&&<button type="button" className="mb-3 min-h-11 rounded-lg border px-3 text-sm text-[#800020]" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}
       {activeTab === "costing" && canSeeMoney && (
         <div className="mx-auto w-full max-w-[900px] space-y-4">
           {financialsBlock}
@@ -1254,7 +1266,9 @@ function NotesEditor({
 
 function PaymentDialog({
   onConfirm,
+  currency,
 }: {
+  currency: string;
   onConfirm: (b: { amount: number; method?: string; note?: string; requestId: string }) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
@@ -1289,7 +1303,7 @@ function PaymentDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Amount (GHS) *</Label>
+            <Label>Amount ({currency}) *</Label>
             <Input
               type="number"
               value={amount}

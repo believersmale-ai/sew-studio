@@ -54,3 +54,25 @@ test("inches are the default without changing canonical centimetre storage", () 
   assert.equal(inputToCm("101.6", "cm"), 101.6);
   assert.equal(inputToCm("", DEFAULT_MEASUREMENT_UNIT), null);
 });
+
+import { formatReceiptAmount, receiptNumber, receiptPayments } from "../src/lib/payment-receipt.ts";
+
+const first = { id: "payment-first", orderId: "order-1", amount: 125.5, date: "2026-12-01T09:00:00Z", method: "Cash" };
+const second = { id: "payment-second", orderId: "order-1", amount: 200, date: "2026-12-02T10:00:00Z", method: "Transfer" };
+
+test("receipt references use the entire stable payment ID", () => {
+  assert.equal(receiptNumber(first), "RCPT-payment-first");
+  assert.notEqual(receiptNumber(first), receiptNumber(second));
+});
+
+test("only valid payments belonging to this order can be receipted, newest first", () => {
+  const data = [first, second, { ...first, id: "other", orderId: "order-2" }, { ...first, id: "zero", amount: 0 }, { ...first, id: "invalid", date: "invalid" }, { ...first, id: "refund", amount: -25 }];
+  assert.deepEqual(receiptPayments(data, "order-1"), [second, first]);
+  assert.equal(data[0], first);
+  assert.deepEqual(receiptPayments(undefined, "order-1"), []);
+});
+
+test("receipt formatting preserves both decimal places and currency code", () => {
+  assert.equal(formatReceiptAmount(125.5, "GHS").replace(/\s/g, " "), "GHS 125.50");
+  assert.equal(formatReceiptAmount(10.01, "USD").replace(/\s/g, " "), "USD 10.01");
+});
