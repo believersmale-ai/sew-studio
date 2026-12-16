@@ -111,8 +111,8 @@ export function LoginPage() {
   function stepError(index:number):string|null{
     if(index===0){
       if(!shopName.trim()||shopName.trim().length>120)return "Enter your studio name (up to 120 characters).";
-      const {businessType,businessStructure,establishedYear,specialities}=details;
-      return validateStudioDetails({...emptyStudioDetails,businessType,businessStructure,establishedYear,specialities}).error??null;
+      const {businessType,businessActivities,businessStructure,establishedYear,specialities}=details;
+      return validateStudioDetails({...emptyStudioDetails,businessType,businessActivities,businessStructure,establishedYear,specialities}).error??null;
     }
     if(index===1){
       const {country,region,town}=details;
