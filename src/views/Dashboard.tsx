@@ -68,7 +68,7 @@ import { useAuth } from "@/stores/auth";
 import { FirstSteps } from "@/components/atelier/FirstSteps";
 import { ActivityOverview } from "@/components/atelier/ActivityOverview";
 import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
-import { hasPersonalizedWorkspace, hasBespokeWorkflow, workspaceIncludesView } from "@/lib/studio-registration";
+import { hasPersonalizedWorkspace } from "@/lib/studio-registration";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -208,7 +208,6 @@ function MainDashboard() {
   const owner = isOwner();
   const activities = useWorkspaceActivities();
   const personalized = owner && hasPersonalizedWorkspace(activities);
-  const [showFullDashboard,setShowFullDashboard] = useState(false);
   const enabledMenus = useMenuSettings((s) => s.enabled);
   const trainer = isTrainer();
   const roleAccess = useRoleAccess(s=>s.data);
@@ -532,17 +531,6 @@ function MainDashboard() {
     year: "numeric",
   });
 
-  if (personalized && !hasBespokeWorkflow(activities) && !showFullDashboard) {
-    return <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:px-6 max-w-[1400px] mx-auto w-full min-w-0">
-      <PageHeader eyebrow={`Dashboard · ${today}`} eyebrowIcon={CalendarDays} title={data?.settings?.studioName || user?.shop?.name || "Your Studio"}/>
-      <ActivityOverview activities={activities} users={data?.users??[]}/>
-      <div className="flex flex-wrap gap-2">
-        {enabledMenus?.settings!==false && roleAccess?.access.settings?.view!==false && <PremiumButton variant="outline" onClick={()=>go("settings")}>Workspace settings</PremiumButton>}
-        <PremiumButton variant="outline" onClick={()=>setShowFullDashboard(true)}>Full studio dashboard</PremiumButton>
-      </div>
-    </div>;
-  }
-
   // First-steps state: derived from the studio's real data, so it ticks off
   // by itself as the owner works.
   const firstStepsProps = {
@@ -558,24 +546,6 @@ function MainDashboard() {
     firstStepsProps.ordersCount > 0 &&
     firstStepsProps.hasPayment &&
     firstStepsProps.hasMovedOrder;
-
-  // A studio with no orders yet sees only the basics. The full dashboard
-  // appears as soon as the first order exists.
-  if (owner && m.orders.length === 0) {
-    return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[860px] mx-auto w-full">
-        <PageHeader
-          eyebrow={`Welcome · ${today}`}
-          eyebrowIcon={CalendarDays}
-          title={data?.settings?.studioName || user?.shop?.name || "Your Studio"}
-          subtitle="Set up your studio."
-        />
-        {personalized && <ActivityOverview activities={activities} users={data?.users??[]}/>}
-        {personalized && showFullDashboard && <button type="button" onClick={()=>setShowFullDashboard(false)} className="mb-3 text-sm font-semibold text-[#800020]">Back to activity overview</button>}
-        <FirstSteps {...firstStepsProps} className="animate-fade-in-up motion-reduce:animate-none" />
-      </div>
-    );
-  }
 
   const healthPillClass =
     m.healthStatus === "On Track"
@@ -617,11 +587,6 @@ function MainDashboard() {
         }
       />
 
-      {personalized && <ActivityOverview activities={activities} users={data?.users??[]}/>}
-      {personalized && showFullDashboard && <button type="button" onClick={()=>setShowFullDashboard(false)} className="mb-3 text-sm font-semibold text-[#800020]">Back to activity overview</button>}
-      {owner && !firstStepsDone && (
-        <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
-      )}
 
       <div>
       {/* ---------- Money row (Madam only) ---------- */}
@@ -675,6 +640,7 @@ function MainDashboard() {
 
       </div>
       <div>
+      {personalized && <ActivityOverview activities={activities} users={data?.users??[]}/>}
       {/* ---------- Atelier quick actions ---------- */}
       {owner && (
         <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up motion-reduce:animate-none">
@@ -706,7 +672,7 @@ function MainDashboard() {
                 { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
                 { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
               ];
-              const available = items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false && roleAccess?.access[i.key as MenuKey]?.view!==false && (!personalized || showFullDashboard || showAllQuickActions || workspaceIncludesView(activities,i.key)));
+              const available = items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false && roleAccess?.access[i.key as MenuKey]?.view!==false);
               const priority = ["New order", "Add client", "Quick Quote", "Record a measurement"];
               const ordered = [...available].sort((a, b) => priority.indexOf(a.label) === -1 ? (priority.indexOf(b.label) === -1 ? 0 : 1) : priority.indexOf(b.label) === -1 ? -1 : priority.indexOf(a.label) - priority.indexOf(b.label));
               return showAllQuickActions ? ordered : ordered.slice(0, 4);
@@ -731,6 +697,10 @@ function MainDashboard() {
           </div>
         </section>
       )}
+      {owner && !firstStepsDone && (
+        <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
+      )}
+
 
 
       </div>

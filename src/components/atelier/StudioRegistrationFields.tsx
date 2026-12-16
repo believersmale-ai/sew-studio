@@ -31,7 +31,7 @@ export function StudioRegistrationFields({details,onChange,section="all",disable
     {(section==="business"||section==="all")&&<RegistrationSection title={section==="all"?"Business profile":undefined}>
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-[#3B0010]">Business activities</legend>
-        <p className="text-xs text-stone-600">Choose all that apply. No selection keeps your full workspace.</p>
+        <p className="text-xs text-stone-600">Choose all that apply. This prioritizes shortcuts and dashboard information; all permitted tools remain available.</p>
         {!details.businessActivities.length && details.businessType && <p className="text-xs text-stone-600">Previous studio type: {details.businessType}</p>}
         {STUDIO_TYPES.map(activity => {
           const checked = details.businessActivities.includes(activity);
@@ -41,7 +41,7 @@ export function StudioRegistrationFields({details,onChange,section="all",disable
               const next = checked ? current.filter(a=>a!==activity) : activity==="Other" ? [activity] : [...current.filter(a=>a!=="Other"),activity];
               onChange({...details,businessActivities:next,businessType:next[0]??""});
             }}/>
-            <span className="min-w-0"><span className="block text-sm font-semibold text-[#3B0010]">{activity==="Other"?"Other / general workspace":activity}</span><span className="block text-xs leading-relaxed text-stone-600">{ACTIVITY_DESCRIPTIONS[activity]}</span></span>
+            <span className="min-w-0"><span className="block text-sm font-semibold text-[#3B0010]">{activity==="Other"?"Other / general business":activity}</span><span className="block text-xs leading-relaxed text-stone-600">{ACTIVITY_DESCRIPTIONS[activity]}</span></span>
           </label>;
         })}
       </fieldset>

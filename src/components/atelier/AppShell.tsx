@@ -53,7 +53,7 @@ import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
 import { menuForView } from "@/lib/menu-config";
 import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
-import { hasPersonalizedWorkspace, workspaceIncludesView, workspacePriority } from "@/lib/studio-registration";
+import { hasPersonalizedWorkspace, prioritizeWorkspaceViews } from "@/lib/studio-registration";
 import { cn } from "@/lib/utils";
 import { BrandLogo, BrandMark } from "@/components/atelier/BrandMark";
 import { ForcePasswordChange } from "@/components/atelier/ForcePasswordChange";
@@ -325,9 +325,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const activities = useWorkspaceActivities();
   const personalized = role==="madam" && hasPersonalizedWorkspace(activities);
-  const [fullWorkspaceShop,setFullWorkspaceShop] = useState<string|null>(null);
-  const fullWorkspace = !!user?.shopId && fullWorkspaceShop===user.shopId;
-  const toggleWorkspace = () => setFullWorkspaceShop(fullWorkspace ? null : user?.shopId??null);
   const otherStudios=useQuery<StaffWorkspaceResponse>({queryKey:["staff-workspaces-summary",user?.id],queryFn:()=>apiGet<StaffWorkspaceResponse>("/api/staff-workspaces?summary=1"),enabled:!!user?.id&&user.role!=="freelancer",refetchInterval:60000,staleTime:0,gcTime:0,retry:false});
   const { enabled, error: menuSettingsError, load: loadMenuSettings } = useMenuSettings();
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -449,18 +446,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const grantedItems: NavItem[] = (roleAccess?.granted ?? [])
     .filter((k) => k!=="costing"&&k!=="fittings"&&!shownKeys.has(k) && enabled?.[k] !== false && roleAccess?.access[k]?.view !== false && VIEW_META[k as ViewKey])
     .map((k) => ({ to: k as ViewKey, label: VIEW_META[k as ViewKey].label, icon: VIEW_META[k as ViewKey].icon }));
-  const permittedSections: NavSection[] = [...visibleSections,...(grantedItems.length?[{ label:"Additional tools",items:grantedItems }]:[]),...(!otherStudios.isError&&(otherStudios.data?.studios.length||view==="staff-workspaces")?[{label:"Other studios",items:[{to:"staff-workspaces" as const,label:"Other studios",icon:Briefcase}]}]:[])];
+  const sections: NavSection[] = [...visibleSections,...(grantedItems.length?[{ label:"Additional tools",items:grantedItems }]:[]),...(!otherStudios.isError&&(otherStudios.data?.studios.length||view==="staff-workspaces")?[{label:"Other studios",items:[{to:"staff-workspaces" as const,label:"Other studios",icon:Briefcase}]}]:[])];
 
-  const sections = personalized && !fullWorkspace ? permittedSections.map(section=>({...section,items:section.items.filter(item=>workspaceIncludesView(activities,item.to))})).filter(section=>section.items.length) : permittedSections;
   const allItems = sections.flatMap((s) => s.items);
   const desktopMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(navSearch.trim().toLowerCase())));
   const mobileMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(moreSearch.trim().toLowerCase())));
 
   // Mobile priority: filter the default list to only items the trainee can access.
-  const basePriority = personalized && !fullWorkspace ? workspacePriority(activities) as ViewKey[] : MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
+  const basePriority = personalized ? prioritizeWorkspaceViews(activities,allItems.map(item=>item.to)) : MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
   const priorityKeys = basePriority.filter((k) =>
     allItems.some((i) => i.to === k)
-  ).slice(0,personalized && !fullWorkspace ? 4 : basePriority.length);
+  ).slice(0,personalized ? 4 : basePriority.length);
   const mobileItems = priorityKeys
     .map((k) => allItems.find((i) => i.to === k))
     .filter(Boolean) as NavItem[];
@@ -511,7 +507,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-5"
         >
           <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" value={navSearch} onChange={e=>{setNavSearch(e.target.value)}} type="search" placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-white/60"/></label>
-          {personalized && <button type="button" aria-pressed={fullWorkspace} onClick={toggleWorkspace} className="mb-3 min-h-10 w-full rounded-lg border border-white/20 px-3 text-left text-xs font-semibold text-white hover:bg-white/10">{fullWorkspace?"Use activity workspace":"Show all permitted tools"}</button>}
           {(() => {
             const BASICS = ["dashboard", "customers", "orders", "board"] as ViewKey[];
             const collapse = false; // every destination stays visible, grouped by section
@@ -833,10 +828,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {moreSearch&&<button type="button" aria-label="Clear search" onClick={()=>{setMoreSearch("")}} className="grid size-8 place-items-center text-stone-600"><X className="size-4"/></button>}
               </div>
             </div>
-            {personalized && <div className="shrink-0 border-b border-[#eee5e6] px-4 py-2"><button type="button" aria-pressed={fullWorkspace} onClick={toggleWorkspace} className="min-h-10 w-full rounded-md border border-[#EADDE0] px-3 text-left text-sm font-semibold text-[#800020]">{fullWorkspace?"Use activity workspace":"Show all permitted tools"}</button></div>}
             {!moreSearch.trim()&&<div className="shrink-0 border-b border-[#eee5e6] px-4 py-3">
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Quick access</h3>
-              <div className="grid grid-cols-2 gap-2">{(personalized&&!fullWorkspace ? workspacePriority(activities).filter(k=>k!=="dashboard") as ViewKey[] : ["orders","customers","quote","board","fittings","payments"] as ViewKey[]).map(key=>allItems.find(item=>item.to===key)).filter((item):item is NavItem=>!!item).slice(0,4).map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] bg-[#FCF8F9] px-2.5 text-left text-xs font-semibold text-[#800020]"><Icon className="size-4 shrink-0"/><span className="min-w-0">{label}</span></button>)}</div>
+              <div className="grid grid-cols-2 gap-2">{(personalized ? prioritizeWorkspaceViews(activities,allItems.map(item=>item.to)).filter(k=>k!=="dashboard") : ["orders","customers","quote","board","fittings","payments"] as ViewKey[]).map(key=>allItems.find(item=>item.to===key)).filter((item):item is NavItem=>!!item).slice(0,4).map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] bg-[#FCF8F9] px-2.5 text-left text-xs font-semibold text-[#800020]"><Icon className="size-4 shrink-0"/><span className="min-w-0">{label}</span></button>)}</div>
             </div>}
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
               {sections.map(section=>{

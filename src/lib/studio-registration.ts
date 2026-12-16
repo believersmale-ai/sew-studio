@@ -15,7 +15,7 @@ export const ACTIVITY_DESCRIPTIONS: Record<StudioActivity,string> = {
   "Ready-to-wear brand": "Online shop, product stock, sales and fulfilment",
   "Alterations studio": "Client jobs, measurements, fittings and payments",
   "Training / apprenticeship studio": "Team, curriculum, training progress and certificates (subject to Academy access)",
-  "Other": "General workspace — all permitted tools",
+  "Other": "General workspace priorities",
 };
 export function normalizeStudioActivities(raw: unknown): StudioActivity[] | null {
   if (!Array.isArray(raw) || raw.length > STUDIO_TYPES.length || !raw.every(v => STUDIO_TYPES.some(t => t === v))) return null;
@@ -29,26 +29,21 @@ const bespokeActivities: readonly StudioActivity[] = ["Dressmaking / tailoring",
 export function hasBespokeWorkflow(activities: readonly StudioActivity[]): boolean {
   return !hasPersonalizedWorkspace(activities) || activities.some(a => bespokeActivities.includes(a));
 }
-const customerTools = ["customers","customer","orders","order","new-order","board","fittings","quote","costing","messages","payments","projection","accra-runs"];
-const alwaysTools = ["dashboard","team","settings","tasks","contacts","community","assets","asset-register","staff-workspaces","profile","studio-sop","about-studio"];
-const activityTools: Record<StudioActivity, readonly string[]> = {
-  "Dressmaking / tailoring": customerTools,
-  "Fashion design atelier": [...customerTools,"style-assist"],
-  "Ready-to-wear brand": ["ready-to-wear","customers","messages","projection","accra-runs","payments"],
-  "Alterations studio": customerTools,
-  "Training / apprenticeship studio": ["curriculum","webinars","progress","portfolio","certificate"],
-  "Other": [],
-};
-/** Presentation preference only; callers must still enforce role, plan and menu access. */
-export function workspaceIncludesView(activities: readonly StudioActivity[], view: string): boolean {
-  return !hasPersonalizedWorkspace(activities) || alwaysTools.includes(view) ||
-    activities.some(activity => activityTools[activity].includes(view));
-}
+/** Shortcut preferences only. Never use an activity as a feature-access gate. */
 export function workspacePriority(activities: readonly StudioActivity[]): string[] {
-  if (hasBespokeWorkflow(activities)) return ["dashboard","orders","customers","board","ready-to-wear","team","tasks"];
+  if (hasBespokeWorkflow(activities)) return ["dashboard","orders","customers","board","payments","ready-to-wear","team","tasks"];
   return ["dashboard",...(activities.includes("Ready-to-wear brand") ? ["ready-to-wear"] : []),
     ...(activities.includes("Training / apprenticeship studio") ? ["team","curriculum","progress"] : []),
-    "assets","tasks","customers","settings"];
+    "orders","customers","payments","board","assets","tasks","settings"];
+}
+/** Reorder an already permitted list without removing or adding any tools. */
+export function prioritizeWorkspaceViews<T extends string>(activities: readonly StudioActivity[], permittedViews: readonly T[]): T[] {
+  const priority = workspacePriority(activities);
+  const rank = (view: T) => {
+    const i = priority.indexOf(view);
+    return i === -1 ? priority.length : i;
+  };
+  return [...permittedViews].sort((a,b)=>rank(a)-rank(b));
 }
 export const BUSINESS_STRUCTURES = ["Sole proprietor","Partnership","Registered company","Informal / not yet registered","Other"] as const;
 export const studioDetailLimits = {
@@ -56,7 +51,10 @@ export const studioDetailLimits = {
   country:100, region:100, town:100, staffCount:5, apprenticeCount:5,
 } as const;
 export type StudioRegistrationDetails = Record<keyof typeof studioDetailLimits, string> & { businessActivities: StudioActivity[] };
-export const emptyStudioDetails = { ...Object.fromEntries(Object.keys(studioDetailLimits).map(k=>[k,""])), businessActivities: [] } as StudioRegistrationDetails;
+export const emptyStudioDetails: StudioRegistrationDetails = {
+  businessType:"", businessStructure:"", establishedYear:"", specialities:"",
+  country:"", region:"", town:"", staffCount:"", apprenticeCount:"", businessActivities:[],
+};
 export type StudioContact = { contactPhone: string; contactEmail: string; address: string; taxId: string; currency: string };
 export const emptyStudioContact: StudioContact = { contactPhone:"",contactEmail:"",address:"",taxId:"",currency:"GHS" };
 export type StudioSignup = {

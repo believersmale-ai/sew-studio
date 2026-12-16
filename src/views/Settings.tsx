@@ -456,7 +456,7 @@ export default function Settings() {
           </div>
         </SectionCard>
         {canManageQuotePricing&&<SectionCard title="Studio registration" action={<PremiumButton type="button" variant="outline" size="sm" onClick={()=>setRegistrationOpen(true)}>Edit registration</PremiumButton>}>
-          <p className="text-sm text-stone-600">Business activities and workspace preferences, year established, services, location and team details.</p>
+          <p className="text-sm text-stone-600">Business activities, dashboard priorities, services, location and team details.</p>
         </SectionCard>}
         {canManageQuotePricing&&registrationOpen&&<StudioRegistrationDialog onClose={()=>setRegistrationOpen(false)} />}
           </div>
