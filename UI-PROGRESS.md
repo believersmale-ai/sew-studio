@@ -306,3 +306,10 @@ This is the explicitly requested functional enhancement, separate from the earli
 - [x] Administrator restore-core action: explicit confirmation, audit record and no modification of plan/role/Academy flags.
 - [ ] Remote CI build, unit and dependency checks; isolated database checks and real mobile screenshot review. Local development workspace inaccessible during recovery; not claimed as verified.
 - [ ] Production deployment and live authenticated validation.
+
+## Follow-up: published online courses visible to studios
+
+- [x] Curriculum (eligible studio and outline-only mode): shared Academy online course catalogue, distinct from apprenticeship programmes, scoped loading, empty and retry states.
+- [x] Webinars & training: published Academy courses shown independently of studio-scheduled sessions, including when studio sessions fail to load.
+- [x] Same existing course details and learner sign-in links; no duplicate content, new database schema or training permission changes.
+- [ ] CI production build, automated isolated database catalogue test, and mobile review (local environment failed to start).
