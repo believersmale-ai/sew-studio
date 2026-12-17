@@ -132,7 +132,7 @@ export async function PATCH(
           .from("competency_units")
           .select("id")
           .eq("id", String(body.competencyUnitId))
-          .eq("shop_id", ctx.shopId)
+          .or(`shop_id.eq.${ctx.shopId},shop_id.is.null`)
           .maybeSingle();
         data.competency_unit_id = unit ? String(body.competencyUnitId) : null;
       } else {

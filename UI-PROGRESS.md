@@ -283,3 +283,17 @@ The new gallery marks refreshed evidence separately from the previous review. Ea
 - [ ] Merge and deployment (separate release decision).
 
 The earlier header cleanup was merged in PR #281. This approved follow-up is based on that merge and remains separate from main until reviewed and approved for merge.
+
+## Follow-up: Academy-wide official curriculum and drafts
+
+This is the explicitly requested functional enhancement, separate from the earlier presentation-only redesign. Existing brand and shared UI components are retained.
+
+- [x] Official curriculum: Academy-wide and specific-studio scope; draft list, editor, preview, publication confirmation and published list.
+- [x] Loading, empty and error states; existing trainer feedback and access restrictions retained.
+- [x] Shared published curriculum across existing and future eligible studios; private draft storage, explicit publication and studio-scoped learner records.
+- [x] Existing programmes preserved. Studio curriculum labels shared programmes and allows entitled staff and trainees to browse published Academy-wide outlines.
+- [x] Exact-lockfile production build passed; 57/57 regression tests passed.
+- [x] All 133 migrations applied successfully to a fresh embedded PostgreSQL database, retaining a seeded prior studio programme; 11 integration groups passed.
+- [x] Browser checks: draft creation, editing, preview, incomplete-publication guard, confirmation/cancel/publication, load error and retry, 320px and 390px layouts, 44px controls, no browser errors. Browser data is synthetic.
+- [x] Owner reviewed the Academy-wide curriculum and draft workflow and authorized the pull request on 17 December 2026.
+- [ ] Staging verification with actual authenticated Academy users and deployment of the matching migration and app version. Production remains untouched.

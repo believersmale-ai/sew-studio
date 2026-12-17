@@ -11,7 +11,7 @@ export async function POST(req:Request){
  const {rows}=await getPool().query(`insert into private.academy_certificates(program_id,trainee_id,issued_by,recipient_name,programme_title)
  select p.id,u.id,$3,u.full_name,p.name
  from public.training_programs p
- join public.profiles u on u.program_id=p.id and u.shop_id=p.shop_id and u.role='trainee'
+ join public.profiles u on u.program_id=p.id and (p.shop_id is null or u.shop_id=p.shop_id) and u.role='trainee'
  join private.academy_certification_policies c on c.program_id=p.id and c.enabled
  join private.academy_completion_reviews v on v.program_id=p.id and v.trainee_id=u.id and v.programme_completed and v.practical_competencies_verified
  where p.id=$1 and u.id=$2

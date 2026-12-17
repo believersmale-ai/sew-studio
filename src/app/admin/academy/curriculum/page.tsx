@@ -1,9 +1,151 @@
 "use client";
-import {useEffect,useState} from "react";
-type Data={shops:{id:string;name:string}[];recommendations:{id:string;programme:string;studio:string;recommendation:string;created_at:string}[]};
-export default function CurriculumAdmin(){
- const [data,setData]=useState<Data|null>(null),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{fetch("/api/admin/academy/curriculum",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("Academy access required");return r.json()}).then(setData).catch(e=>setNotice(e.message))},[]);
- const field="mt-1 block w-full rounded-lg border p-3";
- return <main className="mx-auto max-w-5xl space-y-6 p-6 clean-route"><a href="/admin/academy" className="text-[#800020] underline">Back to Academy</a><header className="rounded-xl bg-[#4C0920] p-6 text-white"><h1 className="text-2xl font-semibold">Official apprenticeship curriculum</h1><p className="text-sm">Academy-controlled programme development and trainer feedback.</p></header><p role="status">{notice}</p>{data&&<><form className="space-y-4 rounded-xl border p-5" onSubmit={async e=>{e.preventDefault();if(busy)return;const form=e.currentTarget,d=new FormData(form);setBusy(true);setNotice("");try{const units=String(d.get("units")).split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{const [title,outcomes="",criteria=""]=line.split("|");return {title:title.trim(),outcomes,criteria}});const r=await fetch("/api/admin/academy/curriculum",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...Object.fromEntries(d),units})});const j=await r.json();if(!r.ok)throw Error(j.error);setNotice("Programme published to selected studio.");form.reset()}catch(e){setNotice(e instanceof Error?e.message:"Unable to publish")}finally{setBusy(false)}}}><h2 className="font-semibold">Publish programme to studio</h2><label>Studio<select name="shopId" required className={field}><option value="">Choose studio</option>{data.shops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>Programme name<input name="name" required maxLength={150} className={field}/></label><label>Level<input name="level" required maxLength={80} className={field}/></label><label>Duration in weeks<input name="weeks" type="number" min={1} max={520} required className={field}/></label><label>Description<textarea name="description" maxLength={3000} className={field}/></label><label>Competency units (one per line: title | learning outcomes | assessment criteria)<textarea name="units" required rows={6} className={field}/></label><button disabled={busy} className="rounded-lg bg-[#800020] px-5 py-3 text-white">{busy?"Publishing…":"Publish programme"}</button></form><section><h2 className="text-xl font-semibold">Trainer recommendations</h2>{data.recommendations.map(r=><article key={r.id} className="mt-3 rounded-xl border p-4"><h3 className="font-semibold">{r.programme} · {r.studio}</h3><p className="whitespace-pre-wrap break-words text-sm">{r.recommendation}</p></article>)}{!data.recommendations.length&&<p>No recommendations yet.</p>}</section></>}</main>
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  CleanButton, CleanDialog, CleanEmpty, CleanError, CleanField, CleanListRow, CleanLoading, CleanSection,
+} from "@/components/atelier/clean/WorkspaceUI";
+import { type CurriculumInput, type CurriculumUnit, publicationProblem, validateCurriculum } from "@/lib/academy/curriculum";
+
+type Programme = {
+  id: string; name: string; level: string; duration_weeks: number | null; description: string | null;
+  shop_id: string | null; studio: string; units: CurriculumUnit[]; revision?: number;
+};
+type Data = {
+  shops: { id: string; name: string }[];
+  drafts: Programme[];
+  programmes: Programme[];
+  recommendations: { id: string; programme: string; studio: string; recommendation: string; created_at: string }[];
+};
+type Editor = Omit<CurriculumInput,"weeks"> & { id?: string; revision?: number; weeks: string };
+const blank = (): Editor => ({ scope:"academy",shopId:null,name:"",level:"",weeks:"",description:"",units:[] });
+const field = "block mt-1 w-full min-w-0 min-h-11 rounded-lg border border-stone-300 bg-white p-3 text-sm text-stone-900 focus-visible:outline-[#800020]";
+const fromRow = (p: Programme): Editor => ({ id:p.id,revision:p.revision,scope:p.shop_id?"studio":"academy",shopId:p.shop_id,name:p.name,level:p.level,weeks:p.duration_weeks===null?"":String(p.duration_weeks),description:p.description??"",units:p.units });
+const scopeLabel = (p: Programme) => p.shop_id ? p.studio : "Academy-wide";
+const unitCount = (n: number) => `${n} ${n===1?"unit":"units"}`;
+
+export default function CurriculumAdmin() {
+  const [data,setData] = useState<Data|null>(null);
+  const [loadError,setLoadError] = useState(false);
+  const [notice,setNotice] = useState("");
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [tab,setTab] = useState<"drafts"|"programmes"|"recommendations">("drafts");
+  const [editor,setEditor] = useState<Editor|null>(null);
+  const [preview,setPreview] = useState<{p:Programme;draft:boolean}|null>(null);
+  const [confirm,setConfirm] = useState(false);
+  const reload = useCallback(async () => {
+    setLoadError(false);
+    try {
+      const r=await fetch("/api/admin/academy/curriculum",{cache:"no-store"});
+      if (!r.ok) throw Error("Could not load curriculum");
+      const next:Data=await r.json();
+      setData(next);
+      return next;
+    } catch { setLoadError(true); return null; }
+  },[]);
+  useEffect(()=>{void reload()},[reload]);
+
+  function update<K extends keyof Editor>(key:K,value:Editor[K]) { setEditor(e=>e?{...e,[key]:value}:e); }
+  function changeUnit(i:number,key:keyof CurriculumUnit,value:string) {
+    setEditor(e=>e?{...e,units:e.units.map((u,j)=>i===j?{...u,[key]:value}:u)}:e);
+  }
+  function openEditor(p?:Programme) {
+    setError("");setNotice("");setPreview(null);setEditor(p?fromRow(p):blank());
+  }
+  async function save() {
+    if (!editor||busy) return;
+    const input=validateCurriculum({...editor,weeks:editor.weeks===""?null:Number(editor.weeks)});
+    if (!input) {setError("Check the programme name, scope, duration and units.");return;}
+    setBusy(true);setError("");setNotice("");
+    try {
+      const r=await fetch("/api/admin/academy/curriculum",{method:editor.id?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...input,...(editor.id?{id:editor.id,revision:editor.revision,action:"save"}:{})})});
+      const j=await r.json();
+      if(!r.ok)throw Error(j.error||"Unable to save draft");
+      const next=await reload();
+      const p=next?.drafts.find(d=>d.id===j.id);
+      setEditor(null);setTab("drafts");
+      if(p)setPreview({p,draft:true});
+      setNotice("Draft saved. Review it before publishing.");
+    }catch(e){setError(e instanceof Error?e.message:"Unable to save draft.");}
+    finally{setBusy(false);}
+  }
+  async function publish() {
+    if(!preview?.draft||busy)return;
+    setBusy(true);setError("");setNotice("");
+    try {
+      const {p}=preview;
+      const r=await fetch("/api/admin/academy/curriculum",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:p.id,revision:p.revision,action:"publish",confirm:true})});
+      const j=await r.json();
+      if(!r.ok)throw Error(j.error||"Unable to publish programme.");
+      setConfirm(false);setPreview(null);setTab("programmes");
+      setNotice(p.shop_id?`Programme published to ${p.studio}.`:"Programme published Academy-wide.");
+      await reload();
+    }catch(e){setConfirm(false);setError(e instanceof Error?e.message:"Unable to publish programme.");}
+    finally{setBusy(false);}
+  }
+
+  const p=preview?.p;
+  const saved=p?validateCurriculum({...fromRow(p),weeks:p.duration_weeks}):null;
+  const problem=preview?.draft?(saved?publicationProblem(saved):"Check the saved draft details."):null;
+
+  return <main className="clean-route mx-auto w-full max-w-4xl min-h-screen min-w-0 space-y-6 bg-white px-4 py-5 text-[#30272A] sm:px-8">
+    <a href="/admin/academy" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#800020] underline">Back to Academy</a>
+    <header className="border-b border-[#E4DEDD] pb-4">
+      <p className="text-sm text-[#800020]">Sewsiness Academy</p>
+      <h1 className="text-2xl font-semibold text-[#30272A]">Official curriculum</h1>
+    </header>
+    {notice&&<p role="status" className="border-l-4 border-[#800020] bg-[#FAF5F6] p-3 text-sm">{notice}</p>}
+    {error&&<p role="alert" className="border-l-4 border-red-700 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
+    {loadError?<CleanError title="Could not load the curriculum" retry={()=>void reload()}/>:!data?<CleanLoading label="Loading programmes…"/>:editor?
+      <form className="space-y-5" onSubmit={e=>{e.preventDefault();void save()}}>
+        <h2 className="text-lg font-semibold">{editor.id?"Edit draft":"New programme"}</h2>
+        <fieldset disabled={busy} className="space-y-4">
+          <CleanField label="Programme scope" htmlFor="scope">
+            <select id="scope" className={field} value={editor.scope} onChange={e=>setEditor({...editor,scope:e.target.value as Editor["scope"],shopId:null})}>
+              <option value="academy">Academy-wide (all studios)</option><option value="studio">Specific studio</option>
+            </select>
+          </CleanField>
+          <p className="text-sm text-stone-600">{editor.scope==="academy"?"Available to eligible Academy members across current and future studios after publishing.":"Only the selected studio can access this programme after publishing."}</p>
+          {editor.scope==="studio"&&<CleanField label="Studio" htmlFor="studio"><select id="studio" className={field} required value={editor.shopId??""} onChange={e=>update("shopId",e.target.value||null)}>
+            <option value="">Choose studio</option>{data.shops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+          </select></CleanField>}
+          <CleanField label="Programme name" htmlFor="name"><input id="name" className={field} required maxLength={150} value={editor.name} onChange={e=>update("name",e.target.value)} placeholder="e.g. START"/></CleanField>
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <CleanField label="Level" htmlFor="level"><input id="level" className={field} maxLength={80} value={editor.level} onChange={e=>update("level",e.target.value)} placeholder="e.g. Foundation"/></CleanField>
+            <CleanField label="Duration in weeks" htmlFor="weeks"><input id="weeks" className={field} type="number" min={1} max={520} value={editor.weeks} onChange={e=>update("weeks",e.target.value)}/></CleanField>
+          </div>
+          <CleanField label="Description" htmlFor="description"><textarea id="description" className={field} maxLength={3000} rows={3} value={editor.description} onChange={e=>update("description",e.target.value)}/></CleanField>
+          <CleanSection title={`Competency units (${editor.units.length})`}>
+            {!editor.units.length&&<p className="text-sm text-stone-600">Add a unit now or continue building this draft later.</p>}
+            {editor.units.map((u,i)=><div className="space-y-3 border-b border-[#E4DEDD] py-4" key={i}>
+              <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Unit {i+1}</h3><CleanButton variant="link" onClick={()=>update("units",editor.units.filter((_,j)=>j!==i))}>Remove</CleanButton></div>
+              <CleanField label="Unit title" htmlFor={`unit-${i}`}><input id={`unit-${i}`} className={field} required maxLength={150} value={u.title} onChange={e=>changeUnit(i,"title",e.target.value)}/></CleanField>
+              <CleanField label="Learning outcomes" htmlFor={`outcomes-${i}`}><textarea id={`outcomes-${i}`} className={field} rows={2} maxLength={3000} value={u.outcomes} onChange={e=>changeUnit(i,"outcomes",e.target.value)}/></CleanField>
+              <CleanField label="Assessment criteria" htmlFor={`criteria-${i}`}><textarea id={`criteria-${i}`} className={field} rows={2} maxLength={3000} value={u.criteria} onChange={e=>changeUnit(i,"criteria",e.target.value)}/></CleanField>
+            </div>)}
+            <CleanButton variant="outline" className="mt-3" disabled={editor.units.length>=100} onClick={()=>update("units",[...editor.units,{title:"",outcomes:"",criteria:""}])}>Add unit</CleanButton>
+          </CleanSection>
+        </fieldset>
+        <div className="flex flex-wrap gap-2"><CleanButton type="submit" disabled={busy}>{busy?"Saving…":"Save draft"}</CleanButton><CleanButton variant="outline" disabled={busy} onClick={()=>{setEditor(null);setError("")}}>Cancel</CleanButton></div>
+      </form>:preview&&p?
+      <section className="space-y-4">
+        <CleanButton variant="link" onClick={()=>{setPreview(null);setError("")}}>Back to programmes</CleanButton>
+        <div><p className="text-sm font-semibold text-[#800020]">{preview.draft?"Draft":"Published"} · {scopeLabel(p)}</p><h2 className="mt-1 break-words text-xl font-semibold">{p.name}</h2><p className="mt-1 text-sm text-stone-600">{p.level||"Level not set"} · {p.duration_weeks?`${p.duration_weeks} ${p.duration_weeks===1?"week":"weeks"}`:"Duration not set"}</p></div>
+        {p.description&&<p className="whitespace-pre-wrap break-words text-sm">{p.description}</p>}
+        <CleanSection title={`Competency units (${p.units.length})`}>{p.units.length?p.units.map((u,i)=><div key={i} className="space-y-1 border-b border-[#E4DEDD] py-3 text-sm"><h3 className="break-words font-semibold">{u.title}</h3>{u.outcomes&&<p className="whitespace-pre-wrap break-words"><span className="font-medium">Learning outcomes: </span>{u.outcomes}</p>}{u.criteria&&<p className="whitespace-pre-wrap break-words"><span className="font-medium">Assessment criteria: </span>{u.criteria}</p>}</div>):<p className="text-sm text-stone-600">No units added yet.</p>}</CleanSection>
+        {preview.draft&&<><p className="text-sm text-stone-600">{problem??"This draft is private until you publish it."}</p><div className="flex flex-wrap gap-2"><CleanButton disabled={!!problem||busy} onClick={()=>setConfirm(true)}>Publish programme</CleanButton><CleanButton variant="outline" disabled={busy} onClick={()=>openEditor(p)}>Edit draft</CleanButton></div></>}
+      </section>:
+      <section className="space-y-4">
+        <CleanButton onClick={()=>openEditor()}>New programme</CleanButton>
+        <div className="grid grid-cols-3 gap-1 border-b border-[#E4DEDD]" aria-label="Curriculum sections">
+          {([["drafts",`Drafts (${data.drafts.length})`],["programmes",`Published (${data.programmes.length})`],["recommendations",`Feedback (${data.recommendations.length})`]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} className={`min-h-11 min-w-0 break-words border-b-2 px-1 text-xs font-semibold sm:text-sm ${tab===id?"border-[#800020] text-[#800020]":"border-transparent text-stone-600"}`} onClick={()=>setTab(id)}>{label}</button>)}
+        </div>
+        {tab==="recommendations"?(data.recommendations.length?data.recommendations.map(r=><article key={r.id} className="space-y-1 border-b border-[#E4DEDD] py-3"><h2 className="break-words text-sm font-semibold">{r.programme} · {r.studio}</h2><p className="whitespace-pre-wrap break-words text-sm">{r.recommendation}</p></article>):<CleanEmpty title="No trainer feedback yet" description="Recommendations submitted by trainers will appear here."/>):
+          data[tab].length?data[tab].map(row=><CleanListRow key={row.id} title={row.name} subtitle={`${scopeLabel(row)} · ${unitCount(row.units.length)}`} trailing="View" onClick={()=>{setError("");setNotice("");setPreview({p:row,draft:tab==="drafts"})}}/>):<CleanEmpty title={tab==="drafts"?"No drafts yet":"No published programmes yet"} description={tab==="drafts"?"Choose New programme to start building the curriculum.":"Review a saved draft and publish it when ready."}/>}
+      </section>}
+    <CleanDialog open={confirm} onOpenChange={v=>{if(!busy)setConfirm(v)}} title="Publish programme?" description={p?.shop_id?`The programme will become available to eligible members of ${p.studio}.`:"The programme will become available across all eligible studios, including studios that join later."}>
+      <p className="text-sm font-semibold break-words">{p?.name}</p>
+      <div className="flex flex-wrap justify-end gap-2"><CleanButton variant="outline" disabled={busy} onClick={()=>setConfirm(false)}>Cancel</CleanButton><CleanButton disabled={busy} onClick={()=>void publish()}>{busy?"Publishing…":"Publish"}</CleanButton></div>
+    </CleanDialog>
+  </main>;
 }

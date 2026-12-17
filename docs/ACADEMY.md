@@ -76,3 +76,24 @@ Sign in as the main platform administrator and open `/admin/academy/staff` (Acad
 - **Studio Trainer**: `/studio`; choose an active Academy-enabled studio with an eligible plan and available membership capacity when creating a new account. The existing studio Trainer role grades assigned apprentices and recommends curriculum changes. No platform administrator identity is created. The studio owner manages existing-account invitations, trainee assignments and ongoing membership access through Team.
 
 The main administrator controls account creation, password resets and activation for delegated platform staff. Mixed/custom platform permissions remain managed in Admin team. Existing Academy administrator permissions are preserved; no additional database migration is needed.
+
+## Official curriculum: scope and publication
+
+Open Academy → Official curriculum as an Academy administrator.
+
+- Choose **New programme**. Academy-wide is the default: one shared programme for eligible Academy-enabled studios, including those that join later. Select Specific studio if the programme is intended for a single studio.
+- Enter a name such as START, RUN, GROW or Staff Work Tools, and save a draft. Return to Drafts to edit level, duration, description and competency units (learning outcomes and assessment criteria).
+- Review the saved draft. Publication requires a level, duration and at least one named competency unit. Choose Publish programme and confirm. Drafts are not accessible through studio curriculum, materials, enrolments or assessments.
+- Published curricula retain their current training and assessment workflows. Studio staff and trainees can browse published Academy-wide outlines where entitled to Academy access; actual trainee enrolment, assignments, material audiences and certification remain subject to existing studio controls.
+- Existing studio programmes retain their original scope. No curricula are automatically duplicated, published or moved. This workflow does not create a public course or change existing Academy access requirements.
+
+Deployment requires the additive migration `20270131_academy_wide_curriculum.sql` before the matching application version. The migration preserves existing published records and places drafts in a restricted private table. Academy-wide published programmes and competency units use a null shop ID; trainee assignments, records and trainer feedback retain their actual studio IDs. The four programme names are examples, not preloaded curriculum content.
+
+Regression checks:
+- `node --experimental-strip-types --test tests/*.test.mjs`
+- Embedded PostgreSQL integration (fresh test database, no production URL): install the pinned test-only PGlite into a temporary directory, then run with its absolute path:
+  ```sh
+  test_dir="$(mktemp -d)"
+  npm install --prefix "$test_dir" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.15
+  PGLITE_MODULE="$test_dir/node_modules/@electric-sql/pglite" node tests/academy-curriculum-db.cjs
+  ```

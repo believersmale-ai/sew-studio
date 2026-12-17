@@ -11,7 +11,7 @@ export async function POST(req:Request){
  from private.academy_certificates c join public.profiles u on u.id=c.trainee_id join public.training_programs p on p.id=c.program_id
  join private.academy_certification_policies policy on policy.program_id=p.id and policy.enabled
  join private.academy_completion_reviews review on review.program_id=p.id and review.trainee_id=u.id and review.programme_completed and review.practical_competencies_verified
- where c.id=$1 and c.revoked_at is not null and u.program_id=p.id and u.shop_id=p.shop_id and u.role='trainee'
+ where c.id=$1 and c.revoked_at is not null and u.program_id=p.id and (p.shop_id is null or u.shop_id=p.shop_id) and u.role='trainee'
  and exists(select 1 from private.academy_assessments x where x.program_id=p.id)
  and not exists(select 1 from private.academy_assessments x left join private.academy_assessment_results r on r.assessment_id=x.id and r.trainee_id=u.id where x.program_id=p.id and (r.published_at is null or r.score is null or r.score<0 or r.score>x.max_score or r.score*100<x.max_score*policy.passing_percent))
  on conflict do nothing returning id,verification_code,issued_at,replaces_certificate_id`,[b.id,a.adminId,b.reason.trim()]);
