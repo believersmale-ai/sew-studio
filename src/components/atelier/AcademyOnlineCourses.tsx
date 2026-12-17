@@ -23,17 +23,18 @@ export function AcademyOnlineCourses({ source }: { source: Source }) {
 
   return <CleanSection title="Academy online courses" className="mb-6"
     action={<CleanButton variant="outline" disabled={courses.isFetching} onClick={() => void courses.refetch()}>{courses.isFetching ? "Refreshing…" : "Refresh courses"}</CleanButton>}>
-    <p className="mb-2 text-sm leading-relaxed text-stone-600">Browse published courses from Sewsiness Academy. Open a course to learn using your Academy learner account.</p>
+    <p className="mb-2 text-sm leading-relaxed text-stone-600">Browse published courses from Sewsiness Academy. Open a course in your learning workspace.</p>
     {courses.isPending ? <CleanLoading label="Loading Academy courses…"/>
       : courses.isError ? <CleanError title="Could not load Academy courses" retry={() => void courses.refetch()}/>
       : !courses.data?.length ? <CleanEmpty title="No online courses published yet" description="Check back after the Academy publishes a course."/>
       : <div className="min-w-0">
-        {courses.data.map(course => <Link key={course.id} href={`/academy/${encodeURIComponent(course.slug)}`} aria-label={`View course: ${course.title}`} className="block min-w-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] hover:bg-[#FAF7F8]">
+        {courses.data.map(course => <Link key={course.id} href={`/academy/learn/${encodeURIComponent(course.slug)}`} aria-label={`Open course: ${course.title}`} className="block min-w-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] hover:bg-[#FAF7F8]">
           <CleanListRow title={course.title} subtitle={<>
             {course.subtitle && <span className="block break-words">{course.subtitle}</span>}
             <span className="block text-xs text-stone-600">{[course.level, course.category, `${course.lessonCount} ${course.lessonCount === 1 ? "lesson" : "lessons"}`].filter(Boolean).join(" · ")}</span>
-          </>} trailing={<span className="font-semibold text-[#800020]">View</span>}/>
+          </>} trailing={<span className="font-semibold text-[#800020]">Open course</span>}/>
         </Link>)}
       </div>}
   </CleanSection>;
 }
+

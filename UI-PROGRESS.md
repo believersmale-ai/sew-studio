@@ -313,3 +313,17 @@ This is the explicitly requested functional enhancement, separate from the earli
 - [x] Webinars & training: published Academy courses shown independently of studio-scheduled sessions, including when studio sessions fail to load.
 - [x] Same existing course details and learner sign-in links; no duplicate content, new database schema or training permission changes.
 - [ ] CI production build, automated isolated database catalogue test, and mobile review (local environment failed to start).
+
+
+
+## Follow-up: open Academy courses in the LMS
+
+- [x] Reread UI-RULES.md; preserve Sewsiness identity and existing authentication, course permissions and data.
+- [x] Studio Curriculum and Webinars & training links enter the lesson player directly.
+- [x] Academy course list (`/academy/learn`): published rows, empty guidance, loading/error state, existing role/platform catalogue gate for studio-only sessions.
+- [x] Lesson detail (`/academy/learn/[slug]`), My learning (`/academy/me`) and learner verification (`/academy/sign-in`): dedicated branded LMS navigation without the public website shell; existing progress and materials retained.
+- [x] Public course detail (`/academy/[slug]`): public overview remains accessible for visitors; signed-in users enter the LMS.
+- [x] TypeScript and exact-lockfile production build passed. Seven new automated navigation and access-preservation tests passed; wired into release validation.
+- [x] Final browser audit: 21 page/viewport checks at 320, 390 and 1280px, covering learner sessions, studio-only verification with prefilled email, combined sessions, public visitor redirection, course navigation and no horizontal overflow. All LMS navigation targets at least 44px; zero browser errors. Isolated synthetic database fixtures, not production records.
+- [x] Core business, registration, Academy, menu and mobile regression tests: 51 passed (58 including the 7 new LMS tests).
+- [ ] Review, merge, deployment and authenticated production validation pending.

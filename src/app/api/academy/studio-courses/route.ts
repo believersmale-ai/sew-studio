@@ -1,6 +1,6 @@
 import { getTenant } from "@/lib/db/session";
 import { getPool } from "@/lib/db/pool";
-import { effectiveAccess } from "@/lib/role-access.server";
+import { studioCourseCatalogueAvailable } from "@/lib/academy/studio-catalogue-access";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +20,7 @@ export async function GET(request: Request) {
 
   try {
     const pool = getPool();
-    const flag = await pool.query("select enabled from public.system_menu_settings where menu_key=$1", [source]);
-    if (flag.rows[0]?.enabled === false || !(await effectiveAccess(ctx.role, source)).view) {
+    if (!(await studioCourseCatalogueAvailable(ctx.role, source))) {
       return Response.json({ error: "This learning section is unavailable." }, { status: 403, headers: HEADERS });
     }
 
@@ -42,3 +41,4 @@ export async function GET(request: Request) {
     return Response.json({ error: "Could not load Academy courses." }, { status: 500, headers: HEADERS });
   }
 }
+
