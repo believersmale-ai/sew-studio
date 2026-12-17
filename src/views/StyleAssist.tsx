@@ -201,56 +201,33 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
       <PageHeader
         eyebrow="AI Design Studio"
         eyebrowIcon={Sparkles}
-        title="Style Assist"
+        title="Style assist"
         subtitle="Generate bespoke concepts, visualize them, and convert to orders."
       />
 
-      <div className="flex items-center justify-center min-h-[55vh] animate-fade-in-up">
+      <div className="flex items-start justify-center">
         <div className="w-full max-w-lg">
           <SectionCard bodyClassName="p-0 overflow-hidden">
-            {/* Gradient hero with icon */}
-            <div className="relative bg-gradient-to-br from-[#800020] via-[#650019] to-[#4a0010] px-7 py-9 text-center overflow-hidden">
-              {/* Decorative grain overlay */}
-              <div
-                className="absolute inset-0 opacity-[0.12] pointer-events-none"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(circle at 20% 30%, rgba(255,255,255,0.6) 0%, transparent 35%), radial-gradient(circle at 80% 70%, rgba(255,255,255,0.4) 0%, transparent 35%)",
-                }}
-              />
-              <div className="relative flex flex-col items-center">
-                <div className="w-16 h-16 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm flex items-center justify-center mb-4 elevate-md">
-                  <Sparkles className="w-7 h-7 text-white" />
-                </div>
-                <h2
-                  className="font-display font-semibold text-white leading-tight"
-                  style={{ fontSize: "clamp(22px, 3vw, 28px)" }}
-                >
-                  Choose a client to design for
-                </h2>
-                <p className="text-sm text-white/75 mt-2 max-w-sm leading-relaxed">
-                  Select a customer to begin generating AI-powered style
-                  concepts tailored to their preferences, measurements, and
-                  history.
-                </p>
-              </div>
+            <div className="border-b border-[#E4DEDD] pb-4">
+              <h2 className="text-base font-semibold">Choose a customer</h2>
+              <p className="mt-1 text-sm text-stone-600">Use the customer’s preferences and measurements to create style concepts.</p>
             </div>
 
             {/* Picker body */}
-            <div className="p-7 space-y-3">
+            <div className="py-4 space-y-3">
               <Label className="text-[11px] uppercase tracking-[0.22em] text-stone-400 font-semibold">
                 Select customer
               </Label>
-              <Input aria-label="Search clients" placeholder="Search by customer name" value={search} onChange={e=>setSearch(e.target.value)}/>
+              <Input aria-label="Search customers" placeholder="Search by customer name" value={search} onChange={e=>setSearch(e.target.value)}/>
               <Select onValueChange={onPick} disabled={isLoading || isError}>
                 <SelectTrigger aria-label="Choose a customer" className="w-full h-11 rounded-md text-sm">
                   <SelectValue
                     placeholder={
                       isError
-                        ? "Could not load clients"
+                        ? "Could not load customers"
                         : isLoading
-                        ? "Loading clients…"
-                        : "Choose from your clientele…"
+                        ? "Loading customers…"
+                        : "Choose a customer…"
                     }
                   />
                 </SelectTrigger>
@@ -272,13 +249,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
                   We couldn&apos;t reach the customer list. <button type="button" className="underline" onClick={()=>void refetch()}>Retry</button>
                 </p>
               )}
-              <div className="flex items-center gap-2 pt-3 text-xs text-stone-400">
-                <Sparkles className="w-3 h-3 text-[#800020]/60" />
-                <span>
-                  The AI uses each client&apos;s profile, measurements, and
-                  history as design context.
-                </span>
-              </div>
+
             </div>
           </SectionCard>
         </div>
@@ -515,8 +486,8 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         <PageHeader
           eyebrow="AI Design Studio"
           eyebrowIcon={Sparkles}
-          title="Style Assist"
-          subtitle="Loading the client profile…"
+          title="Style assist"
+          subtitle="Loading the customer profile…"
         />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <SkeletonCard className="h-[520px]" />
@@ -535,13 +506,13 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         <PageHeader
           eyebrow="AI Design Studio"
           eyebrowIcon={Sparkles}
-          title="Style Assist"
+          title="Style assist"
         />
         <SectionCard title="Could not load customer">
           <EmptyState
             icon={Sparkles}
             title="We couldn't load this customer's profile"
-            description="Please try again or pick another client."
+            description="Please try again or pick another customer."
             action={
               <PremiumButton variant="outline" onClick={() => refetch()}>
                 Retry
@@ -567,11 +538,11 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
       <PageHeader
         eyebrow="AI Design Studio"
         eyebrowIcon={Sparkles}
-        title="Style Assist"
+        title="Style assist"
         subtitle="Generate bespoke concepts, visualize them, and convert to orders."
         actions={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#800020]/8 text-[#800020] text-xs font-semibold uppercase tracking-[0.18em] border border-[#800020]/15">
-            <Sparkles className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#800020]/8 text-[#800020] text-xs font-semibold border border-[#800020]/15">
+            
             AI-powered
           </span>
         }
@@ -627,8 +598,8 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
           {drafts.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 px-1">
-                <Sparkles className="w-3.5 h-3.5 text-[#800020]" />
-                <span className="text-xs uppercase tracking-[0.22em] text-stone-500 font-semibold">
+                
+                <span className="text-xs text-stone-500 font-semibold">
                   Fresh Concepts · {drafts.length}
                 </span>
                 <Separator className="flex-1" />
@@ -659,7 +630,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
             <div className="space-y-4 pt-2">
               <div className="flex items-center gap-2 px-1">
                 <Star className="w-3.5 h-3.5 text-[#800020]" />
-                <span className="text-xs uppercase tracking-[0.22em] text-stone-500 font-semibold">
+                <span className="text-xs text-stone-500 font-semibold">
                   Saved Concepts · {savedConcepts.length}
                 </span>
                 <Separator className="flex-1" />
@@ -747,15 +718,15 @@ function CustomerStyleProfile({
           }}
         />
         <div className="relative flex items-center gap-3.5">
-          <div className="w-14 h-14 rounded-full bg-white/15 border border-white/25 backdrop-blur-sm flex items-center justify-center text-white font-display text-lg font-semibold">
+          <div className="w-14 h-14 rounded-full bg-white/15 border border-white/25 backdrop-blur-sm flex items-center justify-center text-white font-sans text-lg font-semibold">
             {initials(customer.name)}
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.22em] text-white/75 font-semibold">
+            <p className="text-[11px] text-white/75 font-semibold">
               Style Profile
             </p>
             <h2
-              className="font-display font-semibold text-white leading-tight truncate"
+              className="font-sans font-semibold text-white leading-tight truncate"
               style={{ fontSize: "clamp(18px, 2vw, 22px)" }}
             >
               {customer.name}
@@ -818,13 +789,13 @@ function CustomerStyleProfile({
           <div className="space-y-2.5">
             {customer.designPreferences && (
               <TintedNote
-                label="Design Preferences"
+                label="Design preferences"
                 value={customer.designPreferences}
               />
             )}
             {customer.styleNotes && (
               <TintedNote
-                label="Style Notes"
+                label="Style notes"
                 value={customer.styleNotes}
                 subtle
               />
@@ -859,7 +830,7 @@ function CustomerStyleProfile({
                 value={customer.height ?? null}
                 unit="cm"
               />
-              <p className="col-span-2 text-[11px] uppercase tracking-[0.18em] text-stone-400 mt-1">
+              <p className="col-span-2 text-[11px] text-stone-400 mt-1">
                 Taken {shortDate(latestSet.dateTaken)}
               </p>
             </div>
@@ -917,7 +888,7 @@ function CustomerStyleProfile({
                           />
                         ))}
                       </span>
-                      <span className="text-[11px] uppercase tracking-[0.18em] text-stone-400">
+                      <span className="text-[11px] text-stone-400">
                         {f.type}
                       </span>
                     </div>
@@ -969,7 +940,7 @@ function CustomerStyleProfile({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[11px] uppercase tracking-[0.22em] text-stone-400 font-semibold mb-2">
+    <p className="text-[11px] text-stone-400 font-semibold mb-2">
       {children}
     </p>
   );
@@ -1011,8 +982,8 @@ function MeasureCell({
   unit: string;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-2 px-2 py-1.5 rounded-md bg-white border border-[#EEDFE3]">
-      <span className="text-[11px] uppercase tracking-[0.18em] text-stone-400 font-semibold">
+    <div className="flex items-baseline justify-between gap-2 px-2 py-1.5 rounded-md bg-white border border-[#EEDFE3] clean-surface">
+      <span className="text-[11px] text-stone-400 font-semibold">
         {label}
       </span>
       <span className="text-sm font-semibold text-[#2F151B] tabular-nums">
@@ -1040,7 +1011,7 @@ function TintedNote({
           : "bg-[#800020]/4 border-[#800020]/30"
       )}
     >
-      <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 font-semibold mb-0.5">
+      <p className="text-[11px] text-stone-500 font-semibold mb-0.5">
         {label}
       </p>
       <p className="text-xs text-[#2F151B] leading-relaxed">{value}</p>
@@ -1072,7 +1043,7 @@ function DesignRequestForm({
     <SectionCard
       title="Design Request"
       action={
-        <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.18em] text-stone-400">
+        <span className="inline-flex items-center gap-1 text-[11px] text-stone-400">
           <Scissors className="w-3 h-3 text-[#800020]" />
           Brief
         </span>
@@ -1184,7 +1155,7 @@ function DesignRequestForm({
         <p className="text-xs text-stone-400 leading-relaxed max-w-md">
           The AI will craft three bespoke concepts using{" "}
           <span className="text-[#800020] font-medium">
-            this client&apos;s profile
+            this customer&apos;s profile
           </span>{" "}
           as design context.
         </p>
@@ -1198,7 +1169,7 @@ function DesignRequestForm({
             <>Designing…</>
           ) : (
             <>
-              <Sparkles className="w-4 h-4" /> Generate Concepts
+               Generate Concepts
             </>
           )}
         </PremiumButton>
@@ -1294,7 +1265,7 @@ function ConceptCard({
       <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-[#EEDFE3]/70">
         <div className="flex-1 min-w-0">
           <h4
-            className="font-display font-semibold text-[#2F151B] leading-snug break-words"
+            className="font-sans font-semibold text-[#2F151B] leading-snug break-words"
             style={{ fontSize: "clamp(18px, 2vw, 22px)" }}
           >
             {concept.conceptName}
@@ -1309,7 +1280,7 @@ function ConceptCard({
           <div className="relative shrink-0">
             {/* Burgundy gradient pill */}
             <div className="inline-flex items-center gap-1 text-xs font-semibold text-white px-2.5 py-1.5 rounded-full bg-[#800020]">
-              <Sparkles className="w-3 h-3" />
+              
               {concept.matchPercent}% estimated match
             </div>
           </div>
@@ -1347,7 +1318,7 @@ function ConceptCard({
                 <div className="relative w-14 h-14 rounded-full bg-white/80 border border-[#800020]/20 backdrop-blur-sm flex items-center justify-center elevate-sm">
                   <Loader2 className="w-6 h-6 text-[#800020] animate-spin" />
                 </div>
-                <p className="relative text-[11px] uppercase tracking-[0.22em] text-[#800020] font-semibold">
+                <p className="relative text-[11px] text-[#800020] font-semibold">
                   Painting your concept…
                 </p>
                 <p className="relative text-[11px] text-stone-400 max-w-[200px] text-center">
@@ -1366,7 +1337,7 @@ function ConceptCard({
                   <Wand2 className="w-5 h-5 text-[#800020] group-hover:text-white transition" />
                 </div>
                 <div className="text-center">
-                  <p className="text-xs uppercase tracking-[0.22em] text-[#800020] font-semibold">
+                  <p className="text-xs text-[#800020] font-semibold">
                     Visualize Concept
                   </p>
                   <p className="text-[11px] text-stone-400 max-w-[200px] mt-1 leading-relaxed">
@@ -1405,7 +1376,7 @@ function ConceptCard({
         {/* Why this may work */}
         {concept.whyThisMayWork && (
           <div className="bg-[#800020]/4 border-l-2 border-[#800020]/30 pl-3 py-2 rounded-r-md">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-[#800020] font-semibold mb-1">
+            <p className="text-[11px] text-[#800020] font-semibold mb-1">
               Why this may work
             </p>
             <p className="text-[13px] text-[#2F151B] leading-relaxed">
@@ -1419,7 +1390,7 @@ function ConceptCard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {concept.fitConsiderations && (
               <div>
-                <p className="flex items-center gap-1 text-[11px] uppercase tracking-[0.18em] text-stone-400 font-semibold mb-1">
+                <p className="flex items-center gap-1 text-[11px] text-stone-400 font-semibold mb-1">
                   <Scissors className="w-3 h-3 text-[#800020]/60" />
                   Fit Considerations
                 </p>
@@ -1430,8 +1401,8 @@ function ConceptCard({
             )}
             {concept.designDirection && (
               <div>
-                <p className="flex items-center gap-1 text-[11px] uppercase tracking-[0.18em] text-stone-400 font-semibold mb-1">
-                  <Sparkles className="w-3 h-3 text-[#800020]/60" />
+                <p className="flex items-center gap-1 text-[11px] text-stone-400 font-semibold mb-1">
+                  
                   Design Direction
                 </p>
                 <p className="text-xs text-stone-600 leading-relaxed">
@@ -1445,7 +1416,7 @@ function ConceptCard({
         {/* Actions */}
         {rejecting ? (
           <div className="pt-4 border-t border-[#EEDFE3]/70 space-y-2.5">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 font-semibold">
+            <p className="text-[11px] text-stone-500 font-semibold">
               Reason for dismissal
             </p>
             <div className="flex flex-wrap gap-1.5">

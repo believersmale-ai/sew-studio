@@ -161,18 +161,18 @@ export function PortalClient() {
             <div className="w-14 h-14 rounded-full border border-white/40 flex items-center justify-center backdrop-blur-sm bg-white/5 animate-fade-in-up">
               <Scissors className="w-6 h-6" />
             </div>
-            <h1 className="font-display font-semibold mt-4 animate-fade-in-up" style={{ fontSize: "clamp(28px, 6vw, 38px)" }}>
+            <h1 className="font-sans font-semibold mt-4 animate-fade-in-up" style={{ fontSize: "clamp(28px, 6vw, 38px)" }}>
               Track your order
             </h1>
-            <p className="text-[11px] uppercase tracking-[0.3em] text-white/75 mt-2 animate-fade-in-up">
-              Sewsiness · Client Portal
+            <p className="text-[11px] text-white/75 mt-2 animate-fade-in-up">
+              Sewsiness · Customer Portal
             </p>
           </div>
         </div>
         <div className="flex-1 flex items-start justify-center px-6 pt-2 pb-10 -mt-6 relative z-10">
           <div className="w-full max-w-md animate-fade-in-up">
             <div className="mb-6">
-              <h2 className="font-display font-semibold text-[#2F151B] leading-tight" style={{ fontSize: "clamp(24px, 5vw, 30px)" }}>
+              <h2 className="font-sans font-semibold text-[#2F151B] leading-tight" style={{ fontSize: "clamp(24px, 5vw, 30px)" }}>
                 Enter your tracking link
               </h2>
               <p className="text-sm text-stone-500 mt-2">
@@ -220,7 +220,7 @@ export function PortalClient() {
           <Scissors className="w-5 h-5 text-[#800020]" />
         </div>
         <Loader2 className="w-5 h-5 animate-spin text-[#800020]" />
-        <p className="text-xs uppercase tracking-[0.2em] text-stone-400">Loading your orders…</p>
+        <p className="text-xs text-stone-400">Loading your orders…</p>
       </div>
     );
   }
@@ -231,7 +231,7 @@ export function PortalClient() {
         <div className="w-14 h-14 rounded-full bg-[#800020]/8 flex items-center justify-center">
           <AlertCircle className="w-6 h-6 text-[#800020]" />
         </div>
-        <p className="font-display text-xl font-semibold text-[#2F151B]">Link not found</p>
+        <p className="font-sans text-xl font-semibold text-[#2F151B]">Link not found</p>
         <p className="text-sm text-stone-500 max-w-xs">
           {error || "This tracking link is invalid or has expired."}
         </p>
@@ -256,10 +256,10 @@ export function PortalClient() {
             <div className="w-9 h-9 rounded-full border border-white/40 flex items-center justify-center backdrop-blur-sm bg-white/5">
               <Scissors className="w-4 h-4" />
             </div>
-            <span className="font-display text-lg font-semibold">{data.shop.name}</span>
+            <span className="font-sans text-lg font-semibold">{data.shop.name}</span>
           </div>
-          <p className="text-[11px] uppercase tracking-[0.28em] text-white/70 mb-2">Client Portal</p>
-          <h1 className="font-display font-semibold leading-tight" style={{ fontSize: "clamp(28px, 5vw, 38px)" }}>
+          <p className="text-[11px] text-white/70 mb-2">Customer Portal</p>
+          <h1 className="font-sans font-semibold leading-tight" style={{ fontSize: "clamp(28px, 5vw, 38px)" }}>
             Hello, {data.customer.name.split(" ")[0]} 👋
           </h1>
           <p className="text-sm text-white/70 mt-2">
@@ -370,18 +370,18 @@ export function PortalClient() {
                       <div className="border-t border-[#EEDFE3] p-4 space-y-5 animate-fade-in-up">
                         {/* Status stepper */}
                         <div>
-                          <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-3">Order journey</p>
+                          <p className="text-[11px] text-stone-500 mb-3">Order journey</p>
                           <StatusStepper current={order.status} />
                         </div>
 
                         {/* Delivery + payment summary */}
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-1">Delivery date</p>
+                            <p className="text-[11px] text-stone-500 mb-1">Delivery date</p>
                             <p className="text-sm text-[#2F151B] font-medium">{formatDate(order.deliveryDate)}</p>
                           </div>
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-1">Payment</p>
+                            <p className="text-[11px] text-stone-500 mb-1">Payment</p>
                             <p className="text-sm text-[#2F151B] font-medium tabular-nums">
                               {formatCurrency(paid)} <span className="text-stone-400">of {formatCurrency(order.sellingPrice)}</span>
                             </p>
@@ -391,7 +391,7 @@ export function PortalClient() {
                         {/* Payments */}
                         {order.payments && order.payments.length > 0 && (
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-2">Payments</p>
+                            <p className="text-[11px] text-stone-500 mb-2">Payments</p>
                             <div className="space-y-1.5">
                               {order.payments.map((p) => (
                                 <div key={p.id} className="flex items-center justify-between text-xs">
@@ -406,7 +406,7 @@ export function PortalClient() {
                         {/* Fittings */}
                         {order.fittings && order.fittings.length > 0 && (
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-2">Fittings</p>
+                            <p className="text-[11px] text-stone-500 mb-2">Fittings</p>
                             <div className="space-y-1.5">
                               {order.fittings.map((f) => (
                                 <div key={f.id} className="flex items-center justify-between text-xs">
@@ -452,9 +452,9 @@ export function PortalClient() {
               <div className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] p-3.5">
                 <div className="flex items-center gap-1.5 text-stone-400 mb-1.5">
                   <Percent className="w-3.5 h-3.5" />
-                  <span className="text-[11px] uppercase tracking-[0.16em]">Deposit</span>
+                  <span className="text-[11px] ">Deposit</span>
                 </div>
-                <p className="text-lg font-semibold text-[#2F151B] font-display">
+                <p className="text-lg font-semibold text-[#2F151B] font-sans">
                   {data.shop.policies.depositPercent}%
                 </p>
                 <p className="text-xs text-stone-400 mt-0.5">
@@ -466,9 +466,9 @@ export function PortalClient() {
               <div className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] p-3.5">
                 <div className="flex items-center gap-1.5 text-stone-400 mb-1.5">
                   <ScissorsIcon className="w-3.5 h-3.5" />
-                  <span className="text-[11px] uppercase tracking-[0.16em]">Fittings</span>
+                  <span className="text-[11px] ">Fittings</span>
                 </div>
-                <p className="text-lg font-semibold text-[#2F151B] font-display">
+                <p className="text-lg font-semibold text-[#2F151B] font-sans">
                   {data.shop.policies.fittingsIncluded} included
                 </p>
                 <p className="text-xs text-stone-400 mt-0.5">
@@ -478,9 +478,9 @@ export function PortalClient() {
               <div className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] p-3.5">
                 <div className="flex items-center gap-1.5 text-stone-400 mb-1.5">
                   <Wallet className="w-3.5 h-3.5" />
-                  <span className="text-[11px] uppercase tracking-[0.16em]">Quotes</span>
+                  <span className="text-[11px] ">Quotes</span>
                 </div>
-                <p className="text-lg font-semibold text-[#2F151B] font-display">
+                <p className="text-lg font-semibold text-[#2F151B] font-sans">
                   {data.shop.policies.quoteValidDays} days
                 </p>
                 <p className="text-xs text-stone-400 mt-0.5">Rush fee {data.shop.policies.rushFeePercent}%</p>
@@ -520,7 +520,7 @@ export function PortalClient() {
         )}
 
         <p className="text-center text-xs text-stone-400 pt-2 pb-6">
-          {data.shop.name} · Client Portal
+          {data.shop.name} · Customer Portal
         </p>
       </div>
     </div>

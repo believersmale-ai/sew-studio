@@ -23,11 +23,11 @@ export function PlatformLogin({
   const settings = usePlatformSettings();
   return (
     <main
-      className="h-[var(--mobile-visible-height,100dvh)] max-h-dvh overflow-y-auto bg-[#580F2B] p-0 text-[#2F151B] sm:bg-[var(--login-bg)] sm:p-3 md:p-4 lg:p-6"
+      className="clean-route clean-login h-[var(--mobile-visible-height,100dvh)] max-h-dvh overflow-y-auto bg-white p-0 text-[#2F151B] sm:p-3 md:p-4 lg:p-6"
       style={{ "--login-bg": settings.backgroundColor } as React.CSSProperties}
     >
-      <div className="mx-auto grid min-h-full content-start grid-rows-[auto_1fr] sm:grid-rows-1 w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#580F2B] max-sm:bg-[linear-gradient(180deg,rgba(59,0,16,.78),rgba(48,8,24,.94)),url(/atelier-login.jpg)] max-sm:bg-cover max-sm:bg-center sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
-        <aside className="relative isolate h-[clamp(96px,15dvh,132px)] overflow-hidden bg-transparent lg:bg-[#3B0010] sm:hidden lg:block lg:h-full lg:max-h-none lg:min-h-0">
+      <div className="mx-auto grid min-h-full content-start grid-rows-[auto_1fr] sm:grid-rows-1 w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-white lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
+        <aside className="relative isolate h-[84px] overflow-hidden bg-[#800020] lg:bg-[#3B0010] sm:hidden lg:block lg:h-full lg:max-h-none lg:min-h-0">
           <Image
             src="/atelier-login.jpg"
             alt=""
@@ -51,10 +51,10 @@ export function PlatformLogin({
             </header>
 
             <div className="hidden max-w-[540px] pt-10 sm:block">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/75">
+              <p className="text-xs font-semibold text-white/75">
                 {eyebrow ?? "Made for the art of making"}
               </p>
-              <h1 className="mt-3 font-serif text-4xl font-medium text-white! leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+              <h1 className="mt-3 font-sans text-4xl font-medium text-white! leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
                 {heading ?? settings.loginHeading}
               </h1>
               <p className="mt-4 max-w-md text-sm leading-6 text-white/85 sm:text-base sm:leading-7">
@@ -68,13 +68,13 @@ export function PlatformLogin({
           </div>
         </aside>
 
-        <section className="flex min-h-0 items-start justify-center px-5 sm:items-center pb-[max(12px,env(safe-area-inset-bottom))] pt-3 text-white sm:px-8 sm:py-8 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
+        <section className="flex min-h-0 items-start justify-center px-5 sm:items-center pb-[max(12px,env(safe-area-inset-bottom))] pt-5 text-[#30272A] sm:px-8 sm:py-8 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
           <div className="w-full max-w-[480px] py-2 sm:my-auto sm:py-3">
-            <div className="mb-3 hidden sm:block">
+            <div className="mb-3 hidden sm:block lg:hidden">
               <BrandLogo width={168} />
             </div>
             {children ?? <LoginPage />}
-            <footer className="mt-3 text-center text-xs leading-relaxed text-white/70 [@media(max-height:700px)]:hidden sm:mt-4 sm:text-[#6F565D]">
+            <footer className="mt-3 text-center text-xs leading-relaxed text-stone-500 [@media(max-height:700px)]:hidden sm:mt-4 sm:text-[#6F565D]">
               <p>{settings.loginFooter}</p>
             </footer>
           </div>

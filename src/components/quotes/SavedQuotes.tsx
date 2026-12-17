@@ -88,7 +88,7 @@ export function SavedQuotes({ shopName }: { shopName?: string }) {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 font-display text-lg font-semibold tabular-nums text-[#800020]">{formatCurrency(q.total)}</span>
+                <span className="mr-1 font-sans text-lg font-semibold tabular-nums text-[#800020]">{formatCurrency(q.total)}</span>
                 <label className="sr-only" htmlFor={`qs-${q.id}`}>Status of {q.garment}</label>
                 <select
                   id={`qs-${q.id}`}

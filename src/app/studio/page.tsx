@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import { Providers } from "@/components/Providers";
 import { PlatformExperience } from "@/components/atelier/PlatformExperience";
 import { useAuth } from "@/stores/auth";
@@ -21,39 +22,41 @@ const AppShell = dynamic(() => import("@/components/atelier/AppShell").then((m) 
 const PlatformLogin = dynamic(() => import("@/components/atelier/PlatformLogin").then((m) => m.PlatformLogin), { ssr: false, loading: FullScreenLoader });
 
 // Load all views lazily so each is a separate client bundle.
-const Dashboard = dynamic(() => import("@/views/Dashboard").then((m) => m.default), { ssr: false });
-const Customers = dynamic(() => import("@/views/Customers").then((m) => m.default), { ssr: false });
-const CustomerProfile = dynamic(() => import("@/views/CustomerProfile").then((m) => m.default), { ssr: false });
-const Orders = dynamic(() => import("@/views/Orders").then((m) => m.default), { ssr: false });
-const OrderDetail = dynamic(() => import("@/views/OrderDetail").then((m) => m.default), { ssr: false });
-const NewOrder = dynamic(() => import("@/views/NewOrder").then((m) => m.default), { ssr: false });
-const ProductionBoard = dynamic(() => import("@/views/ProductionBoard").then((m) => m.default), { ssr: false });
-const Fittings = dynamic(() => import("@/views/Fittings").then((m) => m.default), { ssr: false });
-const StaffWorkspaces = dynamic(() => import("@/views/StaffWorkspaces"), { ssr: false });
-const Tasks = dynamic(() => import("@/views/Tasks").then((m) => m.default), { ssr: false });
-const StyleAssist = dynamic(() => import("@/views/StyleAssist").then((m) => m.default), { ssr: false });
-const QuickQuote = dynamic(() => import("@/views/QuickQuote").then((m) => m.default), { ssr: false });
-const TrueCosting = dynamic(() => import("@/views/TrueCosting").then((m) => m.default), { ssr: false });
-const Team = dynamic(() => import("@/views/Team").then((m) => m.default), { ssr: false });
-const Community = dynamic(() => import("@/views/Community").then((m) => m.default), { ssr: false });
-const Progress = dynamic(() => import("@/views/Progress").then((m) => m.default), { ssr: false });
-const Curriculum = dynamic(() => import("@/views/Curriculum").then((m) => m.default), { ssr: false });
-const Portfolio = dynamic(() => import("@/views/Portfolio").then((m) => m.default), { ssr: false });
-const Certificate = dynamic(() => import("@/views/Certificate").then((m) => m.default), { ssr: false });
-const Messages = dynamic(() => import("@/views/Messages").then((m) => m.default), { ssr: false });
-const MyJobs = dynamic(() => import("@/views/MyJobs").then((m) => m.default), { ssr: false });
-const StudioHandbook = dynamic(() => import("@/views/StudioHandbook"), { ssr: false });
-const Settings = dynamic(() => import("@/views/Settings").then((m) => m.default), { ssr: false });
-const Webinars = dynamic(() => import("@/views/Webinars").then((m) => m.default), { ssr: false });
-const Payments = dynamic(() => import("@/views/Payments").then((m) => m.default), { ssr: false });
-const Projection = dynamic(() => import("@/views/Projection").then((m) => m.default), { ssr: false });
-const AccraRuns = dynamic(() => import("@/views/AccraRuns").then((m) => m.default), { ssr: false });
-const Assets = dynamic(() => import("@/views/Assets").then((m) => m.default), { ssr: false });
-const Contacts = dynamic(() => import("@/views/Contacts").then((m) => m.default), { ssr: false });
-const AssetRegister = dynamic(() => import("@/views/AssetRegister").then((m) => m.default), { ssr: false });
-const UserProfile = dynamic(() => import("@/views/UserProfile").then((m) => m.default), { ssr: false });
+function ViewLoading(){return <div className="p-5"><CleanLoading label="Loading page…"/></div>}
 
-const ReadyToWearManager = dynamic(() => import("@/components/shop/ReadyToWearManager"), { ssr: false });
+const Dashboard = dynamic(() => import("@/views/Dashboard").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Customers = dynamic(() => import("@/views/Customers").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const CustomerProfile = dynamic(() => import("@/views/CustomerProfile").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Orders = dynamic(() => import("@/views/Orders").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const OrderDetail = dynamic(() => import("@/views/OrderDetail").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const NewOrder = dynamic(() => import("@/views/NewOrder").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const ProductionBoard = dynamic(() => import("@/views/ProductionBoard").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Fittings = dynamic(() => import("@/views/Fittings").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const StaffWorkspaces = dynamic(() => import("@/views/StaffWorkspaces"), { ssr: false, loading: ViewLoading });
+const Tasks = dynamic(() => import("@/views/Tasks").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const StyleAssist = dynamic(() => import("@/views/StyleAssist").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const QuickQuote = dynamic(() => import("@/views/QuickQuote").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const TrueCosting = dynamic(() => import("@/views/TrueCosting").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Team = dynamic(() => import("@/views/Team").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Community = dynamic(() => import("@/views/Community").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Progress = dynamic(() => import("@/views/Progress").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Curriculum = dynamic(() => import("@/views/Curriculum").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Portfolio = dynamic(() => import("@/views/Portfolio").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Certificate = dynamic(() => import("@/views/Certificate").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Messages = dynamic(() => import("@/views/Messages").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const MyJobs = dynamic(() => import("@/views/MyJobs").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const StudioHandbook = dynamic(() => import("@/views/StudioHandbook"), { ssr: false, loading: ViewLoading });
+const Settings = dynamic(() => import("@/views/Settings").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Webinars = dynamic(() => import("@/views/Webinars").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Payments = dynamic(() => import("@/views/Payments").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Projection = dynamic(() => import("@/views/Projection").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const AccraRuns = dynamic(() => import("@/views/AccraRuns").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Assets = dynamic(() => import("@/views/Assets").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const Contacts = dynamic(() => import("@/views/Contacts").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const AssetRegister = dynamic(() => import("@/views/AssetRegister").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const UserProfile = dynamic(() => import("@/views/UserProfile").then((m) => m.default), { ssr: false, loading: ViewLoading });
+
+const ReadyToWearManager = dynamic(() => import("@/components/shop/ReadyToWearManager"), { ssr: false, loading: ViewLoading });
 function StudioShop(){const user=useAuth(s=>s.user);return user?.role==="madam" && user.shopId ? <ReadyToWearManager shopId={user.shopId} embedded/> : <p className="p-6">Only the studio owner can manage products.</p>;}
 
 function CurrentView() {
@@ -66,11 +69,11 @@ function CurrentView() {
   if (menuKey && enabledMenus?.[menuKey] === false) {
     return (
       <div className="mx-auto w-full max-w-lg p-5 md:p-8">
-        <div className="rounded-2xl border border-[#E6D4D8] bg-white p-7 text-center shadow-sm sm:p-9">
+        <div className="rounded-2xl border border-[#E6D4D8] bg-white p-7 text-center shadow-sm sm:p-9 clean-surface">
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#650019]/10 text-[#650019]">
             <Lock className="size-5" />
           </span>
-          <h2 className="mt-5 font-display text-2xl font-semibold text-[#3B0010]">
+          <h2 className="mt-5 font-sans text-2xl font-semibold text-[#3B0010]">
             {menu?.label ?? "This feature"} is unavailable
           </h2>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-stone-500">
@@ -83,9 +86,9 @@ function CurrentView() {
   if (menuKey && roleCell && !roleCell.view) {
     return (
       <div className="mx-auto w-full max-w-lg p-5 md:p-8">
-        <div className="rounded-2xl border border-[#E6D4D8] bg-white p-7 text-center shadow-sm sm:p-9">
+        <div className="rounded-2xl border border-[#E6D4D8] bg-white p-7 text-center shadow-sm sm:p-9 clean-surface">
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#650019]/10 text-[#650019]"><Lock className="size-5" /></span>
-          <h2 className="mt-5 font-display text-2xl font-semibold text-[#3B0010]">You do not have access to {menu?.label ?? "this page"}</h2>
+          <h2 className="mt-5 font-sans text-2xl font-semibold text-[#3B0010]">You do not have access to {menu?.label ?? "this page"}</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-stone-500">Your role cannot open this page. If you need it, ask the studio owner.</p>
         </div>
       </div>
@@ -181,7 +184,7 @@ function GuardView({ view, children }: { view: "orders" | "board"; children: Rea
       <div className="p-5 md:p-8 max-w-md mx-auto w-full">
         <div className="surface-premium border border-[#EADDE0] rounded-lg elevate-sm p-8 text-center">
           <div className="w-14 h-14 rounded-full bg-[#800020]/8 flex items-center justify-center mx-auto mb-4"><Lock className="w-6 h-6 text-[#800020]" /></div>
-          <h2 className="font-display text-xl font-semibold text-[#2F151B]">Access not yet granted</h2>
+          <h2 className="font-sans text-xl font-semibold text-[#2F151B]">Access not yet granted</h2>
           <p className="text-sm text-stone-500 mt-2 leading-relaxed">Your trainer hasn&apos;t granted you access to {view === "orders" ? "Orders" : "the Production Board"} yet. Once they feel you&apos;re ready, they&apos;ll unlock it for you.</p>
           <button onClick={() => go("dashboard")} className="mt-5 inline-flex items-center gap-2 px-4 py-2 bg-[#800020] text-white text-sm font-medium rounded-md hover:bg-[#650019] transition">Back to dashboard</button>
         </div>
@@ -199,8 +202,8 @@ function FullScreenLoader() {
         <div className="grid size-28 place-items-center rounded-full border border-[#D9B77D]/60 bg-[#FCF8F5] sm:size-36">
           <BrandMark size={72} />
         </div>
-        <p className="mt-7 font-display text-4xl tracking-tight text-white! sm:text-5xl">Sewsiness</p>
-        <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#F2D49A] sm:text-xs">Fashion Atelier Management</p>
+        <p className="mt-7 font-sans text-4xl tracking-tight text-white! sm:text-5xl">Sewsiness</p>
+        <p className="mt-3 text-[11px] font-medium text-[#F2D49A] sm:text-xs">Fashion Atelier Management</p>
         <p className="mt-3 text-sm text-[#F5E4D2]">Design · Manage · Grow</p>
         <div aria-hidden="true" className="mt-10 h-1 w-24 overflow-hidden rounded-full bg-white/20">
           <div className="h-full w-1/2 animate-[loader-slide_1.1s_ease-in-out_infinite] rounded-full bg-[#D9B77D] motion-reduce:animate-none" />
@@ -238,8 +241,8 @@ function StudioIntro({ onContinue }: { onContinue: () => void }) {
         <span className="text-xs font-semibold tracking-[0.22em] text-[#E6C58D]">SEWSINESS</span>
       </span>
       <span className="mt-auto flex w-full max-w-md flex-col items-center gap-4 pt-24">
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E6C58D]">Design · Manage · Grow</span>
-        <span className="font-display text-4xl font-semibold leading-tight text-white sm:text-5xl">{slide.title}</span>
+        <span className="text-xs font-semibold text-[#E6C58D]">Design · Manage · Grow</span>
+        <span className="font-sans text-4xl font-semibold leading-tight text-white sm:text-5xl">{slide.title}</span>
         <span className="max-w-xs text-base leading-relaxed text-white">{slide.description}</span>
         <span aria-hidden="true" className="mt-3 flex gap-2">{INTRO_SLIDES.map((item, i) => <span key={item.title} className={i === index ? "h-1.5 w-6 rounded-full bg-[#E6C58D]" : "size-1.5 rounded-full bg-white/50"} />)}</span>
         <span className="mt-2 w-full max-w-xs rounded-full bg-[#E6C58D] px-8 py-4 text-sm font-semibold text-[#35121D]">Tap to sign in</span>

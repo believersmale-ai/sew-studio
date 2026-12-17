@@ -55,6 +55,7 @@ import { menuForView } from "@/lib/menu-config";
 import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
 import { hasPersonalizedWorkspace, prioritizeWorkspaceViews } from "@/lib/studio-registration";
 import { cn } from "@/lib/utils";
+import { WorkspaceHeader } from "@/components/atelier/clean/WorkspaceUI";
 import { BrandLogo, BrandMark } from "@/components/atelier/BrandMark";
 import { ForcePasswordChange } from "@/components/atelier/ForcePasswordChange";
 import { getPlanEntitlements } from "@/lib/plans";
@@ -113,7 +114,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
       { to: "ready-to-wear", label: "Ready-to-Wear Shop", icon: Store },
       ] },
     { label: "People", items: [
-        { to: "team", label: "Team", icon: UsersRound },
+        { to: "team", label: "Team members", icon: UsersRound },
         { to: "community", label: "Community", icon: MessageSquare },
       ] },
     { label: "Learning", items: [
@@ -299,7 +300,7 @@ const VIEW_META: Record<ViewKey, { label: string; icon: IconType }> = {
   assets: { label: "Inventory", icon: Package },
   contacts: { label: "Contacts", icon: Contact },
   "asset-register": { label: "Asset Register", icon: Wrench },
-  team: { label: "Team", icon: UsersRound },
+  team: { label: "Team members", icon: UsersRound },
   community: { label: "Community", icon: MessageSquare },
   progress: { label: "Trainee Progress", icon: GraduationCap },
   curriculum: { label: "Curriculum", icon: BookOpen },
@@ -321,7 +322,7 @@ function AccountPhoto({url,name}:{url?:string|null;name:string}) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { role, studioName } = useRole();
-  const { view, go } = useNav();
+  const { view, go, selectedId } = useNav();
   const { user, logout } = useAuth();
   const activities = useWorkspaceActivities();
   const personalized = role==="madam" && hasPersonalizedWorkspace(activities);
@@ -412,6 +413,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : null;
   const roleAccent = ROLE_ACCENT[role] || ROLE_ACCENT.staff;
   const activeMeta = VIEW_META[view] || VIEW_META.dashboard;
+  const pageTitle = view==="profile" && selectedId && selectedId!==user?.id ? "Team profile" : view==="about-studio" ? "About Sewsiness" : view==="studio-sop" ? "Sewsiness SOPs" : activeMeta.label.charAt(0).toUpperCase()+activeMeta.label.slice(1).toLowerCase();
+  const cleanOwnerDashboard=role==="madam"&&view==="dashboard";
 
   // Trainee access to Orders + Board is gated by trainer-granted permissions.
   // Default trainee sees only Tasks in the Studio section; permitted trainees see the granted items.
@@ -449,11 +452,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sections: NavSection[] = [...visibleSections,...(grantedItems.length?[{ label:"Additional tools",items:grantedItems }]:[]),...(!otherStudios.isError&&(otherStudios.data?.studios.length||view==="staff-workspaces")?[{label:"Other studios",items:[{to:"staff-workspaces" as const,label:"Other studios",icon:Briefcase}]}]:[])];
 
   const allItems = sections.flatMap((s) => s.items);
+  const dashboardTools=role==="madam"&&allItems.some(i=>i.to==="dashboard")?[{panel:"search",label:"Search studio"},{panel:"setup",label:"Studio setup"},...(personalized?[{panel:"activity",label:"Business activity"}]:[])]:[];
   const desktopMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(navSearch.trim().toLowerCase())));
   const mobileMatches=sections.flatMap(sec=>sec.items.filter(i=>(i.label+" "+sec.label).toLowerCase().includes(moreSearch.trim().toLowerCase())));
 
   // Mobile priority: filter the default list to only items the trainee can access.
-  const basePriority = personalized ? prioritizeWorkspaceViews(activities,allItems.map(item=>item.to)) : MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
+  const basePriority = role==="madam" ? MOBILE_PRIORITY.madam : personalized ? prioritizeWorkspaceViews(activities,allItems.map(item=>item.to)) : MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff;
   const priorityKeys = basePriority.filter((k) =>
     allItems.some((i) => i.to === k)
   ).slice(0,personalized ? 4 : basePriority.length);
@@ -471,32 +475,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="studio-shell min-h-dvh flex flex-col md:flex-row">
+    <div className="studio-shell clean-workspace min-h-dvh flex flex-col md:flex-row" data-ui-clean-dashboard={cleanOwnerDashboard?"true":undefined}>
       <ForcePasswordChange />
       {/* ─── Large-screen navigation ─────────────────────────────
           Phones use bottom navigation; tablets and desktops can hide the sidebar. */}
       <aside id="studio-sidebar" className={cn("hidden fixed left-0 top-0 bottom-0 w-[240px] xl:w-[272px] flex-col border-r border-sidebar-border bg-[#580F2B] z-30 pt-safe pb-safe pl-safe shadow-sm", !sidebarHidden && "md:flex")}>
         {/* Brand */}
-        <div className="px-4 md:px-5 h-[72px] flex items-center border-b border-sidebar-border shrink-0">
+        <div className="px-4 md:px-5 min-h-16 flex items-center border-b border-sidebar-border shrink-0">
           <button
             onClick={() => go("dashboard")}
-            className="flex items-center gap-3 group w-full justify-center md:justify-start"
+            className="flex min-h-11 items-center gap-3 group w-full justify-start"
             title={shopDisplayName}
             aria-label={`${shopDisplayName} — dashboard`}
           >
             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
               <BrandMark size={30} />
-            </div>
-            <div className="min-w-0 text-left hidden md:block">
-              <p className="font-display text-[17px] font-semibold text-sidebar-foreground truncate leading-tight">
-                {shopDisplayName}
-              </p>
-              <span
-                className="inline-flex items-center text-[11px] font-medium mt-1 px-1.5 py-0.5 rounded-sm"
-                style={{ backgroundColor: "#581A28", color: "#E1CDD1" }}
-              >
-                {ROLE_LABELS[role]} portal
-              </span>
             </div>
           </button>
         </div>
@@ -506,6 +499,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Primary"
           className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-5"
         >
+          {dashboardTools.filter(t=>t.label.toLowerCase().includes(navSearch.trim().toLowerCase())).map(t=><button key={t.panel} type="button" onClick={()=>go("dashboard",{params:{dashboardPanel:t.panel}})} className="flex min-h-11 w-full items-center px-3 text-left text-sm font-medium text-white hover:bg-white/10">{t.label}</button>)}
           <label className="mb-4 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-white"><Search className="size-4 shrink-0"/><input aria-label="Search navigation" value={navSearch} onChange={e=>{setNavSearch(e.target.value)}} type="search" placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-white/60"/></label>
           {(() => {
             const BASICS = ["dashboard", "customers", "orders", "board"] as ViewKey[];
@@ -584,90 +578,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })()}
         </nav>
 
-        {/* User */}
-        {user && (
-          <div className="px-2.5 md:px-3 py-3 border-t border-sidebar-border shrink-0">
-            <div className="group w-full flex flex-col md:flex-row items-center gap-1 md:gap-2 rounded-lg md:hover:bg-white/[0.05] transition-colors">
-              <button
-                onClick={() => go("profile")}
-                className="flex md:flex-1 min-w-0 items-center justify-center md:justify-start gap-3 md:px-2 py-1.5 rounded-lg text-left"
-                title={`${user.fullName} · My profile`}
-                aria-label="My profile"
-              >
-                <div className="relative shrink-0">
-                  <div
-                    className="w-9 h-9 rounded-full bg-[#692837] text-white flex items-center justify-center text-xs font-semibold ring-2 ring-offset-2 ring-offset-sidebar"
-                    style={{ ["--tw-ring-color" as string]: roleAccent }}
-                  >
-                    <AccountPhoto url={user?.avatarUrl} name={user?.fullName || user?.email || "?"}/>
-                  </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#4A6B53] border-2 border-sidebar" />
-                </div>
-                <div className="hidden md:block flex-1 min-w-0">
-                  <p className="text-[13px] font-medium text-sidebar-foreground truncate">
-                    {user.fullName}
-                  </p>
-                  <p className="text-xs text-sidebar-foreground/50 group-hover:text-sidebar-primary transition-colors">
-                    My profile
-                  </p>
-                </div>
-              </button>
-              <button
-                onClick={() => logout()}
-                className="shrink-0 size-12 md:mr-1 rounded-lg flex items-center justify-center text-sidebar-foreground/60 hover:text-white hover:bg-sidebar-accent transition-colors"
-                title="Sign out"
-                aria-label="Sign out"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </aside>
 
-      {/* ─── Mobile top bar ──────────────────────────────────────── */}
-      <header className="md:hidden sticky top-0 z-30 pt-safe pl-safe pr-safe border-b border-[#EEDFE3] bg-white shadow-sm">
-        {/* Logo on the left, page title in the middle, profile avatar on the
-            right. The two outer columns are equal so the title stays centred. */}
-        <div className="grid grid-cols-[4.75rem_minmax(0,1fr)_auto] items-center gap-2 px-4 h-14">
-          <button
-            onClick={() => go("dashboard")}
-            aria-label="Sewsiness home"
-            title={shopDisplayName}
-            className="flex h-11 items-center justify-self-start"
-          >
-            <BrandLogo width={72} />
-          </button>
-          <div className="min-w-0 text-center"><h1 className="font-display text-base font-semibold text-[#2F151B] truncate">{activeMeta.label}</h1><p className="truncate text-[10px] text-stone-500">{shopDisplayName}</p></div>
-          <div className="flex items-center gap-2"><StudioNotificationCentre/>
-          <button
-            onClick={() => go("profile")}
-            className="w-11 h-11 rounded-full bg-[#FCF8F9] text-[#800020] flex items-center justify-center text-sm font-semibold shrink-0 ring-2 justify-self-end"
-            style={{ ["--tw-ring-color" as string]: roleAccent }}
-            title={`${user?.fullName} · My profile`}
-          >
-            <AccountPhoto url={user?.avatarUrl} name={user?.fullName || user?.email || "?"}/>
-          </button></div>
-        </div>
-      </header>
-
-      {/* ─── Main ────────────────────────────────────────────────── */}
+      {/* One responsive title bar for the entire studio workspace. */}
       <main className={cn("flex-1 pl-safe pr-safe pb-mobile-nav md:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", !sidebarHidden && "md:pl-[240px] xl:pl-[272px]")}>
-        {/* Desktop top bar: studio name, today's date and the account menu. */}
-        <div data-topbar className="hidden md:flex sticky top-0 z-20 h-16 shrink-0 items-center justify-between gap-3 border-b border-[#EEDFE3] bg-[#faf6f4] px-4 xl:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <button type="button" onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"} title={sidebarHidden ? "Show sidebar" : "Hide sidebar"} className="grid size-12 shrink-0 place-items-center rounded-xl text-[#800020] hover:bg-[#F0E0E5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
-              {sidebarHidden ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
-            </button>
-            <div className="min-w-0">
-            <h1 className="font-display text-lg font-semibold leading-tight text-[#2F151B] truncate">{activeMeta.label}</h1>
-            <p className="text-xs text-stone-500 truncate">
-              {shopDisplayName}
-            </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-3"><StudioNotificationCentre desktop/>
-          <DropdownMenu>
+        <WorkspaceHeader showDesktopLogo={sidebarHidden} title={view==="dashboard"?shopDisplayName:pageTitle} brand={view==="dashboard"?"Sewsiness":shopDisplayName}
+          leading={<button type="button" onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"} title={sidebarHidden ? "Show sidebar" : "Hide sidebar"} className="grid size-12 shrink-0 place-items-center rounded-lg text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+            {sidebarHidden ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+          </button>}
+          actions={<><StudioNotificationCentre/>
+          <div className="hidden md:block"><DropdownMenu>
             <DropdownMenuTrigger
               className="flex items-center gap-2.5 rounded-full border border-[#EEDFE3] bg-white py-1 pl-1 pr-3 text-left transition-colors hover:bg-[#FCF8F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45]"
               aria-label="Account menu"
@@ -704,7 +624,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu></div>
-        </div>
+          </>}/>
+
         {planAccess?.trialExpired ? (
           <div
             role="alert"
@@ -768,16 +689,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => go(to)}
                 className="flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 h-full relative min-w-0 flex-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]"
               >
-                {active && (
+                {active && role!=="madam" && (
                   <span aria-hidden="true" className="absolute top-0.5 h-1 w-8 rounded-full bg-[#C9972B]" />
                 )}
-                <Icon
+                {role!=="madam"&&<Icon
                   className={cn("w-5 h-5 transition-colors shrink-0 relative", active ? "text-[#800020]" : "text-stone-600")}
                   strokeWidth={active ? 2 : 1.5}
-                />
+                />}
                 <span
                   className={cn(
-                    "text-[11px] leading-tight transition-colors truncate w-full text-center",
+                    "text-xs leading-tight transition-colors truncate w-full text-center",
                     active ? "text-[#800020] font-semibold" : "text-stone-600"
                   )}
                 >
@@ -796,11 +717,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setMoreOpen(true)}
               className="flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 h-full min-w-0 flex-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]"
             >
-              <Menu
+              {role!=="madam"&&<Menu
                 className={cn("w-5 h-5 shrink-0", moreOpen || moreItems.some(item => isActive(item.to)) ? "text-[#800020]" : "text-stone-400")}
                 strokeWidth={1.5}
-              />
-              <span className={cn("text-[11px] leading-tight", moreOpen || moreItems.some(item => isActive(item.to)) ? "font-semibold text-[#800020]" : "text-stone-400")}>More</span>
+              />}
+              <span className={cn("text-xs leading-tight", moreOpen || moreItems.some(item => isActive(item.to)) ? "font-semibold text-[#800020]" : "text-stone-400")}>More</span>
             </button>
           )}
         </div>
@@ -812,7 +733,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="workspace-menu-title"
             className="absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-3xl bg-white outline-none shadow-xl pb-safe pl-safe pr-safe"
             onClick={e => e.stopPropagation()}>
-            <div className="shrink-0 bg-[#350b19] px-5 pb-4 pt-2 text-white"><div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/40" />
+            <div className="shrink-0 bg-[#800020] px-5 pb-4 pt-2 text-white"><div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/40" />
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="grid size-10 shrink-0 place-items-center rounded-md bg-white"><BrandMark size={28}/></div>
@@ -828,26 +749,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {moreSearch&&<button type="button" aria-label="Clear search" onClick={()=>{setMoreSearch("")}} className="grid size-8 place-items-center text-stone-600"><X className="size-4"/></button>}
               </div>
             </div>
-            {!moreSearch.trim()&&<div className="shrink-0 border-b border-[#eee5e6] px-4 py-3">
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Quick access</h3>
+            {role!=="madam"&&!moreSearch.trim()&&<div className="shrink-0 border-b border-[#eee5e6] px-4 py-3">
+              <h3 className="mb-2 text-xs font-semibold text-stone-500">Quick access</h3>
               <div className="grid grid-cols-2 gap-2">{(personalized ? prioritizeWorkspaceViews(activities,allItems.map(item=>item.to)).filter(k=>k!=="dashboard") : ["orders","customers","quote","board","fittings","payments"] as ViewKey[]).map(key=>allItems.find(item=>item.to===key)).filter((item):item is NavItem=>!!item).slice(0,4).map(({to,label,icon:Icon})=><button key={to} type="button" onClick={()=>{go(to);setMoreOpen(false)}} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] bg-[#FCF8F9] px-2.5 text-left text-xs font-semibold text-[#800020]"><Icon className="size-4 shrink-0"/><span className="min-w-0">{label}</span></button>)}</div>
             </div>}
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
+              {dashboardTools.filter(t=>t.label.toLowerCase().includes(moreSearch.trim().toLowerCase())).map(t=><button key={t.panel} type="button" onClick={()=>{go("dashboard",{params:{dashboardPanel:t.panel}});setMoreOpen(false)}} className="flex min-h-11 w-full items-center border-b border-[#E4DEDD] px-3 text-left text-sm font-medium text-[#800020]">{t.label}</button>)}
               {sections.map(section=>{
-                const items=section.items.filter(item=>mobileMatches.includes(item));
+                const items=section.items.filter(item=>mobileMatches.includes(item)&&(role!=="madam"||!!moreSearch.trim()||!priorityKeys.includes(item.to)));
                 if(!items.length)return null;
                 return <section key={section.label} className="border-b border-[#f0e9ea] py-3 last:border-0">
-                  <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-stone-500">{section.label==="Money"?"Finance":section.label==="Admin"?"Administration":section.label}</h3>
+                  <h3 className="mb-1 px-3 text-xs font-semibold text-stone-500">{section.label==="Money"?"Finance":section.label==="Admin"?"Administration":section.label}</h3>
                   {items.map(({to,label,icon:Icon})=>{
                     const active=isActive(to);
                     return <button key={to} type="button" aria-current={active?"page":undefined} onClick={()=>{go(to);setMoreOpen(false)}} className={cn("relative flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-[14px] leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]",active?"bg-[#f5e9ed] font-semibold text-[#800020]":"font-medium text-[#40343a] hover:bg-[#f8f5f5]")}>
                       {active&&<span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-[#800020]" aria-hidden="true"/>}
-                      <Icon className="size-[19px] shrink-0" strokeWidth={1.7} aria-hidden="true"/><span className="min-w-0 flex-1">{label}</span>{active&&<ChevronRight className="size-4 shrink-0" aria-hidden="true"/>}
+                      <span className="min-w-0 flex-1">{label}</span>{active&&<ChevronRight className="size-4 shrink-0" aria-hidden="true"/>}
                     </button>
                   })}
                 </section>
               })}
-              {moreSearch.trim()&&!allItems.some(item=>sections.some(section=>section.items.includes(item)&&(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase())))&&<p className="px-3 py-8 text-sm text-stone-600">No matching pages.</p>}
+              {moreSearch.trim()&&!dashboardTools.some(t=>t.label.toLowerCase().includes(moreSearch.trim().toLowerCase()))&&!allItems.some(item=>sections.some(section=>section.items.includes(item)&&(item.label+" "+section.label).toLowerCase().includes(moreSearch.trim().toLowerCase())))&&<p className="px-3 py-8 text-sm text-stone-600">No matching pages.</p>}
             </nav>
             <div className="shrink-0 border-t border-[#eee5e6] bg-[#faf8f8] px-3 py-2">
               <div className="flex items-center gap-1">

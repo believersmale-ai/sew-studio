@@ -85,7 +85,7 @@ export default function TrueCosting() {
   if (!canSee) {
     return (
       <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[820px] mx-auto w-full">
-        <PageHeader eyebrow="Pricing" eyebrowIcon={Calculator} title="True Costing" />
+        <PageHeader eyebrow="Pricing" eyebrowIcon={Calculator} title="True costing" />
         <SectionCard>
           <EmptyState
             icon={Lock}
@@ -115,7 +115,7 @@ export default function TrueCosting() {
       <PageHeader
         eyebrow="Pricing"
         eyebrowIcon={Calculator}
-        title="True Costing"
+        title="True costing"
         subtitle="Profit estimates include recorded costs and allocated overhead."
         actions={
           <div className="flex flex-wrap gap-2">
@@ -265,7 +265,7 @@ function Tile({
   warn?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-[#E4DEDD] bg-white p-4">
+    <div className="rounded-lg border border-[#E4DEDD] bg-white p-4 clean-surface">
       <div className="flex items-center gap-2 text-sm font-medium text-stone-600">
         <Icon className="w-4 h-4 text-stone-400" /> {label}
       </div>

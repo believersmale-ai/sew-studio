@@ -73,12 +73,12 @@ export function MeasurementsPanel({
 
   if (sorted.length === 0) {
     return (
-      <section className="rounded-lg border border-[#EEDFE3] bg-white">
+      <section className="rounded-lg border border-[#EEDFE3] bg-white clean-surface">
         <div className="grid gap-8 px-6 py-10 sm:grid-cols-[180px_1fr] sm:items-center sm:py-14">
           <BodyDiagram variant={diagramVariant} className="mx-auto max-w-[160px] sm:max-w-none" />
           <div className="text-center sm:text-left">
             <Ruler className="mx-auto size-6 text-stone-300 sm:mx-0" strokeWidth={1.5} />
-            <h2 className="mt-4 font-display text-lg font-semibold text-[#2F151B]">No measurements on file</h2>
+            <h2 className="mt-4 font-sans text-lg font-semibold text-[#2F151B]">No measurements on file</h2>
             <p className="mt-1.5 max-w-sm text-sm text-stone-500 mx-auto sm:mx-0">
               Add a measurement session.
             </p>
@@ -98,11 +98,11 @@ export function MeasurementsPanel({
   }
 
   return (
-    <section className="rounded-lg border border-[#EEDFE3] bg-white">
+    <section className="rounded-lg border border-[#EEDFE3] bg-white clean-surface">
       {/* Header */}
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EEDFE3] px-5 py-4 sm:px-6">
         <div>
-          <h2 className="mt-1 font-display text-xl font-semibold leading-tight text-[#2F151B]">
+          <h2 className="mt-1 font-sans text-xl font-semibold leading-tight text-[#2F151B]">
             {isLatest ? "Current measurements" : `Measurements — ${formatDate(current.dateTaken)}`}
           </h2>
           <p className="mt-1 text-xs text-stone-500">
@@ -154,7 +154,7 @@ export function MeasurementsPanel({
             )}
           >
             {formatDate(m.dateTaken)}
-            {i === 0 && <span className="ml-1.5 text-[11px] uppercase tracking-wider text-stone-400">latest</span>}
+            {i === 0 && <span className="ml-1.5 text-[11px] text-stone-400">latest</span>}
           </button>
         ))}
       </div>
@@ -178,7 +178,7 @@ export function MeasurementsPanel({
       {/* Indicative size */}
       {size && (
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-[#EEDFE3] bg-[#FAF0F2] px-5 py-3 sm:px-6">
-          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-stone-400">Indicative size</p>
+          <p className="text-[11px] font-medium text-stone-400">Indicative size</p>
           <p className="text-sm tabular-nums text-[#2F151B]">
             <span className="font-semibold">EU {size.row.eu}</span>
             <span className="mx-2 text-stone-300">/</span>UK {size.row.uk}
@@ -202,7 +202,7 @@ export function MeasurementsPanel({
         <div className="hidden md:block">
           <div className="sticky top-4 rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4">
             <BodyDiagram variant={diagramVariant} />
-            <p className="mt-3 text-center text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
+            <p className="mt-3 text-center text-[11px] font-medium text-stone-400">
               {diagramVariant === "female" ? "Women's" : "Men's"} reference
             </p>
           </div>
@@ -214,7 +214,7 @@ export function MeasurementsPanel({
           if (!fields.length) return null;
           return (
             <div key={group}>
-              <h3 className="border-b border-[#2F151B] pb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2F151B]">
+              <h3 className="border-b border-[#2F151B] pb-1.5 text-[11px] font-semibold text-[#2F151B]">
                 {group}
               </h3>
               <table className="w-full text-sm">
@@ -256,7 +256,7 @@ export function MeasurementsPanel({
 
       {current.notes && (
         <div className="border-t border-[#EEDFE3] px-5 py-4 sm:px-6">
-          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-stone-400">Fitting notes</p>
+          <p className="text-[11px] font-medium text-stone-400">Fitting notes</p>
           <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-stone-600">{current.notes}</p>
         </div>
       )}
@@ -282,13 +282,13 @@ export function MeasurementsPanel({
           <div className="px-5 pb-5 sm:px-6">
             <div className="mb-5 rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4 md:hidden">
               <BodyDiagram variant={diagramVariant} className="mx-auto max-w-[180px]" />
-              <p className="mt-3 text-center text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
+              <p className="mt-3 text-center text-[11px] font-medium text-stone-400">
                 {diagramVariant === "female" ? "Women's" : "Men's"} reference
               </p>
             </div>
             <div className="grid gap-x-10 gap-y-2 text-xs leading-relaxed text-stone-600 md:grid-cols-2">
               <p className="md:col-span-2">
-                Client stands upright and relaxed, feet together, in light clothing. Use a flexible, non-stretch tape. Girths are
+                Customer stands upright and relaxed, feet together, in light clothing. Use a flexible, non-stretch tape. Girths are
                 taken horizontally, snug but not compressing. Lengths follow the body surface between landmarks. Record to the nearest
                 0.1 cm.
               </p>

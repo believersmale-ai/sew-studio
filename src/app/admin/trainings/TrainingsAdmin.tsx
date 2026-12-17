@@ -74,16 +74,16 @@ export function TrainingsAdmin() {
     catch (err) { setError(apiErrorMessage(err, "Could not load sign-ups.")); }
   }
 
-  if (checking || (authorized && loading && !rows.length)) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6]"><Loader2 className="size-6 animate-spin text-[#650019]" aria-label="Loading" /></main>;
-  if (!authorized) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] px-5"><section className="w-full max-w-md rounded-2xl border border-[#E6D4D8] bg-white p-7 text-center shadow-sm"><ShieldCheck className="mx-auto size-8 text-[#650019]" /><h1 className="mt-4 text-xl font-semibold">Platform administrator sign-in required</h1><a className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#650019] px-4 text-sm font-medium text-white" href="/admin">Open admin portal</a></section></main>;
+  if (checking || (authorized && loading && !rows.length)) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] clean-route"><Loader2 className="size-6 animate-spin text-[#650019]" aria-label="Loading" /></main>;
+  if (!authorized) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] px-5 clean-route"><section className="w-full max-w-md rounded-2xl border border-[#E6D4D8] bg-white p-7 text-center shadow-sm clean-surface"><ShieldCheck className="mx-auto size-8 text-[#650019]" /><h1 className="mt-4 text-xl font-semibold">Platform administrator sign-in required</h1><a className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#650019] px-4 text-sm font-medium text-white" href="/admin">Open admin portal</a></section></main>;
 
   return (
-    <main className="min-h-dvh bg-[#FAF6F6] px-4 py-8 text-[#2F151B] sm:px-8">
+    <main className="min-h-dvh bg-[#FAF6F6] px-4 py-8 text-[#2F151B] sm:px-8 clean-route">
       <div className="mx-auto max-w-4xl space-y-5">
         <a href="/admin" className="text-sm font-medium text-[#650019] hover:underline">← Back to platform admin</a>
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#832138]">Public website</p>
+            <p className="text-xs font-semibold text-[#832138]">Public website</p>
             <h1 className="mt-1 text-3xl font-semibold tracking-tight">Public trainings & webinars</h1>
             <p className="mt-2 max-w-2xl text-sm text-stone-600">Sessions shown on the website for anyone, no account needed. Visitors sign up with their name and email and get the join link. <a className="font-semibold text-[#650019] underline" href="/training" target="_blank" rel="noreferrer">View the public page</a></p>
           </div>
@@ -96,7 +96,7 @@ export function TrainingsAdmin() {
         {form && (
           <form onSubmit={save} className={`${card} space-y-4`}>
             <h2 className="text-lg font-semibold">{editingId ? "Edit session" : "New session"}</h2>
-            <label className="block text-sm font-medium">Title<input required maxLength={150} className={input} value={form.title} onChange={set("title")} placeholder="e.g. Getting your first paying clients" /></label>
+            <label className="block text-sm font-medium">Title<input required maxLength={150} className={input} value={form.title} onChange={set("title")} placeholder="e.g. Getting your first paying customers" /></label>
             <label className="block text-sm font-medium">Description<textarea rows={3} maxLength={2000} className={`${input} h-auto py-2.5`} value={form.description} onChange={set("description")} /></label>
             <div className="grid gap-4 sm:grid-cols-3">
               <label className="block text-sm font-medium">Type<select className={input} value={form.kind} onChange={set("kind")}>{["Webinar", "Class", "Training"].map((k) => <option key={k}>{k}</option>)}</select></label>

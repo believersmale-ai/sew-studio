@@ -67,7 +67,7 @@ export default function Assets(){
     </div>
     {role==="madam"&&<ResourceRegister kind="remnant"/>}
     <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-3">
-      {([["Stock items",isLoading||isError?"—":items.length],["Stock value",isLoading||isError?"—":formatCurrency(value,currency)],["Low / out of stock",isLoading||isError?"—":low.length],["Transactions",isLoading||isError?"—":history.length]] as const).map(([k,v])=><div key={k} className="min-w-0 rounded-xl border border-[#EEDFE3] bg-white p-3 sm:p-4"><p className="text-xs text-stone-500">{k}</p><p className="mt-1 break-words text-lg font-semibold text-[#2F151B] sm:text-xl">{v}</p></div>)}
+      {([["Stock items",isLoading||isError?"—":items.length],["Stock value",isLoading||isError?"—":formatCurrency(value,currency)],["Low / out of stock",isLoading||isError?"—":low.length],["Transactions",isLoading||isError?"—":history.length]] as const).map(([k,v])=><div key={k} className="min-w-0 rounded-xl border border-[#EEDFE3] bg-white p-3 sm:p-4 clean-surface"><p className="text-xs text-stone-500">{k}</p><p className="mt-1 break-words text-lg font-semibold text-[#2F151B] sm:text-xl">{v}</p></div>)}
     </div>
     {low.length>0&&<div role="status" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><AlertTriangle className="size-4 shrink-0"/> {low.length} stock item(s) at or below their reorder levels.</div>}
     {showForm&&canEdit&&<SectionCard title="New inventory item" className="mb-5"><form className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-3 p-3 sm:p-4" onSubmit={e=>{e.preventDefault();if(!form.name.trim()||create.isPending)return;create.mutate();}}>

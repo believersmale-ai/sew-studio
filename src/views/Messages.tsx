@@ -11,6 +11,7 @@
  * EmptyState + SkeletonList, PremiumButton, StatusBadge.
  */
 
+import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -223,17 +224,17 @@ export default function Messages() {
   const [channelFilter, setChannelFilter] = useState<string>("all");
   const [customerQuery, setCustomerQuery] = useState<string>("");
 
-  const { data: messages = [], isLoading } = useQuery<CustomerNotification[]>({
+  const { data: messages = [], isLoading, isError:messagesError, refetch:retryMessages } = useQuery<CustomerNotification[]>({
     queryKey: ["messages"],
     queryFn: () => apiGet<CustomerNotification[]>("/api/messages"),
   });
 
-  const { data: customers = [] } = useQuery<Customer[]>({
+  const { data: customers = [], isError:customersError, refetch:retryCustomers } = useQuery<Customer[]>({
     queryKey: ["customers"],
     queryFn: () => apiGet<Customer[]>("/api/customers"),
   });
 
-  const { data: orders = [] } = useQuery<Order[]>({
+  const { data: orders = [], isError:ordersError, refetch:retryOrders } = useQuery<Order[]>({
     queryKey: ["orders"],
     queryFn: () => apiGet<Order[]>("/api/orders"),
   });
@@ -300,13 +301,14 @@ export default function Messages() {
     sendMutation.mutate(payload);
   };
 
+  if(messagesError||customersError||ordersError)return <div className="p-5"><CleanError title="Could not load messages" retry={()=>{void retryMessages();void retryCustomers();void retryOrders()}}/></div>;
   return (
     <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1200px] mx-auto w-full">
       <PageHeader
         eyebrow="Customer communications"
         eyebrowIcon={Send}
         title="Messages"
-        subtitle="Every update sent to your clients — automatically and manually."
+        subtitle="Every update sent to your customers — automatically and manually."
         actions={
           <PremiumButton onClick={() => setDialogOpen(true)}>
             <Send className="w-4 h-4" />
@@ -344,7 +346,7 @@ export default function Messages() {
       <SectionCard className="mb-6" bodyClassName="py-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[11px] uppercase tracking-[0.18em] text-stone-400 hidden sm:inline">
+            <span className="text-[11px] text-stone-400 hidden sm:inline">
               Filter
             </span>
           </div>
@@ -596,7 +598,7 @@ function SendMessageDialog({
     >
       <DialogContent className="sm:max-w-md rounded-lg">
         <DialogHeader>
-          <DialogTitle className="font-display text-[#2F151B] flex items-center gap-2">
+          <DialogTitle className="font-sans text-[#2F151B] flex items-center gap-2">
             <span className="w-7 h-7 rounded-full bg-[#800020]/10 text-[#800020] flex items-center justify-center">
               <Send className="w-4 h-4" />
             </span>

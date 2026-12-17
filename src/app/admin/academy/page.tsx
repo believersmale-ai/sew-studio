@@ -12,7 +12,7 @@ export default async function AcademyAdminPage() {
   const coordinator = !!admin && adminHasArea(admin, "trainings");
   const assessor = !!admin && adminHasArea(admin, "academy_assessor");
   if (!admin || (!author && !coordinator && !assessor)) return (
-    <main className="mx-auto max-w-lg p-6 text-center">
+    <main className="mx-auto max-w-lg p-6 text-center clean-route">
       <h1 className="text-xl font-semibold">Academy access required</h1>
       <a href="/admin" className="mt-4 inline-block rounded-lg bg-[#800020] px-4 py-3 text-white">Back to admin sign-in</a>
     </main>

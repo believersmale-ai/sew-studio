@@ -62,3 +62,100 @@ main :is([data-slot="card"]) { border-color: var(--studio-divider); }
 @media print {
   main :is([data-slot="card"]) { box-shadow: none !important; }
 }
+
+/* Sewsiness approved clean workspace: presentation only; retain functional controls. */
+.clean-workspace {
+  --workspace-canvas: #fff;
+  --workspace-line: #e4dedd;
+  font-family: Inter, Arial, sans-serif;
+  color: #30272a;
+}
+.clean-workspace > main,
+.clean-workspace [data-topbar] { background: #fff; }
+.clean-workspace .font-display,
+.clean-workspace :is(h1,h2,h3,h4),
+[data-slot="dialog-content"] .font-display { font-family: Inter, Arial, sans-serif; letter-spacing: 0; }
+.clean-workspace main :is(h2,h3) { letter-spacing: 0; }
+.clean-workspace main .clean-screen h2 {font-size: 1rem; font-weight: 600;}
+.clean-workspace[data-ui-clean-dashboard="true"] > header,
+.clean-workspace[data-ui-clean-dashboard="true"] [data-topbar] { background: #800020; border-color: #800020; color: #fff; }
+.clean-workspace [data-workspace-title] :is(h1,p) {color:#fff;}
+
+.clean-workspace main .clean-section, .clean-workspace main .clean-section .clean-section {box-shadow: none; border-radius: 0; }
+.clean-workspace main .clean-section:not(details) {border: 0; border-bottom: 1px solid #e4dedd;}
+.clean-workspace main .clean-section .clean-section {border-inline: 0; padding-inline:0;}
+.clean-workspace main :is([data-slot="card"], .surface-premium) {box-shadow: none;}
+.clean-workspace main .grid:has(> .clean-metric) {display:flex; flex-wrap:wrap; gap:0 1.25rem; align-items:baseline;}
+.clean-workspace main .grid > .clean-metric {flex:1 1 240px;}
+.clean-workspace main .grid > .clean-metric:only-child {flex:1;}
+.clean-workspace main :is(button, [role="button"], [role="tab"], summary, a[data-slot="button"]),
+[data-slot="dialog-content"] :is(button, [role="button"], [role="tab"], summary, a[data-slot="button"]) {min-height:44px; touch-action:manipulation;}
+.clean-workspace main :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"]),select),
+[data-slot="dialog-content"] :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"]),select) {min-height:44px; max-width:100%;}
+.clean-workspace main :is(button,[role="tab"],a[data-slot="button"]) {white-space:normal;}
+.clean-workspace main :is(button,a)[data-clean-button="outline"] {border-color:#800020;color:#800020;background:#fff;}
+.clean-workspace main :is(button,a)[data-clean-button="secondary"] {border:1px solid #800020;color:#800020;background:#fff;}
+.clean-workspace main :is([role="tablist"],[data-slot="tabs-list"]) {max-width:100%; box-shadow:none;}
+.clean-workspace main [role="tablist"]:not([class*="grid"]) {flex-wrap:wrap; height:auto;}
+.clean-workspace main [role="tab"] {min-width:0; overflow-wrap:anywhere;}
+.clean-workspace main :is([role="tab"],summary) {line-height:1.3;}
+.clean-workspace main :is([role="tab"][data-state="active"]) {box-shadow:none; border-bottom:2px solid #800020; background:#fff; color:#800020;}
+.clean-workspace main [data-slot="card-header"] {min-width:0;}
+.clean-workspace main :is([class*="shadow-sm"],[class*="shadow-md"],[class*="shadow-lg"]) {box-shadow:none;}
+.clean-workspace main :is([type="button"],[type="submit"],[role="button"])[aria-label]:not(:has(*)):empty {min-width:44px;}
+.clean-workspace > nav {box-shadow:none;}
+.clean-workspace .clean-screen [aria-label="Quick actions"] button {min-height:48px;}
+[data-slot="dialog-content"] {font-family:Inter,Arial,sans-serif; max-width:calc(100vw - 24px);}
+[data-slot="dialog-content"] :is(h1,h2,h3,h4){font-family:Inter,Arial,sans-serif;letter-spacing:0;}
+[data-slot="dialog-content"] :is(input,textarea,select,button) {max-width:100%;}
+@media(max-width: 639px) {
+ .clean-workspace main > div[class*="max-w-"] {padding-inline:0!important;}
+ .clean-workspace main .clean-screen {padding-inline:20px!important;}
+ .clean-workspace main .grid > .clean-metric {flex-basis:100%;}
+ .clean-workspace main :is(input:not([type="checkbox"],[type="radio"],[type="range"]),select,textarea) {font-size:16px;}
+ .clean-workspace main [role="tablist"] {max-width:100%;}
+}
+.clean-workspace > header, .clean-workspace [data-topbar]{background:#800020;color:#fff;border-color:#800020;}
+
+
+.clean-workspace .clean-screen {padding-top:20px;}
+.clean-workspace .clean-screen [data-clean-button="outline"]{border:1px solid #800020;box-shadow:none;}
+.clean-workspace .clean-screen [data-clean-button="primary"]{border-color:#800020;}
+.clean-workspace .clean-screen :is(.text-sm,.clean-metric){font-size:15px;}
+.clean-workspace .clean-screen [aria-label="Quick actions"] button{font-size:14px;}
+.clean-workspace .clean-screen [aria-label="Urgent orders"] div:first-child {font-size:15px;}
+.clean-workspace .clean-screen [aria-label="Production"] span {font-size:12px;}
+.clean-workspace > main > div.max-w-\[1920px\] {padding-top:0!important;}
+
+/* Flat sections use the same presentation in studio, admin and customer/academy portals. */
+.clean-route {
+  min-width:0;
+  background:#fff;
+  font-family:Inter,Arial,sans-serif;
+  color:#30272a;
+}
+.clean-route :is(h1,h2,h3,h4,.font-display,.font-serif) {font-family:Inter,Arial,sans-serif;letter-spacing:0;}
+:is(.clean-workspace,.clean-route,[data-slot="dialog-content"]) .clean-surface {
+  box-shadow:none; border-radius:0; border-width:0 0 1px; border-color:#e4dedd; padding-inline:0;
+}
+:is(.clean-workspace,.clean-route,[data-slot="dialog-content"]) .clean-disclosure {border-radius:0;border-width:0 0 1px;border-color:#e4dedd;box-shadow:none;}
+.clean-route :is(button,[role="button"],[role="tab"],summary,a[data-slot="button"]) {min-height:44px; max-width:100%;touch-action:manipulation;}
+.clean-route :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"]),select){min-height:44px;max-width:100%;}
+.clean-route :is(.grid,.flex)>*{min-width:0;}
+.clean-route :is(h1,h2,h3,h4,p,label){overflow-wrap:anywhere;}
+.clean-route .clean-section{box-shadow:none;}
+.clean-route a:focus-visible,.clean-route button:focus-visible{outline:2px solid #800020;outline-offset:2px;}
+.clean-route [role="tab"][aria-selected="true"]{border-bottom:2px solid #800020;}
+.clean-route .clean-login [role="tabpanel"]{background:#fff;}
+@media(max-width:639px){
+ .clean-route :is(input:not([type="checkbox"],[type="radio"],[type="range"]),select,textarea){font-size:16px;}
+ .clean-route :is([role="tablist"],[data-slot="tabs-list"]){flex-wrap:wrap;max-width:100%;height:auto;}
+}
+
+/* Roster tabs are counts, not separate stat cards. */
+.clean-workspace main .team-tabs {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
+.clean-workspace main .team-tabs [role="tab"]{min-width:0;min-height:44px;white-space:normal;text-align:center;}
+
+/* A single responsive workspace masthead, never two page headings. */
+.clean-workspace [data-workspace-header] [data-workspace-title] h1 {font-size:20px;line-height:1.25;font-weight:600;letter-spacing:0;}
+@media(min-width:768px){.clean-workspace [data-workspace-header] [data-workspace-title] h1{font-size:18px;}}

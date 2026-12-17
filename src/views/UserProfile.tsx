@@ -188,15 +188,6 @@ export default function UserProfile() {
         </div>
       ) : profileQuery.isError || !profile ? (
         <>
-          <div className="mb-6 flex items-center gap-4">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#800020] text-white">
-              <UserRound className="size-6" />
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.18em] text-stone-400">Account</p>
-              <h2 className="font-display text-2xl font-semibold text-[#2F151B]">Profile</h2>
-            </div>
-          </div>
           <SectionCard title="Profile unavailable">
             <p className="text-sm text-stone-500">This profile could not be loaded or you do not have permission to view it.</p>
             <PremiumButton className="mt-4" variant="outline" onClick={() => profileQuery.refetch()}>Try again</PremiumButton>
@@ -223,7 +214,7 @@ export default function UserProfile() {
                   />
                 ) : (
                   <div
-                    className="flex size-16 items-center justify-center rounded-full text-white text-2xl sm:size-20 font-semibold font-display"
+                    className="flex size-16 items-center justify-center rounded-full text-white text-2xl sm:size-20 font-semibold font-sans"
                     style={{ background: accent }}
                   >
                     {initialsOf(profile.fullName || profile.email)}
@@ -234,10 +225,7 @@ export default function UserProfile() {
                 </span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-stone-400 mb-1">
-                  {isSelf ? "My profile" : "Team profile"}
-                </p>
-                <h2 className="font-display text-lg sm:text-2xl font-semibold text-[#2F151B] break-words">{profile.fullName}</h2>
+                <h2 className="font-sans text-lg sm:text-2xl font-semibold text-[#2F151B] break-words">{profile.fullName}</h2>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span
                     className="rounded-full border px-3 py-1 text-xs font-medium"
@@ -245,7 +233,7 @@ export default function UserProfile() {
                   >
                     {ROLE_NAMES[profile.role] || profile.role}
                   </span>
-                  {profile.shop?.name && <span className="text-xs text-stone-500">{profile.shop.name}</span>}
+                  {profile.shop?.name && profile.shop.name!==currentUser?.shop?.name && <span className="text-xs text-stone-500">{profile.shop.name}</span>}
                   {profile.createdAt && (
                     <span className="inline-flex items-center gap-1 text-xs text-stone-400">
                       <Calendar className="size-3" /> Joined {formatDate(profile.createdAt)}
@@ -258,7 +246,7 @@ export default function UserProfile() {
           </div>
 
           <div className="grid min-w-0 gap-3">
-            <details className="group min-w-0 rounded-xl border border-[#EEDFE3] bg-white" open={!isSelf || undefined}>
+            <details className="group min-w-0 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure" open={!isSelf || undefined}>
               <summary className="flex cursor-pointer list-none items-center gap-3 p-4 text-sm font-semibold text-[#2F151B]"><UserRound className="size-5 text-[#800020]" /><span className="flex-1">{isSelf ? "Personal & professional information" : "Member details"}</span><ChevronDown className="size-4 group-open:rotate-180" /></summary>
               <div className="border-t border-[#EEDFE3] p-4">
               {showEditForm ? (
@@ -324,7 +312,7 @@ export default function UserProfile() {
             </details>
 
             {(profile.trainingDurationWeeks || profile.trainingStartedAt) && (
-              <SectionCard title="Training" action={<GraduationCap className="size-4 text-stone-400" />}>
+              <SectionCard title="Training">
                 <dl className="grid gap-5 sm:grid-cols-2">
                   {profile.trainingDurationWeeks && (
                     <div><dt className="text-[11px] uppercase tracking-[0.15em] text-stone-400">Duration</dt><dd className="mt-1 text-sm text-[#2F151B]">{profile.trainingDurationWeeks} weeks</dd></div>
@@ -339,7 +327,6 @@ export default function UserProfile() {
             {isSelf && (
               <SectionCard
                 title="Password & security"
-                action={<KeyRound className="size-4 text-stone-400" />}
               >
                 {!showPasswordForm ? (
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

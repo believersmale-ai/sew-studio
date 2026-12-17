@@ -282,16 +282,16 @@ export default function Team() {
       <PageHeader
         eyebrow="Sewsiness · Studio"
         eyebrowIcon={UsersRound}
-        title="Team"
+        title="Team members"
        
 
       />
 
-      {role.isOwner() && <div className="rounded-2xl border border-[#EEDFE3] bg-white p-3 shadow-sm sm:p-4">
+      {role.isOwner() && <div className="border-b border-[#E4DEDD] pb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <PremiumButton onClick={() => openMember(false)}><UserPlus className="w-4 h-4" /> Add Staff</PremiumButton>
-          {traineeState.canAdd && <PremiumButton variant="outline" onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton>}
-          <button type="button" aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="inline-flex min-h-10 items-center rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-4 text-sm font-medium text-[#800020] hover:bg-[#F5E9ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{actionsOpen ? "Fewer options" : "More options"}</button>
+          <PremiumButton variant={tab==="staff"?"primary":"outline"} onClick={() => openMember(false)}>Add staff</PremiumButton>
+          {traineeState.canAdd && <PremiumButton variant={tab==="trainees"?"primary":"outline"} onClick={openTrainee}>Add trainee</PremiumButton>}
+          <button type="button" aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="inline-flex min-h-11 items-center rounded-lg border border-[#EEDFE3] bg-white px-4 text-sm font-medium text-[#800020] hover:bg-[#F5E9ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{actionsOpen ? "Fewer options" : "More options"}</button>
         </div>
         {actionsOpen && <div className="mt-3 grid gap-2 border-t border-[#EEDFE3] pt-3 sm:grid-cols-2">
           <PremiumButton variant="outline" onClick={() => openMember(true)}>Add existing account</PremiumButton>
@@ -302,58 +302,30 @@ export default function Team() {
           </details>
         </div>}
       </div>}
-      {!role.isOwner() && traineeState.canAdd && <div className="mb-4"><PremiumButton onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton></div>}
-      {/* Premium stat strip */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        <PremiumMetric
-          label="Staff"
-          value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":<AnimatedNumber value={stats.staff} />}
-          icon={UsersRound}
-          accent
-        />
-        <PremiumMetric
-          label="Trainers"
-          value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":<AnimatedNumber value={stats.trainers} />}
-          icon={GraduationCap}
-        />
-        <div className="relative min-w-0">
-          <PremiumMetric
-            label="Trainees"
-            value={traineeState.roster !== "ready" ? "—" : <AnimatedNumber value={stats.trainees} />}
-            icon={GraduationCap}
-          />
-          <button type="button" aria-label="View trainees" aria-pressed={tab === "trainees"} onClick={() => {setTab("trainees");setSearch("");}} className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-[#800020]" />
-        </div>
-        <PremiumMetric
-          label="Freelancers"
-          value={freelancersQ.isLoading||freelancersQ.isError?"—":<AnimatedNumber value={stats.freelancers} />}
-          icon={Briefcase}
-        />
-      </div>
-
+      {!role.isOwner() && traineeState.canAdd && <div className="mb-4"><PremiumButton onClick={openTrainee}>Add trainee</PremiumButton></div>}
       <Tabs value={tab} onValueChange={v=>{setTab(v);setSearch("");}} className="min-w-0 w-full">
-        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl border border-[#EEDFE3] bg-white p-1 sm:inline-flex sm:w-auto">
+        <TabsList data-keep-cols className="team-tabs grid h-auto w-full grid-cols-3 gap-1 border-b border-[#E4DEDD] bg-white p-0">
           <TabsTrigger
             value="staff"
-            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-3 py-2 text-sm font-medium text-stone-600 whitespace-nowrap"
+            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-1 py-2 text-xs font-medium text-stone-600 whitespace-normal sm:px-3 sm:text-sm"
           >
-            Staff &amp; Trainers
+            Team ({usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":stats.staff+stats.trainers+users.filter(u=>u.role==="madam").length})
           </TabsTrigger>
           <TabsTrigger
             value="trainees"
-            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-3 py-2 text-sm font-medium text-stone-600 whitespace-nowrap"
+            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-1 py-2 text-xs font-medium text-stone-600 whitespace-normal sm:px-3 sm:text-sm"
           >
-            Trainees
+            Trainees ({traineeState.roster !== "ready"?"—":stats.trainees})
           </TabsTrigger>
           <TabsTrigger
             value="freelancers"
-            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-3 py-2 text-sm font-medium text-stone-600 whitespace-nowrap"
+            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-1 py-2 text-xs font-medium text-stone-600 whitespace-normal sm:px-3 sm:text-sm"
           >
-            Freelancers
+            Freelancers ({freelancersQ.isLoading||freelancersQ.isError?"—":stats.freelancers})
           </TabsTrigger>
         </TabsList>
 
-        <div className="mt-4 grid min-w-0 gap-2 rounded-xl border border-[#EEDFE3] bg-white p-3 sm:grid-cols-2"><div className="relative min-w-0"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"/><Input className="min-h-11 pl-9" aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/></div>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
+        <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2"><div className="relative min-w-0"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"/><Input className="min-h-11 pl-9" aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/></div>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
         {((tab==="staff"&&usersQ.isError)||(tab==="trainees"&&usersQ.isError)||(tab==="freelancers"&&freelancersQ.isError))&&<p role="alert" className="mt-3 rounded-md border p-3 text-sm">Some team information could not load. <button className="underline text-[#800020]" onClick={()=>{if(tab==="freelancers")void freelancersQ.refetch();else{void usersQ.refetch();}}}>Retry</button></p>}
         <TabsContent value="staff" className="mt-5">
           {role.isOwner() && manualStaffQ.isError && <p role="alert" className="mb-3 rounded-md border p-3 text-sm">Manual staff could not load. <button className="underline text-[#800020]" onClick={()=>void manualStaffQ.refetch()}>Retry</button></p>}
@@ -557,13 +529,7 @@ function StaffTrainersCard({
 
   return (
     <SectionCard
-      title={`Atelier Roster · ${users.length}`}
       bodyClassName="p-0"
-      action={isOwnerViewer ? (
-        <PremiumButton size="sm" onClick={onAdd}>
-          <UserPlus className="w-4 h-4" /> Add Member
-        </PremiumButton>
-      ) : undefined}
     >
       {isLoading ? (
         <SkeletonList rows={4} />
@@ -572,11 +538,6 @@ function StaffTrainersCard({
           icon={UsersRound}
           title="No members yet"
           description="Add your first staff member or trainer to start building the atelier roster."
-          action={isOwnerViewer ? (
-            <PremiumButton size="sm" onClick={onAdd}>
-              <UserPlus className="w-4 h-4" /> Add Member
-            </PremiumButton>
-          ) : undefined}
         />
       ) : (
         <div className="divide-y divide-[#EEDFE3]/70">
@@ -600,12 +561,12 @@ function StaffTrainersCard({
                       {u.fullName}
                     </span>
                     {isOwner && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#800020] bg-[#800020]/8 border border-[#800020]/15 px-1.5 py-0.5 rounded-md">
-                        <Crown className="w-3 h-3" /> Owner
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#800020] bg-[#800020]/8 border border-[#800020]/15 px-1.5 py-0.5 rounded-md">
+                        Owner
                       </span>
                     )}
                     {isMe && !isOwner && (
-                      <span className="inline-flex items-center text-[11px] font-medium uppercase tracking-[0.18em] text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded-md">
+                      <span className="inline-flex items-center text-[11px] font-medium text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded-md">
                         You
                       </span>
                     )}
@@ -621,12 +582,7 @@ function StaffTrainersCard({
                         <Phone className="w-3 h-3" /> {u.phone}
                       </span>
                     )}
-                    {u.gender && (
-                      <span className="inline-flex items-center rounded-md bg-[#FAF0F2] border border-[#EEDFE3] px-1.5 py-0.5 text-[11px] uppercase tracking-[0.14em] text-stone-500">
-                        {u.gender}
-                      </span>
-                    )}
-                    {!u.email && !u.phone && !u.gender && (
+                    {!u.email && !u.phone && (
                       <span className="italic text-stone-400">
                         No contact details
                       </span>
@@ -647,10 +603,10 @@ function StaffTrainersCard({
                       Freelancers
                     </label>
                   )}
-                  <StatusBadge status={roleLabel(u.role)} />
+                  {!isOwner && <StatusBadge status={roleLabel(u.role)} />}
                   {u.manual && <span className="text-xs text-stone-600 rounded border px-2 py-1">Other studio · assigned tasks only</span>}
                   {isOwner && (
-                    <span className="hidden sm:inline text-[11px] uppercase tracking-[0.18em] text-stone-500">
+                    <span className="hidden sm:inline text-[11px] text-stone-500">
                       Permanent
                     </span>
                   )}
@@ -739,7 +695,7 @@ function FreelancersCard({
       bodyClassName="p-0"
       action={canAdd ? (
         <PremiumButton size="sm" onClick={onAdd}>
-          <Plus className="w-4 h-4" /> Add Freelancer
+          <Plus className="w-4 h-4" /> Add freelancer
         </PremiumButton>
       ) : undefined}
     >
@@ -752,7 +708,7 @@ function FreelancersCard({
           description="Freelancers added to your studio will appear here. Ask a team member with freelancer-management access if you need someone added."
           action={canAdd ? (
             <PremiumButton size="sm" onClick={onAdd}>
-              <Plus className="w-4 h-4" /> Add Freelancer
+              <Plus className="w-4 h-4" /> Add freelancer
             </PremiumButton>
           ) : undefined}
         />
@@ -779,7 +735,7 @@ function FreelancersCard({
                     </span>
                     {f.verified && <VerifiedBadge />}
                     {f.specialty && (
-                      <span className="inline-flex items-center rounded-md bg-[#800020]/8 text-[#800020] px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] border border-[#800020]/15">
+                      <span className="inline-flex items-center rounded-md bg-[#800020]/8 text-[#800020] px-1.5 py-0.5 text-[11px] font-semibold border border-[#800020]/15">
                         {f.specialty}
                       </span>
                     )}
@@ -976,13 +932,7 @@ function TraineesCard({
   return (
     <>
       <SectionCard
-        title={rosterState === "ready" ? `Apprentices · ${trainees.length}` : "Apprentices"}
         bodyClassName="p-0"
-        action={canAdd ? (
-          <PremiumButton size="sm" onClick={onAdd}>
-            <GraduationCap className="w-4 h-4" /> Add Trainee
-          </PremiumButton>
-        ) : undefined}
       >
         {rosterState === "loading" ? (
           <SkeletonList rows={3} />
@@ -993,11 +943,6 @@ function TraineesCard({
             icon={GraduationCap}
             title="No trainees yet"
             description={canAdd ? "Add an apprentice to your studio." : undefined}
-            action={canAdd ? (
-              <PremiumButton size="sm" onClick={onAdd}>
-                <GraduationCap className="w-4 h-4" /> Add Trainee
-              </PremiumButton>
-            ) : undefined}
           />
         ) : (
           <div className="divide-y divide-[#EEDFE3]/70">
@@ -1058,7 +1003,7 @@ function TraineesCard({
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs">
                       <span className="inline-flex items-center gap-1.5">
                         <UsersRound className="w-3 h-3 shrink-0 text-stone-400" />
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                        <span className="text-[11px] text-stone-400">
                           Mentor
                         </span>
                         {mentorName ? (
@@ -1072,7 +1017,7 @@ function TraineesCard({
 
                       <span className="inline-flex items-center gap-1.5">
                         <Clock className="w-3 h-3 shrink-0 text-stone-400" />
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                        <span className="text-[11px] text-stone-400">
                           Duration
                         </span>
                         {t.trainingDurationWeeks ? (
@@ -1087,7 +1032,7 @@ function TraineesCard({
 
                       <span className="inline-flex items-center gap-1.5">
                         <CalendarDays className="w-3 h-3 shrink-0 text-stone-400" />
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                        <span className="text-[11px] text-stone-400">
                           Started
                         </span>
                         {t.trainingStartedAt ? (
@@ -1152,7 +1097,7 @@ function TraineesCard({
                             <span className="font-semibold text-stone-700 tabular-nums">
                               {s.total}
                             </span>
-                            <span className="uppercase tracking-[0.14em]">
+                            <span className="">
                               {s.total === 1 ? "log" : "logs"}
                             </span>
                           </span>
@@ -1195,7 +1140,7 @@ function TraineesCard({
 
                     {/* Studio access badges */}
                     <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                      <span className="text-[11px] text-stone-400">
                         Access:
                       </span>
                       {(t as any).canAccessOrders || (t as any).canAccessBoard ? (
@@ -1381,7 +1326,7 @@ function AddMemberDialog({
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Full Name" required>
+            <Field label="Full name" required>
               <Input
                 value={form.fullName}
                 onChange={(e) => set("fullName", e.target.value)}
@@ -2422,7 +2367,7 @@ function EditTraineeDialog({
           <div className="rounded-md border border-[#EEDFE3] divide-y divide-[#EEDFE3]">
             <div className="px-3 py-2 bg-[#FCF8F9] flex items-center gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-[#800020]" />
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+              <p className="text-xs font-semibold text-stone-500">
                 Studio access permissions
               </p>
             </div>

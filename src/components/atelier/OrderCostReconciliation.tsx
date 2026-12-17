@@ -21,7 +21,7 @@ export function OrderCostReconciliation({orderId,currency}:{orderId:string;curre
  const baseline=new Map(data.estimatedLines.map(x=>[x.key,x.amount]));
  return <div className="space-y-5">
   <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-   {([["Estimated cost",data.estimatedCost],["Agreed quote",data.quotedPrice],["Actual cost",data.actualCost??actual],["Final profit",data.actualProfit??profit]] as [string,number][]).map(([label,value])=><div key={label} className="rounded-xl border border-[#EADDE0] bg-white p-3"><p className="text-xs text-stone-500">{label}</p><p className="mt-1 font-semibold tabular-nums">{formatCurrency(value,currency)}</p></div>)}
+   {([["Estimated cost",data.estimatedCost],["Agreed quote",data.quotedPrice],["Actual cost",data.actualCost??actual],["Final profit",data.actualProfit??profit]] as [string,number][]).map(([label,value])=><div key={label} className="rounded-xl border border-[#EADDE0] bg-white p-3 clean-surface"><p className="text-xs text-stone-500">{label}</p><p className="mt-1 font-semibold tabular-nums">{formatCurrency(value,currency)}</p></div>)}
   </div>
   <p className="text-xs text-stone-500">The original estimate and agreed quote are locked. Change only actual costs that differed.</p>
   <div className="space-y-2">{lines.map((line,i)=>{const before=baseline.get(line.key)??0,delta=line.amount-before;return <div key={line.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-[#EADDE0] p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">

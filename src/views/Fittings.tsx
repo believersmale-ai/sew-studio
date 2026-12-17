@@ -164,25 +164,7 @@ export default function Fittings() {
       />
 
       <div className="mb-4 space-y-2"><input aria-label="Search fittings" className="w-full min-w-0 min-h-12 rounded-md border bg-white px-3 text-base" placeholder="Search customer or garment" value={search} onChange={e=>{setSearch(e.target.value);setLimit(15);}}/><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching appointments`}</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setLimit(15)}}>Clear search</button></div></div>
-      {/* Premium stat strip */}
-      <div data-keep-cols className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 @min-[480px]:grid-cols-3 gap-2.5 sm:gap-4 mb-6">
-        <PremiumMetric
-          label="Upcoming"
-          value={isLoading||isError?"—":<AnimatedNumber value={stats.scheduled} />}
-          icon={CalendarClock}
-          accent
-        />
-        <PremiumMetric
-          label="Completed (mo.)"
-          value={isLoading||isError?"—":<AnimatedNumber value={stats.completedThisMonth} />}
-          icon={CheckCircle2}
-        />
-        <PremiumMetric
-          label="Alterations"
-          value={isLoading||isError?"—":<AnimatedNumber value={stats.alterationsNeeded} />}
-          icon={Scissors}
-        />
-      </div>
+      {!isLoading&&!isError&&<p className="mb-4 text-sm text-stone-600">{stats.completedThisMonth} completed this month · {stats.alterationsNeeded} {stats.alterationsNeeded===1?"alteration":"alterations"} needed</p>}
 
       {isError ? (
         <SectionCard title="Error">
@@ -295,7 +277,7 @@ function DateChip({ iso }: { iso: string }) {
   const day = d.getDate();
   return (
     <div className="w-11 h-11 shrink-0 rounded-md bg-[#FAF0F2] border border-[#EEDFE3] flex flex-col items-center justify-center leading-none">
-      <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400 mt-1">
+      <span className="text-[11px] text-stone-400 mt-1">
         {month}
       </span>
       <span className="font-sans font-semibold tabular-nums text-[#2F151B] text-base mt-0.5">

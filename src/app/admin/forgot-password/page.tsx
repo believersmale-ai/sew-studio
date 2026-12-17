@@ -16,11 +16,11 @@ export default function AdminForgotPassword() {
     } catch {setError("We could not process the request. Please try again.");}
     finally {setLoading(false);}
   }
-  return <main className="flex min-h-dvh items-center justify-center bg-[#FCF9F8] px-5 py-10">
-    <section className="w-full max-w-[440px] rounded-2xl border border-[#EBDDE1] bg-white p-7 shadow-xl shadow-[#570D29]/5 sm:p-10">
+  return <main className="flex min-h-dvh items-center justify-center bg-[#FCF9F8] px-5 py-10 clean-route">
+    <section className="w-full max-w-[440px] rounded-2xl border border-[#EBDDE1] bg-white p-7 shadow-xl shadow-[#570D29]/5 sm:p-10 clean-surface">
       <span className="mb-7 grid size-12 place-items-center rounded-xl bg-[#650D2C] text-[#E9C68D]"><ShieldCheck className="size-6"/></span>
-      <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#946C49]">Sewsiness · Platform operations</p>
-      <h1 className="mt-3 font-display text-3xl font-semibold text-[#351322]">Forgot your password?</h1>
+      <p className="text-xs font-semibold text-[#946C49]">Sewsiness · Platform operations</p>
+      <h1 className="mt-3 font-sans text-3xl font-semibold text-[#351322]">Forgot your password?</h1>
       <p className="mt-3 text-sm leading-6 text-slate-600">Enter your administrator email address. If an account matches, we'll email you a secure reset link valid for 30 minutes.</p>
       {sent ? <p role="status" className="mt-7 rounded-xl border border-[#EBDDE1] bg-[#FBF5F7] p-4 text-sm leading-6 text-[#57253B]">If an administrator account matches this email, a recovery link will be sent. Check your inbox and spam folder.</p> :
       <form onSubmit={submit} className="mt-7 space-y-4">

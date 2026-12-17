@@ -227,7 +227,7 @@ export default function Customers() {
               onClick={() => setAddOpen(true)}
             >
               <UserPlus className="w-4 h-4" />
-              Add Customer
+              Add customer
             </PremiumButton>
           ) : undefined
         }
@@ -236,32 +236,7 @@ export default function Customers() {
       {/* The form lives on the page (desktop) or in a pop-up (phone/tablet). It must never sit inside the button. */}
       {canCreate && <AddCustomerDialog open={addOpen} onOpenChange={setAddOpen} onCreated={handleCreated} existingCustomers={enriched} onOpenCustomer={(id)=>{setAddOpen(false);go("customer",{id});}} />}
 
-      {/* Premium stat strip */}
-      {!rosterLoading && !rosterError && enriched.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 sm:gap-4 mb-4 animate-fade-in-up motion-reduce:animate-none">
-          <PremiumMetric
-            label="Customers"
-            value={stats.total}
-            icon={Users}
-            accent
-          />
-          <PremiumMetric
-            label="VIPs"
-            value={stats.vips}
-            icon={Crown}
-          />
-          <PremiumMetric
-            label="Repeat customers"
-            value={stats.repeat}
-            icon={Heart}
-          />
-          <PremiumMetric
-            label="New This Month"
-            value={stats.newThisMonth}
-            icon={Sparkles}
-          />
-        </div>
-      )}
+      {!rosterLoading&&!rosterError&&enriched.length>0&&<p className="mb-4 border-b border-[#E4DEDD] pb-3 text-sm text-stone-600">{stats.vips} VIP{stats.vips===1?"":"s"} · {stats.newThisMonth} new this month</p>}
 
       {/* Search + filter bar */}
       <SectionCard bodyClassName="p-4" className="mb-6">
@@ -290,8 +265,8 @@ export default function Customers() {
             </SelectContent>
           </Select>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger aria-label="Filter by client type" className="w-full min-h-12 bg-white border-[#EEDFE3] rounded-md">
-              <SelectValue placeholder="Client type" />
+            <SelectTrigger aria-label="Filter by customer type" className="w-full min-h-12 bg-white border-[#EEDFE3] rounded-md">
+              <SelectValue placeholder="Customer type" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
@@ -303,12 +278,12 @@ export default function Customers() {
             </SelectContent>
           </Select>
         </div>
-        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3"><select aria-label="Customer order segment" className="min-h-12 rounded-xl border p-2 text-base" value={segment} onChange={e=>setSegment(e.target.value)}><option value="all">All customers</option><option value="repeat">Repeat customers (2+ orders)</option><option value="first">One order</option><option value="none">No orders yet</option></select><select aria-label="Sort customers" className="min-h-12 rounded-xl border p-2 text-base" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Name A–Z</option><option value="recent">Newest customers</option><option value="orders">Most orders</option></select></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>{rosterLoading||rosterError?"—":`${filtered.length} of ${enriched.length} customers`}{!rosterLoading&&!rosterError&&enriched.every(c=>c._orderCount!==undefined)&&` · ${stats.repeat} repeat customers`}</span><button type="button" className="min-h-12 font-medium underline text-[#800020]" onClick={()=>{setSearch("");setSourceFilter("all");setTypeFilter("all");setSegment("all");setSort("name");}}>Reset filters</button></div>
+        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3"><select aria-label="Customer order segment" className="min-h-12 rounded-xl border p-2 text-base" value={segment} onChange={e=>setSegment(e.target.value)}><option value="all">All customers</option><option value="repeat">Repeat customers (2+ orders)</option><option value="first">One order</option><option value="none">No orders yet</option></select><select aria-label="Sort customers" className="min-h-12 rounded-xl border p-2 text-base" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Name A–Z</option><option value="recent">Newest customers</option><option value="orders">Most orders</option></select></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>{rosterLoading||rosterError?"—":`${filtered.length} of ${enriched.length} ${enriched.length===1?"customer":"customers"}`}{!rosterLoading&&!rosterError&&enriched.every(c=>c._orderCount!==undefined)&&` · ${stats.repeat} repeat ${stats.repeat===1?"customer":"customers"}`}</span><button type="button" className="min-h-12 font-medium underline text-[#800020]" onClick={()=>{setSearch("");setSourceFilter("all");setTypeFilter("all");setSegment("all");setSort("name");}}>Reset filters</button></div>
       </SectionCard>
       {!scopeToMine&&ordersError&&<p role="alert" className="mb-4 text-sm">Some order counts may be unavailable. <button className="underline" onClick={()=>void retryOrders()}>Retry</button></p>}
       {/* Client sources breakdown */}
       {!rosterLoading&&!rosterError&&sourceBreakdown.length > 0 && (
-        <SectionCard title="Client Sources" className="mb-4" bodyClassName="p-4">
+        <SectionCard title="Customer sources" className="mb-4" bodyClassName="p-4">
           <div className="flex flex-wrap gap-2">
             {sourceBreakdown.map(([src, count]) => (
               <button
@@ -346,14 +321,14 @@ export default function Customers() {
             icon={Users}
             title={
               scopeToMine
-                ? "No clients assigned to you yet"
+                ? "No customers assigned to you yet"
                 : search || sourceFilter !== "all" || typeFilter !== "all" || segment !== "all"
                 ? "No customers match your filters"
                 : "No customers found"
             }
             description={
               scopeToMine
-                ? "When the studio assigns you an order, the client will appear here."
+                ? "When the studio assigns you an order, the customer will appear here."
                 : search || sourceFilter !== "all" || typeFilter !== "all" || segment !== "all"
                 ? "Try clearing your search or filters."
                 : "Add your first customer to start building the roster."
@@ -369,7 +344,7 @@ export default function Customers() {
                   size="sm"
                   onClick={() => setAddOpen(true)}
                 >
-                  <UserPlus className="w-4 h-4" /> Add Customer
+                  <UserPlus className="w-4 h-4" /> Add customer
                 </PremiumButton>
               ) : !scopeToMine &&
                 (search || sourceFilter !== "all" || typeFilter !== "all" || segment !== "all") ? (
@@ -399,7 +374,7 @@ export default function Customers() {
                 className="group w-full flex items-center gap-3 px-3 py-4 text-left sm:px-5 hover:bg-[#FCF8F9] transition-all focus:outline-none focus-visible:bg-[#FCF8F9]"
               >
                 <div
-                  className="w-11 h-11 rounded-full bg-[#800020] flex items-center justify-center text-white font-display font-semibold text-lg shrink-0 shadow-sm"
+                  className="w-11 h-11 rounded-full bg-[#800020] flex items-center justify-center text-white font-sans font-semibold text-lg shrink-0 shadow-sm"
                   aria-hidden
                 >
                   {(c.name || "?").charAt(0).toUpperCase()}
@@ -450,7 +425,7 @@ export default function Customers() {
   );
 }
 
-/* ---------------- Add Customer Dialog ---------------- */
+/* ---------------- Add customer Dialog ---------------- */
 
 function AddCustomerDialog({
   open,
@@ -537,7 +512,7 @@ function AddCustomerDialog({
   };
 
   return (
-    <ResponsiveForm open={open} onOpenChange={handleOpenChange} title="Add Customer" description="Only the name is required.">
+    <ResponsiveForm open={open} onOpenChange={handleOpenChange} title="Add customer" description="Only the name is required.">
         <form onSubmit={handleSubmit} className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="c-name" className="text-xs text-stone-600">
@@ -729,7 +704,7 @@ function AddCustomerDialog({
               loading={saving}
               disabled={saving || (matches.length>0 && !confirmedDuplicate)}
             >
-              Save Customer
+              Save customer
             </PremiumButton>
           </DialogFooter>
         </form>
