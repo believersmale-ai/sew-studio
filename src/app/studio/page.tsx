@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
+import { CleanLoading, CleanError } from "@/components/atelier/clean/WorkspaceUI";
 import { Providers } from "@/components/Providers";
 import { PlatformExperience } from "@/components/atelier/PlatformExperience";
 import { useAuth } from "@/stores/auth";
@@ -40,6 +40,7 @@ const TrueCosting = dynamic(() => import("@/views/TrueCosting").then((m) => m.de
 const Team = dynamic(() => import("@/views/Team").then((m) => m.default), { ssr: false, loading: ViewLoading });
 const Community = dynamic(() => import("@/views/Community").then((m) => m.default), { ssr: false, loading: ViewLoading });
 const Progress = dynamic(() => import("@/views/Progress").then((m) => m.default), { ssr: false, loading: ViewLoading });
+const AcademyCurriculumOutlines = dynamic(() => import("@/components/atelier/AcademyCurriculumOutlines").then(m => m.AcademyCurriculumOutlines), { ssr: false, loading: ViewLoading });
 const Curriculum = dynamic(() => import("@/views/Curriculum").then((m) => m.default), { ssr: false, loading: ViewLoading });
 const Portfolio = dynamic(() => import("@/views/Portfolio").then((m) => m.default), { ssr: false, loading: ViewLoading });
 const Certificate = dynamic(() => import("@/views/Certificate").then((m) => m.default), { ssr: false, loading: ViewLoading });
@@ -61,7 +62,7 @@ function StudioShop(){const user=useAuth(s=>s.user);return user?.role==="madam" 
 
 function CurrentView() {
   const { view } = useNav();
-  const enabledMenus = useMenuSettings((state) => state.enabled);
+  const { enabled: enabledMenus, modes, error: menuError, load } = useMenuSettings();
   const roleAccess = useRoleAccess((state) => state.data);
   const menuKey = menuForView(view);
   const roleCell = menuKey ? roleAccess?.access[menuKey] : undefined;
@@ -77,7 +78,7 @@ function CurrentView() {
             {menu?.label ?? "This feature"} is unavailable
           </h2>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-stone-500">
-            This feature is currently disabled by the platform administrator.
+            {modes?.[menuKey] === "platform-disabled" ? "This feature is disabled by the platform administrator." : modes?.[menuKey] === "academy-disabled" ? "Academy access is not enabled for this studio. Ask your studio owner about access." : "This feature is not currently available for your studio. Refresh access or contact your administrator."}
           </p>
         </div>
       </div>
@@ -94,6 +95,10 @@ function CurrentView() {
       </div>
     );
   }
+  if (menuKey === "curriculum" && !enabledMenus) {
+    return <div className="p-5">{menuError ? <CleanError title="Could not check Academy access" retry={() => void load()}/> : <CleanLoading label="Checking Academy access…"/>}</div>;
+  }
+  if (menuKey === "curriculum" && modes?.curriculum === "academy-outline") return <AcademyCurriculumOutlines />;
   return (
     <>
       {menuKey && roleCell && !roleCell.edit && (
@@ -111,8 +116,9 @@ function CurrentView() {
 function ViewOnlyBanner({ menuKey }: { menuKey: ReturnType<typeof menuForView> }) {
   const { go } = useNav();
   const user = useAuth((state) => state.user);
+  const academyPaidUntil = useMenuSettings(s => s.academyPaidUntil);
   if (!menuKey || !user?.shop) return null;
-  const access = getPlanEntitlements(user.shop.plan, user.shop.trial_ends_at);
+  const access = getPlanEntitlements(user.shop.plan, user.shop.trial_ends_at, new Date(), academyPaidUntil);
   if (access.canWrite(menuKey)) return null;
   const plan = requiredPlanForFeature(menuKey) === "pro" ? "Pro" : "Enterprise";
   return (

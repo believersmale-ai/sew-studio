@@ -1,0 +1,41 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiGet, apiPost } from "@/lib/api";
+import { useAuth } from "@/stores/auth";
+import { useMenuSettings } from "@/stores/menu-settings";
+import { CleanScreen, CleanSection, CleanListRow, CleanLoading, CleanError, CleanEmpty, CleanButton } from "@/components/atelier/clean/WorkspaceUI";
+
+type Outline = { id: string; name: string; level: string; durationWeeks: number | null; description: string | null; units: { title: string; outcomes: string | null }[] };
+export function AcademyCurriculumOutlines() {
+  const user = useAuth(s => s.user);
+  const refresh = useMenuSettings(s => s.load);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [requesting, setRequesting] = useState(false);
+  const [requestError, setRequestError] = useState("");
+  const outlines = useQuery({ queryKey: ["academy-outlines", user?.id, user?.shopId, user?.role], queryFn: () => apiGet<Outline[]>("/api/academy/curriculum-outlines"), enabled: !!user });
+  const access = useQuery({ queryKey: ["academy-outline-request", user?.id, user?.shopId], queryFn: () => apiGet<{enabled:boolean;status:string|null}>("/api/plan/academy-request"), enabled: user?.role === "madam" });
+  async function requestAccess() {
+    setRequesting(true); setRequestError("");
+    try { await apiPost("/api/plan/academy-request", {}); await access.refetch(); }
+    catch { setRequestError("Could not submit your request. Refresh access and try again."); }
+    finally { setRequesting(false); }
+  }
+  const active = outlines.data?.find(p => p.id === selected);
+  return <CleanScreen>
+    <CleanSection title="Academy-wide programmes" action={<CleanButton variant="outline" onClick={() => void refresh()}>Refresh access</CleanButton>}>
+      <p className="text-sm leading-relaxed text-stone-600">Browse published programme outlines. Enrolment, training materials, assessments and certificates require Academy access.</p>
+      {outlines.isPending ? <CleanLoading label="Loading programme outlines…"/> : outlines.isError ? <CleanError retry={() => void outlines.refetch()}/> : !outlines.data?.length ? <CleanEmpty title="No published programmes yet" description="Check back when the Academy publishes its curriculum."/> : active ? <div className="mt-4 space-y-3">
+        <CleanButton variant="link" onClick={() => setSelected(null)}>All programme outlines</CleanButton>
+        <h3 className="text-lg font-semibold break-words">{active.name}</h3>
+        <p className="text-sm text-stone-600">{[active.level, active.durationWeeks ? active.durationWeeks + (active.durationWeeks === 1 ? " week" : " weeks") : null].filter(Boolean).join(" · ")}</p>
+        {active.description && <p className="whitespace-pre-wrap break-words text-sm">{active.description}</p>}
+        <CleanSection title="Learning outcomes">{active.units.map((unit,i)=><div key={i} className="border-b border-[#E4DEDD] py-3"><h4 className="font-semibold break-words text-sm">{unit.title}</h4>{unit.outcomes && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-stone-600">{unit.outcomes}</p>}</div>)}</CleanSection>
+      </div> : <div className="mt-3">{outlines.data.map(p=><CleanListRow key={p.id} title={p.name} subtitle={[p.level,p.durationWeeks ? p.durationWeeks + (p.durationWeeks===1?" week":" weeks") : null].filter(Boolean).join(" · ")} trailing="View" onClick={()=>setSelected(p.id)}/>)}</div>}
+    </CleanSection>
+    <CleanSection title="Academy access">
+      {user?.role !== "madam" ? <p className="text-sm text-stone-600">Ask your studio owner about Academy access.</p> : access.isPending ? <CleanLoading label="Checking access…"/> : access.isError ? <CleanError retry={()=>void access.refetch()}/> : access.data?.status === "pending" ? <p className="text-sm text-stone-600">Your request is pending review.</p> : access.data?.enabled ? <p className="text-sm text-stone-600">Academy access has been activated. Refresh access above.</p> : <><p className="mb-3 text-sm text-stone-600">Request access to enrol trainees and use the Academy training tools.</p><CleanButton disabled={requesting} onClick={()=>void requestAccess()}>{requesting ? "Submitting…" : "Request Academy access"}</CleanButton>{requestError && <p role="alert" className="mt-2 text-sm text-[#800020]">{requestError}</p>}</>}
+    </CleanSection>
+  </CleanScreen>;
+}

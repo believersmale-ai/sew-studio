@@ -1,7 +1,9 @@
+import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import {getTenant} from "@/lib/db/session";
 import {getPool} from "@/lib/db/pool";
 export async function POST(req:Request){
  const ctx=await getTenant();if(!ctx||ctx.role!=="trainer")return Response.json({error:"Trainer access required"},{status:403});
+ if(!(await studioAcademyAccess(ctx,true)))return Response.json({error:"Academy access required"},{status:403});
  if(req.headers.get("sec-fetch-site")==="cross-site"||!req.headers.get("content-type")?.startsWith("application/json"))return Response.json({error:"Invalid request"},{status:400});
  const b=await req.json().catch(()=>null);const note=typeof b?.recommendation==="string"?b.recommendation.trim():"";
  if(note.length<10||note.length>3000||typeof b?.programId!=="string"||!/^[0-9a-f-]{36}$/i.test(b.programId))return Response.json({error:"Invalid recommendation"},{status:400});
