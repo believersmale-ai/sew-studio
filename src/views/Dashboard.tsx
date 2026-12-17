@@ -409,7 +409,7 @@ function MainDashboard() {
     };
   }, [data]);
 
-  if (owner) return <OwnerDashboard summary={m} settings={data?.settings??null} users={data?.users??[]} payments={data?.payments??[]} loading={isLoading} error={isError} retry={()=>void refetch()}/>;
+  if (owner) return <OwnerDashboard summary={m} settings={data?.settings??null} users={data?.users??[]} payments={data?.payments??[]} loading={isLoading} error={isError} retry={()=>void refetch()} refreshing={isFetching} updatedAt={dataUpdatedAt}/>;
 
   /* ----- loading + error guards ----- */
   if (isLoading || (!m && !isError)) {

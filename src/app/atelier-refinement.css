@@ -159,3 +159,17 @@ main :is([data-slot="card"]) { border-color: var(--studio-divider); }
 /* A single responsive workspace masthead, never two page headings. */
 .clean-workspace [data-workspace-header] [data-workspace-title] h1 {font-size:20px;line-height:1.25;font-weight:600;letter-spacing:0;}
 @media(min-width:768px){.clean-workspace [data-workspace-header] [data-workspace-title] h1{font-size:18px;}}
+
+/* Phone navigation: consistent five-slot bar, complete menu, safe-area/keyboard clearance. */
+@media (max-width: 767px) {
+  .studio-shell > main[data-workspace-main] {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  [data-workspace-bottom-nav] button,
+  [data-workspace-menu] button { touch-action: manipulation; }
+  [data-workspace-menu] { font-family: Inter, Arial, sans-serif; }
+  [data-workspace-menu] input[type="search"]::-webkit-search-cancel-button { display: none; }
+  [data-workspace-menu] nav { scrollbar-width: thin; }
+}
+/* The legacy coarse-pointer dialog rule is more specific than utility classes. */
+[data-workspace-menu] input[type="search"], [data-workspace-menu] select { min-height: 44px !important; }
