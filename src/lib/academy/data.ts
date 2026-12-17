@@ -18,12 +18,16 @@ const CARD = `c.id, c.slug, c.title, coalesce(c.subtitle, '') as subtitle, c.lev
   (select coalesce(sum(case when l.duration_seconds > 0 then l.duration_seconds else 300 end), 0)::int / 60 from public.academy_lessons l where l.course_id = c.id) as minutes,
   (select count(*)::int from public.academy_enrollments e where e.course_id = c.id) as learners`;
 
+/** Published metadata only. The LMS distinguishes query failures from an empty catalogue. */
+export async function listPublishedCoursesStrict(limit: number | null = null): Promise<CourseCard[]> {
+  const { rows } = await getPool().query(
+    `select ${CARD} from public.academy_courses c where c.published order by c.sort_order, c.created_at desc, c.id limit $1`, [limit]);
+  return rows;
+}
+
 export async function listPublishedCourses(limit = 50): Promise<CourseCard[]> {
-  try {
-    const { rows } = await getPool().query(
-      `select ${CARD} from public.academy_courses c where c.published order by c.sort_order, c.created_at desc limit $1`, [limit]);
-    return rows;
-  } catch (e) { console.error("[academy] could not list courses", e); return []; }
+  try { return await listPublishedCoursesStrict(limit); }
+  catch (e) { console.error("[academy] could not list courses", e); return []; }
 }
 
 export async function getCourse(slug: string): Promise<CourseDetail | null> {
