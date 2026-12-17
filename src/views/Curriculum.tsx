@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
+import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
 import { LearningTabs } from "@/components/atelier/LearningTabs";
 import { EmptyState, SkeletonList } from "@/components/atelier/EmptyState";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
@@ -200,6 +201,8 @@ export default function Curriculum() {
         }
       />
       {!role.isStaff() && <LearningTabs current="curriculum" />}
+      <AcademyOnlineCourses source="curriculum"/>
+      <h2 className="mb-3 text-base font-semibold">Apprenticeship programmes</h2>
       {role.isTrainer() ? <MaterialLibrary scope="studio"/> : role.isTrainee() ? <MaterialLibrary scope="apprentice"/> : null}
       {canManage ? <ManagerView /> : role.isStaff() ? <AcademyProgrammeCatalogue /> : <><LearnerView /><AcademyProgrammeCatalogue excludeEnrolled /></>}
     </div>

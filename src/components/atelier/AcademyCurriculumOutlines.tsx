@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiGet, apiPost } from "@/lib/api";
@@ -24,9 +25,10 @@ export function AcademyCurriculumOutlines() {
   }
   const active = outlines.data?.find(p => p.id === selected);
   return <CleanScreen>
-    <CleanSection title="Academy-wide programmes" action={<CleanButton variant="outline" onClick={() => void refresh()}>Refresh access</CleanButton>}>
-      <p className="text-sm leading-relaxed text-stone-600">Browse published programme outlines. Enrolment, training materials, assessments and certificates require Academy access.</p>
-      {outlines.isPending ? <CleanLoading label="Loading programme outlines…"/> : outlines.isError ? <CleanError retry={() => void outlines.refetch()}/> : !outlines.data?.length ? <CleanEmpty title="No published programmes yet" description="Check back when the Academy publishes its curriculum."/> : active ? <div className="mt-4 space-y-3">
+    <AcademyOnlineCourses source="curriculum"/>
+    <CleanSection title="Apprenticeship programme outlines" action={<CleanButton variant="outline" onClick={() => void refresh()}>Refresh access</CleanButton>}>
+      <p className="text-sm leading-relaxed text-stone-600">Browse published apprenticeship outlines. Apprenticeship enrolment, training materials, assessments and certificates require studio Academy access.</p>
+      {outlines.isPending ? <CleanLoading label="Loading programme outlines…"/> : outlines.isError ? <CleanError retry={() => void outlines.refetch()}/> : !outlines.data?.length ? <CleanEmpty title="No published apprenticeship programmes yet" description="Check back when the Academy publishes its curriculum."/> : active ? <div className="mt-4 space-y-3">
         <CleanButton variant="link" onClick={() => setSelected(null)}>All programme outlines</CleanButton>
         <h3 className="text-lg font-semibold break-words">{active.name}</h3>
         <p className="text-sm text-stone-600">{[active.level, active.durationWeeks ? active.durationWeeks + (active.durationWeeks === 1 ? " week" : " weeks") : null].filter(Boolean).join(" · ")}</p>

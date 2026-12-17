@@ -97,3 +97,7 @@ Regression checks:
   npm install --prefix "$test_dir" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.15
   PGLITE_MODULE="$test_dir/node_modules/@electric-sql/pglite" node tests/academy-curriculum-db.cjs
   ```
+
+### Studio discovery of published online courses
+
+The Academy's online course editor and official apprenticeship curriculum editor publish different record types. Publishing an online course makes it visible in the existing Academy website catalogue and in the studio's Curriculum and Webinars & training pages under **Academy online courses**. Studios without apprenticeship access can still browse course outlines when their learning-section role and platform controls permit it. The catalogue is read-only, includes only published course metadata, and opens the existing course page and learner sign-in. Draft courses, private lessons, video bodies, quizzes, learner data and apprenticeship operations remain protected. No copy or migration of previously published courses is required.
