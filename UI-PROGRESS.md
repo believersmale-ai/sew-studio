@@ -267,3 +267,19 @@ See individual screenshots and validation report for review coverage and limitat
 
 The new gallery marks refreshed evidence separately from the previous review. Earlier snapshots of other screens are historical and are not proof of latest rendering.
 - [x] Desktop sidebar retains the existing logo but no longer repeats the studio title or account block. Account actions remain in the top-bar account menu; the logo moves into the shared header when the sidebar is hidden.
+
+## Follow-up: mobile navigation and feature discoverability
+
+- [x] Reread UI-RULES.md before updating the shared workspace navigation and owner dashboard.
+- [x] Dashboard: retained approved urgent orders, money, four quick actions, production and active orders. Restored action centre, recent activity, upcoming appointments, staff workload, six-month income and business health in Studio overview. Studio search, setup and business activity are reachable from More.
+- [x] All studio list, detail, form and settings destinations: searchable, section-grouped navigation shared by mobile and desktop; restored Fittings and True costing to the authorized menu. Other studios remains reachable for eligible signed-in users. No route deletion or API changes.
+- [x] Mobile More: scrollable full-height modal; accessible close, search, section selection, visible active state, sign-out and account navigation. Mobile bottom navigation keeps up to four direct role-appropriate destinations plus More.
+- [x] Production build passed on the exact dependency lockfile.
+- [x] Existing and new regression tests: 53/53 passed.
+- [x] Browser navigation audit: 23 cases passed, zero browser errors, covering seven role/permission configurations at 320, 390 and 414 px; plus owner destination clicks and desktop menu consistency. Owner test fixture exposed 33 allowed navigation entries including dashboard tools. Audited mobile controls met 44 px minimum and did not cause horizontal overflow.
+- [x] Real local-build snapshots captured with synthetic data in the review package.
+- [ ] Authenticate against real staging users and exercise end-to-end writes, billing and payment workflows before release. This review did not mutate production data.
+- [x] Owner reviewed the follow-up and authorized the commit and pull request to main on 17 December 2026.
+- [ ] Merge and deployment (separate release decision).
+
+The earlier header cleanup was merged in PR #281. This approved follow-up is based on that merge and remains separate from main until reviewed and approved for merge.
