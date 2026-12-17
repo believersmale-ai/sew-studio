@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
 import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -92,15 +93,17 @@ export default function Webinars() {
 
   const shown = tab === "upcoming" ? upcoming : past;
 
-  if(isError)return <div className="p-5"><CleanError title="Could not load training sessions" retry={()=>void refetch()}/></div>;
   return (
     <div className="@container p-3 sm:p-5 max-w-[1180px] mx-auto w-full min-w-0">
       <PageHeader
         eyebrow="Learning studio" eyebrowIcon={GraduationCap} title="Webinars & training"
-        subtitle="Live webinars, classes and training sessions, with the link to join and a replay or registration link."
+        subtitle="Discover Academy courses and training sessions from your studio."
         actions={canSchedule ? <PremiumButton onClick={openNew}><Plus className="size-4" /> Schedule a session</PremiumButton> : undefined}
       />
 
+      <AcademyOnlineCourses source="webinars"/>
+      <h2 className="mb-2 text-base font-semibold">Studio sessions</h2>
+      {isError ? <CleanError title="Could not load studio training sessions" retry={()=>void refetch()}/> : <>
       <p className="mb-3 text-sm text-stone-600">{(sessions ?? []).filter(s=>s.status==="Live").length} live now</p>
 
       <div role="tablist" aria-label="Sessions" className="mb-4 inline-flex rounded-lg border border-[#E6D4D8] bg-white p-1 clean-surface">
@@ -164,10 +167,12 @@ export default function Webinars() {
         </div>
       )}
 
+      </>}
+
       <SectionCard title="More ways to learn" className="mt-6">
         <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: BookOpen, title: "Curriculum", text: "Self-paced lessons, units and quizzes.", to: "curriculum" as const },
+            { icon: BookOpen, title: "Curriculum", text: "Apprenticeship programmes and learning outcomes.", to: "curriculum" as const },
             { icon: GraduationCap, title: "Progress & training log", text: "Training sessions and how each trainee is doing.", to: "progress" as const },
             { icon: Award, title: "Certificates", text: "Certificates for finished programmes.", to: "certificate" as const },
             { icon: MessageSquare, title: "Community", text: "Ask questions and share with the studio.", to: "community" as const },
