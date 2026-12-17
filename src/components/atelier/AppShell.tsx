@@ -320,7 +320,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const activities = useWorkspaceActivities();
   const personalized = role==="madam" && hasPersonalizedWorkspace(activities);
-  const { enabled, error: menuSettingsError, load: loadMenuSettings } = useMenuSettings();
+  const { enabled, error: menuSettingsError, academyPaidUntil, load: loadMenuSettings } = useMenuSettings();
   const [sidebarHidden, setSidebarHidden] = useState(false);
   useEffect(() => {
     try { setSidebarHidden(localStorage.getItem("sewsiness-sidebar-hidden") === "true"); } catch { /* optional preference */ }
@@ -344,18 +344,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void loadMenuSettings();
-  }, [loadMenuSettings]);
+    function refresh() { if (document.visibilityState === "visible") void loadMenuSettings(); }
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [loadMenuSettings, user?.id, user?.shopId, user?.role]);
 
   // What a platform admin lets this role see and change (/admin/roles).
   const roleAccess = useRoleAccess((s) => s.data);
   const loadRoleAccess = useRoleAccess((s) => s.load);
   useEffect(() => {
     void loadRoleAccess();
-  }, [loadRoleAccess]);
+  }, [loadRoleAccess, user?.id, user?.shopId, user?.role]);
 
   const shopDisplayName = user?.shop?.name || studioName;
   const planAccess = user?.shop
-    ? getPlanEntitlements(user.shop.plan, user.shop.trial_ends_at)
+    ? getPlanEntitlements(user.shop.plan, user.shop.trial_ends_at, new Date(), academyPaidUntil)
     : null;
   const roleAccent = ROLE_ACCENT[role] || ROLE_ACCENT.staff;
   const activeMeta = VIEW_META[view] || VIEW_META.dashboard;
@@ -563,7 +567,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="mx-4 mt-4 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 md:mx-8"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            Some tools are unavailable.
+            <span className="flex-1">Feature availability could not be refreshed.</span><button type="button" className="min-h-11 shrink-0 font-semibold underline" onClick={() => void loadMenuSettings()}>Retry</button>
           </div>
         )}
         <div key={view} className="w-full max-w-[1920px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in motion-reduce:animate-none">

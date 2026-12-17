@@ -297,3 +297,12 @@ This is the explicitly requested functional enhancement, separate from the earli
 - [x] Browser checks: draft creation, editing, preview, incomplete-publication guard, confirmation/cancel/publication, load error and retry, 320px and 390px layouts, 44px controls, no browser errors. Browser data is synthetic.
 - [x] Owner reviewed the Academy-wide curriculum and draft workflow and authorized the pull request on 17 December 2026.
 - [ ] Staging verification with actual authenticated Academy users and deployment of the matching migration and app version. Production remains untouched.
+
+## Recovery: feature availability and branded login
+
+- [x] Distinct platform switch, Academy eligibility and menu refresh states; studio-scope refresh and stale-response rejection.
+- [x] Published Academy-wide outline list and detail including loading, empty and error states; restricted operational APIs.
+- [x] Restore original mobile login photography and gold action, single logo, complete registration and responsive controls.
+- [x] Administrator restore-core action: explicit confirmation, audit record and no modification of plan/role/Academy flags.
+- [ ] Remote CI build, unit and dependency checks; isolated database checks and real mobile screenshot review. Local development workspace inaccessible during recovery; not claimed as verified.
+- [ ] Production deployment and live authenticated validation.

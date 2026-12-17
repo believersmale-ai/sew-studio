@@ -1,3 +1,4 @@
+import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import { getTenant } from "@/lib/db/session";
 import { serializeTrainingProgram } from "@/lib/db/serializers";
 
@@ -8,6 +9,7 @@ export async function GET(
   try {
     const ctx = await getTenant();
     if (!ctx) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await studioAcademyAccess(ctx))) return Response.json({ error: "Academy access is required. Browse published programme outlines instead." }, { status: 403 });
 
     const { id } = await params;
     const { data: program } = await ctx.db

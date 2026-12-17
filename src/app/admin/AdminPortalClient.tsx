@@ -50,6 +50,8 @@ import {
 import { PageHeader, SectionCard } from "@/components/atelier/_portal";
 import { apiGet, apiPost, apiPatch, apiErrorMessage } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { CleanButton, CleanDialog } from "@/components/atelier/clean/WorkspaceUI";
+import { coreFeatures } from "@/lib/plans";
 import { MENU_DEFINITIONS, type MenuKey } from "@/lib/menu-config";
 
 interface AdminProfile {
@@ -491,9 +493,12 @@ function MenuManagement() {
   const [menus, setMenus] = useState<MenuSetting[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState<MenuKey | null>(null);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const load = useCallback(() => {
-    setLoading(true);
+    setLoading(true); setError("");
     apiGet<MenuSetting[]>("/api/admin/menus").then(setMenus).catch((err) => setError(apiErrorMessage(err, "Could not load feature settings."))).finally(() => setLoading(false));
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -507,14 +512,36 @@ function MenuManagement() {
     finally { setSavingKey(null); }
   }
   const ordered = MENU_DEFINITIONS.map((definition) => menus.find((menu) => menu.key === definition.key)).filter((menu): menu is MenuSetting => Boolean(menu));
+  const disabledCore = menus.filter(menu => !menu.enabled && (coreFeatures as readonly MenuKey[]).includes(menu.key));
   const enabledCount = menus.filter((menu) => menu.enabled).length;
+  async function restoreCore() {
+    setRestoring(true); setError(""); setNotice("");
+    try {
+      const result = await apiPatch<{restored: MenuKey[]}>("/api/admin/menus", { action: "restore-core", confirm: true });
+      setMenus(items=>items.map(item=>result.restored.includes(item.key) ? {...item,enabled:true}:item));
+      setNotice(result.restored.length ? "Core features restored." : "All core features are already enabled.");
+      setRestoreOpen(false);
+      load();
+    } catch (err) { setError(apiErrorMessage(err,"Could not restore core features.")); setRestoreOpen(false); }
+    finally { setRestoring(false); }
+  }
   const sections = [...new Set(ordered.map((menu) => menu.section))];
 
   return <div className="space-y-5">
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-4"><div className="rounded-xl border border-slate-200 bg-white p-4 clean-surface"><p className="text-xs text-slate-500">Features available</p><p className="mt-2 font-sans text-2xl font-semibold">{loading ? "—" : enabledCount}<span className="ml-1 text-sm font-normal text-slate-500">/ {menus.length}</span></p></div><div className="rounded-xl border border-slate-200 bg-white p-4 clean-surface"><p className="text-xs text-slate-500">Currently disabled</p><p className="mt-2 font-sans text-2xl font-semibold">{loading ? "—" : menus.length - enabledCount}</p></div><div className="rounded-xl border border-slate-200 bg-white p-4 clean-surface"><p className="text-xs text-slate-500">Scope</p><p className="mt-2 text-sm font-semibold text-slate-800">All studios</p><p className="mt-1 text-xs text-slate-500">Changes apply platform-wide.</p></div></div>
+    <div className="space-y-2 border-b border-[#E4DEDD] pb-4">
+      <p className="text-sm font-semibold">{loading ? "Checking core features…" : disabledCore.length ? disabledCore.length + (disabledCore.length === 1 ? " core feature disabled" : " core features disabled") : "Core features enabled"}</p>
+      <p className="text-sm text-stone-600">Restore core tools for normal studio operations without changing plans, roles or Academy eligibility.</p>
+      {disabledCore.length > 0 && <CleanButton disabled={loading || restoring || savingKey !== null} onClick={()=>setRestoreOpen(true)}>Restore core features</CleanButton>}
+      {notice && <p role="status" className="text-sm text-[#800020]">{notice}</p>}
+    </div>
+    <CleanDialog open={restoreOpen} onOpenChange={open=>{if(!restoring)setRestoreOpen(open);}} title="Restore core features?" description="This enables the disabled core feature switches across all studios. Other feature switches, roles and subscriptions are unchanged.">
+      <ul className="list-disc pl-5 text-sm">{disabledCore.map(menu=><li key={menu.key}>{menu.label}</li>)}</ul>
+      <div className="flex gap-2"><CleanButton variant="outline" disabled={restoring} onClick={()=>setRestoreOpen(false)}>Cancel</CleanButton><CleanButton disabled={restoring} onClick={()=>void restoreCore()}>{restoring?"Restoring…":"Restore core features"}</CleanButton></div>
+    </CleanDialog>
     <SectionCard className="!p-0 overflow-hidden" title="Platform features" description="Control which workspace menus are available to every studio. Changes apply immediately.">
       {error && <div role="alert" className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800"><span className="flex items-center gap-2"><AlertCircle className="size-4 shrink-0" />{error}</span><button onClick={load} className="font-medium underline">Retry</button></div>}
-      {loading ? <div className="grid min-h-48 place-items-center"><Loader2 className="size-5 animate-spin text-[#416A59]" /></div> : <div>{sections.map((section) => <div key={section}><div className="border-y border-slate-100 bg-slate-50/70 px-5 py-2 text-[11px] font-semibold uppercase tracking-[.14em] text-slate-500 first:border-t-0">{section}</div>{ordered.filter((menu) => menu.section === section).map((menu) => <div key={menu.key} className="flex items-center gap-3 border-b border-slate-100 px-5 py-3.5 last:border-0"><div className={`grid size-9 shrink-0 place-items-center rounded-lg ${menu.enabled ? "bg-[#EEF4F0] text-[#416A59]" : "bg-slate-100 text-slate-500"}`}><ListChecks className="size-4" /></div><div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-800">{menu.label}</p><p className="mt-0.5 text-xs text-slate-500">{menu.enabled ? "Available in studio workspaces" : "Hidden from studio workspaces"}</p></div><button type="button" role="switch" aria-checked={menu.enabled} aria-label={`${menu.enabled ? "Disable" : "Enable"} ${menu.label}`} disabled={savingKey !== null} onClick={() => void toggleMenu(menu)} className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${menu.enabled ? "bg-[#416A59]" : "bg-slate-300"}`}><span className={`absolute top-0.5 grid size-5 place-items-center rounded-full bg-white shadow-sm transition-all ${menu.enabled ? "left-[22px]" : "left-0.5"}`}>{savingKey === menu.key ? <Loader2 className="size-3 animate-spin text-slate-500" /> : menu.enabled ? <Check className="size-3 text-[#416A59]" /> : null}</span></button><span className={`hidden w-[62px] text-right text-xs sm:block ${menu.enabled ? "text-[#416A59]" : "text-slate-500"}`}>{savingKey === menu.key ? "Saving…" : menu.enabled ? "Enabled" : "Disabled"}</span></div>)}</div>)}</div>}
+      {loading ? <div className="grid min-h-48 place-items-center"><Loader2 className="size-5 animate-spin text-[#416A59]" /></div> : <div>{sections.map((section) => <div key={section}><div className="border-y border-slate-100 bg-slate-50/70 px-5 py-2 text-[11px] font-semibold uppercase tracking-[.14em] text-slate-500 first:border-t-0">{section}</div>{ordered.filter((menu) => menu.section === section).map((menu) => <div key={menu.key} className="flex items-center gap-3 border-b border-slate-100 px-5 py-3.5 last:border-0"><div className={`grid size-9 shrink-0 place-items-center rounded-lg ${menu.enabled ? "bg-[#EEF4F0] text-[#416A59]" : "bg-slate-100 text-slate-500"}`}><ListChecks className="size-4" /></div><div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-800">{menu.label}</p><p className="mt-0.5 text-xs text-slate-500">{menu.enabled ? "Available in studio workspaces" : "Hidden from studio workspaces"}</p></div><button type="button" role="switch" aria-checked={menu.enabled} aria-label={`${menu.enabled ? "Disable" : "Enable"} ${menu.label}`} disabled={savingKey !== null || restoring} onClick={() => void toggleMenu(menu)} className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${menu.enabled ? "bg-[#416A59]" : "bg-slate-300"}`}><span className={`absolute top-0.5 grid size-5 place-items-center rounded-full bg-white shadow-sm transition-all ${menu.enabled ? "left-[22px]" : "left-0.5"}`}>{savingKey === menu.key ? <Loader2 className="size-3 animate-spin text-slate-500" /> : menu.enabled ? <Check className="size-3 text-[#416A59]" /> : null}</span></button><span className={`hidden w-[62px] text-right text-xs sm:block ${menu.enabled ? "text-[#416A59]" : "text-slate-500"}`}>{savingKey === menu.key ? "Saving…" : menu.enabled ? "Enabled" : "Disabled"}</span></div>)}</div>)}</div>}
       <div className="flex items-start gap-2.5 border-t border-slate-100 bg-[#FAFBFA] px-5 py-3.5 text-xs leading-relaxed text-slate-500"><CircleHelp className="mt-0.5 size-3.5 shrink-0 text-slate-500" />Disabling a feature hides its workspace navigation and blocks its associated APIs. Existing records remain stored.</div>
     </SectionCard>
   </div>;

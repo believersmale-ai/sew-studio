@@ -21,6 +21,7 @@ const {pgcrypto}=require(pglite.startsWith("/")?path.join(pglite,"dist/contrib/p
     const shopA=randomUUID(),shopB=randomUUID(),shopC=randomUUID(),adminId=randomUUID(),trainerA=randomUUID(),trainerB=randomUUID(),traineeA=randomUUID(),traineeB=randomUUID(),staffB=randomUUID(),existing=randomUUID();
     const q=async(sql,params=[])=>{const r=await db.query(sql,params);return {...r,rowCount:r.rows.length||r.affectedRows||0};};
     for(const [id,name] of [[shopA,"Studio A"],[shopB,"Studio B"]])await q("insert into public.shops(id,name,slug) values($1,$2,$3)",[id,name,id]);
+    await q("update public.shops set plan='enterprise' where id in ($1,$2)",[shopA,shopB]);
     await q("insert into auth.users(id,email) values($1,$2)",[adminId,"admin@fixture.test"]);
     await q("insert into public.system_admins(id,email,full_name) values($1,$2,'Academy admin')",[adminId,"admin@fixture.test"]);
     for(const [id,shop,role,mentor] of [[trainerA,shopA,"trainer",null],[trainerB,shopB,"trainer",null],[traineeA,shopA,"trainee",trainerA],[traineeB,shopB,"trainee",trainerB],[staffB,shopB,"staff",null]]){
@@ -102,12 +103,30 @@ const {pgcrypto}=require(pglite.startsWith("/")?path.join(pglite,"dist/contrib/p
       }},table);}
     }});
     const programRoute=load("app/api/training-programs/route"), detailRoute=load("app/api/training-programs/[id]/route");
-    await expect("real programme API lists shared programme in existing and newly joined studios; tenant details isolated",async()=>{
-      for(const t of [makeTenant(trainerA,shopA,"trainer"),makeTenant(trainerB,shopB,"trainer"),makeTenant(newUser,shopC,"staff")]){
+    await expect("operational programme API lists shared programme for eligible studios; tenant details isolated",async()=>{
+      for(const t of [makeTenant(trainerA,shopA,"trainer"),makeTenant(trainerB,shopB,"trainer")]){
         tenant=t;let r=await programRoute.GET();assert.equal(r.status,200,await r.clone().text());const rows=await r.json();assert.equal(rows.filter(p=>p.id===globalId).length,1);assert.equal(rows.some(p=>p.id===existing),t.shopId===shopA);
         r=await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:globalId})});assert.equal(r.status,200);const d=await r.json();assert.equal(d.scope,"academy");assert.equal(d.units.length,1);assert.deepEqual(d.trainees.map(t=>t.id),t.shopId===shopA?[traineeA]:t.shopId===shopB?[traineeB]:[]);
         assert.equal((await programRoute.POST()).status,403);
       }
+    });
+    await expect("non-Academy studios can browse published outlines only",async()=>{
+      const outlines=load("app/api/academy/curriculum-outlines/route");
+      tenant=null;assert.equal((await outlines.GET()).status,401);
+      tenant=makeTenant(newUser,shopC,"staff");
+      assert.equal((await programRoute.GET()).status,403);
+      assert.equal((await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:globalId})})).status,403);
+      const response=await outlines.GET();assert.equal(response.status,200);
+      const data=await response.json();assert.equal(data.length,1);assert.equal(data[0].id,globalId);
+      assert.deepEqual(data[0].units,[{title:"Work tools",outcomes:"Identify tools"}]);
+      assert.equal("trainees" in data[0],false);
+      assert.equal("assessmentCriteria" in data[0].units[0],false);
+      await q("update public.shops set academy_enabled=false where id=$1",[shopB]);
+      tenant=makeTenant(trainerB,shopB,"trainer");
+      assert.equal((await programRoute.GET()).status,403);
+      assert.equal((await load("app/api/academy/apprentice-assessments/route").GET()).status,403);
+      assert.equal((await outlines.GET()).status,200);
+      await q("update public.shops set academy_enabled=true where id=$1",[shopB]);
     });
     await expect("RLS denies anonymous shared content, studio writes and private draft reads",async()=>{
       await db.exec("begin; set local role anon;");

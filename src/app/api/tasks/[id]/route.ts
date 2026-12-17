@@ -1,3 +1,4 @@
+import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import { getTenant } from "@/lib/db/session";
 import type { Database } from "@/lib/db/database.types";
 import { serializeTask } from "@/lib/db/serializers";
@@ -104,6 +105,7 @@ export async function PATCH(
       "feedback" in body ||
       "gradedById" in body ||
       "competencyUnitId" in body;
+    if (isGradingAttempt && (body.competencyUnitId || body.gradedById || body.score != null || body.maxScore != null || body.feedback) && !(await studioAcademyAccess(ctx,true))) return Response.json({error:"Academy access is required for training assignments."},{status:403});
     if (isGradingAttempt && (body.manualStaffId || (existing.manual_staff_id && data.manual_staff_id !== null))) return Response.json({error:"Staff tasks cannot be graded"},{status:400});
     if (isGradingAttempt && ctx.role !== "trainer" && ctx.role !== "madam") {
       return Response.json(

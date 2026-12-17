@@ -1,14 +1,19 @@
+import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import {getTenant} from "@/lib/db/session";
 import {getPool} from "@/lib/db/pool";
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export async function GET(req:Request){
  const c=await getTenant();if(!c||!["trainer","trainee"].includes(c.role))return new Response(null,{status:403});
+ if(!(await studioAcademyAccess(c)))return Response.json({error:"Academy access required"},{status:403});
+ 
  const q=new URL(req.url).searchParams,id=q.get("id"),trainee=q.get("traineeId");if(!uuid(id)||!uuid(trainee))return new Response(null,{status:404});
  const {rows}=await getPool().query("select e.mime,e.bytes from private.academy_assessment_evidence e join private.academy_assessments a on a.id=e.assessment_id join public.training_programs p on p.id=a.program_id join public.profiles u on u.id=e.trainee_id and u.program_id=p.id and (p.shop_id is null or u.shop_id=p.shop_id) and u.role='trainee' where e.assessment_id=$1 and e.trainee_id=$2 and u.shop_id=$3 and (p.shop_id is null or p.shop_id=$3) and "+(c.role==="trainer"?"u.mentor_id=$4":"u.id=$4"),[id,trainee,c.shopId,c.userId]);
  if(!rows[0])return new Response(null,{status:404});return new Response(new Uint8Array(rows[0].bytes),{headers:{"Content-Type":rows[0].mime,"Content-Disposition":"attachment","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox"}});
 }
 export async function POST(req:Request){
  const c=await getTenant();if(!c||c.role!=="trainee")return Response.json({error:"Forbidden"},{status:403});
+ if(!(await studioAcademyAccess(c,true)))return Response.json({error:"Academy access required"},{status:403});
+ 
  if(req.headers.get("sec-fetch-site")==="cross-site")return Response.json({error:"Invalid origin"},{status:403});
  const n=Number(req.headers.get("content-length"));if(!n||n>5500000)return Response.json({error:"Maximum file size is 5 MB"},{status:413});
  const d=await req.formData().catch(()=>null),id=d?.get("id"),file=d?.get("file"),note=String(d?.get("submission")??"").trim();
