@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
+import {CleanSection,CleanEmpty,CleanError,CleanLoading,CleanListRow} from "@/components/atelier/clean/WorkspaceUI";
 import {BookOpen,FileText,Search,Scissors,ClipboardList,PlayCircle,RefreshCw} from "lucide-react";
 type Material={id:string;title:string;mime:string;program_id:string|null;training_id:string|null;audience:string;programme:string;created_at:string};
 const labels:Record<string,string>={trainer:"Trainer documents",training:"Training materials",assignment:"Assignments",pattern:"Sewing patterns",booklet:"Learning booklets",session:"Registered training"};
@@ -10,6 +11,15 @@ export function MaterialLibrary({scope}:{scope:"studio"|"apprentice"|"session"})
  const allowed=(items??[]).filter(m=>categories.includes(m.audience));
  const programmes=Array.from(new Set(allowed.map(m=>m.programme).filter(Boolean))).sort();
  const shown=allowed.filter(m=>(category==="all"||m.audience===category)&&(programme==="all"||m.programme===programme)&&(m.title+" "+m.programme).toLowerCase().includes(query.trim().toLowerCase()));
+ // The LMS uses the same protected resource query, with plain rows and no
+ // duplicate Academy masthead or redundant session-only category filter.
+ if(scope==="session") return <CleanSection title="Training materials">
+ {error?<CleanError title="Unable to load materials" retry={()=>setRefresh(n=>n+1)}/>:!items?<CleanLoading label="Loading materials…"/>:!allowed.length?<CleanEmpty title="No training materials yet" description="Register for a training session to access its assigned materials."/>:<>
+ <div className="flex flex-wrap gap-2"><label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-3"><Search size={16} aria-hidden="true"/><input aria-label="Search learning resources" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search resources" className="min-h-11 w-full min-w-0 bg-transparent"/></label>{programmes.length>1&&<select aria-label="Filter programme" value={programme} onChange={e=>setProgramme(e.target.value)} className="min-h-11 max-w-full rounded-lg border px-2"><option value="all">All programmes</option>{programmes.map(p=><option key={p}>{p}</option>)}</select>}</div>
+ <p role="status" className="mt-2 text-xs text-stone-600">{shown.length} {shown.length===1?"resource":"resources"}</p>
+ {!shown.length?<CleanEmpty title="No matching resources" description="Try another search or programme."/>:shown.map(m=>m.mime==="video/mp4"?<div key={m.id} className="border-b border-[#E4DEDD] py-3"><p className="break-words font-semibold">{m.title}</p><p className="text-sm text-stone-600">{m.programme}</p><video controls preload="none" className="mt-3 w-full rounded-lg" src={"/api/academy/materials/"+m.id}/></div>:<CleanListRow key={m.id} title={m.title} subtitle={m.programme} trailing={<a className="inline-flex min-h-11 items-center rounded-lg border border-[#800020] px-3 text-sm font-semibold text-[#800020]" href={"/api/academy/materials/"+m.id} target="_blank" rel="noopener noreferrer">Open PDF</a>}/>)}
+ </>}
+ </CleanSection>;
  return <section className="my-6 space-y-4 rounded-2xl border border-[#E6D6D8] bg-white p-4 sm:p-6 clean-surface"><header className="rounded-xl bg-[#4C0920] p-3 sm:p-4 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-[#E5C488]">Sewsiness Academy</p><h2 className="mt-2 text-xl font-semibold">{scope==="studio"?"Trainer resource centre":scope==="apprentice"?"My learning resources":"My registered training library"}</h2></header>
  {error?<div role="alert"><p>Unable to load materials.</p><button onClick={()=>setRefresh(n=>n+1)} className="mt-2 inline-flex gap-2 text-[#800020]"><RefreshCw size={16}/> Retry</button></div>:!items?<p role="status">Loading materials…</p>:<>
  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{["all",...categories].map(c=><button key={c} aria-pressed={category===c} onClick={()=>setCategory(c)} className={"rounded-xl border p-3 text-left "+(category===c?"border-[#800020] bg-[#FAF0F3]":"border-[#E6D6D8]")}><span className="block text-xl font-semibold text-[#800020]">{allowed.filter(m=>c==="all"||m.audience===c).length}</span><span className="text-xs">{c==="all"?"All resources":labels[c]}</span></button>)}</div>

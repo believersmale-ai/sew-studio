@@ -5,7 +5,8 @@ No Zoom, Meet, YouTube, Vimeo or course service is used. Files are stored and st
 
 ## What visitors get
 - `/academy`: course catalogue, live classes, "continue where you left off" for returning learners.
-- `/academy/<course>`: course page. `/academy/learn/<course>`: lesson player.
+- `/academy/<course>`: public course overview for visitors; signed-in studio members and Academy learners are redirected to the lesson player.
+- `/academy/learn`: signed-in learning catalogue. `/academy/learn/<course>`: dedicated LMS lesson player.
 - Video player: play/pause, seek, speed, captions, full screen, resume from where you stopped,
   keyboard shortcuts (Space or K, J and L for 10 seconds, M, C, F). Works with Range streaming, so seeking is instant.
 - Quizzes are marked on the server. Correct answers are never sent to the browser before submitting.
@@ -100,4 +101,12 @@ Regression checks:
 
 ### Studio discovery of published online courses
 
-The Academy's online course editor and official apprenticeship curriculum editor publish different record types. Publishing an online course makes it visible in the existing Academy website catalogue and in the studio's Curriculum and Webinars & training pages under **Academy online courses**. Studios without apprenticeship access can still browse course outlines when their learning-section role and platform controls permit it. The catalogue is read-only, includes only published course metadata, and opens the existing course page and learner sign-in. Draft courses, private lessons, video bodies, quizzes, learner data and apprenticeship operations remain protected. No copy or migration of previously published courses is required.
+The Academy's online course editor and official apprenticeship curriculum editor publish different record types. Publishing an online course makes it visible in the existing Academy website catalogue and in the studio's Curriculum and Webinars & training pages under **Academy online courses**. Studios without apprenticeship access can still browse course outlines when their learning-section role and platform controls permit it. The catalogue is read-only, includes only published course metadata, and opens the course directly inside the learning workspace. Draft courses, private lessons, video bodies, quizzes, learner data and apprenticeship operations remain protected. No copy or migration of previously published courses is required.
+
+
+
+### Learning workspace and account boundaries
+
+The Curriculum and Webinars & training course links now point directly to `/academy/learn/<course>`, not the public course overview. The LMS has its own responsive Sewsiness Academy header, course catalogue, My learning and Back to studio navigation. Existing learner sessions resume their first incomplete lesson; the course page, learner sign-in and My learning stay in the LMS. Studio-only sessions see the existing email-code verification inside the LMS, with their studio email prefilled. Studio and learner credentials remain separate: a studio login alone never grants access to a different learner's record or bypasses verification.
+
+Public visitors retain the existing public catalogue, overview and free previews. The LMS catalogue applies existing studio role/platform controls for studio-only sessions and lists published courses only. Learning progress, materials, assessments, certificate issuance, live classes and apprenticeship access continue to use their existing rules. No database migration or change to authentication is required.
