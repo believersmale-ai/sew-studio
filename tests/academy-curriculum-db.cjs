@@ -1,0 +1,166 @@
+// Integration test against a fresh embedded PostgreSQL instance, never DATABASE_URL.
+// Run: PGLITE_MODULE=/absolute/path/to/node_modules/@electric-sql/pglite node tests/academy-curriculum-db.cjs
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const {randomUUID}=require("node:crypto");
+const ts=require("typescript");
+const root=path.resolve(__dirname,"..");
+const pglite=process.env.PGLITE_MODULE||"@electric-sql/pglite";
+const {PGlite}=require(pglite);
+const {pgcrypto}=require(pglite.startsWith("/")?path.join(pglite,"dist/contrib/pgcrypto.cjs"):pglite+"/contrib/pgcrypto");
+
+(async()=>{
+  const db=await PGlite.create({extensions:{pgcrypto}});
+  let n=0;
+  try{
+    await db.exec("create schema private; revoke all on schema private from public;");
+    const dir=path.join(root,"db/migrations");
+    const migrations=fs.readdirSync(dir).filter(f=>f.endsWith(".sql")).sort();
+    for(const f of migrations.filter(f=>!f.endsWith("_academy_wide_curriculum.sql")))await db.exec(fs.readFileSync(path.join(dir,f),"utf8"));
+    const shopA=randomUUID(),shopB=randomUUID(),shopC=randomUUID(),adminId=randomUUID(),trainerA=randomUUID(),trainerB=randomUUID(),traineeA=randomUUID(),traineeB=randomUUID(),staffB=randomUUID(),existing=randomUUID();
+    const q=async(sql,params=[])=>{const r=await db.query(sql,params);return {...r,rowCount:r.rows.length||r.affectedRows||0};};
+    for(const [id,name] of [[shopA,"Studio A"],[shopB,"Studio B"]])await q("insert into public.shops(id,name,slug) values($1,$2,$3)",[id,name,id]);
+    await q("insert into auth.users(id,email) values($1,$2)",[adminId,"admin@fixture.test"]);
+    await q("insert into public.system_admins(id,email,full_name) values($1,$2,'Academy admin')",[adminId,"admin@fixture.test"]);
+    for(const [id,shop,role,mentor] of [[trainerA,shopA,"trainer",null],[trainerB,shopB,"trainer",null],[traineeA,shopA,"trainee",trainerA],[traineeB,shopB,"trainee",trainerB],[staffB,shopB,"staff",null]]){
+      await q("insert into auth.users(id,email) values($1,$2)",[id,id+"@fixture.test"]);
+      await q("insert into public.profiles(id,shop_id,role,full_name,email,mentor_id) values($1,$2,$3,$4,$5,$6)",[id,shop,role,role+" "+id.slice(0,4),id+"@fixture.test",mentor]);
+    }
+    await q("insert into public.training_programs(id,shop_id,name,level,duration_weeks) values($1,$2,'Existing studio programme','Foundation',4)",[existing,shopA]);
+    await db.exec(fs.readFileSync(path.join(dir,"20270131_academy_wide_curriculum.sql"),"utf8"));
+    console.log("PASS all "+migrations.length+" database migrations on fresh embedded PostgreSQL with pre-existing studio programme");
+    n++;
+    const adapter={query:q,connect:async()=>({query:q,release(){}})};
+    let admin={adminId,isSuper:false,areas:["academy"]},tenant=null;
+    const modules=new Map();
+    // Compile actual route code and inject only session identity and the isolated
+    // PostgreSQL connection. All database statements and authorization branches
+    // are the production route code, not a reimplementation.
+    function load(rel){
+      const file=path.join(root,"src",rel.endsWith(".ts")?rel:rel+".ts");
+      if(modules.has(file))return modules.get(file).exports;
+      const mod={exports:{}};modules.set(file,mod);
+      const output=ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+      const req=(name)=>{
+        if(name==="@/lib/db/session")return {getSystemAdminSession:async()=>admin,getTenant:async()=>tenant};
+        if(name==="@/lib/db/pool"||name==="./pool")return {getPool:()=>adapter};
+        if(name==="@/lib/academy/auth")return {getLearner:async()=>null};
+        if(name.startsWith("@/"))return load(name.slice(2));
+        if(name.startsWith("."))return load(path.relative(path.join(root,"src"),path.resolve(path.dirname(file),name)));
+        return require(name);
+      };
+      new Function("require","module","exports",output)(req,mod,mod.exports);return mod.exports;
+    }
+    const route=load("app/api/admin/academy/curriculum/route");
+    const request=(method,body)=>new Request("https://fixture.test/api",{method,headers:{"content-type":"application/json","sec-fetch-site":"same-origin"},body:JSON.stringify(body)});
+    async function expect(name,fn){await fn();n++;console.log("PASS",name);}
+    const blank={scope:"academy",shopId:null,name:"START",level:"",weeks:null,description:"",units:[]};
+    const full={...blank,level:"Foundation",weeks:4,units:[{title:"Work tools",outcomes:"Identify tools",criteria:"Demonstrate"}]};
+    let draft;
+    await expect("only Academy administrator can read, create or publish drafts",async()=>{
+      const saved=admin;admin=null;
+      assert.equal((await route.GET()).status,403);
+      assert.equal((await route.POST(request("POST",blank))).status,403);
+      admin={...saved,areas:["academy_coordinator"]};
+      assert.equal((await route.PATCH(request("PATCH",{action:"publish"}))).status,403);
+      admin=saved;
+    });
+    await expect("create without studio; incomplete draft remains private",async()=>{
+      const r=await route.POST(request("POST",blank));assert.equal(r.status,201);draft=await r.json();
+      assert.equal(draft.status,"draft");assert.equal((await q("select id from public.training_programs where id=$1",[draft.id])).rowCount,0);
+      const data=await (await route.GET()).json();assert.equal(data.drafts[0].id,draft.id);
+      assert.equal(data.programmes[0].id,existing);
+      assert.equal((await route.PATCH(request("PATCH",{id:draft.id,revision:1,action:"publish",confirm:true}))).status,400);
+    });
+    await expect("revision-safe edit, explicit publication and one shared programme",async()=>{
+      let r=await route.PATCH(request("PATCH",{...full,id:draft.id,revision:1,action:"save"}));assert.equal(r.status,200);draft=await r.json();assert.equal(draft.revision,2);
+      assert.equal((await route.PATCH(request("PATCH",{...full,id:draft.id,revision:1,action:"save"}))).status,409);
+      assert.equal((await route.PATCH(request("PATCH",{id:draft.id,revision:2,action:"publish"}))).status,400);
+      r=await route.PATCH(request("PATCH",{id:draft.id,revision:2,action:"publish",confirm:true}));assert.equal(r.status,200);
+      assert.equal((await route.PATCH(request("PATCH",{id:draft.id,revision:2,action:"publish",confirm:true}))).status,409);
+      const data=await (await route.GET()).json();assert.equal(data.drafts.length,0);const p=data.programmes.find(p=>p.id===draft.id);assert.equal(p.shop_id,null);assert.equal(p.units.length,1);
+      assert.equal((await q("select count(*)::int as n from public.training_programs where id=$1",[draft.id])).rows[0].n,1);
+    });
+    const globalId=draft.id;
+    await expect("studio-specific draft and publication preserve original tenant scope",async()=>{
+      const r=await route.POST(request("POST",{...full,scope:"studio",shopId:shopB,name:"Studio B programme"}));assert.equal(r.status,201);const d=await r.json();
+      assert.equal((await route.PATCH(request("PATCH",{id:d.id,revision:d.revision,action:"publish",confirm:true}))).status,200);
+      assert.equal((await q("select shop_id from public.training_programs where id=$1",[d.id])).rows[0].shop_id,shopB);
+      assert.equal((await q("select shop_id from public.training_programs where id=$1",[existing])).rows[0].shop_id,shopA);
+    });
+    await q("insert into public.shops(id,name,slug) values($1,'New studio',$2)",[shopC,shopC]);
+    const newUser=randomUUID();
+    await q("insert into auth.users(id,email) values($1,$2)",[newUser,"new@fixture.test"]);
+    await q("insert into public.profiles(id,shop_id,role,full_name,email) values($1,$2,'staff','New staff',$3)",[newUser,shopC,"new@fixture.test"]);
+    await q("update public.profiles set program_id=$1 where id in ($2,$3)",[globalId,traineeA,traineeB]);
+    const {QueryBuilder}=load("lib/db/query");
+    const makeTenant=(userId,shopId,role)=>({userId,shopId,role,db:{
+      from(table){return new QueryBuilder({async run(sql,params){
+        await db.exec("begin; set local role authenticated;");
+        try{await q("select set_config('app.user_id',$1,true)",[userId]);const result=await q(sql,params);await db.exec("commit");return result.rows;}catch(e){await db.exec("rollback");throw e;}
+      }},table);}
+    }});
+    const programRoute=load("app/api/training-programs/route"), detailRoute=load("app/api/training-programs/[id]/route");
+    await expect("real programme API lists shared programme in existing and newly joined studios; tenant details isolated",async()=>{
+      for(const t of [makeTenant(trainerA,shopA,"trainer"),makeTenant(trainerB,shopB,"trainer"),makeTenant(newUser,shopC,"staff")]){
+        tenant=t;let r=await programRoute.GET();assert.equal(r.status,200,await r.clone().text());const rows=await r.json();assert.equal(rows.filter(p=>p.id===globalId).length,1);assert.equal(rows.some(p=>p.id===existing),t.shopId===shopA);
+        r=await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:globalId})});assert.equal(r.status,200);const d=await r.json();assert.equal(d.scope,"academy");assert.equal(d.units.length,1);assert.deepEqual(d.trainees.map(t=>t.id),t.shopId===shopA?[traineeA]:t.shopId===shopB?[traineeB]:[]);
+        assert.equal((await programRoute.POST()).status,403);
+      }
+    });
+    await expect("RLS denies anonymous shared content, studio writes and private draft reads",async()=>{
+      await db.exec("begin; set local role anon;");
+      try{await assert.rejects(()=>q("select * from public.training_programs"));}finally{await db.exec("rollback");}
+      await db.exec("begin; set local role authenticated;");
+      try{await q("select set_config('app.user_id',$1,true)",[trainerA]);await assert.rejects(()=>q("select * from private.academy_curriculum_drafts"));}finally{await db.exec("rollback");}
+      await db.exec("begin; set local role authenticated;");
+      try{await q("select set_config('app.user_id',$1,true)",[trainerA]);await assert.rejects(()=>q("update public.training_programs set name='tamper' where id=$1",[globalId]));}finally{await db.exec("rollback");}
+      await assert.rejects(()=>q("insert into public.competency_units(shop_id,program_id,title,learning_outcomes,assessment_criteria) values($1,$2,'Bad','','')",[shopA,globalId]));
+    });
+    await expect("trainer recommendations preserve their own studio",async()=>{
+      tenant=makeTenant(trainerB,shopB,"trainer");
+      const r=await load("app/api/training-programs/recommendations/route").POST(request("POST",{programId:globalId,recommendation:"Add more example materials"}));assert.equal(r.status,200);assert.equal((await q("select shop_id from private.curriculum_recommendations where program_id=$1",[globalId])).rows[0].shop_id,shopB);
+      assert.equal((await load("app/api/training-programs/recommendations/route").POST(request("POST",{programId:existing,recommendation:"Add more example materials"}))).status,404);
+    });
+    await expect("global materials remain audience- and enrolment-restricted",async()=>{
+      for(const audience of ["trainer","training"])await q("insert into private.academy_materials(program_id,title,mime,bytes,audience) values($1,$2,'application/pdf',decode('25504446','hex'),$2)",[globalId,audience]);
+      const m=load("app/api/academy/materials/route");
+      tenant=makeTenant(traineeB,shopB,"trainee");let r=await m.GET(new Request("https://fixture.test/api?scope=apprentice"));assert.equal(r.status,200);assert.deepEqual((await r.json()).map(x=>x.audience),["training"]);
+      tenant=makeTenant(trainerB,shopB,"trainer");r=await m.GET(new Request("https://fixture.test/api?scope=studio"));assert.equal(r.status,200);assert.equal((await r.json()).length,2);
+      tenant=makeTenant(staffB,shopB,"staff");assert.equal((await m.GET(new Request("https://fixture.test/api?scope=studio"))).status,403);
+    });
+    await expect("global assessment submissions and grades remain scoped to the trainee and their mentor",async()=>{
+      assert.equal((await load("app/api/admin/academy/assessments/route").POST(request("POST",{programId:globalId,title:"Tools",instructions:"Demonstrate",rubric:"Correct",maxScore:10}))).status,200);
+      const assessment=(await q("select id from private.academy_assessments where program_id=$1",[globalId])).rows[0].id;
+      const a=load("app/api/academy/apprentice-assessments/route");
+      tenant=makeTenant(traineeB,shopB,"trainee");assert.equal((await a.POST(request("POST",{id:assessment,submission:"Completed"}))).status,200);
+      tenant=makeTenant(trainerA,shopA,"trainer");assert.deepEqual((await (await a.GET()).json()).map(x=>x.trainee_id),[traineeA]);
+      assert.equal((await a.POST(request("POST",{id:assessment,traineeId:traineeB,score:9,feedback:"Good"}))).status,409);
+      tenant=makeTenant(trainerB,shopB,"trainer");assert.equal((await a.POST(request("POST",{id:assessment,traineeId:traineeB,score:9,feedback:"Good"}))).status,200);
+    });
+    await expect("shared programme certification uses existing eligibility and preserves individual certificate access",async()=>{
+      const base="app/api/admin/academy/certification/";
+      const policy=load(base+"policies/route");
+      assert.equal((await policy.POST(request("POST",{programId:globalId,passingPercent:70,enabled:true}))).status,200);
+      const completion=load(base+"completion/route");
+      assert.equal((await completion.POST(request("POST",{programId:globalId,traineeId:traineeB,completed:true,practicalVerified:true,note:"Verified"}))).status,200);
+      const candidates=await (await load(base+"candidates/route").GET()).json();
+      assert.equal(candidates.filter(c=>c.program_id===globalId).length,2);
+      const issue=load(base+"issue/route");
+      assert.equal((await issue.POST(request("POST",{programId:globalId,traineeId:traineeA,confirm:true}))).status,409);
+      const r=await issue.POST(request("POST",{programId:globalId,traineeId:traineeB,confirm:true}));
+      assert.equal(r.status,201,await r.clone().text());const cert=await r.json();
+      tenant=makeTenant(traineeA,shopA,"trainee");
+      assert.equal((await (await load("app/api/academy/certificates/route").GET()).json()).length,0);
+      assert.equal((await load("app/api/academy/certificates/download/route").GET(new Request("https://fixture.test/api?id="+cert.id))).status,404);
+      tenant=makeTenant(traineeB,shopB,"trainee");
+      assert.equal((await (await load("app/api/academy/certificates/route").GET()).json()).length,1);
+      const pdf=await load("app/api/academy/certificates/download/route").GET(new Request("https://fixture.test/api?id="+cert.id));
+      assert.equal(pdf.status,200);assert.equal(pdf.headers.get("Content-Type"),"application/pdf");
+      const analytics=await (await load(base+"analytics/route").GET(new Request("https://fixture.test/api"))).json();
+      assert.equal(analytics.find(x=>x.id===globalId).enrolled,2);
+    });
+    console.log(n+" integration groups passed");
+  }finally{await db.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

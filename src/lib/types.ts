@@ -47,6 +47,7 @@ export interface CompetencyUnit {
 
 export interface TrainingProgram {
   id: string;
+  scope?: "academy" | "studio";
   name: string;
   level: string;
   durationWeeks: number;

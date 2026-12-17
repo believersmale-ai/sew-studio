@@ -161,7 +161,7 @@ export async function POST(req: Request) {
           );
         }
         if (programId) {
-          const program = await client.query("select id from public.training_programs where id=$1 and shop_id=$2 for share", [programId,ctx.shopId]);
+          const program = await client.query("select id from public.training_programs where id=$1 and (shop_id=$2 or shop_id is null) for share", [programId,ctx.shopId]);
           if (!program.rowCount) throw new Error("REGISTRATION: Choose a training programme available in this studio.");
         }
         if (finalMentorId) {

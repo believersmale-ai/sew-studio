@@ -6,7 +6,7 @@ export async function GET(req:Request){
  if(!c||c.role!=="trainee")return Response.json({error:"Forbidden"},{status:403});
  const id=new URL(req.url).searchParams.get("id");
  if(!id||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return Response.json({error:"Invalid certificate"},{status:400});
- const {rows}=await getPool().query("select cert.* from private.academy_certificates cert join public.training_programs p on p.id=cert.program_id where cert.id=$1 and cert.trainee_id=$2 and p.shop_id=$3 and cert.revoked_at is null",[id,c.userId,c.shopId]);
+ const {rows}=await getPool().query("select cert.* from private.academy_certificates cert join public.training_programs p on p.id=cert.program_id where cert.id=$1 and cert.trainee_id=$2 and (p.shop_id is null or p.shop_id=$3) and cert.revoked_at is null",[id,c.userId,c.shopId]);
  const cert=rows[0];if(!cert)return Response.json({error:"Certificate unavailable"},{status:404});
  const pdf=await PDFDocument.create(),page=pdf.addPage([842,595]),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const burgundy=rgb(.5,0,.125),gold=rgb(.72,.58,.28),ink=rgb(.16,.13,.14);

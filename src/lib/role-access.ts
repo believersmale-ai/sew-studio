@@ -20,7 +20,7 @@ export const CONFIGURABLE_MENUS = MENU_DEFINITIONS.filter((m) => m.key !== "dash
 
 /** The menu each role sees out of the box (mirrors the sidebar in AppShell). */
 const DEFAULT_NAV: Record<Exclude<StudioRole, "madam">, readonly MenuKey[]> = {
-  staff: ["orders", "board", "fittings", "tasks", "community", "portfolio", "webinars"],
+  staff: ["orders", "board", "fittings", "tasks", "community", "curriculum", "portfolio", "webinars"],
   trainer: ["orders", "board", "fittings", "tasks", "community", "curriculum", "webinars", "progress", "portfolio"],
   // Trainees also see Orders and Board when their trainer grants it to them personally.
   trainee: ["tasks", "curriculum", "webinars", "progress", "portfolio", "certificate", "community"],
@@ -33,12 +33,13 @@ export interface AccessCell { view: boolean; edit: boolean }
 export function defaultCell(role: StudioRole, key: MenuKey): AccessCell {
   if (role === "madam") return { view: true, edit: true };
   const view = DEFAULT_NAV[role].includes(key);
-  return { view, edit: view && role !== "trainee" };
+  return { view, edit: view && role !== "trainee" && !(role === "staff" && key === "curriculum") };
 }
 
 /** What the server enforces when no override exists: everything is open except owner-only tools. */
 export function enforcedDefault(role: StudioRole, key: MenuKey): AccessCell {
   if (role === "madam") return { view: true, edit: true };
+  if (role === "staff" && key === "curriculum") return { view: true, edit: false };
   const open = !OWNER_ONLY_BY_DEFAULT.includes(key);
   return { view: open, edit: open };
 }

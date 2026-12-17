@@ -307,6 +307,7 @@ export function serializeCompetencyUnit(u: Record<string, any>) {
 export function serializeTrainingProgram(p: Record<string, any>) {
   return {
     id: p.id,
+    scope: p.shop_id === null ? "academy" : "studio",
     name: p.name,
     level: p.level,
     durationWeeks: p.duration_weeks,
