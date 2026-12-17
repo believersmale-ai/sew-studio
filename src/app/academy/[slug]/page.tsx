@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import { ArrowRight, Award, BookOpen, ClipboardCheck, Clock3, PlayCircle } from "lucide-react";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { CourseCover } from "@/components/academy/CourseCover";
-import { getLearner } from "@/lib/academy/auth";
+import { getVerifiedEmailLearner } from "@/lib/academy/auth";
 import { getTenant } from "@/lib/db/session";
 import { getCourse } from "@/lib/academy/data";
 
@@ -21,7 +21,7 @@ const ICON = { video: PlayCircle, reading: BookOpen, quiz: ClipboardCheck } as c
 export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
   const course = await getCourse((await params).slug);
   if (!course) notFound();
-  const [learner, studio] = await Promise.all([getLearner(), getTenant()]);
+  const [learner, studio] = await Promise.all([getVerifiedEmailLearner(), getTenant()]);
   if (learner || studio) redirect(`/academy/learn/${encodeURIComponent(course.slug)}`);
   const resume = course.lessons[0];
   const sections = course.lessons.reduce<Record<string, typeof course.lessons>>((a, l) => { (a[l.section] ||= []).push(l); return a; }, {});

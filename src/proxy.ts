@@ -126,6 +126,12 @@ export async function proxy(request: NextRequest) {
           const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request" || pathname === "/api/plan/academy-request";
           // This restricted workspace verifies the destination studio's plan in its own handler.
           const isDestinationStaffWorkspace = pathname === "/api/staff-workspaces";
+          // These are free, personal Academy actions, not paid studio operations.
+          // Their route handlers still verify the current learner, publication
+          // status and (for studio identity) role/platform learning access.
+          const isFreeAcademyLearningWrite =
+            (request.method === "POST" && /^\/api\/academy\/(?:courses\/[^/]+\/enroll|lessons\/[^/]+\/(?:progress|quiz)|live\/[^/]+\/messages)$/.test(pathname)) ||
+            (request.method === "PATCH" && pathname === "/api/academy/me");
           const isAuthOrPlatformAdmin =
             pathname.startsWith("/api/auth/") ||
             pathname.startsWith("/api/freelancer-auth/") ||
@@ -134,7 +140,7 @@ export async function proxy(request: NextRequest) {
           // Everything stays open to view. New entries and changes pause for a
           // tool outside the studio's plan, and for every tool once an unpaid
           // trial has ended.
-          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace) {
+          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isFreeAcademyLearningWrite) {
             const paused = menuKey ? !access.canWrite(menuKey) : access.trialExpired;
             if (paused) {
               const message = access.trialExpired

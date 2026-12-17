@@ -6,7 +6,7 @@ const path = require("node:path");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "../src");
-const components = Object.fromEntries(["AcademyLearningShell", "SiteShell", "LessonView", "SignInPanel", "CleanScreen", "CleanEmpty", "CleanListRow", "CourseCover"].map(name => [name, function Component() {}]));
+const components = Object.fromEntries(["AcademyLearningShell", "AcademyLearningUnavailable", "SiteShell", "LessonView", "SignInPanel", "CleanScreen", "CleanEmpty", "CleanListRow", "CourseCover"].map(name => [name, function Component() {}]));
 const course = { id: "course", slug: "start", title: "START", subtitle: "", level: "Beginner", category: "Business", description: "", lessonCount: 2, lessons: [
   { id: "first", title: "First lesson", section: "Start", kind: "reading", isPreview: false },
   { id: "second", title: "Second lesson", section: "Start", kind: "reading", isPreview: false },
@@ -22,7 +22,7 @@ function fixture(overrides = {}) {
     const inject = name => {
       if (name === "next/navigation") return { redirect: to => { throw new Error("redirect:" + to); }, notFound: () => { throw new Error("not-found"); } };
       if (name === "next/link" || name === "react-markdown") return { __esModule: true, default: () => null };
-      if (name === "@/lib/academy/auth") return { getLearner: async () => state.learner, safeNext: v => v || "/academy/me" };
+      if (name === "@/lib/academy/auth") return { getLearner: async () => state.studio ? (state.allowed ? (state.learner || { id: "studio-learner", authKind: "studio", email: state.studio.email }) : null) : state.learner, getVerifiedEmailLearner: async () => state.learner, safeNext: v => v || "/academy/me" };
       if (name === "@/lib/db/session") return { getTenant: async () => state.studio };
       if (name === "@/lib/db/pool") return { getPool: () => ({ query: async () => ({ rows: [] }) }) };
       if (name === "@/lib/academy/studio-catalogue-access") return { studioCourseCatalogueAvailable: async () => state.allowed };
@@ -41,7 +41,7 @@ function fixture(overrides = {}) {
   const params = Promise.resolve({ slug: "start" });
   return { state, source, learn: (lesson) => load("app/academy/learn/[slug]/page.tsx")({ params, searchParams: Promise.resolve({ lesson }) }),
     publicCourse: () => load("app/academy/[slug]/page.tsx")({ params }),
-    library: () => load("app/academy/learn/page.tsx")() };
+    library: () => load("app/academy/learn/page.tsx")(), signIn: () => load("app/academy/sign-in/page.tsx")({searchParams:Promise.resolve({next:"/academy/learn/start"})}) };
 }
 function find(node, type) {
   if (!node || typeof node !== "object") return undefined;
@@ -67,13 +67,19 @@ test("signed-in Academy learner resumes first incomplete lesson inside LMS", asy
   assert.equal(lesson.props.signedIn, true);
   assert.equal(f.state.lessonReads, 1);
 });
-test("studio session alone opens email verification inside LMS without exposing locked lesson", async () => {
+test("studio account starts a non-preview lesson without a second email verification", async () => {
   const f = fixture({ studio: { email: "owner@example.test", role: "madam" } });
   const page = await f.learn();
   assert.equal(page.type, components.AcademyLearningShell);
-  const signIn = find(page, components.SignInPanel);
-  assert.equal(signIn.props.initialEmail, "owner@example.test");
-  assert.equal(signIn.props.next, "/academy/learn/start?lesson=first");
+  assert.equal(find(page, components.SignInPanel), undefined);
+  assert.equal(find(page, components.LessonView).props.signedIn, true);
+  assert.equal(f.state.lessonReads, 1);
+  await assert.rejects(f.signIn(), /redirect:\/academy\/learn\/start/);
+});
+test("studio role or platform denial doesn't fall back to the public verification form", async () => {
+  const f = fixture({ studio: { role: "staff" }, allowed: false, learner: {id:"unrelated-email-learner"} });
+  assert.equal((await f.learn()).type, components.AcademyLearningUnavailable);
+  assert.equal((await f.signIn()).type, components.AcademyLearningUnavailable);
   assert.equal(f.state.lessonReads, 0);
 });
 test("existing signed-in accounts visiting old public course URL enter LMS", async () => {
@@ -103,7 +109,7 @@ test("LMS library retains studio role and platform gate, distinguishes empty fro
   const guest = fixture();
   await assert.rejects(guest.library(), /redirect:\/academy\/sign-in\?next=\/academy\/learn/);
   const f = fixture({ studio: { role: "staff" }, allowed: false });
-  assert.equal(find(await f.library(), components.CleanEmpty).props.title, "Course catalogue unavailable");
+  assert.equal((await f.library()).type, components.AcademyLearningUnavailable);
   assert.equal(f.state.catalogueReads, 0);
   f.state.allowed = true;
   assert.equal(find(await f.library(), components.CleanListRow).props.title, "START");
@@ -111,6 +117,6 @@ test("LMS library retains studio role and platform gate, distinguishes empty fro
   assert.equal(find(await f.library(), components.CleanEmpty).props.title, "No courses published yet");
   f.state.catalogueError = true;
   await assert.rejects(f.library(), /database failure/);
-  f.state.catalogueError = false; f.state.learner = { id: "learner" }; f.state.allowed = false; f.state.courses = [course];
+  f.state.catalogueError = false; f.state.studio = null; f.state.learner = { id: "learner" }; f.state.allowed = false; f.state.courses = [course];
   assert.equal(find(await f.library(), components.CleanListRow).props.title, "START");
 });

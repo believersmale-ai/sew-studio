@@ -327,3 +327,15 @@ This is the explicitly requested functional enhancement, separate from the earli
 - [x] Final browser audit: 21 page/viewport checks at 320, 390 and 1280px, covering learner sessions, studio-only verification with prefilled email, combined sessions, public visitor redirection, course navigation and no horizontal overflow. All LMS navigation targets at least 44px; zero browser errors. Isolated synthetic database fixtures, not production records.
 - [x] Core business, registration, Academy, menu and mobile regression tests: 51 passed (58 including the 7 new LMS tests).
 - [ ] Review, merge, deployment and authenticated production validation pending.
+
+
+## Follow-up: existing studio accounts enter the LMS without verification
+
+- [x] Reread approved UI rules. User explicitly requested existing accounts no longer need separate verification for learning; scoped authentication change only.
+- [x] Existing verified studio session resolves a permanent, separate learner identity by account ID; no email-code request, second registration form or new independent learner cookie.
+- [x] Existing email-only learners, saved progress and OTP flow preserved; matching email does not silently merge identities or confer private approved-session material access.
+- [x] Course library, lesson player, My learning, live classroom and learner sign-in use the same session resolution. Restricted studios receive the existing clean unavailable state rather than a public verification prompt.
+- [x] Individual free course enrolment, progress and quizzes use the existing APIs with narrowly scoped studio-plan write exemption. Private apprenticeship eligibility, role/platform controls, publication and materials restrictions remain intact.
+- [x] Exact-lockfile production build and TypeScript passed; 62 local regression tests passed (11 LMS/auth, 47 core and 4 mobile).
+- [x] Local production-build browser audit: nine snapshots/checks at 320, 390 and 1280px; verified direct studio lesson entry, profile and navigation, expiry-independent free course enrolment and progress writes, public verification unchanged, no horizontal overflow or browser errors. Synthetic database and account fixtures only.
+- [ ] Isolated PostgreSQL migration/auth/persistence integration test configured in release-validation workflow; CI result pending. Apply migration before production app deployment; authenticated production verification pending.

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AcademyLearningUnavailable } from "@/components/academy/AcademyLearningUnavailable";
 import { AcademyLearningShell } from "@/components/academy/AcademyLearningShell";
 import { CleanScreen, CleanEmpty } from "@/components/atelier/clean/WorkspaceUI";
 import { getTenant } from "@/lib/db/session";
@@ -15,8 +16,10 @@ export const metadata: Metadata = { title: "Lesson", robots: { index: false } };
 export default async function LearnPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ lesson?: string }> }) {
   const { slug } = await params;
   const { lesson: lessonParam } = await searchParams;
-  const [course, learner, studio] = await Promise.all([getCourse(slug), getLearner(), getTenant()]);
+  const [course, studio] = await Promise.all([getCourse(slug), getTenant()]);
   if (!course) notFound();
+  const learner = await getLearner(studio);
+  if (studio && !learner) return <AcademyLearningUnavailable title={course.title}/>;
   if (course.lessons.length === 0) return (
     <AcademyLearningShell studio={!!studio} learner={!!learner}>
       <CleanScreen><h1 className="text-2xl font-semibold">{course.title}</h1><CleanEmpty title="No lessons yet" description="The Academy has not added lessons to this course. Choose another course or check back later."/></CleanScreen>
@@ -31,7 +34,7 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
     return (
       <AcademyLearningShell studio={!!studio} learner={!!learner}>
         <section className="px-5 py-8 sm:px-8 sm:py-12">
-          <div className="mx-auto max-w-md"><SignInPanel workspace next={next} initialEmail={studio?.email} intro={`Verify your Academy email to start ${course.title} and save your progress.`} /></div>
+          <div className="mx-auto max-w-md"><SignInPanel workspace next={next} intro={`Verify your Academy email to start ${course.title} and save your progress.`} /></div>
         </section>
       </AcademyLearningShell>
     );

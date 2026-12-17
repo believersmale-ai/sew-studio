@@ -2,6 +2,7 @@ import { MaterialLibrary } from "@/components/academy/MaterialLibrary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AcademyLearningUnavailable } from "@/components/academy/AcademyLearningUnavailable";
 import { AcademyLearningShell } from "@/components/academy/AcademyLearningShell";
 import { CleanScreen, CleanSection, CleanEmpty, CleanListRow } from "@/components/atelier/clean/WorkspaceUI";
 import { getTenant } from "@/lib/db/session";
@@ -15,7 +16,9 @@ export const metadata: Metadata = { title: "My learning", robots: { index: false
 const outlineLink = "inline-flex min-h-11 items-center justify-center rounded-lg border border-[#800020] px-3 py-2 text-sm font-semibold text-[#800020] hover:bg-[#FAF5F6]";
 
 export default async function MyLearning() {
-  const [learner, studio] = await Promise.all([getLearner(), getTenant()]);
+  const studio = await getTenant();
+  const learner = await getLearner(studio);
+  if (studio && !learner) return <AcademyLearningUnavailable title="My learning" current="learning"/>;
   if (!learner) redirect("/academy/sign-in?next=/academy/me");
   const d = await getLearnerDashboard(learner.id);
   return (
@@ -25,7 +28,7 @@ export default async function MyLearning() {
           <h1 className="text-2xl font-semibold">My learning</h1>
           <div className="flex flex-wrap items-center justify-between gap-x-4">
             <p className="min-w-0 break-all text-sm text-stone-600">{learner.email}</p>
-            <SignOutButton returnTo={studio ? "/academy/learn" : "/academy"} />
+            {learner.authKind === "email" && <SignOutButton />}
           </div>
           {d.streak > 1 && <p className="text-sm font-semibold text-[#800020]">{d.streak}-day learning streak</p>}
         </div>
