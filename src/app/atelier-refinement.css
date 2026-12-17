@@ -173,3 +173,11 @@ main :is([data-slot="card"]) { border-color: var(--studio-divider); }
 }
 /* The legacy coarse-pointer dialog rule is more specific than utility classes. */
 [data-workspace-menu] input[type="search"], [data-workspace-menu] select { min-height: 44px !important; }
+
+
+/* The photographic sign-in experience is a brand exception to white workspace pages. */
+.clean-login {font-family:Inter,Arial,sans-serif; min-width:0;}
+.clean-login :is(button,[role="tab"],select,input:not([type="checkbox"],[type="radio"])) {min-height:44px;max-width:100%;touch-action:manipulation;}
+.clean-login :is(h1,h2,h3,p,label) {overflow-wrap:anywhere;}
+.clean-login :is(button,a):focus-visible {outline:2px solid #F2D49A;outline-offset:2px;}
+@media(max-width:639px){.clean-login :is(input:not([type="checkbox"],[type="radio"]),select,textarea){font-size:16px;}}

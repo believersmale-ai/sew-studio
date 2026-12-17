@@ -14,3 +14,8 @@ Approved scope: presentation-only cleanup. Keep the existing Sewsiness logo, mar
 - Team: title Team members, counts in tabs, no gender tag on roster rows (retain the registration and edit fields).
 - Use shared header, section, row, button, form and state components. Group pages by dashboard, list, detail, form or settings; reread these rules per group.
 - Show individual snapshots and obtain explicit owner approval before committing UI reviews. The owner approved this redesign and authorized a pull request to main on 17 December 2026. Keep the PR separate from main until it is reviewed and approved for merge; do not deploy directly. Build and regression validation where possible. Never present a mockup as a live-app screenshot.
+
+## Approved recovery exception (17 December 2026)
+
+- Restore the existing photographic login and burgundy/gold presentation, not the plain workspace style. Keep one brand mark and the current full registration/authentication flows.
+- Every signed-in studio may browse published Academy-wide curriculum outlines when the platform and role permit; exclude studio-only programmes, drafts, criteria, materials and personal records. Keep training operations subject to existing Academy eligibility and permissions. Core operations must not depend on selected business type, and intentional platform switches and subscription rules remain intact.

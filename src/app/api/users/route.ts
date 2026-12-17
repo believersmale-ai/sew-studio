@@ -1,3 +1,4 @@
+import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import {effectiveMemberLimit} from "@/lib/member-limits.server";
 import { getTenant } from "@/lib/db/session";
 import { serializeUser } from "@/lib/db/serializers";
@@ -96,6 +97,7 @@ export async function POST(req: Request) {
     const schedule = validateTrainingSchedule(isTrainee ? body.trainingStartedAt : null, isTrainee ? body.trainingDurationWeeks : null);
     if (schedule.error) return Response.json({error:schedule.error},{status:400});
     const programId = isTrainee && body.programId ? body.programId : null;
+    if (programId && !(await studioAcademyAccess(ctx,true))) return Response.json({error:"Academy access is required to enrol a trainee in a programme."},{status:403});
     if (programId && (typeof programId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(programId))) return Response.json({error:"Choose a valid training programme."},{status:400});
     const avatar = isTrainee && body.avatarUrl ? cleanImageRef(body.avatarUrl) : null;
     if (avatar === undefined) return Response.json({error:"Choose a valid profile picture."},{status:400});

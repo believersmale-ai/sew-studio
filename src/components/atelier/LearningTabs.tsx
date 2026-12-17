@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useNav, type ViewKey } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { useMenuSettings } from "@/stores/menu-settings";
+import { useRoleAccess } from "@/stores/role-access";
 import type { MenuKey } from "@/lib/menu-config";
 
 /**
@@ -27,7 +28,8 @@ export function LearningTabs({ current }: { current: ViewKey }) {
     { view: "portfolio", label: "Portfolio", icon: ImageIcon },
     ...(role.isTrainer() ? [] : [{ view: "certificate" as ViewKey, label: "Certificates", icon: Award }]),
   ];
-  const tabs = all.filter((t) => enabled?.[t.view as MenuKey] !== false);
+  const access = useRoleAccess(s => s.data?.access);
+  const tabs = all.filter((t) => enabled?.[t.view as MenuKey] !== false && access?.[t.view as MenuKey]?.view !== false);
 
   if (tabs.length < 2) return null;
 
