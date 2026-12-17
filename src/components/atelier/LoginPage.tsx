@@ -42,13 +42,8 @@ export function extractApiError(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export const inputClass =
-  "h-[52px] w-full rounded-xl border border-[#ECDEE1] bg-white px-4 text-base text-[#2F151B] outline-none transition placeholder:text-[#7A6268] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:h-[52px] sm:text-sm " +
-  // Phones: generous touch fields with a leading icon.
-  "max-sm:rounded-2xl max-sm:border-0 max-sm:pl-12 max-sm:shadow-none max-sm:placeholder:text-[#7A6268] max-sm:focus:ring-white/35";
-
-export const phoneButton =
-  "max-sm:rounded-2xl max-sm:bg-[#F2D49A] max-sm:text-[#580F2B] max-sm:shadow-[0_8px_20px_rgba(49,10,19,0.3)] max-sm:hover:bg-[#FAF0F2] max-sm:focus-visible:ring-white/60 max-sm:focus-visible:ring-offset-[#5C1626]";
+export const inputClass = "min-h-12 w-full rounded-lg border border-[#D2C4C8] bg-white px-3 text-base text-[#30272A] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/15";
+export const phoneButton = "rounded-lg bg-[#800020] text-white hover:bg-[#650019]";
 
 export function LoginPage() {
   const { login, register, hydrate, status } = useAuth();
@@ -154,10 +149,7 @@ export function LoginPage() {
       <PhoneTabs mode={mode} onSwitch={switchMode} />
       {mode === "login" ? (
         <section key="login" id="panel-login" role="tabpanel" aria-labelledby="tab-login" className="animate-fade-in motion-reduce:animate-none">
-          <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
-            Your studio, in good hands
-          </p>
-          <h2 className="font-serif text-[28px] font-medium tracking-tight text-[#2F151B] max-sm:text-white! sm:mt-3 sm:text-[42px]">
+          <h2 className="font-sans text-[28px] font-semibold tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-[42px]">
             Sign in
           </h2>
           
@@ -191,18 +183,18 @@ export function LoginPage() {
             </Field>
 
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 pt-0.5 text-xs">
-              <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-[#776267] max-sm:text-white/90!">
+              <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-[#776267]">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(event) => setRememberMe(event.target.checked)}
-                  className="size-4 shrink-0 accent-[#800020] max-sm:accent-white"
+                  className="size-4 shrink-0 accent-[#800020]"
                 />
                 Keep me signed in
               </label>
               <a
                 href="/forgot-password"
-                className="inline-flex min-h-12 items-center font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white!"
+                className="inline-flex min-h-12 items-center font-medium text-[#800020] underline-offset-4 hover:underline"
               >
                 Forgot password?
               </a>
@@ -229,13 +221,13 @@ export function LoginPage() {
               onClick={() => switchMode("register")}
               className="mt-2 text-sm font-semibold text-[#800020] underline-offset-4 hover:underline max-sm:hidden"
             >
-              Create a shop account <span aria-hidden="true">→</span>
+              Create a studio account
             </button>
-            <p className="mt-2.5 text-[13px] leading-5 text-[#776267] max-sm:mt-0 max-sm:text-white/90! sm:mt-5 sm:text-sm sm:leading-6">
+            <p className="mt-2.5 text-[13px] leading-5 text-[#776267] max-sm:mt-0 sm:mt-5 sm:text-sm sm:leading-6">
               Work with studios as a freelancer?{" "}
               <a
                 href="/freelancer"
-                className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white! max-sm:underline"
+                className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:underline"
               >
                 Freelancer sign in
               </a>
@@ -243,8 +235,8 @@ export function LoginPage() {
           </div>
         </section>
       ) : (
-        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="min-w-0 animate-fade-in text-[#30272A] motion-reduce:animate-none max-sm:rounded-2xl max-sm:bg-white max-sm:p-4 max-sm:shadow-[0_12px_36px_rgba(31,7,14,0.2)]">
-          <h2 className="font-serif text-[28px] font-medium leading-tight tracking-tight text-[#2F151B] sm:text-[36px]">Register your studio</h2>
+        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="min-w-0 animate-fade-in text-[#30272A] motion-reduce:animate-none">
+          <h2 className="font-sans text-[28px] font-semibold leading-tight tracking-tight text-[#2F151B] sm:text-[36px]">Register your studio</h2>
           <p className="mt-1 text-xs text-stone-600">Complete your business and owner details.</p>
           <div className="mt-5 border-b border-[#EDE5E7] pb-4">
             <RegistrationSteps labels={stepLabels} current={step} activeRef={activeStep}/>
@@ -341,14 +333,11 @@ export function Field({
   return (
     <div>
       {/* Keep labels visible while users enter values. */}
-      <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-semibold text-[#4F3138] max-sm:text-white! sm:mb-2">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-semibold text-[#4F3138] sm:mb-2">
         {label}
-        {required && <span className="ml-0.5 text-[#800020] max-sm:text-[#F2D49A]!" aria-hidden="true">*</span>}
+        {required && <span className="ml-0.5 text-[#800020]" aria-hidden="true">*</span>}
       </label>
       <div className="relative">
-        {Icon && (
-          <Icon className="pointer-events-none absolute left-4 top-1/2 z-10 hidden size-[18px] -translate-y-1/2 text-[#5C1626] max-sm:block" />
-        )}
         {children}
       </div>
       {hint && <p className="mt-1.5 hidden text-xs leading-relaxed text-stone-400 sm:block">{hint}</p>}
@@ -405,7 +394,7 @@ export function PasswordInput({
 
 export function ErrorNote({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-xl border border-[#a3333d]/20 bg-[#a3333d]/5 px-3.5 py-2.5 text-sm text-[#8f2933] max-sm:rounded-2xl max-sm:border-0 max-sm:bg-white max-sm:py-2 max-sm:text-[13px]">
+    <p role="alert" className="rounded-xl border border-[#a3333d]/20 bg-[#a3333d]/5 px-3.5 py-2.5 text-sm text-[#8f2933] max-sm:rounded-lg max-sm:py-2 max-sm:text-[13px]">
       {children}
     </p>
   );
@@ -422,15 +411,15 @@ export function PhoneTabs({ mode, onSwitch }: { mode: Mode; onSwitch: (m: Mode) 
       aria-controls={`panel-${m}`}
       onClick={() => onSwitch(m)}
       className={cn(
-        "relative min-h-12 flex-1 pb-1.5 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#5C1626]",
-        mode === m ? "font-semibold text-white" : "font-medium text-white/75"
+        "relative min-h-12 flex-1 pb-1.5 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/40 focus-visible:ring-offset-2",
+        mode === m ? "font-semibold text-[#800020]" : "font-medium text-stone-600"
       )}
     >
       {label}
       <span
         aria-hidden="true"
         className={cn(
-          "absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-white transition-opacity",
+          "absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#800020] transition-opacity",
           mode === m ? "opacity-100" : "opacity-0"
         )}
       />

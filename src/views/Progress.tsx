@@ -1,5 +1,6 @@
 "use client";
 
+import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import {ApprenticeAssessments} from "@/components/academy/ApprenticeAssessments";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -198,7 +199,7 @@ function TraineeProgress({ traineeId }: { traineeId: string }) {
       <PageHeader
         eyebrow="My apprenticeship"
         eyebrowIcon={GraduationCap}
-        title="My Progress"
+        title="My progress"
       />
       <LearningTabs current="progress" />
       <ApprenticeAssessments trainer={false} traineeId={traineeId}/>
@@ -235,6 +236,7 @@ function OwnerProgress() {
   // If the selectedId doesn't point to a trainee, treat as no selection.
   const activeTraineeId = selectedTrainee ? selectedTrainee.id : null;
 
+  if(usersQ.isError)return <div className="p-5"><CleanError title="Could not load trainees" retry={()=>void usersQ.refetch()}/></div>;
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1100px] mx-auto w-full">
       <PageHeader
@@ -372,7 +374,7 @@ function SelectedTraineeHeader({
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <h2 className="font-display font-semibold text-[#2F151B] text-xl leading-tight">
+          <h2 className="font-sans font-semibold text-[#2F151B] text-xl leading-tight">
             {trainee.fullName}
           </h2>
           <StatusBadge status="Trainee" />
@@ -547,6 +549,7 @@ function ProgressBody({
 
   return (
     <>
+      {(logsQ.isError||tasksQ.isError||ordersQ.isError||usersQ.isError)&&<CleanError title="Some training information could not load" retry={()=>{void logsQ.refetch();void tasksQ.refetch();void ordersQ.refetch();void usersQ.refetch()}}/>}
       {/* Apprenticeship card + Overall average (school-portal hero) */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
         <MentorTrainingCard
@@ -612,7 +615,7 @@ function ProgressBody({
         />
       </div>
 
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Skill mastery</span><span className="text-xs font-normal text-stone-600">{skillGroups.length} skills <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Skills mastery overview */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Skill mastery</span><span className="text-xs font-normal text-stone-600">{skillGroups.length} skills <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Skills mastery overview */}
       <div className="mb-6">
         <SkillMasteryCard
           skillGroups={skillGroups}
@@ -621,7 +624,7 @@ function ProgressBody({
       </div>
 
       </div></details>
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Training log</span><span className="text-xs font-normal text-stone-600">{stats.total} entries <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Training log timeline */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Training log</span><span className="text-xs font-normal text-stone-600">{stats.total} entries <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Training log timeline */}
       <div className="mb-6">
         <SectionCard
           title="Training log"
@@ -670,13 +673,13 @@ function ProgressBody({
       </div>
 
       </div></details>
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>My tasks</span><span className="text-xs font-normal text-stone-600">{myTasks.length} tasks <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* My tasks */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>My tasks</span><span className="text-xs font-normal text-stone-600">{myTasks.length} tasks <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* My tasks */}
       <div className="mb-6">
         <MyTasksCard tasks={myTasks} isLoading={tasksQ.isLoading} />
       </div>
 
       </div></details>
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Orders contributed</span><span className="text-xs font-normal text-stone-600">{myOrders.length} recent <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Orders contributed */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Orders contributed</span><span className="text-xs font-normal text-stone-600">{myOrders.length} recent <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Orders contributed */}
       <div className="mb-2">
         <OrdersContributedCard orders={myOrders} isLoading={ordersQ.isLoading} />
       </div>
@@ -821,7 +824,7 @@ function TrainingLogRow({
               month: "short",
             })}
           </div>
-          <div className="font-display font-semibold text-[#2F151B] text-lg leading-none tabular-nums">
+          <div className="font-sans font-semibold text-[#2F151B] text-lg leading-none tabular-nums">
             {new Date(log.date).getDate()}
           </div>
           <div className="text-[11px] text-stone-400 tabular-nums mt-0.5">
@@ -835,7 +838,7 @@ function TrainingLogRow({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             {log.skill && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#800020] bg-[#800020]/8 border border-[#800020]/15 px-1.5 py-0.5 rounded-md">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#800020] bg-[#800020]/8 border border-[#800020]/15 px-1.5 py-0.5 rounded-md">
                 <Scissors className="w-3 h-3" /> {log.skill}
               </span>
             )}
@@ -1369,7 +1372,7 @@ function OverallAverageCard({
             No grades yet
           </div>
           <div
-            className="font-display font-semibold text-stone-300 leading-none mt-3 tabular-nums"
+            className="font-sans font-semibold text-stone-300 leading-none mt-3 tabular-nums"
             style={{ fontSize: "clamp(30px, 4vw, 44px)" }}
           >
             —
@@ -1386,7 +1389,7 @@ function OverallAverageCard({
           </div>
           <div className="flex items-baseline gap-2 mt-3 flex-wrap">
             <div
-              className="font-display font-semibold text-[#800020] leading-none tabular-nums"
+              className="font-sans font-semibold text-[#800020] leading-none tabular-nums"
               style={{ fontSize: "clamp(30px, 4vw, 44px)" }}
             >
               <AnimatedNumber value={avgPctValue} />

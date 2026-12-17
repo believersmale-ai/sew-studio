@@ -55,7 +55,7 @@ export function LessonView({ course, current, progress, signedIn, existingCertif
     <div className="mx-auto grid max-w-7xl gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:py-12">
       <div className="min-w-0">
         <nav aria-label="Breadcrumb" className="mb-4 text-sm text-[#6F565D]"><Link href="/academy" className="font-semibold hover:text-[#800020]">Academy</Link> / <Link href={`/academy/${course.slug}`} className="font-semibold hover:text-[#800020]">{course.title}</Link></nav>
-        <h1 className="font-[family-name:var(--font-serif)] text-4xl font-semibold leading-tight text-[#35121d] sm:text-5xl">{current.title}</h1>
+        <h1 className="font-[family-name:var(--font-sans)] text-4xl font-semibold leading-tight text-[#35121d] sm:text-5xl">{current.title}</h1>
         {current.summary && <p className="mt-3 max-w-2xl text-base leading-7 text-[#6F565D]">{current.summary}</p>}
 
         {!signedIn && <p className="mt-6 rounded-2xl bg-[#fff4e5] px-5 py-4 text-sm leading-6 text-[#7a4a00]">You are watching a free preview. <Link href={`/academy/sign-in?next=${encodeURIComponent(href(current.id))}`} className="font-bold underline">Sign in</Link> to save your progress and earn your certificate.</p>}
@@ -73,7 +73,7 @@ export function LessonView({ course, current, progress, signedIn, existingCertif
         </div>
 
         {current.kind === "video" && current.body && (
-          <details className="mt-6 rounded-2xl border border-[#e6d6d8] bg-white p-5 sm:p-6">
+          <details className="mt-6 rounded-2xl border border-[#e6d6d8] bg-white p-5 sm:p-6 clean-disclosure">
             <summary className="cursor-pointer text-sm font-bold text-[#800020]">Notes and transcript</summary>
             <div className={`mt-2 ${md}`}><ReactMarkdown>{current.body}</ReactMarkdown></div>
           </details>
@@ -88,14 +88,14 @@ export function LessonView({ course, current, progress, signedIn, existingCertif
         {certificate && (
           <div className="mt-8 flex flex-wrap items-center gap-4 rounded-[1.6rem] bg-[#3b0a18] p-6 text-white sm:p-8">
             <Award className="size-10 text-[#f2c14e]" aria-hidden="true" />
-            <div className="min-w-0 flex-1"><p className="font-[family-name:var(--font-serif)] text-3xl font-semibold">You completed {course.title}</p><p className="mt-1 text-sm text-white/75">Your certificate number is {certificate}. Anyone can check it on this site.</p></div>
+            <div className="min-w-0 flex-1"><p className="font-[family-name:var(--font-sans)] text-3xl font-semibold">You completed {course.title}</p><p className="mt-1 text-sm text-white/75">Your certificate number is {certificate}. Anyone can check it on this site.</p></div>
             <a href={`/api/academy/certificates/${certificate}/pdf`} target="_blank" rel="noopener" className="inline-flex h-12 items-center rounded-full bg-[#f2c14e] px-6 text-sm font-bold text-[#3b0a18]">Download certificate</a>
           </div>
         )}
       </div>
 
       <aside aria-label="Course lessons" className="lg:sticky lg:top-24 lg:self-start">
-        <div className="rounded-2xl border border-[#e6d6d8] bg-white p-5">
+        <div className="rounded-2xl border border-[#e6d6d8] bg-white p-5 clean-surface">
           <p className="text-sm font-bold text-[#35121d]">{count} of {total} lessons done</p>
           <div className="mt-2 h-2 rounded-full bg-[#f0e2e6]" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={count} aria-label="Course progress"><div className="h-2 rounded-full bg-[#800020] transition-all" style={{ width: total ? `${(count / total) * 100}%` : 0 }} /></div>
           <div className="mt-5 max-h-[60vh] space-y-5 overflow-y-auto pr-1">

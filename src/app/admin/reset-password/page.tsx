@@ -24,10 +24,10 @@ function ResetForm(){
     }catch(e){setError(e instanceof Error?e.message:"Could not reset password.");}
     finally{setLoading(false);}
   }
-  return <section className="w-full max-w-[440px] rounded-2xl border border-[#EBDDE1] bg-white p-7 shadow-xl shadow-[#570D29]/5 sm:p-10">
+  return <section className="w-full max-w-[440px] rounded-2xl border border-[#EBDDE1] bg-white p-7 shadow-xl shadow-[#570D29]/5 sm:p-10 clean-surface">
     <span className="mb-7 grid size-12 place-items-center rounded-xl bg-[#650D2C] text-[#E9C68D]"><ShieldCheck className="size-6"/></span>
-    <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#946C49]">Sewsiness · Platform operations</p>
-    <h1 className="mt-3 font-display text-3xl font-semibold text-[#351322]">Set a new password</h1>
+    <p className="text-xs font-semibold text-[#946C49]">Sewsiness · Platform operations</p>
+    <h1 className="mt-3 font-sans text-3xl font-semibold text-[#351322]">Set a new password</h1>
     {done?<p role="status" className="mt-6 text-sm leading-6 text-[#57253B]">Your administrator password has been updated. You can now sign in.</p>:
     !token?<p role="alert" className="mt-6 text-sm text-red-700">This reset link is missing or invalid. Request a new one.</p>:
     <form onSubmit={submit} className="mt-7 space-y-4">
@@ -39,4 +39,4 @@ function ResetForm(){
     <Link href={done?"/admin":"/admin/forgot-password"} className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#720D31] hover:underline"><ArrowLeft className="size-4"/>{done?"Back to admin sign in":"Request a new link"}</Link>
   </section>;
 }
-export default function AdminResetPassword(){return <main className="flex min-h-dvh items-center justify-center bg-[#FCF9F8] px-5 py-10"><Suspense fallback={<p>Loading recovery form…</p>}><ResetForm/></Suspense></main>;}
+export default function AdminResetPassword(){return <main className="flex min-h-dvh items-center justify-center bg-[#FCF9F8] px-5 py-10 clean-route"><Suspense fallback={<p>Loading recovery form…</p>}><ResetForm/></Suspense></main>;}

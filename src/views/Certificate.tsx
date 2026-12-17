@@ -1,5 +1,6 @@
 "use client";
 
+import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -156,12 +157,13 @@ function TraineeCertificate({ traineeId }: { traineeId: string }) {
 
   const cert = certsQ.data?.[0] ?? null;
 
+  if(certsQ.isError)return <CleanError title="Could not load your certificate" retry={()=>void certsQ.refetch()}/>;
   return (
     <>
       <PageHeader
         eyebrow="My apprenticeship"
         eyebrowIcon={Award}
-        title="My Certificate"
+        title="My certificate"
         subtitle="Your official certificate of apprenticeship completion."
       />
       <LearningTabs current="certificate" />
@@ -232,6 +234,7 @@ function OwnerCertificate() {
     },
   });
 
+  if(usersQ.isError)return <CleanError title="Could not load trainees" retry={()=>void usersQ.refetch()}/>;
   return (
     <>
       <PageHeader
@@ -381,7 +384,7 @@ function SelectedTraineeHeader({
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <h2 className="font-display font-semibold text-[#2F151B] text-xl leading-tight">
+          <h2 className="font-sans font-semibold text-[#2F151B] text-xl leading-tight">
             {trainee.fullName}
           </h2>
           <StatusBadge status="Trainee" />
@@ -475,6 +478,7 @@ function CertificateForTrainee({
     },
   });
 
+  if(certsQ.isError||logsQ.isError)return <CleanError title="Could not load certificate information" retry={()=>{void certsQ.refetch();void logsQ.refetch()}}/>;
   if (certsQ.isLoading || logsQ.isLoading) {
     return (
       <div className="grid gap-4">
@@ -594,7 +598,7 @@ function IssuePanel({
             {initialOf(trainee.fullName)}
           </div>
           <div>
-            <div className="font-display font-semibold text-[#2F151B] text-lg leading-tight">
+            <div className="font-sans font-semibold text-[#2F151B] text-lg leading-tight">
               {trainee.fullName}
             </div>
             <div className="text-xs uppercase tracking-[0.18em] text-stone-400 mt-1">
@@ -666,7 +670,7 @@ function SummaryStat({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-[#EEDFE3] bg-white p-3">
+    <div className="rounded-lg border border-[#EEDFE3] bg-white p-3 clean-surface">
       <div className="text-[11px] uppercase tracking-[0.18em] text-stone-400">
         {label}
       </div>
@@ -741,7 +745,7 @@ function IssueDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg no-print">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl text-[#2F151B] flex items-center gap-2">
+          <DialogTitle className="font-sans text-xl text-[#2F151B] flex items-center gap-2">
             <Award className="w-5 h-5 text-[#800020]" />
             Issue certificate
           </DialogTitle>
@@ -954,7 +958,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
             <Scissors className="w-5 h-5 text-[#800020]" />
           </div>
           <div
-            className="font-display font-semibold text-[#2F151B] mt-2.5"
+            className="font-sans font-semibold text-[#2F151B] mt-2.5"
             style={{ fontSize: "clamp(20px, 2.4vw, 26px)" }}
           >
             Madam Studio
@@ -967,12 +971,12 @@ function CertificateCard({ cert }: { cert: Certificate }) {
         {/* Title block */}
         <div className="mt-8 sm:mt-10">
           <h1
-            className="font-display font-semibold text-[#800020] leading-[1.05]"
+            className="font-sans font-semibold text-[#800020] leading-[1.05]"
             style={{ fontSize: "clamp(30px, 4.2vw, 48px)" }}
           >
             Certificate of Apprenticeship
           </h1>
-          <p className="text-xs sm:text-xs uppercase tracking-[0.22em] text-stone-500 mt-3">
+          <p className="text-xs sm:text-xs text-stone-500 mt-3">
             This is to certify that
           </p>
         </div>
@@ -980,7 +984,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
         {/* Trainee name */}
         <div className="mt-5 sm:mt-6">
           <div
-            className="font-display font-semibold text-[#2F151B] leading-tight"
+            className="font-sans font-semibold text-[#2F151B] leading-tight"
             style={{ fontSize: "clamp(24px, 3.2vw, 38px)" }}
           >
             {cert.trainee?.fullName ?? "Trainee"}
@@ -1039,7 +1043,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
               </div>
               <div className="h-px bg-[#2F151B]/40 w-full max-w-[180px] mb-1.5" />
               <div
-                className="font-display font-semibold text-[#2F151B] leading-tight"
+                className="font-sans font-semibold text-[#2F151B] leading-tight"
                 style={{ fontSize: "clamp(13px, 1.1vw, 16px)" }}
               >
                 {cert.issuedBy?.fullName ?? "—"}
@@ -1059,12 +1063,12 @@ function CertificateCard({ cert }: { cert: Certificate }) {
                 <div className="absolute inset-1 rounded-full border border-[#800020]/30" />
                 <div className="flex flex-col items-center">
                   <span
-                    className="font-display font-semibold text-[#800020] leading-none"
+                    className="font-sans font-semibold text-[#800020] leading-none"
                     style={{ fontSize: "clamp(16px, 1.8vw, 20px)" }}
                   >
                     MS
                   </span>
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-[#800020] mt-0.5">
+                  <span className="text-[11px] text-[#800020] mt-0.5">
                     {year}
                   </span>
                 </div>

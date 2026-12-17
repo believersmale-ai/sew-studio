@@ -72,7 +72,7 @@ export function Invoice({
         {/* Letterhead */}
         <div className="grid gap-6 sm:grid-cols-2 sm:gap-8">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl sm:text-[28px] font-semibold leading-tight text-[#2F151B] break-words">
+            <h2 className="font-sans text-2xl sm:text-[28px] font-semibold leading-tight text-[#2F151B] break-words">
               {studio}
             </h2>
             <address className="mt-2 not-italic text-[12px] leading-relaxed text-stone-500 space-y-0.5">
@@ -84,10 +84,10 @@ export function Invoice({
           </div>
 
           <div className="sm:text-right">
-            <div className="text-xs font-semibold uppercase tracking-[0.28em] text-stone-400">
+            <div className="text-sm font-semibold text-stone-400">
               Invoice
             </div>
-            <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-[#2F151B] break-all">
+            <div className="mt-1 font-sans text-2xl font-semibold tabular-nums text-[#2F151B] break-all">
               {invoiceNumber(order, settings?.invoicePrefix)}
             </div>
             <dl className="mt-3 grid grid-cols-[auto_1fr] sm:inline-grid gap-x-4 gap-y-1 text-[12px] sm:text-left">
@@ -108,7 +108,7 @@ export function Invoice({
         {/* Bill to / order */}
         <section className="mt-8 grid gap-6 sm:grid-cols-2 sm:gap-8 border-t border-[#EEDFE3] pt-6">
           <div className="min-w-0">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-stone-400">
+            <h3 className="text-[11px] font-semibold text-stone-400">
               Billed to
             </h3>
             <div className="mt-2 text-sm font-semibold text-[#2F151B] break-words">
@@ -122,12 +122,6 @@ export function Invoice({
           </div>
 
           <div className="sm:text-right">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-stone-400">
-              Garment
-            </h3>
-            <div className="mt-2 text-sm font-semibold text-[#2F151B] break-words">
-              {order.garmentDesign}
-            </div>
             <div className="mt-1 text-[12px] leading-relaxed text-stone-500 space-y-0.5">
               {order.assignedStaff?.fullName && <div>Tailor: {order.assignedStaff.fullName}</div>}
               {order.priority === "High" && <div>Priority order</div>}
@@ -155,10 +149,7 @@ export function Invoice({
               <div className="text-sm font-medium text-[#2F151B] break-words">
                 {order.garmentDesign}
               </div>
-              <div className="mt-0.5 text-[12px] text-stone-500">
-                Bespoke tailoring · made to measure
-                {fittings.length > 0 && ` · ${fittings.length} fitting${fittings.length === 1 ? "" : "s"}`}
-              </div>
+              {fittings.length > 0 && <p className="mt-0.5 text-xs text-stone-500">{fittings.length} {fittings.length === 1 ? "fitting" : "fittings"}</p>}
               {order.notes && (
                 <div className="mt-1 text-[12px] text-stone-400 italic whitespace-pre-line break-words">
                   {order.notes}
@@ -179,10 +170,6 @@ export function Invoice({
         {/* Totals */}
         <section className="mt-6 flex sm:justify-end">
           <dl className="w-full sm:w-[22rem] text-sm">
-            <div className="flex justify-between py-1.5">
-              <dt className="text-stone-500">Subtotal</dt>
-              <dd className="tabular-nums text-[#2F151B]">{formatCurrency(total, currency)}</dd>
-            </div>
             <div className="flex justify-between py-1.5 border-t border-[#EEDFE3]">
               <dt className="font-semibold text-[#2F151B]">Total</dt>
               <dd className="tabular-nums font-semibold text-[#2F151B]">
@@ -195,21 +182,21 @@ export function Invoice({
             </div>
             <div
               className={cn(
-                "mt-1 flex items-center justify-between rounded-md px-3 py-3",
-                balance > 0 ? "bg-[#800020] text-white" : "bg-emerald-700 text-white"
+                "mt-1 flex items-center justify-between border-y border-[#E4DEDD] py-3",
+                balance > 0 ? "text-[#800020]" : "text-emerald-700"
               )}
             >
-              <dt className="text-xs font-semibold uppercase tracking-[0.18em]">
+              <dt className="text-sm font-semibold">
                 Balance due
               </dt>
-              <dd className="font-display text-xl font-semibold tabular-nums">
+              <dd className="font-sans text-xl font-semibold tabular-nums">
                 {formatCurrency(balance, currency)}
               </dd>
             </div>
             <div className="mt-3 flex justify-end">
               <span
                 className={cn(
-                  "inline-block -rotate-2 rounded border-2 px-3 py-1 text-xs font-bold uppercase tracking-[0.2em]",
+                  "inline-block text-xs font-semibold",
                   PAY_STYLE[state]
                 )}
               >
@@ -222,13 +209,13 @@ export function Invoice({
         {/* Payments received */}
         <section className="mt-8 border-t border-[#EEDFE3] pt-6">
           <div className="flex items-center justify-between gap-3 mb-3">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-stone-400">
+            <h3 className="text-[11px] font-semibold text-stone-400">
               Payments received
             </h3>
             {paymentAction && <div className="print:hidden">{paymentAction}</div>}
           </div>
           {payments.length === 0 ? (
-            <p className="text-sm text-stone-400">No payments recorded yet.</p>
+            <p className="text-sm text-stone-400">No payments recorded yet. Record a payment when received.</p>
           ) : (
             <ul className="divide-y divide-[#EEDFE3]/80 border-y border-[#EEDFE3]">
               {payments.map((p) => (
@@ -256,7 +243,7 @@ export function Invoice({
         {/* Fittings */}
         {fittings.length > 0 && (
           <section className="mt-6">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-stone-400">
+            <h3 className="text-[11px] font-semibold text-stone-400">
               Fitting appointments
             </h3>
             <p className="mt-2 text-[13px] text-stone-600">
@@ -268,7 +255,7 @@ export function Invoice({
         {/* Terms */}
         {terms.length > 0 && (
           <section className="mt-8 border-t border-[#EEDFE3] pt-6">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-stone-400">
+            <h3 className="text-[11px] font-semibold text-stone-400">
               Terms &amp; conditions
             </h3>
             <ul className="mt-2 space-y-1 text-xs leading-relaxed text-stone-500 list-disc pl-4">

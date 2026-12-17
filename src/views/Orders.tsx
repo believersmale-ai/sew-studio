@@ -185,44 +185,23 @@ export default function Orders() {
           canCreate ? (
             <PremiumButton onClick={() => (formMode === "popup" ? setNewOpen(true) : go("new-order"))}>
               <Plus className="w-4 h-4" />
-              New Order
+              New order
             </PremiumButton>
           ) : undefined
         }
       />
 
       {formMode === "popup" && (
-        <ResponsiveForm open={newOpen} onOpenChange={setNewOpen} title="New Custom Order" description="Book the commission, agree the price and deposit." maxWidth="sm:max-w-[680px]">
+        <ResponsiveForm open={newOpen} onOpenChange={setNewOpen} title="New order" description="Book the commission, agree the price and deposit." maxWidth="sm:max-w-[680px]">
           <NewOrder embedded onClose={() => setNewOpen(false)} onCreated={(id) => { setNewOpen(false); go("order", { id }); }} />
         </ResponsiveForm>
       )}
 
-      {/* Premium stat strip */}
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 sm:gap-4">
-        <PremiumMetric
-          label="Total Orders"
-          value={isLoading || isError ? "—" : stats.total}
-          icon={ShoppingBag}
-          accent
-        />
-        <PremiumMetric
-          label="Active"
-          value={isLoading || isError ? "—" : stats.active}
-          icon={Clock}
-        />
-        <PremiumMetric
-          label="Ready for Collection"
-          value={isLoading || isError ? "—" : stats.ready}
-          icon={CheckCircle2}
-        />
-        <PremiumMetric
-          label="Completed (booked this month)"
-          value={isLoading || isError ? "—" : stats.completedThisMonth}
-          icon={CheckCircle2}
-        />
-      </div>
-
-      {!isLoading && !isError && <div className="mb-4 grid grid-cols-2 gap-3"><button type="button" onClick={()=>setDeadline(deadline==="late"?"all":"late")} aria-pressed={deadline==="late"} className={cn("rounded-xl border p-3 text-left min-h-16",deadline==="late"?"border-[#800020] bg-[#FAF0F2]":"border-[#EEDFE3] bg-white")}><span className="block text-xs text-stone-500">Overdue deliveries</span><strong className="text-xl text-[#800020]">{stats.overdue}</strong></button><button type="button" onClick={()=>setDeadline(deadline==="soon"?"all":"soon")} aria-pressed={deadline==="soon"} className={cn("rounded-xl border p-3 text-left min-h-16",deadline==="soon"?"border-[#800020] bg-[#FAF0F2]":"border-[#EEDFE3] bg-white")}><span className="block text-xs text-stone-500">Due within 7 days</span><strong className="text-xl">{stats.upcoming}</strong></button></div>}
+      {!isLoading&&!isError&&<p className="mb-3 border-b border-[#E4DEDD] pb-3 text-sm text-stone-600">{stats.active} active · {stats.ready} ready · {stats.completedThisMonth} completed (booked this month)</p>}
+      {!isLoading&&!isError&&<div className="mb-4 flex flex-wrap gap-2">
+        <PremiumButton variant="outline" aria-pressed={deadline==="late"} onClick={()=>setDeadline(deadline==="late"?"all":"late")}>Overdue ({stats.overdue})</PremiumButton>
+        <PremiumButton variant="outline" aria-pressed={deadline==="soon"} onClick={()=>setDeadline(deadline==="soon"?"all":"soon")}>Due within 7 days ({stats.upcoming})</PremiumButton>
+      </div>}
       {/* Filter bar */}
       <SectionCard className="mb-6" bodyClassName="py-3">
         <div className="flex flex-col @min-[680px]:flex-row @min-[680px]:items-center gap-3">
@@ -373,7 +352,7 @@ export default function Orders() {
                                 {o.customer?.name || "—"}
                               </div>
                               {o.priority === "High" && (
-                                <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.15em] text-[#800020] font-semibold">
+                                <span className="inline-flex items-center gap-1 text-[11px] text-[#800020] font-semibold">
                                   <span className="w-1.5 h-1.5 rounded-full bg-[#800020]" />
                                   Priority
                                 </span>

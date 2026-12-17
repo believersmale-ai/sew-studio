@@ -260,7 +260,7 @@ export default function ProductionBoard() {
       <PageHeader
         eyebrow="Live workflow"
         eyebrowIcon={LayoutGrid}
-        title="Production Board"
+        title="Production board"
         subtitle={
           canFilterByStaff
             ? "Every order by stage — drag to move."
@@ -289,7 +289,7 @@ export default function ProductionBoard() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3"><input aria-label="Search production orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-12 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm"/><button type="button" onClick={()=>{setSearch("");setStaffFilter("all");setPriorityFilter("all")}} className="min-h-12 text-sm text-[#800020] underline">Reset filters</button></div>
       {!isLoading&&!ordersError&&<p role="status" className="mb-3 text-sm text-stone-600">{columns.reduce((n,c)=>n+c.cards.length,0)} matching orders</p>}
-      {!isLoading&&!ordersError&&<section className="mb-4 rounded-xl border bg-white p-4" aria-label="Production priorities">
+      {!isLoading&&!ordersError&&<section className="mb-4 rounded-xl border bg-white p-4 clean-surface" aria-label="Production priorities">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold text-[#35121D]">View</h2>
           <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list",...(canFilterByStaff?["quality"] as const:[])] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
@@ -321,7 +321,7 @@ export default function ProductionBoard() {
               {Array.from({ length: 3 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-28 rounded-lg border border-[#EEDFE3] bg-white shimmer"
+                  className="h-28 rounded-lg border border-[#EEDFE3] bg-white shimmer clean-surface"
                 />
               ))}
             </div>
@@ -335,13 +335,13 @@ export default function ProductionBoard() {
             description="Create your first commission to populate the production board."
             action={
               <PremiumButton onClick={() => go("new-order")}>
-                New Order
+                New order
               </PremiumButton>
             }
           />
         </div>
       ) : layout==="list" ? (
-        <div className="rounded-xl border bg-white p-4">
+        <div className="rounded-xl border bg-white p-4 clean-surface">
           {columns.every(c=>c.cards.length===0)?<p className="py-6 text-center text-sm text-stone-500">No matching orders. Try resetting filters.</p>:columns.filter(c=>c.cards.length>0).map(c=><section key={c.key} className="mb-5 last:mb-0"><h3 className="mb-2 text-sm font-semibold text-[#800020]">{c.title} · {c.cards.length}</h3><div className="divide-y">{c.cards.map(o=><button key={o.id} type="button" onClick={()=>go("order",{id:o.id})} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{o.garmentDesign}</span><span className="block text-xs text-stone-500">{o.customer?.name||"Customer"} · {shortDate(o.deliveryDate)}</span></span><StatusBadge status={o.status}/></button>)}</div></section>)}
         </div>
       ) : (

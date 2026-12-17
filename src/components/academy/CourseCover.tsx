@@ -12,7 +12,7 @@ export function CourseCover({ course, className = "" }: { course: Pick<CourseCar
         <circle cx="318" cy="60" r="74" fill="none" stroke="#f2c14e" strokeOpacity=".55" strokeWidth="1.5" strokeDasharray="3 6" />
         <circle cx="318" cy="60" r="46" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="1" />
       </svg>
-      <span className="absolute bottom-4 left-5 font-[family-name:var(--font-serif)] text-xl font-semibold text-white/90">{course.level}</span>
+      <span className="absolute bottom-4 left-5 font-[family-name:var(--font-sans)] text-xl font-semibold text-white/90">{course.level}</span>
     </div>
   );
 }

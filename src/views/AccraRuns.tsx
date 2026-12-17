@@ -79,7 +79,7 @@ export default function AccraRuns() {
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1000px] mx-auto w-full">
-      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market Runs" />
+      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market runs" />
       {canEdit && (
         <div className="mb-5 flex flex-wrap items-end gap-3">
           <label className="text-xs font-medium text-stone-600">Trip date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${field} mt-1 block`} /></label>
@@ -115,9 +115,9 @@ export default function AccraRuns() {
       </SectionCard>
       {!isLoading && !!trips?.length && <div className="mb-5 space-y-3">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
-          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Planned purchases</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(plannedTotal,currency)}</p></div>
-          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Actual spending</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(spentTotal,currency)}</p></div>
-          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Difference (plan − actual)</p><p className={`text-xl font-semibold tabular-nums ${spentTotal>plannedTotal?"text-red-700":"text-emerald-700"}`}>{formatCurrency(plannedTotal-spentTotal,currency)}</p></div>
+          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4 clean-surface"><p className="text-xs text-stone-500">Planned purchases</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(plannedTotal,currency)}</p></div>
+          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4 clean-surface"><p className="text-xs text-stone-500">Actual spending</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(spentTotal,currency)}</p></div>
+          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4 clean-surface"><p className="text-xs text-stone-500">Difference (plan − actual)</p><p className={`text-xl font-semibold tabular-nums ${spentTotal>plannedTotal?"text-red-700":"text-emerald-700"}`}>{formatCurrency(plannedTotal-spentTotal,currency)}</p></div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="text-xs font-medium text-stone-600">Show trips <select className={`${field} ml-2`} value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option>All</option><option>Planned</option><option>Logged</option></select></label>
@@ -125,7 +125,7 @@ export default function AccraRuns() {
         </div>
       </div>}
       {isLoading ? <p className="text-sm text-stone-400">Loading…</p> : isError ? <SectionCard><p role="alert" className="p-3 text-sm text-red-700">Could not load market runs. <button type="button" className="underline font-semibold" onClick={()=>void refetch()}>Try again</button></p></SectionCard> : !trips?.length ? (
-        <SectionCard><EmptyState icon={Truck} title="No trips yet" description="Plan your next trip to the market, then list what you need to buy." action={canEdit ? <PremiumButton size="sm" onClick={() => addTrip.mutate()} disabled={addTrip.isPending}><Plus className="size-4" /> Plan your first trip</PremiumButton> : undefined} /></SectionCard>
+        <SectionCard><EmptyState icon={Truck} title="No trips yet" description="Plan your next trip to the market, then list what you need to buy." /></SectionCard>
       ) : visibleTrips.length === 0 ? <SectionCard><p className="p-4 text-sm text-stone-500">No {filter.toLowerCase()} trips match this filter.</p></SectionCard> : (
         <div className="space-y-5">{tripPage.items.map((t) => <TripCard key={t.id} trip={t} currency={currency} canEdit={canEdit} suppliers={suppliers} onChange={refresh} onError={onError} />)}<PageControls {...tripPage}/></div>
       )}

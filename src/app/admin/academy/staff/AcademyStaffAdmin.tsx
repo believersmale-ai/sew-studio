@@ -86,7 +86,7 @@ export function AcademyStaffAdmin() {
   const chosen = ACADEMY_STAFF_ROLES.find(r => r.key === form.role);
 
   return (
-    <main className="min-h-dvh bg-[#FAF6F6] p-3 sm:p-6">
+    <main className="min-h-dvh bg-[#FAF6F6] p-3 sm:p-6 clean-route">
       <div className="mx-auto max-w-5xl space-y-4">
         <a href="/admin/academy" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#800020]">← Academy</a>
         <header className="flex flex-wrap items-center justify-between gap-3">
@@ -105,7 +105,7 @@ export function AcademyStaffAdmin() {
             <button type="button" className={outline} onClick={() => { setCredentials(null); setCopied(false); }}>Done</button>
           </div>
         </section>}
-        <section className="rounded-xl border border-[#E4DEDD] bg-white p-4 sm:p-5">
+        <section className="rounded-xl border border-[#E4DEDD] bg-white p-4 sm:p-5 clean-surface">
           <h2 className="flex items-center gap-2 text-base font-semibold text-[#351322]"><Plus className="size-5 text-[#800020]"/> Create staff account</h2>
           <form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); void create(); }}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -122,7 +122,7 @@ export function AcademyStaffAdmin() {
             <button type="submit" disabled={!!busy || !!credentials || (form.role === "trainer" && !form.shopId)} className={primary}><Plus className="size-4"/>{busy === "create" ? "Creating…" : "Create account"}</button>
           </form>
         </section>
-        <section className="rounded-xl border border-[#E4DEDD] bg-white p-4 sm:p-5">
+        <section className="rounded-xl border border-[#E4DEDD] bg-white p-4 sm:p-5 clean-surface">
           <header className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-base font-semibold text-[#351322]"><UsersRound className="size-5 text-[#800020]"/> Academy platform staff</h2>
             <input aria-label="Search Academy staff" placeholder="Search staff" className="min-h-11 min-w-0 rounded-lg border border-[#E4DEDD] px-3 text-sm" value={search} onChange={e => setSearch(e.target.value)}/>
@@ -143,7 +143,7 @@ export function AcademyStaffAdmin() {
             })}
           </div>}
         </section>
-        <section className="rounded-xl border border-[#E4DEDD] bg-white p-4 sm:p-5">
+        <section className="rounded-xl border border-[#E4DEDD] bg-white p-4 sm:p-5 clean-surface">
           <h2 className="flex items-center gap-2 text-base font-semibold text-[#351322]"><GraduationCap className="size-5 text-[#800020]"/> Studio trainers</h2>
           <label className="mt-3 block text-sm font-medium">Academy studio<select className={input} value={selectedStudio} onChange={e => setSelectedStudio(e.target.value)}><option value="">Select studio</option>{studios?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           {trainerError && <p role="alert" className="mt-2 text-sm text-red-700">{trainerError}</p>}

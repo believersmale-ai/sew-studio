@@ -1,0 +1,15 @@
+# Sewsiness UI rules
+
+Approved scope: presentation-only cleanup. Keep the existing Sewsiness logo, maroon #800020, white backgrounds, one font (Inter), restrained gold only where the brand already uses it, consistent spacing. Do not change database schema, authentication, API contracts, business logic, calculations, payment validation, feature access, or studio membership permissions. Preserve all existing features and fields.
+
+- Use headings, plain rows and dividers instead of nested cards. Show each piece of information once per screen. Use exactly one responsive workspace masthead and page title at all viewport sizes. Do not repeat a page or section title immediately below its active navigation label. Keep actual navigation labels, unique content headings, accessible labels, and dialog titles. Show the brand once on sign-in screens.
+- One primary action per screen or modal; secondary actions are outlined. Keep functional controls, accessible labels and meaningful status indicators; remove decorative icons, sparkles and empty/flat charts.
+- Remove the dashboard Smart Assistant and AI Trend Suggestions sections, not unrelated business functions.
+- Replace grids of zero-value stat cards with counts in tabs or a single summary line.
+- Use customer instead of client in user-visible copy, sentence case and short plain labels. Use correct singular/plural.
+- Provide clear loading, empty and error states; an empty state explains what to do next. Preserve real errors rather than treat failures as empty records.
+- At least 44 px touch targets; mobile layouts must not overflow at 320 px. Keep forms complete, clear and responsive.
+- Owner dashboard order: urgent orders, money, New order / Add customer / Take measurement / Record payment, production stages, active orders. Other actions belong in More; studio search and setup remain reachable.
+- Team: title Team members, counts in tabs, no gender tag on roster rows (retain the registration and edit fields).
+- Use shared header, section, row, button, form and state components. Group pages by dashboard, list, detail, form or settings; reread these rules per group.
+- Show individual snapshots and obtain explicit owner approval before committing UI reviews. The owner approved this redesign and authorized a pull request to main on 17 December 2026. Keep the PR separate from main until it is reviewed and approved for merge; do not deploy directly. Build and regression validation where possible. Never present a mockup as a live-app screenshot.

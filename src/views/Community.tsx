@@ -314,7 +314,7 @@ export default function Community() {
               <SelectContent>
                 <SelectItem value="update">
                   <span className="inline-flex items-center gap-2">
-                    <Sparkles className="w-3.5 h-3.5" />
+                    
                     Update
                   </span>
                 </SelectItem>
@@ -537,7 +537,7 @@ function PostCard({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
             <div
-              className="w-10 h-10 rounded-full bg-[#800020] text-white flex items-center justify-center font-display font-semibold text-sm shrink-0 elevate-sm"
+              className="w-10 h-10 rounded-full bg-[#800020] text-white flex items-center justify-center font-sans font-semibold text-sm shrink-0 elevate-sm"
               aria-hidden
             >
               {initialOf(post.authorName)}
@@ -587,7 +587,7 @@ function PostCard({
         {/* Body */}
         <div className="mt-3">
           {post.title && (
-            <h3 className="font-display font-semibold text-[#2F151B] text-lg leading-snug mb-1">
+            <h3 className="font-sans font-semibold text-[#2F151B] text-lg leading-snug mb-1">
               {post.title}
             </h3>
           )}

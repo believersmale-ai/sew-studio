@@ -1,6 +1,5 @@
 "use client";
 
-import { Printer, ReceiptText } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import type { Order, Settings } from "@/lib/types";
 import { formatReceiptAmount, receiptNumber, receiptPayments } from "@/lib/payment-receipt";
@@ -26,8 +25,7 @@ export function PaymentReceipts({
   const currency = settings.currency;
 
   if (!payment) return (
-    <section className="rounded-lg border border-[#E4DEDD] bg-white p-5 text-center">
-      <ReceiptText className="mx-auto size-8 text-[#800020]" aria-hidden="true"/>
+    <section className="rounded-lg border border-[#E4DEDD] bg-white p-5 text-center clean-surface">
       <h3 className="mt-2 text-base font-semibold text-[#351322]">No receipts yet</h3>
       <p className="mt-1 text-sm text-stone-600">Record a payment on this order to issue its receipt.</p>
       <PremiumButton className="mt-3" variant="outline" onClick={onViewInvoice}>View invoice</PremiumButton>
@@ -42,14 +40,14 @@ export function PaymentReceipts({
   const reference = receiptNumber(payment);
   return (
     <div className="space-y-3">
-      <div className="grid gap-2 rounded-lg border border-[#E4DEDD] bg-white p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end print:hidden">
+      <div className="grid gap-2 rounded-lg border border-[#E4DEDD] bg-white p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end print:hidden clean-surface">
         <label className="min-w-0 text-sm font-medium text-[#351322]">
           Select payment
           <select className="mt-1 block min-h-12 w-full min-w-0 rounded-lg border border-[#E4DEDD] bg-white px-3 text-sm" value={payment.id} onChange={e => onSelectPayment(e.target.value)}>
             {payments.map(p => <option key={p.id} value={p.id}>{formatDate(p.date)} · {formatReceiptAmount(Number(p.amount), currency)}{p.method ? ` · ${p.method}` : ""} · {p.id.slice(0, 8)}</option>)}
           </select>
         </label>
-        <PremiumButton variant="outline" onClick={() => window.print()}><Printer className="size-4" aria-hidden="true"/> Print / save PDF</PremiumButton>
+        <PremiumButton variant="outline" onClick={() => window.print()}>Print / save PDF</PremiumButton>
         <p className="text-xs text-stone-600 sm:col-span-2">Each receipt uses the current studio currency; confirm it if the currency setting has changed.</p>
       </div>
 
@@ -68,13 +66,13 @@ export function PaymentReceipts({
               </address>
             </div>
             <div className="min-w-0 sm:text-right">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-[#800020]">Payment receipt</h3>
+              <h3 className="text-sm font-semibold text-[#800020]">Payment receipt</h3>
               <p className="mt-1 break-all text-xs font-medium tabular-nums text-[#351322]">{reference}</p>
               <p className="mt-1 text-xs text-stone-600">Payment date: {formatDate(payment.date)}</p>
             </div>
           </header>
 
-          <section className="mt-5 rounded-lg border border-[#E4DEDD] bg-[#FCF8F9] p-4">
+          <section className="mt-5 border-b border-[#E4DEDD] pb-4">
             <p className="text-sm font-medium text-[#580F2B]">Amount received</p>
             <p className="mt-1 break-words text-3xl font-semibold tabular-nums text-[#351322]">{amount}</p>
           </section>
@@ -93,7 +91,6 @@ export function PaymentReceipts({
             ))}
           </dl>
           <p className="mt-4 border-t border-[#E4DEDD] pt-3 text-xs leading-relaxed text-stone-600">This acknowledges the specific payment recorded above, not necessarily full settlement of the order. Currency reflects the current studio setting.</p>
-          <p className="mt-4 text-center text-sm font-medium text-[#800020]">Thank you for choosing {studio}.</p>
         </div>
       </article>
     </div>
