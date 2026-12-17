@@ -22,7 +22,8 @@ export async function mediaAccess(media: MediaRow): Promise<{ allowed: boolean; 
   if (lesson.rows.some((r) => r.is_preview)) return { allowed: true, cache: "public, max-age=3600" };
   const needsSignIn = lesson.rowCount
     || (await pool.query("select 1 from public.system_public_trainings where (media_id = $1 or captions_media_id = $1) and published limit 1", [media.id])).rowCount;
-  if (needsSignIn && (await getLearner())) return { allowed: true, cache: "private, max-age=3600" };
+  const learner = needsSignIn ? await getLearner() : null;
+  if (learner) return { allowed: true, cache: learner.authKind === "studio" ? "private, no-store" : "private, max-age=3600" };
   const admin = await getSystemAdminSession();
   if (admin && adminHasArea(admin, "academy")) return { allowed: true, cache: "private, no-store" };
   return { allowed: false, cache: "no-store" };

@@ -1,0 +1,151 @@
+// Runs the actual migration, Academy identity resolver and learner write routes
+// on a disposable PostgreSQL service. Never point this test at production.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { randomUUID, createHash } = require("node:crypto");
+const ts = require("typescript");
+const { Pool } = require("pg");
+
+test("studio login safely owns its own Academy learning identity without OTP", async () => {
+  const url = new URL(process.env.ACADEMY_IDENTITY_TEST_DB || "");
+  assert.ok(["127.0.0.1","localhost"].includes(url.hostname) && url.pathname === "/academy_identity_test",
+    "Refusing to use a non-local or non-test database");
+  const pool = new Pool({connectionString:url.toString()});
+  const root = path.resolve(__dirname,"../src");
+  const modules = new Map();
+  let tenant = null;
+  const cookies = new Map(), emails = [];
+  const sha = x => createHash("sha256").update(x).digest("hex");
+  function load(rel) {
+    const file = path.join(root, rel.endsWith(".ts") ? rel : rel+".ts");
+    if(modules.has(file)) return modules.get(file).exports;
+    const mod={exports:{}};modules.set(file,mod);
+    const {outputText}=ts.transpileModule(fs.readFileSync(file,"utf8"), {compilerOptions:{
+      module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true
+    }});
+    const inject=name=>{
+      if(name==="next/headers")return {cookies:async()=>({get:key=>cookies.has(key)?{value:cookies.get(key)}:undefined,set:(key,value)=>cookies.set(key,value),delete:key=>cookies.delete(key)})};
+      if(name==="next/server")return {NextResponse:{json:Response.json.bind(Response)}};
+      if(name==="@/lib/db/session")return {getTenant:async()=>tenant,getSystemAdminSession:async()=>null};
+      if(name==="@/lib/db/pool")return {getPool:()=>pool};
+      if(name==="@/lib/mailer")return {sendEmail:async m=>{emails.push(m)}};
+      if(name==="@/lib/website-content.server")return {getAppBaseUrl:async()=>"https://fixture.test"};
+      if(name==="@/lib/academy/studio-access")return {studioAcademyAccess:async()=>false};
+      if(name.startsWith("@/"))return load(name.slice(2));
+      if(name.startsWith("."))return load(path.relative(root,path.resolve(path.dirname(file),name)));
+      return require(name);
+    };
+    new Function("require","module","exports",outputText)(inject,mod,mod.exports);
+    return mod.exports;
+  }
+  try {
+    await pool.query(`
+      create schema auth;
+      create table auth.users(id uuid primary key,email text);
+      create table public.profiles(id uuid primary key references auth.users(id) on delete cascade,
+        shop_id uuid not null, email text not null, full_name text not null,is_active boolean not null default true);
+      create table public.system_menu_settings(menu_key text primary key,enabled boolean not null);
+      create table public.system_role_access(role text,menu_key text,can_view boolean,can_edit boolean);
+      create table public.system_public_trainings(id uuid primary key);
+      create function public.set_updated_at() returns trigger language plpgsql as $$begin new.updated_at=now();return new;end;$$;
+    `);
+    const migration=name=>fs.readFileSync(path.join(__dirname,"../db/migrations",name),"utf8");
+    await pool.query(migration("036_academy.sql"));
+    const email="shared@example.test";
+    const publicId=(await pool.query("insert into public.academy_learners(email,full_name) values($1,'Public learner') returning id",[email])).rows[0].id;
+    const courseId=(await pool.query("insert into public.academy_courses(slug,title,published) values('start','START',true) returning id")).rows[0].id;
+    const lessonId=(await pool.query("insert into public.academy_lessons(course_id,title,kind) values($1,'Lesson','reading') returning id",[courseId])).rows[0].id;
+    await pool.query("insert into public.academy_progress(learner_id,lesson_id,position_seconds) values($1,$2,99)",[publicId,lessonId]);
+    await pool.query(migration("20270201_studio_academy_identity.sql"));
+    const auth=load("lib/academy/auth");
+    const identity=load("lib/academy/material-access");
+    const enroll=load("app/api/academy/courses/[slug]/enroll/route");
+    const progress=load("app/api/academy/lessons/[id]/progress/route");
+    assert.equal(await auth.getLearner(),null);
+    // A real public-code sign-in remains separate and its old progress survives.
+    await auth.requestSignIn(email,"Ignored","/academy/learn/start");
+    const code=emails[0].subject.match(/\d{6}/)[0];
+    assert.equal(await auth.verifyCode(email,code),publicId);
+    await auth.startSession(publicId);
+    assert.equal((await auth.getLearner()).id,publicId);
+    const publicCookie=cookies.get(auth.LEARNER_COOKIE);
+    assert.equal((await pool.query("select position_seconds from public.academy_progress where learner_id=$1",[publicId])).rows[0].position_seconds,99);
+
+    const studioId=randomUUID(),shopId=randomUUID(),otherId=randomUUID();
+    for(const id of [studioId,otherId]){
+      await pool.query("insert into auth.users values($1,$2)",[id,email]);
+      await pool.query("insert into public.profiles(id,shop_id,email,full_name) values($1,$2,$3,$4)",[id,shopId,email,id===studioId?"Studio learner":"Other studio learner"]);
+    }
+    tenant={userId:studioId,shopId,email,role:"madam"};
+    // Concurrent first requests must resolve to one permanent studio learner,
+    // and must not inherit a public learner with the same email or cookie.
+    const both=await Promise.all([auth.getLearner(),auth.getLearner()]);
+    const studioLearner=both[0];
+    assert.equal(studioLearner.authKind,"studio");
+    assert.equal(studioLearner.id,both[1].id);
+    assert.notEqual(studioLearner.id,publicId);
+    assert.equal(studioLearner.fullName,"Studio learner");
+    assert.equal(cookies.get(auth.LEARNER_COOKIE),publicCookie);
+    assert.equal(emails.length,1,"no second OTP email");
+    cookies.clear();
+    assert.equal((await auth.getLearner()).id,studioLearner.id);
+    // The studio password alone must not authorize a public applicant's private files.
+    assert.equal((await identity.materialIdentity())[4],null);
+    // The real enrollment and progress APIs use the signed-in studio identity.
+    assert.equal((await enroll.POST(new Request("https://fixture.test"),{params:Promise.resolve({slug:"start"})})).status,200);
+    assert.equal((await progress.POST(new Request("https://fixture.test",{method:"POST",body:JSON.stringify({position:8,completed:false})}),{params:Promise.resolve({id:lessonId})})).status,200);
+    const saved=(await pool.query("select learner_id,position_seconds from public.academy_progress order by position_seconds")).rows;
+    assert.deepEqual(saved,[{learner_id:studioLearner.id,position_seconds:8},{learner_id:publicId,position_seconds:99}]);
+
+    tenant={...tenant,userId:otherId};
+    const other=await auth.getLearner();
+    assert.notEqual(other.id,studioLearner.id);
+    assert.notEqual(other.id,publicId);
+    assert.equal((await pool.query("select count(*)::int as n from public.academy_progress where learner_id=$1",[other.id])).rows[0].n,0);
+
+    // A verified studio account's email change cannot replace or steal a learner ID.
+    tenant={...tenant,userId:studioId,email:"new@example.test"};
+    await pool.query("update public.profiles set email=$2 where id=$1",[studioId,tenant.email]);
+    assert.equal((await auth.getLearner()).id,studioLearner.id);
+    assert.equal((await auth.getLearner()).email,tenant.email);
+    // Existing platform switches and role denials block studio learning even if
+    // an unrelated public cookie is present.
+    cookies.set(auth.LEARNER_COOKIE,publicCookie);
+    await pool.query("insert into public.system_menu_settings values('curriculum',false),('webinars',false)");
+    assert.equal(await auth.getLearner(),null);
+    assert.equal((await enroll.POST(new Request("https://fixture.test"),{params:Promise.resolve({slug:"start"})})).status,401);
+    await pool.query("update public.system_menu_settings set enabled=true");
+    tenant={...tenant,role:"staff"};
+    await pool.query("insert into public.system_role_access values('staff','curriculum',false,false),('staff','webinars',false,false)");
+    load("lib/role-access.server").invalidateRoleAccessCache();
+    assert.equal(await auth.getLearner(),null);
+    tenant={...tenant,role:"madam"};
+    await pool.query("update public.academy_courses set published=false where id=$1",[courseId]);
+    assert.equal((await enroll.POST(new Request("https://fixture.test"),{params:Promise.resolve({slug:"start"})})).status,404);
+
+    // Even a forged database token/code for a studio learner is not an
+    // email-login credential; only the password session can operate that ID.
+    tenant=null;cookies.clear();
+    const fakeCode="123456",token="fake-studio-token-fixture-only-123456789";
+    await pool.query("insert into public.academy_auth_codes(learner_id,code_hash,token_hash,expires_at) values($1,$2,$3,now()+interval '1 day')",[studioLearner.id,sha(studioLearner.id+":"+fakeCode),sha(token)]);
+    await pool.query("insert into public.academy_learner_sessions(token_hash,learner_id,expires_at) values($1,$2,now()+interval '1 day')",[sha(token),studioLearner.id]);
+    cookies.set(auth.LEARNER_COOKIE,token);
+    assert.equal(await auth.getLearner(),null);
+    assert.equal(await auth.verifyCode("new@example.test",fakeCode),null);
+    assert.equal(await auth.verifyLinkToken(token),null);
+    await assert.rejects(auth.startSession(studioLearner.id),/unavailable/);
+    assert.equal((await progress.POST(new Request("https://fixture.test",{method:"POST",body:"{}"}),{params:Promise.resolve({id:lessonId})})).status,401);
+
+    // Account deletion preserves historic learner/progress records without
+    // allowing those records to become public email accounts.
+    await pool.query("delete from auth.users where id=$1",[studioId]);
+    const retired=(await pool.query("select auth_kind,studio_user_id from public.academy_learners where id=$1",[studioLearner.id])).rows[0];
+    assert.deepEqual(retired,{auth_kind:"studio",studio_user_id:null});
+    assert.equal((await pool.query("select position_seconds from public.academy_progress where learner_id=$1",[studioLearner.id])).rows[0].position_seconds,8);
+    assert.equal(await auth.getLearner(),null);
+    cookies.set(auth.LEARNER_COOKIE,publicCookie);
+    assert.equal((await auth.getLearner()).id,publicId);
+  } finally { await pool.end(); }
+});
