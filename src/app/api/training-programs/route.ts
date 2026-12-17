@@ -15,7 +15,7 @@ export async function GET() {
     const { data: programs, error } = await ctx.db
       .from("training_programs")
       .select(PROGRAM_SELECT)
-      .eq("shop_id", ctx.shopId)
+      .or(`shop_id.eq.${ctx.shopId},shop_id.is.null`)
       .order("created_at", { ascending: false });
     if (error) throw error;
 

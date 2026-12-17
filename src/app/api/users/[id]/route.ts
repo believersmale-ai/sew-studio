@@ -125,7 +125,7 @@ export async function PATCH(
           .from("training_programs")
           .select("id")
           .eq("id", String(programId))
-          .eq("shop_id", ctx.shopId)
+          .or(`shop_id.eq.${ctx.shopId},shop_id.is.null`)
           .maybeSingle();
         data.program_id = program ? String(programId) : null;
       } else {

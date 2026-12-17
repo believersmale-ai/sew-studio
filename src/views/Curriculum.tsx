@@ -192,18 +192,39 @@ export default function Curriculum() {
       <PageHeader
         eyebrow={canManage ? "Academy curriculum" : "My training"}
         eyebrowIcon={BookOpen}
-        title={canManage ? "Curriculum" : "My course"}
+        title={canManage || role.isStaff() ? "Curriculum" : "My course"}
         subtitle={
           canManage
             ? "Review Academy programmes and trainee progress. Official curriculum is managed centrally."
-            : "Your programme: what you'll learn, how you're doing, and what to do next."
+            : role.isStaff() ? "Explore published Academy programmes." : "Your programme: what you'll learn, how you're doing, and what to do next."
         }
       />
-      <LearningTabs current="curriculum" />
-      {role.isTrainer() ? <MaterialLibrary scope="studio"/> : !canManage ? <MaterialLibrary scope="apprentice"/> : null}
-      {canManage ? <ManagerView /> : <LearnerView />}
+      {!role.isStaff() && <LearningTabs current="curriculum" />}
+      {role.isTrainer() ? <MaterialLibrary scope="studio"/> : role.isTrainee() ? <MaterialLibrary scope="apprentice"/> : null}
+      {canManage ? <ManagerView /> : role.isStaff() ? <AcademyProgrammeCatalogue /> : <><LearnerView /><AcademyProgrammeCatalogue excludeEnrolled /></>}
     </div>
   );
+}
+
+function AcademyProgrammeCatalogue({excludeEnrolled=false}:{excludeEnrolled?:boolean}) {
+  const { user } = useAuth();
+  const {data:users} = useQuery<User[]>({queryKey:["users"],queryFn:()=>apiGet<User[]>("/api/users"),enabled:excludeEnrolled});
+  const enrolled=users?.find(u=>u.id===user?.id)?.programId;
+  const programs=useQuery<TrainingProgram[]>({queryKey:["training-programs"],queryFn:()=>apiGet<TrainingProgram[]>("/api/training-programs")});
+  if(programs.isLoading)return <SkeletonList rows={3}/>;
+  if(programs.isError)return <QueryProblem what="Academy programmes" onRetry={()=>programs.refetch()}/>;
+  const available=(programs.data??[]).filter(p=>p.scope==="academy"&&(!excludeEnrolled||p.id!==enrolled));
+  return <section className="mt-6 space-y-3">
+    <h2 className="text-base font-semibold">Academy-wide programmes</h2>
+    {!available.length?<p className="text-sm text-stone-600">No additional Academy-wide programmes have been published yet.</p>:available.map(p=><details key={p.id} className="min-w-0 border-b border-[#E4DEDD] py-2">
+      <summary className="min-h-11 cursor-pointer break-words py-2 font-semibold text-[#800020]">{p.name}</summary>
+      <div className="space-y-3 pb-3 text-sm">
+        <p className="text-stone-600">{p.level} · {p.durationWeeks} {p.durationWeeks===1?"week":"weeks"}</p>
+        {p.description&&<p className="whitespace-pre-wrap break-words">{p.description}</p>}
+        {(p.units??[]).map(u=><div key={u.id} className="border-t border-[#E4DEDD] pt-2"><h3 className="break-words font-semibold">{u.title}</h3>{u.learningOutcomes&&<p className="whitespace-pre-wrap break-words">{u.learningOutcomes}</p>}{u.assessmentCriteria&&<p className="whitespace-pre-wrap break-words text-stone-600">Assessment: {u.assessmentCriteria}</p>}</div>)}
+      </div>
+    </details>)}
+  </section>;
 }
 
 /* ============================== Learner view ============================== */
@@ -859,6 +880,7 @@ function ProgramCard({
         >
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base font-semibold text-[#3B0010]">{program.name}</span>
+            {program.scope==="academy"&&<span className="text-xs text-stone-600">Academy-wide</span>}
             <span className="rounded-full bg-[#800020]/10 px-2 py-0.5 text-xs font-medium text-[#650019]">{program.level}</span>
           </span>
           {program.description && <span className="mt-1.5 block max-w-xl text-sm text-slate-600">{program.description}</span>}

@@ -167,6 +167,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
     {
       label: "Work",
       items: [
+        { to: "curriculum", label: "Academy curriculum", icon: BookOpen },
         { to: "portfolio", label: "Portfolio", icon: ImageIcon },
         { to: "webinars", label: "Webinars & training", icon: Radio },
       ],

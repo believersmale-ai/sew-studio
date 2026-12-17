@@ -16,7 +16,7 @@ export async function GET(
         "*, units:competency_units(*), created_by:profiles!training_programs_created_by_id_fkey(id, full_name), trainees:profiles!profiles_program_id_fkey(*)"
       )
       .eq("id", id)
-      .eq("shop_id", ctx.shopId)
+      .or(`shop_id.eq.${ctx.shopId},shop_id.is.null`)
       .maybeSingle();
     if (!program) return Response.json({ error: "Program not found" }, { status: 404 });
 
