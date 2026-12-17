@@ -26,7 +26,7 @@ export default async function AcademyPage() {
         <img src="/sewsiness-atelier-hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[70%_30%] opacity-25" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,#2b0712_8%,rgba(43,7,18,.7)_60%,rgba(43,7,18,.35))]" />
         <div className="relative mx-auto max-w-7xl">
-          <p className="mb-3 text-xs font-bold uppercase tracking-[.2em] text-[#E6C58D]">Sewsiness Academy</p>
+          <p className="mb-3 text-xs font-bold text-[#E6C58D]">Sewsiness Academy</p>
           <h1 className={`${heading} max-w-3xl text-4xl font-semibold leading-[1.08] text-white sm:text-6xl`}>Learn the business behind the stitches.</h1>
           <p className="mt-6 max-w-xl text-base leading-8 text-white/80">Video lessons, live classes and certificates, all free and all on Sewsiness. Learn at your own pace, and come back any day to carry on.</p>
           <a href="#register-interest" className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-[#E6C58D] px-6 py-3 font-semibold text-[#35121D]">Register training interest</a>

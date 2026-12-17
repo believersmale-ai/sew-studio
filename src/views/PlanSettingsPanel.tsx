@@ -77,8 +77,8 @@ export function PlanSettingsPanel() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#8E3232]">Studio plan</p>
-        <h2 className="mt-1 font-display text-xl font-semibold text-[#2F151B]">Try everything, then choose your plan</h2>
+        <p className="text-xs font-semibold text-[#8E3232]">Studio plan</p>
+        <h2 className="mt-1 font-sans text-xl font-semibold text-[#2F151B]">Try everything, then choose your plan</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-stone-500">
           Your two-month trial includes every Pro and Enterprise feature so you can see the whole app. When it ends, choose Pro or Enterprise to carry on. Send a request and our team will follow up to activate it.
         </p>
@@ -169,7 +169,7 @@ export function PlanSettingsPanel() {
             >
               {plan.key === "pro" && (
                 <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#8E3232] px-2.5 py-1 text-[11px] font-semibold text-white">
-                  <Sparkles className="size-3" /> Popular
+                   Popular
                 </span>
               )}
               <div className="flex items-center justify-between gap-2">

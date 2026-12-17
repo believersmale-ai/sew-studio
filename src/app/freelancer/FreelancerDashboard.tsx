@@ -117,7 +117,7 @@ export function FreelancerDashboard({
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 animate-fade-in">
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 animate-fade-in clean-route">
         {tab === "jobs" && <MyJobs profile={profile} onBrowse={() => setTab("open")} />}
         {tab === "open" && (
           <>
@@ -220,7 +220,7 @@ function MyJobs({ profile, onBrowse }: { profile: FreelancerProfile; onBrowse: (
 
       {jobs === null ? (
         <div className="space-y-3" aria-busy="true">
-          {[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-lg border border-[#EEDFE3] bg-white" />)}
+          {[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-lg border border-[#EEDFE3] bg-white clean-surface" />)}
         </div>
       ) : visible.length === 0 ? (
         <SectionCard>
@@ -241,7 +241,7 @@ function MyJobs({ profile, onBrowse }: { profile: FreelancerProfile; onBrowse: (
               <SectionCard key={j.id}>
                 <div className="mb-2 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    {j.shop?.name && <p className="text-xs font-semibold uppercase tracking-[0.1em] text-blue-600">{j.shop.name}</p>}
+                    {j.shop?.name && <p className="text-xs font-semibold text-blue-600">{j.shop.name}</p>}
                     <p className="mt-0.5 text-sm text-stone-800">{j.taskDescription}</p>
                   </div>
                   <StatusBadge status={j.status} className="shrink-0" />

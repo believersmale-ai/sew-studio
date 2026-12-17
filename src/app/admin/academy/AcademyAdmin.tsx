@@ -89,14 +89,14 @@ export function AcademyAdmin() {
   const setQ = (i: number, patch: Partial<Quiz>) => setLesson((f) => f && { ...f, quiz: f.quiz.map((q, k) => (k === i ? { ...q, ...patch } : q)) });
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
+    <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8 clean-route">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="font-display text-3xl font-semibold text-[#2F151B]">Sewsiness Academy</h1><p className="mt-1 text-sm text-stone-600">Courses, videos and live classes. Everything is stored and played on this platform.</p></div>
+        <div><h1 className="font-sans text-3xl font-semibold text-[#2F151B]">Sewsiness Academy</h1><p className="mt-1 text-sm text-stone-600">Courses, videos and live classes. Everything is stored and played on this platform.</p></div>
         <div className="flex gap-2"><a href="/academy" target="_blank" rel="noreferrer" className={ghost}>View Academy <ExternalLink className="size-3.5" /></a><a href="/admin" className={ghost}>Back to admin</a></div>
       </header>
       {err && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{err}</p>}
       {msg && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{msg}</p>}
-      <div role="tablist" className="inline-flex rounded-lg border border-[#E6D4D8] bg-white p-1">
+      <div role="tablist" className="inline-flex rounded-lg border border-[#E6D4D8] bg-white p-1 clean-surface">
         {(["courses", "live"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-md px-4 py-1.5 text-sm font-medium ${tab === t ? "bg-[#650019] text-white" : "text-stone-600 hover:bg-[#FBF1F3]"}`}>{t === "courses" ? "Courses" : "Live classroom"}</button>)}
       </div>
 
@@ -122,7 +122,7 @@ export function AcademyAdmin() {
         <div className="space-y-6">
           <button className={ghost} onClick={() => { setCourse(null); setLesson(null); }}>All courses</button>
           <form className={`${card} space-y-3`} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void patchCourse({ title: f.get("title"), subtitle: f.get("subtitle"), description: f.get("description"), category: f.get("category"), level: f.get("level"), accent: f.get("accent"), passMark: Number(f.get("passMark")), certificateEnabled: f.get("cert") === "on" }); }}>
-            <h2 className="font-display text-xl font-semibold">Course details</h2>
+            <h2 className="font-sans text-xl font-semibold">Course details</h2>
             <label className="block text-sm font-medium text-stone-700">Title<input name="title" required defaultValue={course.title} className={input} /></label>
             <label className="block text-sm font-medium text-stone-700">One-line summary<input name="subtitle" defaultValue={course.subtitle} maxLength={200} className={input} /></label>
             <label className="block text-sm font-medium text-stone-700">About this course (you can use Markdown)<textarea name="description" rows={5} defaultValue={course.description} className={area} /></label>
@@ -142,7 +142,7 @@ export function AcademyAdmin() {
           </form>
 
           <section className={card}>
-            <div className="flex items-center justify-between"><h2 className="font-display text-xl font-semibold">Lessons</h2><button className={ghost} onClick={() => setLesson(blankLesson())}><Plus className="size-3.5" /> Add lesson</button></div>
+            <div className="flex items-center justify-between"><h2 className="font-sans text-xl font-semibold">Lessons</h2><button className={ghost} onClick={() => setLesson(blankLesson())}><Plus className="size-3.5" /> Add lesson</button></div>
             <ol className="mt-4 divide-y divide-[#F0E2E6]">
               {course.lessons.length === 0 && <li className="py-4 text-sm text-stone-600">No lessons yet.</li>}
               {course.lessons.map((l, i) => (
@@ -159,7 +159,7 @@ export function AcademyAdmin() {
 
           {lesson && (
             <form className={`${card} space-y-3`} onSubmit={(e) => { e.preventDefault(); saveLesson(); }}>
-              <h2 className="font-display text-xl font-semibold">{lesson.id ? "Edit lesson" : "New lesson"}</h2>
+              <h2 className="font-sans text-xl font-semibold">{lesson.id ? "Edit lesson" : "New lesson"}</h2>
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="text-sm font-medium text-stone-700">Type<select value={lesson.kind} onChange={(e) => setLesson({ ...lesson, kind: e.target.value as Lesson["kind"] })} className={input}><option value="video">Video</option><option value="reading">Reading</option><option value="quiz">Quiz</option></select></label>
                 <label className="text-sm font-medium text-stone-700 sm:col-span-2">Lesson title<input required value={lesson.title} onChange={(e) => setLesson({ ...lesson, title: e.target.value })} className={input} /></label>

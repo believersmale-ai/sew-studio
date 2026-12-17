@@ -41,11 +41,11 @@ export function SignInPanel({ next = "/academy/me", onSignedIn, intro }: { next?
   }
 
   return (
-    <div className="rounded-[1.6rem] border border-[#e6d6d8] bg-white p-7 shadow-[0_20px_60px_rgba(59,10,24,.08)] sm:p-9">
+    <div className="rounded-[1.6rem] border border-[#e6d6d8] bg-white p-7 shadow-[0_20px_60px_rgba(59,10,24,.08)] sm:p-9 clean-surface">
       {step === "email" ? (
         <form onSubmit={sendCode} className="space-y-4">
           <div>
-            <h2 className="font-[family-name:var(--font-serif)] text-3xl font-semibold text-[#35121d]">Sign in to learn</h2>
+            <h2 className="font-[family-name:var(--font-sans)] text-3xl font-semibold text-[#35121d]">Sign in to learn</h2>
             <p className="mt-2 text-sm leading-6 text-[#6F565D]">{intro ?? "Enter your email and we will send you a 6-digit code. New here? The same step creates your free account."}</p>
           </div>
           <label className="block text-sm font-semibold text-[#5b303c]">Your name (first time only)<input name="name" maxLength={120} autoComplete="name" className={field} /></label>
@@ -59,7 +59,7 @@ export function SignInPanel({ next = "/academy/me", onSignedIn, intro }: { next?
       ) : (
         <form onSubmit={verify} className="space-y-4">
           <div>
-            <h2 className="font-[family-name:var(--font-serif)] text-3xl font-semibold text-[#35121d]">Check your email</h2>
+            <h2 className="font-[family-name:var(--font-sans)] text-3xl font-semibold text-[#35121d]">Check your email</h2>
             <p className="mt-2 text-sm leading-6 text-[#6F565D]">We sent a 6-digit code to <strong className="text-[#5b303c]">{email}</strong>. It works for 15 minutes. Check your spam folder if it does not arrive.</p>
           </div>
           <label className="block text-sm font-semibold text-[#5b303c]">6-digit code

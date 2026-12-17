@@ -67,15 +67,15 @@ export function TeamAdmin() {
     try { await fn(); } catch (err) { setError(apiErrorMessage(err, "That did not work. Please try again.")); } finally { setBusy(null); }
   }
 
-  if (checking) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6]"><Loader2 className="size-6 animate-spin text-[#800020]" aria-label="Loading" /></main>;
-  if (!me) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] px-5"><section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm"><ShieldCheck className="mx-auto size-8 text-[#800020]" /><h1 className="mt-4 text-xl font-semibold">Platform administrator sign-in required</h1><a className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#800020] px-4 text-sm font-medium text-white" href="/admin">Open admin portal</a></section></main>;
+  if (checking) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] clean-route"><Loader2 className="size-6 animate-spin text-[#800020]" aria-label="Loading" /></main>;
+  if (!me) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] px-5 clean-route"><section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm clean-surface"><ShieldCheck className="mx-auto size-8 text-[#800020]" /><h1 className="mt-4 text-xl font-semibold">Platform administrator sign-in required</h1><a className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#800020] px-4 text-sm font-medium text-white" href="/admin">Open admin portal</a></section></main>;
 
   return (
-    <main className="min-h-dvh bg-[#FAF6F6] px-4 py-8 text-slate-900 sm:px-8">
+    <main className="min-h-dvh bg-[#FAF6F6] px-4 py-8 text-slate-900 sm:px-8 clean-route">
       <div className="mx-auto max-w-4xl space-y-5">
         <a href="/admin" className="text-sm font-medium text-[#800020] hover:underline">← Back to platform admin</a>
         <header>
-          <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#85563A]">Platform</p>
+          <p className="text-xs font-semibold text-[#85563A]">Platform</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Admin team</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">{me.isSuper ? "Add people to help run the platform and choose exactly which areas each person can manage. You keep full access to everything." : "You can change your own password here. The main administrator decides which areas you can manage."}</p>
         </header>

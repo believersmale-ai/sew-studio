@@ -11,6 +11,7 @@
  * EmptyState + SkeletonList/SkeletonCard, PremiumButton, StatusBadge.
  */
 
+import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -68,14 +69,14 @@ export default function MyJobs() {
   const go = useNav((s) => s.go);
   const userId = user?.id ?? "";
 
-  const { data: orders = [], isLoading: ordersLoading } = useQuery<
+  const { data: orders = [], isLoading: ordersLoading, isError:ordersError, refetch:retryOrders } = useQuery<
     OrderWithCustomer[]
   >({
     queryKey: ["orders"],
     queryFn: () => apiGet<OrderWithCustomer[]>("/api/orders"),
   });
 
-  const { data: tasks = [], isLoading: tasksLoading } = useQuery<
+  const { data: tasks = [], isLoading: tasksLoading, isError:tasksError, refetch:retryTasks } = useQuery<
     TaskWithOrder[]
   >({
     queryKey: ["tasks"],
@@ -117,41 +118,22 @@ export default function MyJobs() {
     openTasks: openTasks.length,
   };
 
+  if(ordersError||tasksError)return <div className="p-5"><CleanError title="Could not load your jobs" retry={()=>{void retryOrders();void retryTasks()}}/></div>;
   return (
     <div className="p-5 md:p-8 max-w-[1100px] mx-auto w-full">
       <PageHeader
         eyebrow="My commissions"
         eyebrowIcon={Briefcase}
-        title="My Jobs"
+        title="My jobs"
         subtitle="Orders the studio has assigned to you."
       />
-
-      {/* Premium stat strip */}
-      <div data-keep-cols className="grid grid-cols-3 gap-2.5 sm:gap-4 mb-6">
-        <PremiumMetric
-          label="Active jobs"
-          value={<AnimatedNumber value={stats.active} />}
-          icon={Briefcase}
-          accent
-        />
-        <PremiumMetric
-          label="Completed"
-          value={<AnimatedNumber value={stats.completed} />}
-          icon={CheckCircle2}
-        />
-        <PremiumMetric
-          label="Open tasks"
-          value={<AnimatedNumber value={stats.openTasks} />}
-          icon={ListTodo}
-        />
-      </div>
 
       {/* Active Jobs */}
       <SectionCard
         title={`Active jobs · ${activeJobs.length}`}
         className="mb-6"
         action={
-          <span className="text-[11px] uppercase tracking-[0.18em] text-stone-400">
+          <span className="text-[11px] text-stone-400">
             Tap to open
           </span>
         }

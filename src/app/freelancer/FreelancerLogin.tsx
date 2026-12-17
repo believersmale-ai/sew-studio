@@ -101,10 +101,10 @@ export function FreelancerLogin({ onLoggedIn }: { onLoggedIn: (p: FreelancerProf
     >
       <PhoneTabs mode={mode} onSwitch={switchMode} />
       <section key={mode} id={`panel-${mode}`} role="tabpanel" aria-labelledby={`tab-${mode}`} className="animate-fade-in">
-        <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
+        <p className="hidden text-xs font-semibold text-[#800020] sm:block">
           {registering ? "Join the network" : "Freelancer portal"}
         </p>
-        <h2 className="font-serif text-2xl font-medium tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-4xl">
+        <h2 className="font-sans text-2xl font-medium tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-4xl">
           {registering ? "Create your freelancer account" : "Sign in"}
         </h2>
         <p className="mt-1 text-[13px] leading-5 text-[#776267] max-sm:hidden sm:mt-2 sm:text-sm sm:leading-6">

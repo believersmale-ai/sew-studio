@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -109,7 +109,7 @@ function hashIndex(s: string, mod: number) {
 }
 
 export default function OrderDetail() {
-  const { selectedId, go } = useNav();
+  const { selectedId, go, params } = useNav();
   const qc = useQueryClient();
   const { canSeeBusiness, isOwner } = useRole();
   const canSeeMoney = canSeeBusiness();
@@ -118,7 +118,8 @@ export default function OrderDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [generatingPortal, setGeneratingPortal] = useState(false);
-  const [tab, setTab] = useState<"invoice" | "receipts" | "production" | "costing" | null>(null);
+  const [tab, setTab] = useState<"invoice" | "receipts" | "production" | "costing" | null>(()=>params.recordPayment==="1"&&canSeeMoney?"invoice":null);
+  const [autoPayment,setAutoPayment] = useState(()=>params.recordPayment==="1"&&canSeeMoney);
   const [receiptPaymentId, setReceiptPaymentId] = useState<string | null>(null);
 
   const { data: order, isLoading, isError, error, refetch } = useQuery<Order>({
@@ -403,30 +404,30 @@ export default function OrderDetail() {
           >
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
               <Stat
-                label="Selling Price"
+                label="Selling price"
                 value={formatCurrency(order.sellingPrice, currency)}
                 primary
               />
               <Stat
-                label="Paid So Far"
+                label="Paid so far"
                 value={formatCurrency(paid, currency)}
                 sub={`${paidPct}% of total`}
               />
               <Stat
-                label="Outstanding Balance"
+                label="Outstanding balance"
                 value={formatCurrency(outstanding, currency)}
                 tone={outstanding > 0 ? "warn" : "ok"}
               />
               <Stat
-                label="Fabric Cost"
+                label="Fabric cost"
                 value={formatCurrency(order.fabricCost, currency)}
               />
               <Stat
-                label="Labour Cost"
+                label="Labour cost"
                 value={formatCurrency(order.labourCost, currency)}
               />
               <Stat
-                label="Other Costs"
+                label="Other costs"
                 value={formatCurrency(order.otherCost ?? 0, currency)}
               />
               <Stat
@@ -434,11 +435,11 @@ export default function OrderDetail() {
                 value={formatCurrency(overhead, currency)}
               />
               <Stat
-                label="True Cost"
+                label="True cost"
                 value={formatCurrency(trueCost, currency)}
               />
               <Stat
-                label="Break-even Price"
+                label="Break-even price"
                 value={formatCurrency(breakEvenPrice, currency)}
               />
               <Stat
@@ -455,7 +456,7 @@ export default function OrderDetail() {
                 }
               />
               <Stat
-                label="Est. Margin"
+                label="Est. margin"
                 value={formatCurrency(estMargin, currency)}
                 tone={estMargin >= 0 ? "ok" : "warn"}
               />
@@ -658,7 +659,7 @@ export default function OrderDetail() {
             order={order}
             settings={settings}
             currency={currency}
-            paymentAction={<PaymentDialog currency={currency} onConfirm={(b) => payMut.mutateAsync(b)} />}
+            paymentAction={<PaymentDialog currency={currency} initialOpen={autoPayment} onInitialOpenConsumed={()=>setAutoPayment(false)} onConfirm={(b) => payMut.mutateAsync(b)} />}
           />
         </div>
       )}
@@ -718,7 +719,7 @@ export default function OrderDetail() {
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="min-w-0 flex-1">
             <h2
-              className="font-display font-semibold text-[#2F151B] leading-[1.1]"
+              className="font-sans font-semibold text-[#2F151B] leading-[1.1]"
               style={{ fontSize: "clamp(26px, 3.4vw, 34px)" }}
             >
               {order.garmentDesign}
@@ -799,7 +800,7 @@ export default function OrderDetail() {
 
       {/* Order Journey / Stepper */}
       <SectionCard
-        title="Order Journey"
+        title="Order journey"
         className="mb-6"
         bodyClassName="pt-6"
       >
@@ -1125,7 +1126,7 @@ export default function OrderDetail() {
 // hiding optional tools from the everyday order journey.
 function OrderDisclosure({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <details className="group/order-tool min-w-0 rounded-lg border border-[#EEDFE3] bg-white">
+    <details className="group/order-tool min-w-0 rounded-lg border border-[#EEDFE3] bg-white clean-disclosure">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#2F151B] hover:bg-[#FCF8F9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 break-words">{title}</span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#800020] group-open/order-tool:rotate-180 motion-safe:transition-transform" />
@@ -1267,11 +1268,16 @@ function NotesEditor({
 function PaymentDialog({
   onConfirm,
   currency,
+  initialOpen = false,
+  onInitialOpenConsumed,
 }: {
   currency: string;
+  initialOpen?: boolean;
+  onInitialOpenConsumed?: ()=>void;
   onConfirm: (b: { amount: number; method?: string; note?: string; requestId: string }) => Promise<unknown>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
+  useEffect(()=>{if(initialOpen)onInitialOpenConsumed?.();},[initialOpen,onInitialOpenConsumed]);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("Cash");
   const [note, setNote] = useState("");
@@ -1294,12 +1300,12 @@ function PaymentDialog({
     >
       <DialogTrigger asChild>
         <PremiumButton size="sm">
-          <Plus className="w-3.5 h-3.5" /> Record Payment
+          <Plus className="w-3.5 h-3.5" /> Record payment
         </PremiumButton>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Record Payment</DialogTitle>
+          <DialogTitle>Record payment</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
@@ -1398,7 +1404,7 @@ function FittingDialog({
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Schedule Fitting</DialogTitle>
+          <DialogTitle>Schedule fitting</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
@@ -1463,12 +1469,12 @@ function TaskDialog({
     >
       <DialogTrigger asChild>
         <PremiumButton variant="outline" size="sm">
-          <Plus className="w-3.5 h-3.5" /> Add Task
+          <Plus className="w-3.5 h-3.5" /> Add task
         </PremiumButton>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Add Task</DialogTitle>
+          <DialogTitle>Add task</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>

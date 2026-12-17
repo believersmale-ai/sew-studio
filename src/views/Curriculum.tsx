@@ -261,7 +261,7 @@ function LearnerView() {
       {/* Continue / next due */}
       {progress.totalUnits > 0 && (
         <section aria-label="What to do next" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3">
-          <div className="rounded-lg border border-[#E6D4D8] bg-white p-4">
+          <div className="rounded-lg border border-[#E6D4D8] bg-white p-4 clean-surface">
             <p className="text-xs font-medium text-slate-500">{allDone ? "Course complete" : "Continue learning"}</p>
             {allDone ? (
               <>
@@ -283,7 +283,7 @@ function LearnerView() {
               </>
             ) : null}
           </div>
-          <div className="rounded-lg border border-[#E6D4D8] bg-white p-4">
+          <div className="rounded-lg border border-[#E6D4D8] bg-white p-4 clean-surface">
             <p className="text-xs font-medium text-slate-500">Next due</p>
             {progress.nextDue ? (
               <>
@@ -344,7 +344,7 @@ function CourseHeader({
   const hasStarted = !!me?.trainingStartedAt;
 
   return (
-    <section aria-labelledby="course-title" className="rounded-lg border border-[#E6D4D8] bg-white p-5 md:p-6">
+    <section aria-labelledby="course-title" className="rounded-lg border border-[#E6D4D8] bg-white p-5 md:p-6 clean-surface">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <span className="inline-flex rounded-full bg-[#800020]/10 px-2 py-0.5 text-xs font-medium text-[#650019]">
@@ -738,7 +738,7 @@ function ManagerView() {
               ["Nominal hours", totals.hours],
               ["Trainees enrolled", totals.enrolled],
             ].map(([label, value]) => (
-              <div key={label as string} className="rounded-lg border border-[#E6D4D8] bg-white p-4">
+              <div key={label as string} className="rounded-lg border border-[#E6D4D8] bg-white p-4 clean-surface">
                 <dt className="text-xs text-slate-500">{label}</dt>
                 <dd className="mt-1 text-xl font-semibold tabular-nums text-[#3B0010]">{value}</dd>
               </div>
@@ -956,7 +956,7 @@ function UnitCard({ unit }: { unit: CompetencyUnit }) {
   const criteria = splitLines(unit.assessmentCriteria);
 
   return (
-    <div className="rounded-md border border-[#EEDFE3] bg-white p-4">
+    <div className="rounded-md border border-[#EEDFE3] bg-white p-4 clean-surface">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[#3B0010]">

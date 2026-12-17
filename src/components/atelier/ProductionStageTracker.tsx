@@ -37,7 +37,7 @@ export function ProductionStageTracker({
         return (
           <section key={group.key} aria-label={group.title} className="rounded-xl border border-[#EEDFE3] bg-[#FCF8F9] p-3.5">
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-[#51343C]">{group.title}</h4>
+              <h4 className="text-xs font-bold text-[#51343C]">{group.title}</h4>
               <span className="text-[11px] font-semibold tabular-nums text-stone-500">{finished}/{group.stages.length}</span>
             </div>
             <ol className="space-y-1.5">

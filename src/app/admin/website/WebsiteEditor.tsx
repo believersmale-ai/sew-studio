@@ -197,18 +197,18 @@ export function WebsiteEditor() {
     finally { setSaving(false); }
   }
 
-  if (checking || (authorized && loading)) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6]"><Loader2 className="size-6 animate-spin text-[#800020]" aria-label="Loading" /></main>;
-  if (!authorized) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] px-5"><section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm"><ShieldCheck className="mx-auto size-8 text-[#800020]" /><h1 className="mt-4 text-xl font-semibold">Platform administrator sign-in required</h1><p className="mt-2 text-sm text-slate-500">Sign in at the admin portal, then return to edit the website.</p><a className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#800020] px-4 text-sm font-medium text-white" href="/admin">Open admin portal</a></section></main>;
+  if (checking || (authorized && loading)) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] clean-route"><Loader2 className="size-6 animate-spin text-[#800020]" aria-label="Loading" /></main>;
+  if (!authorized) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] px-5 clean-route"><section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm clean-surface"><ShieldCheck className="mx-auto size-8 text-[#800020]" /><h1 className="mt-4 text-xl font-semibold">Platform administrator sign-in required</h1><p className="mt-2 text-sm text-slate-500">Sign in at the admin portal, then return to edit the website.</p><a className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#800020] px-4 text-sm font-medium text-white" href="/admin">Open admin portal</a></section></main>;
 
   return (
-    <main className="min-h-dvh bg-[#FAF6F6] px-4 py-8 text-slate-900 sm:px-8">
+    <main className="min-h-dvh bg-[#FAF6F6] px-4 py-8 text-slate-900 sm:px-8 clean-route">
       <form onSubmit={save} className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-[#800020]">
           <a href="/admin" className="hover:underline">← Back to platform admin</a>
           <a href="/admin/integrations" className="hover:underline">Integrations &amp; API keys →</a>
         </div>
         <header>
-          <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#85563A]">Public website</p>
+          <p className="text-xs font-semibold text-[#85563A]">Public website</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Website content</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">Edit website content by section. Changes go live when published.</p>
           <a href="/" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[#800020] hover:underline">View website <ExternalLink className="size-3.5" /></a>

@@ -2,19 +2,8 @@
 import {productionBoardStage,BOARD_STAGE_LABELS} from "@/lib/production-stages";
 
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useRoleAccess } from "@/stores/role-access";
 import { useMenuSettings } from "@/stores/menu-settings";
-import type { MenuKey } from "@/lib/menu-config";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
+import { useQuery } from "@tanstack/react-query";
 import {
   Plus,
   CalendarDays,
@@ -65,10 +54,7 @@ import type {
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { useAuth } from "@/stores/auth";
-import { FirstSteps } from "@/components/atelier/FirstSteps";
-import { ActivityOverview } from "@/components/atelier/ActivityOverview";
-import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
-import { hasPersonalizedWorkspace } from "@/lib/studio-registration";
+import { OwnerDashboard } from "@/components/atelier/clean/OwnerDashboard";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -206,17 +192,8 @@ function MainDashboard() {
   // (madam) sees the full atelier overview with money + business health.
   const staff = isStaff() || isTrainer();
   const owner = isOwner();
-  const activities = useWorkspaceActivities();
-  const personalized = owner && hasPersonalizedWorkspace(activities);
-  const enabledMenus = useMenuSettings((s) => s.enabled);
+  const enabledMenus = useMenuSettings(s=>s.enabled);
   const trainer = isTrainer();
-  const roleAccess = useRoleAccess(s=>s.data);
-
-  const [workspaceSearch, setWorkspaceSearch] = useState("");
-  const [showAllQuickActions, setShowAllQuickActions] = useState(false);
-  const [showDashboardDetails, setShowDashboardDetails] = useState(false);
-  const [insights, setInsights] = useState<string[] | null>(null);
-  const [insightsLoading, setInsightsLoading] = useState(false);
 
   const { data, isLoading, isError, refetch, isFetching, dataUpdatedAt } = useQuery<DashboardData>({
     queryKey: ["dashboard",user?.shopId,user?.id],
@@ -375,7 +352,7 @@ function MainDashboard() {
     const quotedCount = orders.filter((o) => o.status === "Quoted").length;
     if (quotedCount > 2) {
       attentionItems.push(
-        `${quotedCount} quotes sent are awaiting a deposit — nudge the clients.`
+        `${quotedCount} quotes sent are awaiting a deposit — follow up with customers.`
       );
     }
     if (outstanding > outstandingAlertThreshold) {
@@ -423,6 +400,7 @@ function MainDashboard() {
       receivedTrendLabel,
       totalReceived6m,
       attentionItems: attentionItems.slice(0, 6),
+      urgentOrders: [...overdueOrders, ...dueSoon],
       orders,
       customers,
       upcomingFittingsCount: scheduledFittings.length,
@@ -431,48 +409,7 @@ function MainDashboard() {
     };
   }, [data]);
 
-  /* ----- AI Trend Suggestions ----- */
-  const generateInsights = async () => {
-    if (!m || !owner || insightsLoading) return;
-    setInsightsLoading(true);
-    try {
-      const statusBreakdown: Record<string, number> = {};
-      ORDER_STATUSES.forEach((s) => {
-        statusBreakdown[s] = m.orders.filter((o) => o.status === s).length;
-      });
-      const customerSources: Record<string, number> = {};
-      ENTRY_SOURCES.forEach((s) => {
-        customerSources[s] = m.customers.filter((c) => c.entrySource === s).length;
-      });
-      const payload = {
-        orderCount: m.orders.length,
-        totalSales: m.orders.reduce(
-          (s, o) => s + (Number(o.sellingPrice) || 0),
-          0
-        ),
-        outstanding: m.outstanding,
-        statusBreakdown,
-        paymentsThisMonth: m.receivedThisMonth,
-        upcomingFittings: m.upcomingFittingsCount,
-        customerSources,
-      };
-      const res = await apiPost<{ suggestions: string[] }>(
-        "/api/insights/trends",
-        payload
-      );
-      setInsights(res.suggestions || []);
-      if (!res.suggestions || res.suggestions.length === 0) {
-        toast("No suggestions returned — try again later.");
-      } else {
-        toast.success(`${res.suggestions.length} insights generated.`);
-      }
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Failed to generate insights.";
-      toast.error(msg);
-    } finally {
-      setInsightsLoading(false);
-    }
-  };
+  if (owner) return <OwnerDashboard summary={m} settings={data?.settings??null} users={data?.users??[]} payments={data?.payments??[]} loading={isLoading} error={isError} retry={()=>void refetch()}/>;
 
   /* ----- loading + error guards ----- */
   if (isLoading || (!m && !isError)) {
@@ -531,35 +468,6 @@ function MainDashboard() {
     year: "numeric",
   });
 
-  // First-steps state: derived from the studio's real data, so it ticks off
-  // by itself as the owner works.
-  const firstStepsProps = {
-    customersCount: m.customers.length,
-    ordersCount: m.orders.length,
-    hasPayment: data ? data.payments.length > 0 : false,
-    hasMovedOrder: m.orders.some((o) => o.status !== "Enquiry"),
-    firstOrderId: m.orders[0]?.id ?? null,
-    go,
-  };
-  const firstStepsDone =
-    firstStepsProps.customersCount > 0 &&
-    firstStepsProps.ordersCount > 0 &&
-    firstStepsProps.hasPayment &&
-    firstStepsProps.hasMovedOrder;
-
-  const healthPillClass =
-    m.healthStatus === "On Track"
-      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-      : m.healthStatus === "Needs Attention"
-      ? "bg-amber-50 text-amber-700 border-amber-200"
-      : "bg-[#800020]/10 text-[#800020] border-[#800020]/30";
-  const healthDotClass =
-    m.healthStatus === "On Track"
-      ? "bg-emerald-500"
-      : m.healthStatus === "Needs Attention"
-      ? "bg-amber-500"
-      : "bg-[#800020]";
-
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:px-6 lg:pt-5 max-w-[1400px] mx-auto w-full min-w-0">
       {/* ---------- PageHeader ---------- */}
@@ -589,186 +497,6 @@ function MainDashboard() {
 
 
       <div>
-      {/* ---------- Money row (Madam only) ---------- */}
-      {owner && (
-        <div className="grid grid-cols-2 gap-2 mb-4 @min-[880px]:grid-cols-4 @min-[880px]:gap-4 animate-fade-in-up motion-reduce:animate-none">
-          <PremiumMetric
-            label="Booked Sales This Month"
-            tone="violet"
-            accent
-            icon={TrendingUp}
-            spark={m.salesSpark}
-            sub={`${
-              m.orders.filter((o) => sameMonth(o.orderDate, new Date())).length
-            } orders booked`}
-            value={<AnimatedNumber value={m.salesThisMonth} format="currency" />}
-          />
-          <PremiumMetric
-            label="Money Received"
-            tone="green"
-            accent
-            icon={Wallet}
-            spark={m.paymentsSpark}
-            trend={m.receivedTrend as "up" | "down" | "flat"}
-            trendLabel={m.receivedTrendLabel}
-            sub="Payments collected this month"
-            value={<AnimatedNumber value={m.receivedThisMonth} format="currency" />}
-          />
-          <PremiumMetric
-            label="Outstanding"
-            tone="amber"
-            icon={AlertCircle}
-            accent={m.outstandingOverThreshold}
-            sub={
-              m.outstandingOverThreshold
-                ? `Above your ${formatCurrency(m.outstandingAlertThreshold)} alert threshold`
-                : "Across all orders"
-            }
-            value={<AnimatedNumber value={m.outstanding} format="currency" />}
-          />
-          <PremiumMetric
-            label="Estimated Order Profit"
-            tone="blue"
-            icon={Sparkles}
-            sub="All-time order value − estimated order costs"
-            value={<AnimatedNumber value={m.profit} format="currency" />}
-          />
-        </div>
-      )}
-
-      {owner && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500"><span>Updated {new Date(dataUpdatedAt).toLocaleTimeString()}</span><button type="button" disabled={isFetching} onClick={()=>void refetch()} className="min-h-11 px-2 font-medium text-[#800020]">{isFetching?"Refreshing…":"Refresh dashboard"}</button></div>}
-
-      </div>
-      <div>
-      {personalized && <ActivityOverview activities={activities} users={data?.users??[]}/>}
-      {/* ---------- Atelier quick actions ---------- */}
-      {owner && (
-        <section aria-label="Quick actions" className="mb-5 rounded-2xl border border-[#EADDE0] bg-white p-4 shadow-sm md:p-5 animate-fade-in-up motion-reduce:animate-none">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="mt-1 font-display text-lg font-semibold text-[#3B0010]">Quick actions</h2>
-            </div>
-            <button type="button" aria-expanded={showAllQuickActions} onClick={() => setShowAllQuickActions(v => !v)} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-[#800020] focus-visible:ring-2 focus-visible:ring-[#C9972B]">{showAllQuickActions ? "Show less" : "Show all"}</button>
-          </div>
-          <div className="grid grid-cols-4 gap-2">
-            {(() => {
-              // The highlighted action is the next sensible step for this studio.
-              const noCustomers = m.customers.length === 0;
-              const noOrders = m.orders.length === 0;
-              const bookFitting = () => {
-                if (noOrders) {
-                  toast("Fittings are booked from an order. Create an order first.");
-                  go(noCustomers ? "customers" : "new-order", noCustomers ? { params: { add: "1" } } : undefined);
-                } else {
-                  go("board");
-                }
-              };
-              const items: { key: string; label: string; detail: string; icon: typeof ShoppingBag; action: () => void; primary?: boolean }[] = [
-                { key: "orders", label: "New order", detail: noCustomers ? "Add a client first" : "Start a client order", icon: ShoppingBag, action: () => (noCustomers ? go("customers", { params: { add: "1" } }) : go("new-order")), primary: !noCustomers },
-                { key: "customers", label: "Add client", detail: "Save name and phone", icon: UserCheck, action: () => go("customers", { params: { add: "1" } }), primary: noCustomers },
-                { key: "fittings", label: "Book fitting", detail: noOrders ? "After your first order" : "From an order", icon: CalendarDays, action: bookFitting },
-                { key: "payments", label: "Payments", detail: "Review money received", icon: Wallet, action: () => go("payments") },
-                { key: "customers", label: "Record a measurement", detail: "Choose a customer", icon: UserCheck, action: () => go("customers",{params:{measure:"1"}}) },
-                { key: "quote", label: "Quick Quote", detail: "Quick quote from your costs", icon: Coins, action: () => go("quote") },
-                { key: "accra-runs", label: "Market Runs", detail: "Fabric and trims list", icon: Timer, action: () => go("accra-runs") },
-              ];
-              const available = items.filter((i) => enabledMenus?.[i.key as MenuKey] !== false && roleAccess?.access[i.key as MenuKey]?.view!==false);
-              const priority = ["New order", "Add client", "Quick Quote", "Record a measurement"];
-              const ordered = [...available].sort((a, b) => priority.indexOf(a.label) === -1 ? (priority.indexOf(b.label) === -1 ? 0 : 1) : priority.indexOf(b.label) === -1 ? -1 : priority.indexOf(a.label) - priority.indexOf(b.label));
-              return showAllQuickActions ? ordered : ordered.slice(0, 4);
-            })().map(({ label, icon: Icon, action, primary }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={action}
-                className={`group flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border p-1.5 text-center transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9972B] ${primary ? "border-[#800020] bg-[#800020] text-white hover:bg-[#650019]" : "border-[#EADDE0] bg-[#FCF8F5] text-[#3B0010] hover:border-[#C9972B] hover:bg-[#FBF3DC]/50"}`}
-              >
-                <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${primary ? "bg-white/12 text-[#F6D98A]" : "bg-[#F5E8EB] text-[#800020]"}`}>
-                  <Icon className="size-5" strokeWidth={1.8} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[10px] font-semibold leading-tight sm:text-xs">{label === "Record a measurement" ? "Measurements" : label}</span>
-                  
-                </span>
-                <ArrowRight className={`hidden size-4 shrink-0 ${primary ? "text-white/70" : "text-[#865A1D]"}`} />
-              </button>
-            ))}
-            {showAllQuickActions && <a href="/manage/ready-to-wear" onClick={e=>{e.preventDefault();go("ready-to-wear")}} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-[#EADDE0] bg-[#FCF8F5] p-3 text-[#3B0010] hover:border-[#C9972B] focus-visible:ring-2 focus-visible:ring-[#C9972B]"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F5E8EB] text-[#800020]"><ShoppingBag className="size-5"/></span><span className="min-w-0"><span className="block text-sm font-semibold">Ready-to-Wear Shop</span></span></a>}
-          </div>
-        </section>
-      )}
-      {owner && !firstStepsDone && (
-        <FirstSteps {...firstStepsProps} className="mb-4 animate-fade-in-up motion-reduce:animate-none" />
-      )}
-
-
-
-      </div>
-      <div>
-      {owner && (
-        <section aria-label="Needs attention" className="mb-4 rounded-2xl border border-[#EADDE0] bg-white p-4">
-          <h2 className="mb-3 font-semibold text-[#351823]">Action centre</h2>
-          <div className="grid gap-2">
-            {([
-              {key:"orders",label:"Overdue deliveries",count:m.overdueOrdersCount,icon:AlertCircle},
-              {key:"orders",label:"Due within 7 days",count:m.dueSoonCount,icon:Timer},
-              {key:"fittings",label:"Upcoming fittings",count:m.upcomingFittingsCount,icon:CalendarDays},
-              {key:"tasks",label:"Overdue tasks",count:m.overdueTaskCount,icon:ClipboardList},
-            ] as const).filter(item=>item.count>0&&enabledMenus?.[item.key]!==false).map(({key,label,count,icon:Icon})=>(
-              <button key={label} type="button" onClick={()=>go(key==="fittings"||key==="tasks"?"board":key)} className="flex min-h-12 items-center gap-3 rounded-xl bg-[#FCF8F9] px-3 text-left text-sm text-[#351823] focus-visible:ring-2 focus-visible:ring-[#C9972B]">
-                <Icon className="size-5 shrink-0 text-[#580F2B]" aria-hidden="true"/>
-                <span className="flex-1">{label}</span><span className="font-semibold tabular-nums">{count}</span><ChevronRight className="size-4 shrink-0" aria-hidden="true"/>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {owner && showDashboardDetails && <section aria-label="Smart assistant" className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5">
-        <div className="flex items-center gap-3"><Sparkles className="size-5 text-[#800020]"/><div><h2 className="font-display text-lg font-semibold text-[#4C0920]">Studio Smart Assistant</h2><p className="text-xs text-stone-600"></p></div></div>
-        {(()=>{const items: {key:MenuKey;label:string;detail:string;count:number;group:string;action:()=>void}[]=[
-          {key:"orders",label:"Overdue deliveries",detail:"Review deadlines and confirm production progress.",count:m.overdueOrdersCount,group:"urgent",action:()=>go("orders")},
-          {key:"tasks",label:"Overdue tasks",detail:"Review unfinished tasks and responsibilities.",count:m.overdueTaskCount,group:"urgent",action:()=>go("tasks")},
-          {key:"orders",label:"Deliveries due within seven days",detail:"Confirm readiness and customer commitments.",count:m.dueSoonCount,group:"upcoming",action:()=>go("orders")},
-          {key:"fittings",label:"Upcoming fittings",detail:"Review appointments and prepare garments.",count:m.upcomingFittingsCount,group:"upcoming",action:()=>go("board")},
-          {key:"payments",label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" recorded outstanding. Review balances before contacting customers.",count:m.outstandingOverThreshold?1:0,group:"finance",action:()=>go("payments")},
-          {key:"orders",label:"Ready for collection",detail:"Confirm collection arrangements with customers.",count:m.readyOrders.length,group:"upcoming",action:()=>go("orders")}
-        ];const visible=items.filter(i=>i.count>0&&enabledMenus?.[i.key]!==false&&roleAccess?.access[i.key]?.view!==false);const shown=visible;return <><div className="grid gap-2 sm:grid-cols-2" aria-live="polite">{shown.map(i=><button key={i.label} type="button" onClick={i.action} className="flex items-center gap-3 rounded-lg border p-3 text-left hover:bg-[#FCF8F9]"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#F4E6EB] font-semibold text-[#800020]">{i.count}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{i.label}</span><span className="block text-xs text-stone-600">{i.detail}</span></span><ChevronRight className="size-4 shrink-0"/></button>)}{!shown.length&&<p className="py-3 text-sm text-stone-500">No matching recommendations from the available records.</p>}</div></>})()}
-        <p className="mt-3 text-xs text-stone-500">Rule-based recommendations</p>
-      </section>}
-
-
-      </div>
-      <div>
-      {owner && showDashboardDetails && <section className="mb-5 rounded-xl border border-[#EADDE0] bg-white p-4 sm:p-5" aria-label="Studio command centre">
-        <div className="grid gap-5 @min-[760px]:grid-cols-2">
-          <div>
-            <h3 className="font-semibold text-[#351823]">Studio search</h3>
-            <label className="sr-only" htmlFor="workspace-search">Search customers, orders and tools</label>
-            <input id="workspace-search" value={workspaceSearch} onChange={e=>setWorkspaceSearch(e.target.value)} type="search" maxLength={120} placeholder="Customer, order or tool" className="mt-2 min-h-12 w-full rounded-xl border border-[#EADDE0] px-3 text-base"/>
-            {workspaceSearch.trim() ? <div className="mt-2 max-h-72 overflow-y-auto divide-y" aria-live="polite">
-              {(()=>{const q=workspaceSearch.trim().toLowerCase();const tools = ([["customers","Customers"],["orders","Orders"],["quote","Quick Quotes"],["payments","Payments"],["board","Production Board"],["accra-runs","Market Runs"],["assets","Inventory"],["team","Team"],["settings","Settings"]] as const).filter(([key,label])=>enabledMenus?.[key]!==false && label.toLowerCase().includes(q)).map(([key,label])=>({id:key,label,detail:"Tool",action:()=>go(key)}));const results=[
-                ...tools,
-                ...(enabledMenus?.customers===false?[]:m.customers.filter(c=>[c.name,c.phone,c.email].some(v=>v?.toLowerCase().includes(q))).map(c=>({id:c.id,label:c.name,detail:"Customer",action:()=>go("customer",{id:c.id})}))),
-                ...(enabledMenus?.orders===false?[]:m.orders.filter(o=>[o.id,o.garmentDesign,o.customer?.name].some(v=>v?.toLowerCase().includes(q))).map(o=>({id:o.id,label:o.garmentDesign||"Order",detail:o.status,action:()=>go("order",{id:o.id})})))
-              ].slice(0,12);return results.length?results.map(x=><button key={x.detail+x.id} type="button" onClick={x.action} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm"><span>{x.label}</span><span className="text-xs text-stone-500">{x.detail}</span></button>):<p className="py-3 text-sm text-stone-500">No matching records or tools.</p>})()}
-            </div>:<p className="mt-2 text-xs text-stone-500"></p>}
-          </div>
-          <div>
-            <h3 className="font-semibold text-[#351823]">Order activity</h3>
-            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Filter order activity">
-            </div>
-            <div className="mt-2 divide-y" aria-live="polite">
-              {enabledMenus?.orders===false?<p className="py-3 text-sm text-stone-500">Orders are disabled in your studio settings.</p>:(()=>{const list=m.orders.slice().sort((a,b)=>Date.parse(b.updatedAt||b.createdAt)-Date.parse(a.updatedAt||a.createdAt)).slice(0,5);return list.length?list.map(o=><button key={o.id} type="button" onClick={()=>go("order",{id:o.id})} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium">{o.garmentDesign||"Untitled garment"}</span><span className="block text-xs text-stone-500">{o.customer?.name||"Customer order"} · {shortDate(o.deliveryDate)}</span></span><StatusBadge status={o.status}/></button>):<p className="py-3 text-sm text-stone-500">No orders in this stage.</p>})()}
-            </div>
-          </div>
-        </div>
-      </section>}
-
-
-      </div>
-      <div>
-      {owner && <div className="mb-4 flex justify-end"><button type="button" aria-expanded={showDashboardDetails} onClick={() => setShowDashboardDetails(v => !v)} className="min-h-11 rounded-xl border border-[#EADDE0] bg-white px-4 text-sm font-semibold text-[#800020] focus-visible:ring-2 focus-visible:ring-[#C9972B]">{showDashboardDetails ? "Hide studio details" : "Show studio search & assistant"}</button></div>}
             {/* ---------- Work + People grid ---------- */}
       <div className="grid grid-cols-1 xl:grid-cols-3 xl:items-start gap-4 mb-4">
         {/* Left 2/3 column — stack of section cards */}
@@ -776,7 +504,7 @@ function MainDashboard() {
           {/* Active Orders */}
           <div className="animate-fade-in-up motion-reduce:animate-none">
             <SectionCard
-              title="Active Orders"
+              title="Active orders"
               action={
                 <button
                   onClick={() => go("orders")}
@@ -836,7 +564,7 @@ function MainDashboard() {
                 const total = m.statusCounts.reduce((sum, item) => sum + item.count, 0);
                 const share = total > 0 ? Math.round(count / total * 100) : 0;
                 return (
-                  <div key={status} className="rounded-xl border border-[#EEDFE3] bg-white p-2.5">
+                  <div key={status} className="rounded-xl border border-[#EEDFE3] bg-white p-2.5 clean-surface">
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <span className="text-sm font-medium text-[#2F151B]">{status}</span>
                       <span className="text-sm font-semibold tabular-nums text-[#800020]">{count}</span>
@@ -854,7 +582,7 @@ function MainDashboard() {
           </div>
           {/* Upcoming Fittings */}
           <SectionCard
-            title="Upcoming Fittings"
+            title="Upcoming fittings"
             action={
               <button
                 onClick={() => go("board")}
@@ -925,7 +653,7 @@ function MainDashboard() {
         >
           {staff ? (
             <div className="flex flex-col items-center justify-center py-10 text-center">
-              <div className="font-display text-6xl font-semibold text-[#800020] leading-none">
+              <div className="font-sans text-6xl font-semibold text-[#800020] leading-none">
                 <AnimatedNumber value={m.openTasks.length} />
               </div>
               <p className="text-xs text-stone-400 mt-3">
@@ -1003,255 +731,16 @@ function MainDashboard() {
 
 
       </div>
-      <div>
-      {/* ---------- Madam-only premium sections ---------- */}
-      {owner && (
-        <>
-          <div>{/* Income Trend */}
-          <div className="mb-4">
-            <SectionCard
-              title="Income Trend"
-              action={
-                <span className="text-[11px] uppercase tracking-[0.18em] text-stone-400">
-                  Last 6 months · Total{" "}
-                  <span className="text-[#2F151B] font-semibold tabular-nums">
-                    {formatCurrency(m.totalReceived6m)}
-                  </span>
-                </span>
-              }
-              bodyClassName="p-4"
-            >
-              <div className="h-[260px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={m.incomeSeries}
-                    margin={{ top: 8, right: 8, bottom: 0, left: 4 }}
-                  >
-                    <defs>
-                      <linearGradient
-                        id="burgundyGrad"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="#800020"
-                          stopOpacity={0.35}
-                        />
-                        <stop
-                          offset="100%"
-                          stopColor="#800020"
-                          stopOpacity={0.02}
-                        />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid
-                      stroke="#EEDFE3"
-                      strokeDasharray="3 3"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 12, fill: "#6F565D" }}
-                      axisLine={{ stroke: "#EEDFE3" }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 12, fill: "#6F565D" }}
-                      axisLine={false}
-                      tickLine={false}
-                      width={76}
-                      tickFormatter={(v: number | string) =>
-                        formatCurrency(Number(v))
-                      }
-                    />
-                    <Tooltip
-                      formatter={(value: number | string) => [
-                        formatCurrency(Number(value)),
-                        "Received",
-                      ]}
-                      contentStyle={{
-                        border: "1px solid #EEDFE3",
-                        borderRadius: 8,
-                        fontSize: 12,
-                        background: "#FFFFFF",
-                      }}
-                      labelStyle={{ color: "#2F151B", fontWeight: 600 }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="total"
-                      stroke="#800020"
-                      strokeWidth={2}
-                      fill="url(#burgundyGrad)"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </SectionCard>
-          </div>
-
-          </div>
-          {/* Business Health + Needs Attention */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-            <SectionCard title="Business Health">
-              <div className="flex items-center gap-2.5 mb-5">
-                <span
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide border rounded-md ${healthPillClass}`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${healthDotClass}`}
-                  />
-                  {m.healthStatus}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <HealthMetric
-                  icon={Coins}
-                  label="Avg Margin / Order"
-                  value={m.avgMargin}
-                  format="currency"
-                />
-                <HealthMetric
-                  icon={CircleDollarSign}
-                  label="Outstanding"
-                  value={m.outstanding}
-                  format="currency"
-                />
-                <HealthMetric
-                  icon={Timer}
-                  label="Overdue Tasks"
-                  value={m.overdueTaskCount}
-                  format="plain"
-                />
-                <HealthMetric
-                  icon={PackageCheck}
-                  label="Ready for Collection"
-                  value={m.readyOrders.length}
-                  format="plain"
-                />
-              </div>
-            </SectionCard>
-
-            <SectionCard title="Smart Assistant · Needs Attention">
-              <p className="mb-3 text-xs text-stone-500">Recommendations from your studio records. Review before taking action.</p>
-              {(()=>{
-                const items=[
-                  {key:"late",category:"production",count:m.overdueOrdersCount,label:"Overdue deliveries",detail:"Review delivery commitments and contact affected clients.",menu:"orders",action:()=>go("orders")},
-                  {key:"tasks",category:"tasks",count:m.overdueTaskCount,label:"Overdue tasks",detail:"Review unfinished tasks and agree on deadlines.",menu:"tasks",action:()=>go("tasks")},
-                  {key:"due",category:"production",count:m.dueSoonCount,label:"Deliveries due within seven days",detail:"Confirm production progress.",menu:"orders",action:()=>go("orders")},
-                  {key:"fit",category:"production",count:m.upcomingFittingsCount,label:"Upcoming fittings",detail:"Prepare garments and confirm appointments.",menu:"fittings",action:()=>go("board")},
-                  {key:"ready",category:"production",count:m.readyOrders.length,label:"Ready for collection",detail:"Coordinate collection or delivery.",menu:"orders",action:()=>go("orders")},
-                  {key:"balance",category:"finance",count:m.outstandingOverThreshold?1:0,label:"Outstanding balance above threshold",detail:formatCurrency(m.outstanding,data?.settings?.currency||"GHS")+" outstanding. Review customer balances.",menu:"payments",action:()=>go("payments")},
-                  {key:"capacity",category:"tasks",count:m.staffWorkload.filter(w=>w.overCapacity).length,label:"Staff above typical order capacity",detail:"Review assignments before allocating more work.",menu:"board",action:()=>go("board")}
-                ].filter(x=>x.count>0&&enabledMenus?.[x.menu as MenuKey]!==false);
-                return <div aria-live="polite" className="divide-y divide-[#EEDFE3]">{items.length?items.map(x=><button key={x.key} type="button" onClick={x.action} className="flex w-full items-start gap-3 py-3 text-left hover:bg-[#FAF0F2]"><AlertCircle className="mt-1 size-4 shrink-0 text-[#800020]"/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{x.key==="balance"?"":x.count+" "}{x.label}</span><span className="block text-xs text-stone-600">{x.detail}</span></span><ChevronRight className="mt-1 size-4 shrink-0 text-stone-500"/></button>):<p className="py-3 text-sm text-stone-500">No matching priorities in this category.</p>}</div>;
-              })()}
-              <div className="mt-3 text-xs text-stone-600"><h3 className="font-semibold">Additional business observations</h3><ul className="mt-2 space-y-2">{m.attentionItems.map((item,i)=><li key={i}>{item}</li>)}</ul></div>
-            </SectionCard>
-          </div>
-
-          <div>{/* AI Trend Suggestions */}
-          <div className="mb-4">
-            <SectionCard
-              title="AI Trend Suggestions"
-              action={<Sparkles className="w-4 h-4 text-[#800020]" />}
-            >
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#800020]/10 flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4 h-4 text-[#800020]" />
-                  </div>
-                  <p className="text-sm text-stone-600 leading-snug flex-1">
-                    Generate AI insights from your studio's recent orders,
-                    payments and customer mix. Suggestions focus on cash flow,
-                    status mix and where to focus next.
-                  </p>
-                  <PremiumButton
-                    variant="outline"
-                    size="md"
-                    loading={insightsLoading}
-                    onClick={generateInsights}
-                  >
-                    {insightsLoading ? "Generating…" : "Generate insights"}
-                  </PremiumButton>
-                </div>
-
-                {insights && insights.length > 0 && (
-                  <ul className="space-y-2.5 border-t border-[#EEDFE3] pt-4">
-                    {insights.map((s, i) => (
-                      <li
-                        key={i}
-                        className="flex items-start gap-2.5 text-sm animate-fade-in-up motion-reduce:animate-none"
-                        style={{ animationDelay: `${i * 60}ms` }}
-                      >
-                        <span className="w-5 h-5 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 mt-0.5">
-                          <Check className="w-3 h-3 text-emerald-700" />
-                        </span>
-                        <span className="text-stone-700 leading-snug">{s}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {insights && insights.length === 0 && (
-                  <div className="border-t border-[#EEDFE3] pt-4">
-                    <EmptyState
-                      icon={Sparkles}
-                      title="No suggestions returned"
-                      description="The AI couldn't generate insights this time — try again in a moment."
-                    />
-                  </div>
-                )}
-              </div>
-            </SectionCard>
-          </div>
-        </div>
-          </>
-      )}
-
-
-      </div>
       {/* ---------- Mobile floating New Order (owners use the Quick actions panel) ---------- */}
       {canCreateOrders() && !owner && (
         <button
           onClick={() => go("new-order")}
           className="md:hidden fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full bg-[#800020] text-white flex items-center justify-center shadow-lg hover:bg-[#650019] transition"
-          aria-label="New Custom Order"
+          aria-label="New custom order"
         >
           <Plus className="w-6 h-6" />
         </button>
       )}
-    </div>
-  );
-}
-
-/* ---------- inline premium mini-metric for Business Health ---------- */
-
-function HealthMetric({
-  icon: Icon,
-  label,
-  value,
-  format,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: number;
-  format: "currency" | "plain";
-}) {
-  return (
-    <div className="rounded-lg border border-[#EEDFE3] p-3.5 bg-white hover:border-[#800020]/20 transition">
-      <div className="flex items-center gap-2 mb-2">
-        <Icon className="w-3.5 h-3.5 text-stone-400" />
-        <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
-          {label}
-        </span>
-      </div>
-      <div className="font-display font-semibold text-xl text-[#2F151B] tabular-nums">
-        <AnimatedNumber value={value} format={format} />
-      </div>
     </div>
   );
 }

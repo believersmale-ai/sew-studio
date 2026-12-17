@@ -1,5 +1,6 @@
 "use client";
 
+import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, BookOpen, CalendarDays, Clock3, ExternalLink, GraduationCap, Link2, MessageSquare, Pencil, Plus, Radio, Trash2, Video } from "lucide-react";
@@ -52,7 +53,7 @@ export default function Webinars() {
   const { go } = useNav();
   const { role } = useRole();
   const canSchedule = role === "madam" || role === "trainer";
-  const { data: sessions, isLoading } = useQuery<Session[]>({ queryKey: ["webinars"], queryFn: () => apiGet<Session[]>("/api/webinars") });
+  const { data: sessions, isLoading, isError, refetch } = useQuery<Session[]>({ queryKey: ["webinars"], queryFn: () => apiGet<Session[]>("/api/webinars") });
   const refresh = () => qc.invalidateQueries({ queryKey: ["webinars"] });
   const onError = (e: Error) => toast.error(e.message);
 
@@ -91,21 +92,18 @@ export default function Webinars() {
 
   const shown = tab === "upcoming" ? upcoming : past;
 
+  if(isError)return <div className="p-5"><CleanError title="Could not load training sessions" retry={()=>void refetch()}/></div>;
   return (
     <div className="@container p-3 sm:p-5 max-w-[1180px] mx-auto w-full min-w-0">
       <PageHeader
-        eyebrow="Learning studio" eyebrowIcon={GraduationCap} title="Webinars & Training"
+        eyebrow="Learning studio" eyebrowIcon={GraduationCap} title="Webinars & training"
         subtitle="Live webinars, classes and training sessions, with the link to join and a replay or registration link."
         actions={canSchedule ? <PremiumButton onClick={openNew}><Plus className="size-4" /> Schedule a session</PremiumButton> : undefined}
       />
 
-      <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-4 mb-5">
-        <MetricCard label="UPCOMING" value={String(upcoming.length)} accent />
-        <MetricCard label="COMPLETED OR PAST" value={String(past.length)} />
-        <MetricCard label="LIVE NOW" value={String((sessions ?? []).filter((s) => s.status === "Live").length)} />
-      </div>
+      <p className="mb-3 text-sm text-stone-600">{(sessions ?? []).filter(s=>s.status==="Live").length} live now</p>
 
-      <div role="tablist" aria-label="Sessions" className="mb-4 inline-flex rounded-lg border border-[#E6D4D8] bg-white p-1">
+      <div role="tablist" aria-label="Sessions" className="mb-4 inline-flex rounded-lg border border-[#E6D4D8] bg-white p-1 clean-surface">
         {(["upcoming", "past"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={cn("rounded-lg min-h-12 px-4 py-2 text-sm font-medium", tab === t ? "bg-[#650019] text-white" : "text-stone-600 hover:bg-[#FBF1F3]")}>
@@ -118,19 +116,19 @@ export default function Webinars() {
         <SectionCard>
           <EmptyState icon={Radio} title={tab === "upcoming" ? "No sessions scheduled yet" : "No past sessions"}
             description={canSchedule ? "Schedule a webinar, class or training session to publish it here." : "Your studio has not scheduled anything yet. Check back soon."}
-            action={canSchedule && tab === "upcoming" ? <PremiumButton size="sm" onClick={openNew}><Plus className="size-4" /> Schedule a session</PremiumButton> : undefined} />
+ />
         </SectionCard>
       ) : (
         <div className="grid @min-[680px]:grid-cols-2 gap-4">
           {shown.map((s) => (
-            <article key={s.id} className="min-w-0 rounded-xl border border-[#E6D4D8] bg-white p-5 shadow-sm">
+            <article key={s.id} className="min-w-0 rounded-xl border border-[#E6D4D8] bg-white p-5 shadow-sm clean-surface">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold", STATUS_STYLE[s.status])}>{s.status}</span>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[#650019]">{s.kind}</span>
+                    <span className="text-xs font-semibold text-[#650019]">{s.kind}</span>
                   </div>
-                  <h3 className="mt-2 font-display text-xl font-semibold text-[#2F151B] break-words">{s.title}</h3>
+                  <h3 className="mt-2 font-sans text-xl font-semibold text-[#2F151B] break-words">{s.title}</h3>
                 </div>
                 <Video className="size-5 shrink-0 text-[#650019]" />
               </div>
@@ -185,7 +183,7 @@ export default function Webinars() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-xl overflow-y-auto">
-          <DialogHeader><DialogTitle className="font-display text-2xl">{editing ? "Edit session" : "Schedule a session"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-sans text-2xl">{editing ? "Edit session" : "Schedule a session"}</DialogTitle></DialogHeader>
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
             <div><Label htmlFor="w-title">Session title</Label><Input id="w-title" required maxLength={150} value={form.title} onChange={set("title")} placeholder="e.g. Advanced corset construction" /></div>
             <div><Label htmlFor="w-desc">Description</Label><Textarea id="w-desc" rows={3} maxLength={2000} value={form.description} onChange={set("description")} placeholder="What attendees will learn…" /></div>

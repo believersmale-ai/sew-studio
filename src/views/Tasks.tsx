@@ -424,7 +424,7 @@ export default function Tasks() {
           canCreate ? (
             <PremiumButton onClick={() => setDialogOpen(true)} size="md">
               <Plus className="w-4 h-4" />
-              New Task
+              New task
             </PremiumButton>
           ) : undefined
         }
@@ -464,7 +464,7 @@ export default function Tasks() {
             avgPct != null ? (
               <LetterGradeBadge pct={avgPct} />
             ) : (
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-400">
+              <span className="text-[11px] text-stone-400">
                 No grades yet
               </span>
             )
@@ -472,7 +472,7 @@ export default function Tasks() {
         >
           <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+              <span className="text-[11px] text-stone-500">
                 {traineeMode ? "Your average" : "Studio average"}
               </span>
               <div className="font-sans font-semibold text-[#2F151B] leading-none tabular-nums flex items-baseline gap-1">
@@ -501,10 +501,10 @@ export default function Tasks() {
 
             {graderMode && (
               <div className="flex flex-col gap-1">
-                <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+                <span className="text-[11px] text-stone-500">
                   Graded
                 </span>
-                <div className="font-display font-semibold text-[#2F151B] leading-none tabular-nums flex items-baseline gap-1.5">
+                <div className="font-sans font-semibold text-[#2F151B] leading-none tabular-nums flex items-baseline gap-1.5">
                   <span style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}>
                     <AnimatedNumber value={gradedTasks.length} />
                   </span>
@@ -516,10 +516,10 @@ export default function Tasks() {
             )}
 
             <div className="flex flex-col gap-1 ml-auto">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+              <span className="text-[11px] text-stone-500">
                 {traineeMode ? "Graded assignments" : "Graded assignments"}
               </span>
-              <span className="font-display font-semibold text-[#2F151B] tabular-nums leading-none" style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}>
+              <span className="font-sans font-semibold text-[#2F151B] tabular-nums leading-none" style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}>
                 <AnimatedNumber value={gradedTasks.length} />
                 <span className="text-sm text-stone-400 font-sans font-normal ml-1">
                   of {gradingCount}
@@ -535,7 +535,7 @@ export default function Tasks() {
         <SectionCard bodyClassName="py-3" className="mb-5">
           <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
             <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+              <span className="text-[11px] text-stone-500">
                 {trainerOnlyMode ? "Trainee" : "Assignee"}
               </span>
               <Select value={staffFilter} onValueChange={setStaffFilter}>
@@ -560,7 +560,7 @@ export default function Tasks() {
             </div>
 
             <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+              <span className="text-[11px] text-stone-500">
                 Priority
               </span>
               <Select
@@ -617,14 +617,6 @@ export default function Tasks() {
                 : trainerOnlyMode||workType==="trainee"
                 ? "Assign tasks to trainees to start tracking their grades."
                 : "Create a new task to get started."
-            }
-            action={
-              canCreate ? (
-                <PremiumButton onClick={() => setDialogOpen(true)} size="sm">
-                  <Plus className="w-4 h-4" />
-                  New Task
-                </PremiumButton>
-              ) : undefined
             }
           />
         </SectionCard>
@@ -784,7 +776,7 @@ function TaskCard({
   const showAwaiting = isDone && !isGraded && (task.staff?.role==="trainee" || !showStaff);
 
   return (
-    <div className="rounded-md bg-white border border-[#E4DEDD] p-3.5 flex flex-col gap-2.5">
+    <div className="rounded-md bg-white border border-[#E4DEDD] p-3.5 flex flex-col gap-2.5 clean-surface">
       <div className="flex items-start justify-between gap-2">
         <button
           onClick={onClick}
@@ -937,7 +929,7 @@ function TaskCard({
 
       {/* Status row */}
       <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EEDFE3]/70">
-        <span className="text-[11px] uppercase tracking-[0.16em] text-stone-400">
+        <span className="text-[11px] text-stone-400">
           Status
         </span>
         {canChangeStatus ? (
@@ -1067,7 +1059,7 @@ function NewTaskDialog({
     >
       <DialogContent className="sm:max-w-md rounded-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-display text-[#2F151B]">
+          <DialogTitle className="font-sans text-[#2F151B]">
             {editing ? "Edit Task" : "New Task"}
           </DialogTitle>
           <DialogDescription>
@@ -1310,7 +1302,7 @@ function GradeForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="font-display text-[#2F151B] flex items-center gap-2">
+        <DialogTitle className="font-sans text-[#2F151B] flex items-center gap-2">
           <span className="w-7 h-7 rounded-full bg-[#800020]/10 text-[#800020] flex items-center justify-center">
             <GraduationCap className="w-4 h-4" />
           </span>
@@ -1356,7 +1348,7 @@ function GradeForm({
 
         {/* Live percentage + letter grade preview */}
         <div className="rounded-md bg-[#FAF0F2] border border-[#EEDFE3] px-3 py-2.5 flex items-center justify-between gap-2">
-          <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+          <span className="text-[11px] text-stone-500">
             Percentage · Grade
           </span>
           <div className="flex items-center gap-2.5">

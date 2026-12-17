@@ -11,6 +11,7 @@ import { useRole } from "@/stores/role";
 import { ORDER_STATUSES, PRIORITY_LEVELS, todayISO, formatCurrency, formatDate, orderOverheadMargin, overheadRecoveryRatePercent, defaultMarkupPercent, suggestedPriceFor } from "@/lib/format";
 import type { Customer, MeasurementSet, Order, Settings, User } from "@/lib/types";
 
+import { CleanLoading, CleanError } from "@/components/atelier/clean/WorkspaceUI";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { ImageUpload } from "@/components/atelier/ImageUpload";
@@ -37,11 +38,11 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const { canCreateOrders } = useRole();
   const canCreate = canCreateOrders();
 
-  const { data: customers } = useQuery<Customer[]>({
+  const { data: customers, isLoading:loadingCustomers, isError:customerError, refetch:retryCustomers } = useQuery<Customer[]>({
     queryKey: ["customers"],
     queryFn: () => apiGet<Customer[]>("/api/customers"),
   });
-  const { data: users } = useQuery<User[]>({
+  const { data: users, isLoading:loadingUsers, isError:userError, refetch:retryUsers } = useQuery<User[]>({
     queryKey: ["users"],
     queryFn: () => apiGet<User[]>("/api/users"),
   });
@@ -75,7 +76,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const [priority, setPriority] = useState<string>("Medium");
   const [notes, setNotes] = useState(params.quoteSummary || "");
 
-  const { data: settings } = useQuery<Settings>({
+  const { data: settings, isLoading:loadingSettings, isError:settingsError, refetch:retrySettings } = useQuery<Settings>({
     queryKey: ["settings"],
     queryFn: () => apiGet<Settings>("/api/settings"),
   });
@@ -176,7 +177,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
         <PageHeader
           eyebrow="New commission"
           eyebrowIcon={Pencil}
-          title="New Custom Order"
+          title="New order"
           subtitle="Capture every detail so production can begin."
         />
         <SectionCard>
@@ -199,6 +200,8 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
     );
   }
 
+  if(loadingCustomers||loadingUsers||loadingSettings)return <div className="p-5"><CleanLoading label="Loading order form…"/></div>;
+  if(customerError||userError||settingsError)return <div className="p-5"><CleanError title="Could not load the order form" retry={()=>{void retryCustomers();void retryUsers();void retrySettings();}}/></div>;
   return (
     <div className={embedded ? "w-full" : "px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1180px] mx-auto w-full"}>
       {!embedded && (
@@ -213,14 +216,14 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
           <PageHeader
             eyebrow="Order booking"
             eyebrowIcon={Pencil}
-            title="New Custom Order"
+            title="New order"
           />
         </>
       )}
 
       <div className={embedded ? "grid gap-5 items-start" : "grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start"}>
         <div className="space-y-5">
-            <details open className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">1. Customer<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard title="1. Customer" action={<UserIcon className="w-4 h-4 text-stone-400" />} className="animate-fade-in-up">
+            <details open className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">1. Customer<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard className="animate-fade-in-up">
               <div className="space-y-4">
                 <div>
                   <Label>
@@ -254,7 +257,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               </div>
             </SectionCard></div></details>
 
-            <details open className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">2. Garment &amp; style<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard title="2. Garment & style" action={<Shirt className="w-4 h-4 text-stone-400" />} className="animate-fade-in-up">
+            <details open className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">2. Garment &amp; style<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard className="animate-fade-in-up">
               <div className="space-y-4">
                 <div>
                   <Label>
@@ -284,7 +287,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               </div>
             </SectionCard></div></details>
 
-            <details className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">3. Schedule &amp; priority<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard title="3. Schedule & priority" action={<CalendarDays className="w-4 h-4 text-stone-400" />} className="animate-fade-in-up">
+            <details className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">3. Schedule &amp; priority<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard className="animate-fade-in-up">
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -333,7 +336,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               </div>
             </SectionCard></div></details>
 
-            <details open className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">4. Pricing · True Costing<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard title="4. Pricing · True Costing" action={<Wallet className="w-4 h-4 text-stone-400" />} className="animate-fade-in-up">
+            <details open className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">4. Pricing · True Costing<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard className="animate-fade-in-up">
               <div className="space-y-4">
                 <p className="text-xs text-stone-500">
                   Enter what this job really costs. We add your studio overhead and your mark-up to suggest a price.
@@ -386,7 +389,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
                   </div>
                   <div>
                     <Label>Suggested price ({currency})</Label>
-                    <div className="mt-1.5 flex h-9 items-center rounded-md border border-[#EEDFE3] bg-white px-3 text-sm font-semibold tabular-nums text-[#800020]">
+                    <div className="mt-1.5 flex h-9 items-center rounded-md border border-[#EEDFE3] bg-white px-3 text-sm font-semibold tabular-nums text-[#800020] clean-surface">
                       {trueCost > 0 ? formatCurrency(suggestedPrice, currency) : "Add costs to see a price"}
                     </div>
                   </div>
@@ -431,7 +434,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               </div>
             </SectionCard></div></details>
 
-            <details className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">5. Production<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard title="5. Production" action={<Users className="w-4 h-4 text-stone-400" />} className="animate-fade-in-up">
+            <details className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">5. Production<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard className="animate-fade-in-up">
               <div className="space-y-4">
                 <div>
                   <Label>Assigned to</Label>
@@ -502,7 +505,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
             <p className="mt-2 text-[11px] text-stone-400">Selling price − true cost (materials, labour, other costs and overhead).</p>
           </SectionCard>
 
-          <details className="group rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">Measurements on file<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard title="Measurements on file" action={<Ruler className="w-4 h-4 text-stone-400" />}>
+          <details className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">Measurements on file<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard>
             {latestMeasurement ? (
                   <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-xs">
                     {(["height", "bust", "waist", "hip", "shoulder", "backLength", "sleeve", "inseam"] as const).map((key) => {
@@ -531,7 +534,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               disabled={!valid || createMut.isPending}
               onClick={() => createMut.mutate()}
             >
-              {createMut.isPending ? "Saving…" : "Create Order"}
+              {createMut.isPending ? "Saving…" : "Create order"}
             </PremiumButton>
             <PremiumButton variant="outline" className="w-full" onClick={() => (onClose ? onClose() : go("orders"))} disabled={createMut.isPending}>
               Cancel
@@ -547,7 +550,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               disabled={!valid || createMut.isPending}
               onClick={() => createMut.mutate()}
             >
-              {createMut.isPending ? "Saving…" : "Create Order"}
+              {createMut.isPending ? "Saving…" : "Create order"}
             </PremiumButton>
             <PremiumButton variant="outline" className="w-full sm:w-auto" onClick={() => (onClose ? onClose() : go("orders"))} disabled={createMut.isPending}>
               Cancel

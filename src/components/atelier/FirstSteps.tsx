@@ -75,7 +75,7 @@ export function FirstSteps({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="font-display text-xl font-semibold text-[#3B0010]">Studio setup</h2>
+          <h2 className="font-sans text-xl font-semibold text-[#3B0010]">Studio setup</h2>
         </div>
         <div className="flex items-center gap-3"><p className="text-xs tabular-nums text-stone-500">{doneCount} of 4 done</p><button type="button" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(v => !v)} className="min-h-11 rounded-md px-2 text-sm font-semibold text-[#800020] focus-visible:ring-2 focus-visible:ring-[#800020]">{expanded ? "Hide" : "Show"}</button></div>
       </div>
