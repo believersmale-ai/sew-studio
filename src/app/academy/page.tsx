@@ -72,7 +72,7 @@ export default async function AcademyPage() {
         <div className="mx-auto max-w-7xl">
           <h2 className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-5xl`}>Live classes</h2>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-[#6F565D]">Join with your email, no app to install. Ask questions in the class chat and the host answers them.</p>
-          <div className="mt-8"><TrainingSessions sessions={upcoming} emptyText="No live class is scheduled right now. Join our WhatsApp community to hear about the next one first." /></div>
+          <div className="mt-8"><TrainingSessions sessions={upcoming} emptyText={<>No live class is scheduled right now.{CONTACT.community && <> <a href={CONTACT.community} className="font-bold text-[#800020] underline">Join our WhatsApp community</a> to hear about the next one first.</>}</>} /></div>
           {replays.length > 0 && <><h3 className={`${heading} mt-16 text-3xl font-semibold text-[#35121d]`}>Watch a past class</h3><div className="mt-6"><TrainingSessions sessions={replays} /></div></>}
         </div>
       </section>

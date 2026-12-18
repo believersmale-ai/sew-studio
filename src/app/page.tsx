@@ -245,13 +245,15 @@ export default async function HomePage() {
             )}
             <Link href="/academy#courses" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#800020]">View Academy courses <ArrowRight className="size-4"/></Link>
             <div className="mt-4"><ContinueLearning /></div>
-            <Link href="/academy#register-interest" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#800020]">Explore training and register interest <ArrowRight className="size-4"/></Link>
+            {content.site.webinarFormUrl && (
+              <a href="/academy#register-interest" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#800020]">Register training interest <ArrowRight className="size-4" /></a>
+            )}
             {content.site.webinarFormUrl ? (
               <a href={content.site.webinarFormUrl} target="_blank" rel="noopener noreferrer" className={`${pill} mt-8 border border-[#D9BDC4] text-[#800020] hover:bg-[#FBF3F5]`}>
                 {home.academyCta} <ArrowUpRight className="size-4" />
               </a>
             ) : (
-              <span aria-disabled="true" className={`${pill} mt-8 cursor-not-allowed border border-[#E3D3D3] text-[#9a8187]`}>Sign-up opens soon</span>
+              <a href="/academy#register-interest" className={`${pill} mt-8 border border-[#D9BDC4] text-[#800020] hover:bg-[#FBF3F5]`}>Register training interest <ArrowRight className="size-4" /></a>
             )}
           </article>
         </div>

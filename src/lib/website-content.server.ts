@@ -1,32 +1,19 @@
+import { cache } from "react";
 import { getPool } from "@/lib/db/pool";
 import { DEFAULT_WEBSITE_CONTENT, resolveWebsiteContent, type WebsiteContent } from "@/lib/website-content";
 
-// Short in-memory cache so every public page view does not hit the database.
-// Saving from the admin portal clears it; other server instances pick up the
-// change within TTL_MS.
-const TTL_MS = 10_000;
-const g = globalThis as unknown as { __sewWebsiteContent?: { at: number; value: WebsiteContent } };
-
-export function invalidateWebsiteContentCache() {
-  g.__sewWebsiteContent = undefined;
-}
-
-/** Reads the live website content; falls back to defaults if the DB is unavailable. */
-export async function loadWebsiteContent(): Promise<WebsiteContent> {
-  const cached = g.__sewWebsiteContent;
-  if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
+/** React deduplicates within a render; a fresh request reads the published row. */
+export const loadWebsiteContent = cache(async (): Promise<WebsiteContent> => {
   try {
     const { rows } = await getPool().query(
       "select content from public.system_website_content where singleton = true"
     );
-    const value = resolveWebsiteContent(rows[0]?.content);
-    g.__sewWebsiteContent = { at: Date.now(), value };
-    return value;
+    return resolveWebsiteContent(rows[0]?.content);
   } catch (error) {
     console.error("[website] could not load content, using defaults", error);
     return DEFAULT_WEBSITE_CONTENT;
   }
-}
+});
 
 function originFromRequest(req: Request): string {
   try {

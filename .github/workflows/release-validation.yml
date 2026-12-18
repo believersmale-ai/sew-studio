@@ -133,3 +133,30 @@ jobs:
       - run: node tests/academy-curriculum-db.cjs
         env:
           ACADEMY_CURRICULUM_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/academy_curriculum_test
+  website-publishing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: website_publishing_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d website_publishing_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/website-publishing.test.cjs
+        env:
+          WEBSITE_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/website_publishing_test

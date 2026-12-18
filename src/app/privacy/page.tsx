@@ -14,13 +14,28 @@ export const metadata: Metadata = {
 
 export default async function PrivacyPage() {
   const { contact: CONTACT, legal } = await loadWebsiteContent();
-  const {rows}=await getPool().query("select content from private.platform_handbook where section=$1",["privacy"]);
-  const draft=String(rows[0]?.content??"");
-  // Keep the existing public policy until an administrator explicitly removes the draft status after approval.
-  if(draft.trim() && !draft.includes("proposed for management approval")) return <LegalPage title="Privacy Policy"><ReactMarkdown>{draft}</ReactMarkdown></LegalPage>;
+  const readyToWear = (
+    <section id="ready-to-wear" className="scroll-mt-32">
+      <h2>Ready-to-wear orders</h2>
+      <p>When you order ready-to-wear clothing, we use your name, contact details, order details and delivery address to process the order, arrange delivery, provide tracking and help with returns or refunds. The studio fulfilling your order receives the details it needs; delivery providers receive the contact and address details they need to deliver it.</p>
+      <p>Where online checkout is offered, Paystack handles payment details on its own checkout page. Sewsiness records the payment reference and status, not your card details. For manual payments, we use the reference and any notes you enter to help the studio verify the payment. See the <Link href="/terms#ready-to-wear">ready-to-wear terms</Link>.</p>
+    </section>
+  );
+  // A handbook draft is never public. Keep the published handbook policy (if any),
+  // and use the editable or built-in policy when no approved copy is available.
+  let approved = "";
+  try {
+    const { rows } = await getPool().query("select content from private.platform_handbook where section=$1", ["privacy"]);
+    approved = String(rows[0]?.content ?? "");
+  } catch (error) {
+    console.error("[privacy] could not load handbook policy", error);
+  }
+  if (approved.trim() && !approved.includes("proposed for management approval")) {
+    return <LegalPage title="Privacy Policy"><ReactMarkdown>{approved}</ReactMarkdown>{readyToWear}</LegalPage>;
+  }
   // An admin can replace this text from /admin/website (Legal pages). Empty = the built-in text below.
   if (legal.privacyMarkdown.trim()) {
-    return <LegalPage title="Privacy Policy"><ReactMarkdown>{legal.privacyMarkdown}</ReactMarkdown></LegalPage>;
+    return <LegalPage title="Privacy Policy"><ReactMarkdown>{legal.privacyMarkdown}</ReactMarkdown>{readyToWear}</LegalPage>;
   }
   return (
     <LegalPage title="Privacy Policy">
@@ -35,10 +50,12 @@ export default async function PrivacyPage() {
         <ul>
           <li><strong>What you give us.</strong> Your name, email address and phone or WhatsApp number when you sign up for a webinar, create a studio account, join our community or message us.</li>
           <li><strong>Your studio information in the app.</strong> The records you enter to run your business: clients, measurements, orders, fittings, costings, payments, inventory and similar details.</li>
-          <li><strong>Purchases.</strong> Our products are sold through Selar. Selar handles payment. We may receive order details such as your name, email address and what you bought.</li>
+          <li><strong>Purchases.</strong> Our digital resources are sold through Selar. Selar handles those payments. We may receive order details such as your name, email address and what you bought.</li>
           <li><strong>Technical information.</strong> Basic details such as device type, browser and error logs, and a sign-in cookie that keeps you logged in to the app. This website does not use advertising cookies.</li>
         </ul>
       </section>
+
+      {readyToWear}
 
       <section>
         <h2>How we use it</h2>

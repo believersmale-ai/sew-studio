@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, ExternalLink, ImageIcon, Loader2, Plus, RotateCcw, Save, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { api, apiErrorMessage, apiGet } from "@/lib/api";
 import { shrink } from "@/lib/imageUpload";
-import { DEFAULT_WEBSITE_CONTENT, type WebsiteContent } from "@/lib/website-content";
+import { DEFAULT_WEBSITE_CONTENT, getWebsiteProducts, type WebsiteContent } from "@/lib/website-content";
 
 type Loaded = { content: WebsiteContent; updatedAt: string | null };
 
@@ -181,9 +181,14 @@ export function WebsiteEditor() {
   const setHome = (patch: Partial<WebsiteContent["home"]>) => set("home", patch);
 
   async function save(event: React.FormEvent) {
-    event.preventDefault(); if(baseline===null||!dirty||saving)return; if(!window.confirm("Publish all unsaved website changes?"))return; setSaving(true); setError(""); setSaved(false);
+    event.preventDefault();
+    if (baseline === null || !dirty || saving) return;
+    const previous = JSON.parse(baseline) as WebsiteContent;
+    const products = getWebsiteProducts(content.home);
+    const productsOnly = JSON.stringify({ ...previous, home: { ...previous.home, ...products } }) === JSON.stringify(content);
+    setSaving(true); setError(""); setSaved(false);
     try {
-      const data = await api<Loaded>("/api/admin/website-content", { method: "PUT", body: JSON.stringify(content) });
+      const data = await api<Loaded>("/api/admin/website-content", { method: productsOnly ? "PATCH" : "PUT", body: JSON.stringify(productsOnly ? products : content) });
       setContent(data.content); setBaseline(JSON.stringify(data.content)); setUpdatedAt(data.updatedAt); setSaved(true);
     } catch (err) { setError(apiErrorMessage(err, "Could not save website content.")); }
     finally { setSaving(false); }
@@ -214,8 +219,7 @@ export function WebsiteEditor() {
           <a href="/" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[#800020] hover:underline">View website <ExternalLink className="size-3.5" /></a>
         </header>
 
-        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle className="mr-2 inline size-4" />{error}</div>}
-        {saved && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline size-4" />Saved. The website is updated.</div>}
+        {baseline === null && error && <p role="alert" className="text-sm text-red-800">{error}</p>}
 
         <nav aria-label="Website editing sections" className="flex flex-wrap gap-2"><button type="button" aria-pressed={activeGroup==="general"} onClick={()=>setActiveGroup("general")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="general"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>General & SEO</button><button type="button" aria-pressed={activeGroup==="navigation"} onClick={()=>setActiveGroup("navigation")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="navigation"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Navigation & contact</button><button type="button" aria-pressed={activeGroup==="home"} onClick={()=>setActiveGroup("home")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="home"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Homepage</button><button type="button" aria-pressed={activeGroup==="products"} onClick={()=>setActiveGroup("products")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="products"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Products</button><button type="button" aria-pressed={activeGroup==="story"} onClick={()=>setActiveGroup("story")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="story"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Our story</button><button type="button" aria-pressed={activeGroup==="legal"} onClick={()=>setActiveGroup("legal")} className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${activeGroup==="legal"?"bg-[#800020] text-white border-[#800020]":"bg-white border-slate-200 text-slate-700"}`}>Legal pages</button></nav>
         <p role="status" className="text-sm text-slate-600">{baseline===null?"Content unavailable — publishing disabled":dirty?"Unpublished changes":"No unpublished changes"}</p>
@@ -335,7 +339,7 @@ export function WebsiteEditor() {
               <Field label="Badge" value={home.academyBadge} max={40} onChange={(v) => setHome({ academyBadge: v })} />
               <Field label="Heading" value={home.academyHeading} max={60} onChange={(v) => setHome({ academyHeading: v })} />
               <Field label="Text" multiline rows={5} value={home.academyText} max={500} onChange={(v) => setHome({ academyText: v })} />
-              <Field label="Button" value={home.academyCta} max={40} onChange={(v) => setHome({ academyCta: v })} hint="Goes to the sign-up form set under Addresses and links. Until that is set, the button reads “Sign-up opens soon”." />
+              <Field label="Button" value={home.academyCta} max={40} onChange={(v) => setHome({ academyCta: v })} hint="Goes to the sign-up form set under Addresses and links. If this is empty, the homepage links to Academy training registration." />
             </div>
           </div>
         </Section></div>
@@ -419,11 +423,15 @@ export function WebsiteEditor() {
         </Section></div>
 
         <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-[#FAF6F6] px-4 py-4 sm:-mx-8 sm:px-8">
+          <div className="w-full" hidden={!(saved || (baseline !== null && error))}>
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle className="mr-2 inline size-4" />{error}</div>}
+        {saved && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline size-4" />Saved. The website is updated.</div>}
+          </div>
           <div className="flex items-center gap-4">
             <button type="button" onClick={reset} disabled={saving} className={ghostBtn}><RotateCcw className="size-3.5" />Restore defaults</button>
             <p className="hidden text-xs text-slate-500 sm:block">{updatedAt ? `Last saved ${new Date(updatedAt).toLocaleString()}` : "Using default content"}</p>
           </div>
-          <button disabled={saving||!dirty||baseline===null} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#800020] px-5 text-sm font-medium text-white hover:bg-[#650019] disabled:opacity-60">
+          <button type="submit" disabled={saving||!dirty||baseline===null} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#800020] px-5 text-sm font-medium text-white hover:bg-[#650019] disabled:opacity-60">
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{saving ? "Saving…" : "Save and publish"}
           </button>
         </div>

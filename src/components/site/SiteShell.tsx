@@ -3,10 +3,12 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
+import { SiteFragmentLanding } from "@/components/site/SiteFragmentLanding";
 import { MobileMenu } from "@/components/site/MobileMenu";
 import { BrandLogo } from "@/components/atelier/BrandMark";
 import { loadWebsiteContent } from "@/lib/website-content.server";
-import { isExternalHref, resolveStudioUrl, type WebsiteContent } from "@/lib/website-content";
+import { resolveStudioUrl, type WebsiteContent } from "@/lib/website-content";
+import { isExternalHref, resolveSiteNavHref } from "@/lib/site-navigation";
 
 const serif = localFont({
   src: [
@@ -29,9 +31,10 @@ export const eyebrow = "text-xs font-bold uppercase tracking-[0.22em] text-[#800
 
 /** A link that opens external addresses normally and keeps site paths client-side. */
 function NavLink({ href, className, children }: { href: string; className: string; children: ReactNode }) {
+  href = resolveSiteNavHref(href);
   return isExternalHref(href)
     ? <a href={href} className={className} target="_blank" rel="noopener noreferrer">{children}</a>
-    : <Link href={href} className={className}>{children}</Link>;
+    : href.includes("#") ? <a href={href} className={className}>{children}</a> : <Link href={href} className={className}>{children}</Link>;
 }
 
 function SiteHeader({ content }: { content: WebsiteContent }) {
@@ -39,7 +42,7 @@ function SiteHeader({ content }: { content: WebsiteContent }) {
   const studioUrl = resolveStudioUrl(site);
   return (
     <header className="sticky top-0 z-40 border-b border-[#eadde0] bg-white">
-      <div className="bg-[#35121D] text-white"><div className="mx-auto flex min-h-8 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1 text-xs sm:px-8"><span className="text-[#E6C58D]">{site.line}</span><div className="flex flex-wrap items-center gap-x-4">{contact.generalEmail && <a className="hidden hover:underline sm:inline" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}{contact.whatsappLink && <a className="hover:underline" href={contact.whatsappLink}>WhatsApp</a>}<Link className="hover:underline" href="/#contact">Contact</Link></div></div></div>
+      <div className="bg-[#35121D] text-white"><div className="mx-auto flex min-h-8 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1 text-xs sm:px-8"><span className="text-[#E6C58D]">{site.line}</span><div className="flex flex-wrap items-center gap-x-4">{contact.generalEmail && <a className="hidden hover:underline sm:inline" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}{contact.whatsappLink && <a className="hover:underline" href={contact.whatsappLink}>WhatsApp</a>}<a className="hover:underline" href="/#contact">Contact</a></div></div></div>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[72px] sm:gap-4 sm:px-8">
         <Link href="/" aria-label={`${site.name} home`} className="shrink-0"><BrandLogo width={116} className="!w-[96px] sm:!w-[116px]" /></Link>
         <nav aria-label="Main navigation" className="hidden min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 xl:flex">
@@ -70,12 +73,12 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
             <h2 className="text-xs font-bold uppercase tracking-[.14em] text-[#e5bd83]">Explore</h2>
             <nav aria-label="Footer navigation" className="mt-2 flex flex-col text-sm text-white/80">
               <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/our-story">Our story</Link>
-              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/#app">The platform</Link>
+              <a className="flex min-h-11 items-center py-2 hover:text-white" href="/#app">The platform</a>
               <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/academy">Free Academy</Link>
               <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/verify-certificate">Verify certificate</Link>
               <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/ready-to-wear">Ready to Wear</Link>
               <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/ready-to-wear/track">Track my order</Link>
-              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/#products">Resources</Link>
+              <a className="flex min-h-11 items-center py-2 hover:text-white" href="/#products">Resources</a>
             </nav>
           </div>
           <div className="min-w-0">
@@ -100,7 +103,7 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
 /** Wraps a public page with the header and footer. Content comes from the admin-editable website settings. */
 export async function SiteShell({ children }: { children: ReactNode }) {
   const content = await loadWebsiteContent();
-  return <div className={`${serif.variable} ${sans.variable} min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
+  return <div className={`${serif.variable} ${sans.variable} min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
 }
 
 export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
