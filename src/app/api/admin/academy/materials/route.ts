@@ -4,7 +4,7 @@ import {getPool} from "@/lib/db/pool";
 export const runtime="nodejs";
 export async function GET(){
  const a=await getSystemAdminSession();if(!a||!adminHasArea(a,"academy"))return Response.json({error:"Forbidden"},{status:403});
- const p=getPool();const [programmes,sessions,materials]=await Promise.all([p.query("select p.id,p.name,coalesce(s.name,'Sewsiness Academy') as studio from public.training_programs p left join public.shops s on s.id=p.shop_id order by p.name"),p.query("select id,title from public.system_public_trainings order by starts_at desc"),p.query("select id,title,mime,program_id,training_id,audience,withdrawn_at,revision from private.academy_materials order by created_at desc limit 200")]);
+ const p=getPool();const [programmes,sessions,materials]=await Promise.all([p.query("select p.id,p.name,coalesce(s.name,'Sewsiness Academy') as studio from public.training_programs p left join public.shops s on s.id=p.shop_id where p.withdrawn_at is null or exists(select 1 from public.profiles u where u.program_id=p.id) order by p.name"),p.query("select id,title from public.system_public_trainings order by starts_at desc"),p.query("select id,title,mime,program_id,training_id,audience,withdrawn_at,revision from private.academy_materials order by created_at desc limit 200")]);
  return Response.json({programmes:programmes.rows,sessions:sessions.rows,materials:materials.rows},{headers:{"Cache-Control":"private, no-store"}});
 }
 export async function POST(req:Request){

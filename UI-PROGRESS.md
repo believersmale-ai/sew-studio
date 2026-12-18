@@ -327,3 +327,25 @@ This is the explicitly requested functional enhancement, separate from the earli
 - [x] Final browser audit: 21 page/viewport checks at 320, 390 and 1280px, covering learner sessions, studio-only verification with prefilled email, combined sessions, public visitor redirection, course navigation and no horizontal overflow. All LMS navigation targets at least 44px; zero browser errors. Isolated synthetic database fixtures, not production records.
 - [x] Core business, registration, Academy, menu and mobile regression tests: 51 passed (58 including the 7 new LMS tests).
 - [ ] Review, merge, deployment and authenticated production validation pending.
+
+
+## Follow-up: existing studio accounts enter the LMS without verification
+
+- [x] Reread approved UI rules. User explicitly requested existing accounts no longer need separate verification for learning; scoped authentication change only.
+- [x] Existing verified studio session resolves a permanent, separate learner identity by account ID; no email-code request, second registration form or new independent learner cookie.
+- [x] Existing email-only learners, saved progress and OTP flow preserved; matching email does not silently merge identities or confer private approved-session material access.
+- [x] Course library, lesson player, My learning, live classroom and learner sign-in use the same session resolution. Restricted studios receive the existing clean unavailable state rather than a public verification prompt.
+- [x] Individual free course enrolment, progress and quizzes use the existing APIs with narrowly scoped studio-plan write exemption. Private apprenticeship eligibility, role/platform controls, publication and materials restrictions remain intact.
+- [x] Exact-lockfile production build and TypeScript passed; 62 local regression tests passed (11 LMS/auth, 47 core and 4 mobile).
+- [x] Local production-build browser audit: nine snapshots/checks at 320, 390 and 1280px; verified direct studio lesson entry, profile and navigation, expiry-independent free course enrolment and progress writes, public verification unchanged, no horizontal overflow or browser errors. Synthetic database and account fixtures only.
+- [ ] Isolated PostgreSQL migration/auth/persistence integration test configured in release-validation workflow; CI result pending. Apply migration before production app deployment; authenticated production verification pending.
+
+## Academy curriculum and public website follow-up — 18 December 2026
+
+- [x] /admin/academy — atomic course ordering control, compact management menu; same order used by public and signed-in learning catalogues.
+- [x] /admin/academy/curriculum — active programmes, suggested templates, withdrawn archive, draft review, confirm withdraw/restore.
+- [x] Studio curriculum — browse suggested templates; copy/customize modal, edit an unused studio copy, existing cohort-only withdrawn programme.
+- [x] Team trainee registration and edit — withdrawn programmes cannot receive new enrolments; unchanged enrolments preserved.
+- [x] /academy and / — course-first discovery, compact mobile course rows and responsive links, distinct error/empty states; registration, sessions, certificates and shopping entry points preserved.
+- [x] Public shared header/footer — touch target and narrow-screen footer grid fixes.
+- [ ] Review production deployment and migration results after approval. No production data changed during development.

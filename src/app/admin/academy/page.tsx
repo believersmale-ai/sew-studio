@@ -30,6 +30,8 @@ export default async function AcademyAdminPage() {
       { href: "/admin/trainings", label: "Training sessions", detail: "Schedule and administer public sessions" },
     ] : []),
   ];
+  const management = <nav aria-label="Academy management" className="divide-y divide-[#E4DEDD]">{links.map(link => <a key={link.href} href={link.href} className="block min-h-11 py-3 hover:text-[#800020]"><span className="block text-sm font-semibold text-[#800020]">{link.label}</span><span className="mt-1 block text-xs text-stone-600">{link.detail}</span></a>)}</nav>;
+  if(author) return <AcademyAdmin management={management}/>;
   return <>
     <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
       {!author && <><a href="/admin" className="text-sm font-medium text-[#800020]">← Back to admin</a><h1 className="mt-3 text-2xl font-semibold text-[#351322]">Academy workspace</h1></>}
@@ -39,6 +41,5 @@ export default async function AcademyAdminPage() {
         </a>)}
       </nav>
     </section>
-    {author && <AcademyAdmin />}
   </>;
 }

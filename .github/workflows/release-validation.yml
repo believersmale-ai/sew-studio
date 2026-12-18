@@ -43,7 +43,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/academy-lms-navigation.test.cjs
+      - run: node --test tests/academy-lms-navigation.test.cjs tests/academy-studio-auth.test.cjs
       - run: npx --no-install next typegen
       - run: npx --no-install tsc --noEmit --incremental false
       - run: npm run build
@@ -77,3 +77,58 @@ jobs:
         env:
           STUDIO_CATALOGUE_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/studio_catalogue_test
 
+  studio-academy-identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: academy_identity_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d academy_identity_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/academy-studio-identity-db.test.cjs
+        env:
+          ACADEMY_IDENTITY_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/academy_identity_test
+
+  academy-curriculum-templates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: academy_curriculum_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d academy_curriculum_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/academy-curriculum-db.cjs
+        env:
+          ACADEMY_CURRICULUM_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/academy_curriculum_test

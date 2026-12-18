@@ -21,7 +21,7 @@ export async function GET() {
       .order("created_at", { ascending: false });
     if (error) throw error;
 
-    return Response.json(programs.map(serializeTrainingProgram));
+    return Response.json(programs.map(serializeTrainingProgram).filter(p=>!p.withdrawnAt||p._count.trainees>0));
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });
@@ -31,3 +31,4 @@ export async function GET() {
 // POST /api/training-programs — create a program (trainer/madam only),
 // optionally with an initial list of competency units.
 export async function POST() { return Response.json({error:"Only the Academy administration may develop or change official training programmes."},{status:403}); }
+

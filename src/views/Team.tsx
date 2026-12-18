@@ -1596,7 +1596,7 @@ function AddTraineeDialog({
                     setForm(f=>({...f,programId:id,trainingDurationWeeks:f.trainingDurationWeeks||(program?.durationWeeks?String(program.durationWeeks):"")}));
                   }}>
                     <SelectTrigger id="trainee-programme" className={registrationControl+" data-[size=default]:h-12"}><SelectValue placeholder="Choose programme"/></SelectTrigger>
-                    <SelectContent><SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>{(programsQ.data??[]).map(p=><SelectItem key={p.id} value={p.id}>{p.name} · {p.level}</SelectItem>)}</SelectContent>
+                    <SelectContent><SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>{(programsQ.data??[]).filter(p=>!p.withdrawnAt).map(p=><SelectItem key={p.id} value={p.id}>{p.name} · {p.level}</SelectItem>)}</SelectContent>
                   </Select>
                 </RegistrationField>
                 {!programsQ.isSuccess&&<p className="text-xs text-stone-600">{programsQ.isLoading?"Loading programmes…":"Programmes unavailable. Assign one later."}</p>}
@@ -2314,12 +2314,12 @@ function EditTraineeDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>
-                {(programsQ.data ?? []).length === 0 ? (
+                {(programsQ.data ?? []).filter(p=>!p.withdrawnAt||p.id===trainee?.programId).length === 0 ? (
                   <SelectItem value="__no_programs" disabled>
                     No training programs yet — create one under Curriculum
                   </SelectItem>
                 ) : (
-                  (programsQ.data ?? []).map((p) => (
+                  (programsQ.data ?? []).filter(p=>!p.withdrawnAt||p.id===trainee?.programId).map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name} · {p.level}
                     </SelectItem>

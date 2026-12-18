@@ -42,7 +42,7 @@ function SiteHeader({ content }: { content: WebsiteContent }) {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[72px] sm:gap-4 sm:px-8">
         <Link href="/" aria-label={`${site.name} home`} className="shrink-0"><BrandLogo width={116} className="!w-[96px] sm:!w-[116px]" /></Link>
         <nav aria-label="Main navigation" className="hidden min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 xl:flex">
-          {[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"}].map((item) => <NavLink key={`${item.href}-${item.label}`} href={item.href} className="text-[13px] font-semibold text-[#35121D] transition hover:text-[#800020]">{item.label}</NavLink>)}
+          {[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"}].map((item) => <NavLink key={`${item.href}-${item.label}`} href={item.href} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#35121D] transition hover:text-[#800020]">{item.label}</NavLink>)}
         </nav>
         <div className="flex shrink-0 items-center gap-2">
           <a href={studioUrl} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[#800020] px-3 text-[13px] sm:px-4 font-semibold text-white transition-colors hover:bg-[#650019]">
@@ -61,20 +61,20 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
     <footer className="bg-[#260711] text-white">
       <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-8 sm:pt-12">
         <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-[1.25fr_1fr_1fr] md:gap-10">
-          <div className="col-span-2 md:col-span-1">
+          <div className="min-w-0 min-[400px]:col-span-2 md:col-span-1">
             <div className="inline-flex rounded-lg bg-white px-2 py-1.5"><BrandLogo width={108} /></div>
             <p className="mt-3 max-w-sm text-sm leading-6 text-white/75">{site.line}.{footer.blurb ? ` ${footer.blurb}` : ""}</p>
           </div>
           <div className="min-w-0">
             <h2 className="text-xs font-bold uppercase tracking-[.14em] text-[#e5bd83]">Explore</h2>
             <nav aria-label="Footer navigation" className="mt-2 flex flex-col text-sm text-white/80">
-              <Link className="py-2 hover:text-white" href="/our-story">Our story</Link>
-              <Link className="py-2 hover:text-white" href="/#app">The platform</Link>
-              <Link className="py-2 hover:text-white" href="/academy">Free Academy</Link>
-              <Link className="py-2 hover:text-white" href="/verify-certificate">Verify certificate</Link>
-              <Link className="py-2 hover:text-white" href="/ready-to-wear">Ready to Wear</Link>
-              <Link className="py-2 hover:text-white" href="/ready-to-wear/track">Track my order</Link>
-              <Link className="py-2 hover:text-white" href="/#products">Resources</Link>
+              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/our-story">Our story</Link>
+              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/#app">The platform</Link>
+              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/academy">Free Academy</Link>
+              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/verify-certificate">Verify certificate</Link>
+              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/ready-to-wear">Ready to Wear</Link>
+              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/ready-to-wear/track">Track my order</Link>
+              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/#products">Resources</Link>
             </nav>
           </div>
           <div className="min-w-0">
@@ -82,14 +82,14 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
             <div className="mt-2 flex flex-col text-sm text-white/80">
               {contact.generalEmail && <a className="break-words py-2 hover:text-white" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}
               {contact.supportEmail && <a className="break-words py-2 hover:text-white" href={`mailto:${contact.supportEmail}`}>{contact.supportEmail}</a>}
-              {contact.whatsappLink && <a className="py-2 hover:text-white" href={contact.whatsappLink}>WhatsApp <span className="block md:inline">{contact.whatsappDisplay}</span></a>}
-              {contact.community && <a className="py-2 hover:text-white" href={contact.community}>WhatsApp community</a>}
+              {contact.whatsappLink && <a className="flex min-h-11 items-center py-2 hover:text-white" href={contact.whatsappLink}>WhatsApp <span className="block md:inline">{contact.whatsappDisplay}</span></a>}
+              {contact.community && <a className="flex min-h-11 items-center py-2 hover:text-white" href={contact.community}>WhatsApp community</a>}
             </div>
           </div>
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/15 py-4 text-xs leading-5 text-white/70 sm:mt-8">
           <p>© {new Date().getFullYear()} {site.name}. All rights reserved.</p>
-          <nav aria-label="Legal links" className="flex gap-5"><Link className="py-2 hover:text-white" href="/privacy">Privacy</Link><Link className="py-2 hover:text-white" href="/terms">Terms</Link></nav>
+          <nav aria-label="Legal links" className="flex gap-5"><Link className="flex min-h-11 items-center py-2 hover:text-white" href="/privacy">Privacy</Link><Link className="flex min-h-11 items-center py-2 hover:text-white" href="/terms">Terms</Link></nav>
         </div>
       </div>
     </footer>

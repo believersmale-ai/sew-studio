@@ -48,6 +48,9 @@ export interface CompetencyUnit {
 export interface TrainingProgram {
   id: string;
   scope?: "academy" | "studio";
+  withdrawnAt?: string | null;
+  originTemplateId?: string | null;
+  templateRevision?: number;
   name: string;
   level: string;
   durationWeeks: number;
@@ -376,6 +379,7 @@ export interface Certificate {
   issuedAt: string;
   createdAt: string;
 }
+
 
 
 
