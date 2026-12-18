@@ -84,6 +84,20 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
       <CleanValueRow label="Owed to you" value={money(s.outstanding)}/>
       <CleanValueRow label="Estimated profit, all time" value={money(s.profit)}/>
     </CleanSection>
+    {(canView("orders") || canView("fittings") || canView("tasks")) && <section aria-label="Studio priorities" className="rounded-2xl border border-[#E8DDE0] bg-white p-4 shadow-sm sm:p-5">
+      <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-sm font-semibold text-[#3B0010]">Needs attention</h2><span className="text-xs text-stone-500">Today</span></div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([
+          {key:"orders",label:"Overdue orders",count:s.overdueOrdersCount,to:"orders"},
+          {key:"orders",label:"Due soon",count:s.dueSoonCount,to:"orders"},
+          {key:"fittings",label:"Upcoming fittings",count:s.upcomingFittingsCount,to:"fittings"},
+          {key:"tasks",label:"Overdue tasks",count:s.overdueTaskCount,to:"tasks"},
+        ] as const).filter(item=>canView(item.key)).map(item=><button key={item.label} type="button" onClick={()=>go(item.to)} className="min-w-0 rounded-xl border border-[#EFE6E8] bg-[#FFFCFB] p-3 text-left transition-colors hover:border-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
+          <span className={`block text-2xl font-semibold tabular-nums ${item.count>0&&item.label.startsWith("Overdue")?"text-[#800020]":"text-[#292524]"}`}>{item.count}</span>
+          <span className="mt-1 block text-xs leading-snug text-stone-600">{item.label}</span>
+        </button>)}
+      </div>
+    </section>}
     {actions.length>0&&<section aria-label="Quick actions" className="grid grid-cols-2 gap-2.5">{actions.map((a,i)=><CleanButton key={a.title} variant={i===0?"primary":"outline"} className="min-h-12" onClick={a.action}>{a.title}</CleanButton>)}</section>}
     {canView("orders")&&<CleanSection title="Production">
       <div className="grid grid-cols-5 gap-1">{stages.map(([key,label])=>{const count=s.statusCounts.find(x=>x.status===key)?.count??0;return <button key={key} type="button" disabled={!canView("board")} onClick={()=>go("board")} className={"min-w-0 min-h-14 border-t-4 pt-2 text-center "+(count?"border-[#800020]":"border-[#E4DEDD]")}><span className="block font-semibold tabular-nums">{count}</span><span className="block break-words text-[11px] leading-tight text-stone-600 sm:text-xs">{label}</span></button>})}</div>
