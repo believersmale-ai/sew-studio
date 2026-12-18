@@ -43,9 +43,12 @@ export function extractApiError(err: unknown, fallback: string): string {
 }
 
 export const inputClass =
-  "h-[52px] w-full rounded-xl border border-[#ECDEE1] bg-white px-4 text-base text-[#2F151B] outline-none transition placeholder:text-[#7A6268] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:h-[52px] sm:text-sm " +
+  "h-12 w-full rounded-xl border border-[#ECDEE1] bg-white px-4 text-base text-[#2F151B] outline-none transition placeholder:text-[#7A6268] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:h-[52px] sm:text-sm " +
   // Phones: generous touch fields with a leading icon.
   "max-sm:rounded-2xl max-sm:border-0 max-sm:pl-12 max-sm:shadow-none max-sm:placeholder:text-[#7A6268] max-sm:focus:ring-white/35";
+
+export const authLinkClass =
+  "inline-flex min-h-11 items-center font-semibold text-[#800020] underline-offset-4 hover:underline max-sm:text-white max-sm:underline";
 
 export const phoneButton =
   "max-sm:rounded-2xl max-sm:bg-[#F2D49A] max-sm:text-[#580F2B] max-sm:shadow-[0_8px_20px_rgba(49,10,19,0.3)] max-sm:hover:bg-[#FAF0F2] max-sm:focus-visible:ring-white/60 max-sm:focus-visible:ring-offset-[#5C1626]";
@@ -159,7 +162,7 @@ export function LoginPage() {
           </h2>
           
 
-          <form onSubmit={submitLogin} className="mt-3 space-y-3 max-sm:space-y-3 [@media(max-height:700px)]:space-y-2.5 sm:mt-8 sm:space-y-5">
+          <form onSubmit={submitLogin} className="mt-2 space-y-2.5 sm:mt-8 sm:space-y-5">
             <Field label="Email address" htmlFor="email" icon={Mail}>
               <input
                 id="email"
@@ -187,8 +190,8 @@ export function LoginPage() {
               />
             </Field>
 
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 pt-0.5 text-xs">
-              <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-[#776267] max-sm:text-white/90!">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[#776267] max-sm:text-white/90!">
                 <input
                   type="checkbox"
                   checked={rememberMe}
@@ -199,7 +202,7 @@ export function LoginPage() {
               </label>
               <a
                 href="/forgot-password"
-                className="inline-flex min-h-12 items-center font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white!"
+                className="inline-flex min-h-11 items-center font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white!"
               >
                 Forgot password?
               </a>
@@ -211,7 +214,7 @@ export function LoginPage() {
               type="submit"
               size="lg"
               loading={submitting}
-              className={cn("h-[52px] w-full rounded-xl bg-[#800020] text-white shadow-[0_8px_18px_rgba(131,33,56,0.2)] hover:bg-[#650019] sm:h-[52px]", phoneButton)}
+              className={cn("h-12 w-full rounded-xl bg-[#800020] text-white shadow-[0_8px_18px_rgba(131,33,56,0.2)] hover:bg-[#650019] sm:h-[52px]", phoneButton)}
             >
               {submitting ? "Signing in…" : "Sign in"}
             </PremiumButton>
@@ -228,15 +231,10 @@ export function LoginPage() {
             >
               Create a studio account
             </button>
-            <p className="mt-2.5 text-[13px] leading-5 text-[#776267] max-sm:mt-0 max-sm:text-white/90! sm:mt-5 sm:text-sm sm:leading-6">
-              Work with studios as a freelancer?{" "}
-              <a
-                href="/freelancer"
-                className="inline-flex min-h-11 items-center font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white! max-sm:underline"
-              >
-                Freelancer sign in
-              </a>
-            </p>
+            <nav aria-label="Freelancer account" className="mt-2 flex flex-wrap items-center justify-center gap-x-4 text-sm sm:mt-4 sm:justify-start">
+              <a href="/freelancer" className={authLinkClass}>Freelancer sign in</a>
+              <a href="/freelancer?mode=register" className={authLinkClass}>Create freelancer account</a>
+            </nav>
           </div>
         </section>
       ) : (
@@ -416,10 +414,18 @@ export function PhoneTabs({ mode, onSwitch }: { mode: Mode; onSwitch: (m: Mode) 
       role="tab"
       id={`tab-${m}`}
       aria-selected={mode === m}
-      aria-controls={`panel-${m}`}
+      aria-controls={mode === m ? `panel-${m}` : undefined}
+      tabIndex={mode === m ? 0 : -1}
+      onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? "login" : event.key === "End" ? "register" : m === "login" ? "register" : "login";
+        onSwitch(next);
+        event.currentTarget.closest('[role="tablist"]')?.querySelector<HTMLButtonElement>(`#tab-${next}`)?.focus();
+      }}
       onClick={() => onSwitch(m)}
       className={cn(
-        "relative min-h-12 flex-1 pb-1.5 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#5C1626]",
+        "relative min-h-11 flex-1 pb-1.5 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#5C1626]",
         mode === m ? "font-semibold text-white" : "font-medium text-white/75"
       )}
     >
@@ -434,7 +440,7 @@ export function PhoneTabs({ mode, onSwitch }: { mode: Mode; onSwitch: (m: Mode) 
     </button>
   );
   return (
-    <div role="tablist" aria-label="Account" className="mb-3 mt-0 flex items-end justify-between px-1 sm:hidden">
+    <div role="tablist" aria-label="Account" className="mb-2 flex items-end justify-between px-1 sm:hidden">
       {tab("login", "Sign in")}
       {tab("register", "Sign up")}
     </div>

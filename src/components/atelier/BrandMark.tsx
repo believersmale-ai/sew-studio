@@ -16,14 +16,14 @@ export function BrandMark({ className, size = 36 }: { className?: string; size?:
 }
 
 /** The full Sewsiness logo with the name. */
-export function BrandLogo({ className, width = 220 }: { className?: string; width?: number }) {
+export function BrandLogo({ className, width = 220, eager = true }: { className?: string; width?: number; eager?: boolean }) {
   return (
     <Image
       src="/brand/sewsiness-wordmark.png"
       alt="Sewsiness"
       width={width}
       height={Math.round(width * 0.557)}
-      priority
+      loading={eager ? "eager" : "lazy"}
       className={cn("h-auto", className)}
       style={{ width, height: "auto" }}
     />
