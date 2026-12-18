@@ -455,6 +455,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
               <BrandMark size={30} />
             </div>
+            <span className="min-w-0 text-left">
+              <span className="block truncate text-base font-semibold tracking-tight text-white">Sewsiness</span>
+              <span className="block truncate text-[10px] tracking-wide text-[#E9CDA5]">Design · Manage · Grow</span>
+            </span>
           </button>
         </div>
 
@@ -586,7 +590,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               const active = itemActive(item);
               return <button key={item.to} data-nav-destination={item.to} type="button" aria-label={item.label} aria-current={active ? "page" : undefined} onClick={() => navigate(item)} className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", active ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
                 <span className={cn("grid h-8 w-11 place-items-center rounded-xl", active && "bg-[#f3e5e9]")}><Icon className="size-[21px]" strokeWidth={active ? 2 : 1.7} aria-hidden="true"/></span>
-                <span className="max-w-full whitespace-nowrap">{SHORT_LABEL[item.to] ?? item.label}</span>
+                <span className="block max-w-full truncate whitespace-nowrap px-0.5 text-center">{SHORT_LABEL[item.to] ?? item.label}</span>
               </button>;
             })}
             <DialogPrimitive.Trigger asChild>
