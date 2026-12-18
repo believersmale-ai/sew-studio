@@ -21,6 +21,7 @@ jobs:
           node-version: 22
       - run: node --experimental-strip-types --test tests/core-business.test.mjs tests/manual-staff.test.mjs tests/trainee-registration.test.mjs tests/academy-curriculum.test.mjs tests/menu-availability.test.mjs
       - run: node --test mobile/tests/config.test.cjs
+      - run: node --test tests/release-smoke.test.mjs
   dependency-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
