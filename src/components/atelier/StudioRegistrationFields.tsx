@@ -27,21 +27,21 @@ export function StudioRegistrationFields({details,onChange,section="all",disable
       </select>
     </RegistrationField>
   );
-  return <fieldset disabled={disabled} className="min-w-0 space-y-5">
+  return <fieldset disabled={disabled} className="min-w-0 space-y-4 sm:space-y-5">
     {(section==="business"||section==="all")&&<RegistrationSection title={section==="all"?"Business profile":undefined}>
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-[#3B0010]">Business activities</legend>
-        <p className="text-xs text-stone-600">Choose all that apply. This prioritizes shortcuts and dashboard information; all permitted tools remain available.</p>
+        <p className="text-xs text-stone-600">Select all that apply. Your tools remain available.</p>
         {!details.businessActivities.length && details.businessType && <p className="text-xs text-stone-600">Previous studio type: {details.businessType}</p>}
         {STUDIO_TYPES.map(activity => {
           const checked = details.businessActivities.includes(activity);
-          return <label key={activity} className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 ${checked?"border-[#800020] bg-[#FCF5F7]":"border-[#EADDE0] bg-white"}`}>
+          return <label key={activity} className={`flex min-h-12 cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 sm:gap-3 sm:py-2.5 ${checked?"border-[#800020] bg-[#FCF5F7]":"border-[#EADDE0] bg-white"}`}>
             <input type="checkbox" checked={checked} className="mt-0.5 size-5 shrink-0 accent-[#800020]" onChange={()=>{
               const current = details.businessActivities;
               const next = checked ? current.filter(a=>a!==activity) : activity==="Other" ? [activity] : [...current.filter(a=>a!=="Other"),activity];
               onChange({...details,businessActivities:next,businessType:next[0]??""});
             }}/>
-            <span className="min-w-0"><span className="block text-sm font-semibold text-[#3B0010]">{activity==="Other"?"Other / general business":activity}</span><span className="block text-xs leading-relaxed text-stone-600">{ACTIVITY_DESCRIPTIONS[activity]}</span></span>
+            <span className="min-w-0"><span className="block text-sm font-semibold text-[#3B0010]">{activity==="Other"?"Other / general business":activity}</span><span className="block text-xs leading-snug text-stone-600">{ACTIVITY_DESCRIPTIONS[activity]}</span></span>
           </label>;
         })}
       </fieldset>
