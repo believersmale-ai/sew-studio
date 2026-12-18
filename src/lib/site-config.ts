@@ -16,7 +16,7 @@ export const SITE = {
   studioUrl: "",
   /**
    * Link to the free webinar sign-up form. Leave empty until the form is
-   * ready: the button then shows "Sign-up opens soon" instead of a dead link.
+   * ready: the button then links to the Academy training interest form.
    */
   webinarFormUrl: "",
   lastUpdated: "11 November 2026",
@@ -63,7 +63,7 @@ export const APP_FEATURES = [
   },
   {
     name: "Inventory",
-    text: "A forecast of your studio.",
+    text: "Know your fabric and stock.",
   },
 ] as const;
 
@@ -73,7 +73,7 @@ export const PRODUCT_GROUPS: { title: string; products: Product[] }[] = [
   {
     title: "New designers",
     products: [
-      { name: "Basic Client Measurement Sheet", price: "Free", href: "https://selar.com/sep969m755" },
+      { name: "Basic Client Measurement Sheet", price: "Free", href: "https://selar.com/xd3v04g404" },
       { name: "Fashion Business Blueprint Workbook", price: "GHS 50", href: "https://selar.com/r1x83r5v28" },
       { name: "New Designer Starter Pack", price: "GHS 100", href: "https://selar.com/61666p848q" },
       { name: "Sewsiness Ebook Series", price: "GHS 150", href: "https://selar.com/4w37z5r057" },
