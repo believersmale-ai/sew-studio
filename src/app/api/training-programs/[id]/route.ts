@@ -20,7 +20,7 @@ export async function GET(
       .eq("id", id)
       .or(`shop_id.eq.${ctx.shopId},shop_id.is.null`)
       .maybeSingle();
-    if (!program) return Response.json({ error: "Program not found" }, { status: 404 });
+    if (!program || (program.withdrawn_at && !program.trainees?.length)) return Response.json({ error: "Program not found" }, { status: 404 });
 
     return Response.json({
       ...serializeTrainingProgram(program),
@@ -37,3 +37,4 @@ export async function GET(
 export async function PATCH() { return Response.json({error:"Only the Academy administration may develop or change official training programmes."},{status:403}); }
 
 export async function DELETE() { return Response.json({error:"Only the Academy administration may develop or change official training programmes."},{status:403}); }
+

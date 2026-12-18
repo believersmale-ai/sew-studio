@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
+import { StudioCurriculumTemplates, EditStudioCurriculum, SuggestedTemplateOutlines } from "@/components/atelier/CurriculumTemplates";
+import { CleanButton } from "@/components/atelier/clean/WorkspaceUI";
 import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
 import { LearningTabs } from "@/components/atelier/LearningTabs";
 import { EmptyState, SkeletonList } from "@/components/atelier/EmptyState";
@@ -196,15 +198,17 @@ export default function Curriculum() {
         title={canManage || role.isStaff() ? "Curriculum" : "My course"}
         subtitle={
           canManage
-            ? "Review Academy programmes and trainee progress. Official curriculum is managed centrally."
+            ? "Review your studio curriculum and trainee progress. Copy suggested Academy templates for your studio."
             : role.isStaff() ? "Explore published Academy programmes." : "Your programme: what you'll learn, how you're doing, and what to do next."
         }
       />
       {!role.isStaff() && <LearningTabs current="curriculum" />}
       <AcademyOnlineCourses source="curriculum"/>
+      {canManage&&<StudioCurriculumTemplates/>}
       <h2 className="mb-3 text-base font-semibold">Apprenticeship programmes</h2>
       {role.isTrainer() ? <MaterialLibrary scope="studio"/> : role.isTrainee() ? <MaterialLibrary scope="apprentice"/> : null}
       {canManage ? <ManagerView /> : role.isStaff() ? <AcademyProgrammeCatalogue /> : <><LearnerView /><AcademyProgrammeCatalogue excludeEnrolled /></>}
+      {!canManage&&<SuggestedTemplateOutlines/>}
     </div>
   );
 }
@@ -216,7 +220,7 @@ function AcademyProgrammeCatalogue({excludeEnrolled=false}:{excludeEnrolled?:boo
   const programs=useQuery<TrainingProgram[]>({queryKey:["training-programs"],queryFn:()=>apiGet<TrainingProgram[]>("/api/training-programs")});
   if(programs.isLoading)return <SkeletonList rows={3}/>;
   if(programs.isError)return <QueryProblem what="Academy programmes" onRetry={()=>programs.refetch()}/>;
-  const available=(programs.data??[]).filter(p=>p.scope==="academy"&&(!excludeEnrolled||p.id!==enrolled));
+  const available=(programs.data??[]).filter(p=>p.scope==="academy"&&!p.withdrawnAt&&(!excludeEnrolled||p.id!==enrolled));
   return <section className="mt-6 space-y-3">
     <h2 className="text-base font-semibold">Academy-wide programmes</h2>
     {!available.length?<p className="text-sm text-stone-600">No additional Academy-wide programmes have been published yet.</p>:available.map(p=><details key={p.id} className="min-w-0 border-b border-[#E4DEDD] py-2">
@@ -751,7 +755,7 @@ function ManagerView() {
         <EmptyState
           icon={BookOpen}
           title="No training programmes yet"
-          description="The Academy administration publishes programmes for your studio."
+          description="Choose a suggested template above to create your own studio curriculum, or ask the Academy administrator to publish a programme for your studio."
         />
       ) : (
         <>
@@ -803,13 +807,7 @@ function ManagerView() {
       )}
 
       <ProgramFormDialog open={createOpen} onOpenChange={setCreateOpen} mode="create" />
-      <ProgramFormDialog
-        key={editProgram?.id ?? "edit-none"}
-        open={!!editProgram}
-        onOpenChange={(v) => !v && setEditProgram(null)}
-        mode="edit"
-        program={editProgram}
-      />
+      {editProgram?.originTemplateId&&<EditStudioCurriculum key={editProgram.id} program={editProgram} onClose={()=>setEditProgram(null)}/>}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(v) => !v && setDeleteTarget(null)}>
         <AlertDialogContent>
@@ -883,6 +881,7 @@ function ProgramCard({
         >
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base font-semibold text-[#3B0010]">{program.name}</span>
+            {program.withdrawnAt&&<span className="text-xs text-stone-600">Withdrawn · existing trainees only</span>}
             {program.scope==="academy"&&<span className="text-xs text-stone-600">Academy-wide</span>}
             <span className="rounded-full bg-[#800020]/10 px-2 py-0.5 text-xs font-medium text-[#650019]">{program.level}</span>
           </span>
@@ -918,6 +917,7 @@ function ProgramCard({
 
       {expanded && (
         <div id={panelId} className="space-y-6 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
+          {program.originTemplateId&&!program.withdrawnAt&&<CleanButton variant="outline" onClick={onEdit}>Edit studio curriculum</CleanButton>}
           <section aria-label="Trainee progress">
             <h4 className="mb-2 text-xs font-semibold text-slate-600">Trainee progress</h4>
             {learners.length === 0 ? (
@@ -1333,3 +1333,4 @@ function TrainerRecommendation({programId}:{programId:string}){
  if(!role.isTrainer())return null;
  return <form className="space-y-2 rounded-lg border bg-white p-4" onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);try{await apiPost("/api/training-programs/recommendations",{programId,recommendation:note});setNote("");toast.success("Recommendation submitted to the Academy.")}catch{toast.error("Unable to submit recommendation.")}finally{setBusy(false)}}}><Label htmlFor={"recommend-"+programId}>Recommend a curriculum improvement</Label><Textarea id={"recommend-"+programId} value={note} onChange={e=>setNote(e.target.value)} minLength={10} maxLength={3000} required/><PremiumButton type="submit" disabled={busy||note.trim().length<10}>Submit recommendation</PremiumButton></form>
 }
+
