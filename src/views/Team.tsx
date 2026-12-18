@@ -290,11 +290,11 @@ export default function Team() {
       {role.isOwner() && <div className="border-b border-[#E4DEDD] pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <PremiumButton variant={tab==="staff"?"primary":"outline"} onClick={() => openMember(false)}>Add staff</PremiumButton>
+          <PremiumButton variant="outline" onClick={() => openMember(true)}>Add existing account</PremiumButton>
           {traineeState.canAdd && <PremiumButton variant={tab==="trainees"?"primary":"outline"} onClick={openTrainee}>Add trainee</PremiumButton>}
           <button type="button" aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="inline-flex min-h-11 items-center rounded-lg border border-[#EEDFE3] bg-white px-4 text-sm font-medium text-[#800020] hover:bg-[#F5E9ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{actionsOpen ? "Fewer options" : "More options"}</button>
         </div>
         {actionsOpen && <div className="mt-3 grid gap-2 border-t border-[#EEDFE3] pt-3 sm:grid-cols-2">
-          <PremiumButton variant="outline" onClick={() => openMember(true)}>Add existing account</PremiumButton>
           <PremiumButton variant="outline" onClick={() => go("tasks")}>Manage staff tasks</PremiumButton>
           <details className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-3 sm:col-span-2">
             <summary className="cursor-pointer py-3 text-sm font-medium text-[#800020]">Invite a team member</summary>
