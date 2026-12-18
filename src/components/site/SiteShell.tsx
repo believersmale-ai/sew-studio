@@ -2,6 +2,7 @@ import Link from "next/link";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import { MobileMenu } from "@/components/site/MobileMenu";
 import { BrandLogo } from "@/components/atelier/BrandMark";
 import { loadWebsiteContent } from "@/lib/website-content.server";
@@ -99,7 +100,7 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
 /** Wraps a public page with the header and footer. Content comes from the admin-editable website settings. */
 export async function SiteShell({ children }: { children: ReactNode }) {
   const content = await loadWebsiteContent();
-  return <div className={`${serif.variable} ${sans.variable} min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-[#800020] focus:px-5 focus:py-3 focus:text-sm focus:font-bold focus:text-white">Skip to content</a><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
+  return <div className={`${serif.variable} ${sans.variable} min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
 }
 
 export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
