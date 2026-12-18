@@ -281,8 +281,25 @@ export function resolveWebsiteContent(stored: unknown): WebsiteContent {
     }
   }
   const resolved = out as WebsiteContent;
-  // Normalize the retired feature label in previously saved website content.
-  resolved.home = { ...resolved.home, features: resolved.home.features.map(feature => /^accra runs?$/i.test(feature.name.trim()) ? { ...feature, name: "Market Runs" } : feature) };
+  // Correct only the old published defaults; preserve unrelated owner edits.
+  resolved.home = {
+    ...resolved.home,
+    features: resolved.home.features.map(feature => {
+      if (/^accra runs?$/i.test(feature.name)) return { ...feature, name: "Market Runs" };
+      if (/^inventory$/i.test(feature.name) && feature.text === "A forecast of your studio.") {
+        return { ...feature, text: "Know your fabric and stock." };
+      }
+      return feature;
+    }),
+    productGroups: resolved.home.productGroups.map(group => ({
+      ...group,
+      products: group.products.map(product =>
+        /^basic (?:client )?measurement sheet$/i.test(product.name) &&
+        product.href.replace(/\/$/, "") === "https://selar.com/sep969m755"
+          ? { ...product, href: "https://selar.com/xd3v04g404" } : product
+      ),
+    })),
+  };
   return resolved;
 }
 
@@ -302,5 +319,10 @@ export function resolveStudioUrl(site: WebsiteContent["site"]): string {
   return site.appUrl ? `${site.appUrl.replace(/\/+$/, "")}/app` : "/app";
 }
 
-/** External links open in a new tab; site paths and anchors do not. */
-export const isExternalHref = (href: string) => /^https?:\/\//i.test(href);
+export const websiteProductsSchema = websiteContentSchema.shape.home.pick({
+  productsHeading: true, productsIntro: true, productGroups: true,
+}).strict();
+export type WebsiteProducts = z.infer<typeof websiteProductsSchema>;
+export function getWebsiteProducts({ productsHeading, productsIntro, productGroups }: WebsiteContent["home"]): WebsiteProducts {
+  return { productsHeading, productsIntro, productGroups };
+}
