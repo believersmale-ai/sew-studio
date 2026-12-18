@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { ADMIN_AREAS, adminHasArea, type AdminArea } from "@/lib/admin-access";
 import StudioHandbook from "@/views/StudioHandbook";
@@ -336,7 +337,8 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
 
   return (
     <div className="admin-shell min-h-dvh bg-[#FAF4F5] text-slate-900">
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 transition-transform lg:translate-x-0 ${mobileNavOpen ? "translate-x-0" : "-translate-x-full"}`}>
+      <SkipLink target="admin-main" />
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 transition-transform motion-reduce:transition-none lg:visible lg:translate-x-0 ${mobileNavOpen ? "visible translate-x-0" : "invisible -translate-x-full"}`}>
         <div className="flex items-center gap-3 px-2 pb-8">
           <div className="grid size-10 place-items-center rounded-xl bg-[#800020] text-white"><ShieldCheck className="size-5" /></div>
           <div className="min-w-0"><p className="font-sans text-lg font-semibold leading-tight">Sewsiness</p><p className="text-xs text-slate-500">System administration</p></div>
@@ -366,7 +368,7 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
           <div className="flex items-center gap-2 sm:gap-4"><span className="hidden text-xs text-slate-500 md:block">{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</span><button onClick={() => void reload()} disabled={loading} aria-label="Refresh platform data" className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /></button><div className="grid size-9 place-items-center rounded-full bg-[#F8E9EE] text-xs font-semibold text-[#800020]" title={admin.email}>{initials(admin.fullName)}</div></div>
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-[1800px] px-3 py-5 sm:px-5 xl:px-8 clean-route">
+        <main id="admin-main" tabIndex={-1} className="mx-auto w-full min-w-0 scroll-mt-20 max-w-[1800px] px-3 py-5 sm:px-5 xl:px-8 clean-route">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <PageHeader eyebrow="SYSTEM ADMIN" title={section === "overview" ? "Overview" : nav.find((item) => item.id === section)?.label || "Admin"} subtitle={section === "overview" ? "A clear view of studio activity and platform health." : section === "studios" ? "Review studio accounts, ownership, activity, and access." : section==="billing" ? "Manage pricing, capacity, trials and upgrade requests." : section==="academy-requests" ? "Review studio apprenticeship access requests." : "Manage platform-wide feature availability."} />
             {section === "studios" && <button onClick={exportStudios} disabled={loading||!!loadError} className="mb-6 inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"><Download className="size-4" />Export CSV</button>}
