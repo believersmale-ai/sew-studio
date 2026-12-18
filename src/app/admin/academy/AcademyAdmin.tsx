@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ExternalLink, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { api, apiErrorMessage, apiGet } from "@/lib/api";
 import { uploadFile, videoDuration } from "./upload";
@@ -47,7 +47,7 @@ function FilePicker({ label, kind, accept, current, onDone, onDuration }: { labe
   );
 }
 
-export function AcademyAdmin() {
+export function AcademyAdmin({management}:{management?:ReactNode}) {
   const [auth, setAuth] = useState<"checking" | "yes" | "no">("checking");
   const [tab, setTab] = useState<"courses" | "live">("courses");
   const [courses, setCourses] = useState<CourseRow[]>([]);
@@ -96,6 +96,7 @@ export function AcademyAdmin() {
         <div><h1 className="font-sans text-3xl font-semibold text-[#2F151B]">Sewsiness Academy</h1><p className="mt-1 text-sm text-stone-600">Courses, videos and live classes. Everything is stored and played on this platform.</p></div>
         <div className="flex gap-2"><a href="/academy" target="_blank" rel="noreferrer" className={ghost}>View Academy <ExternalLink className="size-3.5" /></a><a href="/admin" className={ghost}>Back to admin</a></div>
       </header>
+      {management&&<details className="border-y border-[#E6D4D8]"><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-[#800020]">Academy management</summary>{management}</details>}
       {err && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{err}</p>}
       {msg && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{msg}</p>}
       <div role="tablist" className="inline-flex rounded-lg border border-[#E6D4D8] bg-white p-1 clean-surface">

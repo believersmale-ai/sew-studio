@@ -46,19 +46,20 @@ export default async function AcademyPage() {
           {courses===null ? <div role="alert" className="mt-6 border-y border-[#EADDE0] py-5 text-sm text-[#6F565D]"><p>Courses could not load. Please try again.</p><a href="/academy" className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#800020] underline">Try again</a></div> : courses.length === 0 ? (
             <p className="mt-8 rounded-2xl border border-[#e6d6d8] bg-white p-10 text-center text-sm leading-7 text-[#6F565D]">The first courses are being recorded. Join the <a href={CONTACT.community} className="font-bold text-[#800020] underline">WhatsApp community</a> and you will hear the moment they open.</p>
           ) : (
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-6 divide-y divide-[#EADDE0] border-y border-[#EADDE0] sm:grid sm:grid-cols-2 sm:gap-4 sm:divide-y-0 sm:border-0 lg:grid-cols-3">
               {courses.map((c) => (
-                <Link key={c.id} href={`/academy/${c.slug}`} className="group overflow-hidden rounded-xl border border-[#e6d6d8] bg-white transition hover:-translate-y-1 hover:shadow-[0_24px_50px_rgba(59,10,24,.12)]">
-                  <CourseCover course={c} className="aspect-[5/3] w-full" />
-                  <div className="p-5">
-                    <h3 className={`${heading} break-words text-2xl font-semibold leading-tight text-[#35121d] group-hover:text-[#800020]`}>{c.title}</h3>
+                <Link key={c.id} href={`/academy/${c.slug}`} className="group flex min-w-0 items-start gap-3 py-4 transition hover:bg-white sm:block sm:overflow-hidden sm:rounded-xl sm:border sm:border-[#e6d6d8] sm:bg-white sm:py-0 sm:hover:shadow-md">
+                  <CourseCover course={c} className={c.coverMediaId?"aspect-[4/3] w-24 shrink-0 rounded-md sm:aspect-[5/3] sm:w-full sm:rounded-none":"hidden sm:block sm:aspect-[5/3] sm:w-full"}/>
+                  <div className="min-w-0 flex-1 sm:p-5">
+                    <h3 className={`${heading} break-words text-2xl font-semibold leading-tight text-[#35121d] group-hover:text-[#800020] sm:text-3xl`}>{c.title}</h3>
                     {c.subtitle && <p className="mt-2 text-sm leading-6 text-[#6F565D]">{c.subtitle}</p>}
-                    <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-[#6F565D]">
+                    <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-[#6F565D] sm:mt-4">
+                      <span className="sm:hidden">{c.level}</span>
                       <span className="flex items-center gap-1.5"><PlayCircle className="size-3.5" />{c.lessonCount} {c.lessonCount===1?"lesson":"lessons"}</span>
                       {c.minutes > 0 && <span className="flex items-center gap-1.5"><Clock3 className="size-3.5" />{c.minutes} min</span>}
                       {c.learners > 0 && <span className="flex items-center gap-1.5"><Users className="size-3.5" />{c.learners} learning</span>}
                     </p>
-                    <span className="mt-4 flex items-center gap-2 border-t border-[#EADDE0] pt-3 text-sm font-semibold text-[#800020]">View course <ArrowRight className="size-4"/></span>
+                    <span className="mt-2 flex items-center gap-2 text-sm font-semibold text-[#800020] sm:mt-4 sm:border-t sm:border-[#EADDE0] sm:pt-3">View course <ArrowRight className="size-4"/></span>
                   </div>
                 </Link>
               ))}

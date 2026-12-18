@@ -342,10 +342,10 @@ This is the explicitly requested functional enhancement, separate from the earli
 
 ## Academy curriculum and public website follow-up — 18 December 2026
 
-- [x] /admin/academy — atomic course ordering control; same order used by public and signed-in learning catalogues.
+- [x] /admin/academy — atomic course ordering control, compact management menu; same order used by public and signed-in learning catalogues.
 - [x] /admin/academy/curriculum — active programmes, suggested templates, withdrawn archive, draft review, confirm withdraw/restore.
 - [x] Studio curriculum — browse suggested templates; copy/customize modal, edit an unused studio copy, existing cohort-only withdrawn programme.
 - [x] Team trainee registration and edit — withdrawn programmes cannot receive new enrolments; unchanged enrolments preserved.
-- [x] /academy and / — course-first discovery and responsive links, distinct error/empty states; registration, sessions, certificates and shopping entry points preserved.
+- [x] /academy and / — course-first discovery, compact mobile course rows and responsive links, distinct error/empty states; registration, sessions, certificates and shopping entry points preserved.
 - [x] Public shared header/footer — touch target and narrow-screen footer grid fixes.
 - [ ] Review production deployment and migration results after approval. No production data changed during development.
