@@ -7,7 +7,7 @@ import {
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { TrainingSessions } from "@/components/site/TrainingSessions";
 import { ContinueLearning } from "@/components/academy/ContinueLearning";
-import { listPublishedCourses } from "@/lib/academy/data";
+import { listPublishedCoursesStrict } from "@/lib/academy/data";
 import {
   CostBars, ExampleNote, RulerRule, ShoppingTicks, Sparkline, StagePills, StockGauges,
 } from "@/components/site/Visuals";
@@ -43,7 +43,7 @@ export default async function HomePage() {
   const { home, contact } = content;
   const studioUrl = resolveStudioUrl(content.site);
   const upcoming = (await loadPublicTrainings()).filter((s) => !isPastSession(s)).slice(0, 3);
-  const courses = await listPublishedCourses(3);
+  const courses = await listPublishedCoursesStrict(6).catch(error=>{console.error("[home academy]",error);return null;});
   const [costing, clients, accra, projection, inventory] = home.features;
 
   return (
@@ -68,7 +68,7 @@ export default async function HomePage() {
                 {home.heroSecondaryCta}
               </a>
             </div>
-            <div className="mt-2 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:items-center"><Link href="/ready-to-wear" className={`${pill} bg-[#e6c58d] text-[#35121d] hover:bg-white`}><Shirt className="size-4"/> Shop ready-to-wear dresses <ArrowRight className="size-4"/></Link><Link href="/ready-to-wear/track" className="inline-flex min-h-11 items-center text-sm font-semibold text-white underline">Track my order</Link></div>
+            <div className="mt-2 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:items-center"><Link href="/ready-to-wear" className={`${pill} border border-white/40 text-white hover:bg-white/10`}><Shirt className="size-4"/> Shop ready-to-wear dresses <ArrowRight className="size-4"/></Link><Link href="/ready-to-wear/track" className="inline-flex min-h-11 items-center text-sm font-semibold text-white underline">Track my order</Link></div>
             {home.heroNote && <p className="mt-4 text-xs leading-5 text-white/70 sm:mt-6 sm:text-sm">{home.heroNote}</p>}
           </div>
 
@@ -238,12 +238,13 @@ export default async function HomePage() {
             <p className="mt-4 max-w-sm text-[15px] leading-7 text-[#6F565D]">
               {home.academyText}
             </p>
-            {courses.length > 0 && (
+            {courses===null?<p role="status" className="mt-4 text-sm text-[#6F565D]">The course list is temporarily unavailable. Visit the Academy to try again.</p>:courses.length > 0 && (
               <ul className="mt-6 max-w-sm divide-y divide-dashed divide-[#C79A45]/60 border-y border-dashed border-[#C79A45]/60">
-                {courses.map((c) => <li key={c.id}><Link href={`/academy/${c.slug}`} className="flex items-center justify-between gap-3 py-3 text-sm font-semibold text-[#35121d] hover:text-[#800020]">{c.title}<span className="shrink-0 text-xs font-normal text-[#6F565D]">{c.lessonCount} lessons</span></Link></li>)}
+                {courses.map((c) => <li key={c.id}><Link href={`/academy/${c.slug}`} className="flex min-h-11 min-w-0 items-center justify-between gap-3 py-3 text-sm font-semibold text-[#35121d] hover:text-[#800020]"><span className="min-w-0 break-words">{c.title}</span><span className="shrink-0 text-xs font-normal text-[#6F565D]">{c.lessonCount} {c.lessonCount===1?"lesson":"lessons"}</span></Link></li>)}
               </ul>
             )}
-            <div className="mt-6"><ContinueLearning /></div>
+            <Link href="/academy#courses" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#800020]">View Academy courses <ArrowRight className="size-4"/></Link>
+            <div className="mt-4"><ContinueLearning /></div>
             <Link href="/academy#register-interest" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#800020]">Explore training and register interest <ArrowRight className="size-4"/></Link>
             {content.site.webinarFormUrl ? (
               <a href={content.site.webinarFormUrl} target="_blank" rel="noopener noreferrer" className={`${pill} mt-8 border border-[#D9BDC4] text-[#800020] hover:bg-[#FBF3F5]`}>

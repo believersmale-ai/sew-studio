@@ -308,6 +308,9 @@ export function serializeTrainingProgram(p: Record<string, any>) {
   return {
     id: p.id,
     scope: p.shop_id === null ? "academy" : "studio",
+    withdrawnAt: p.withdrawn_at ?? null,
+    originTemplateId: p.origin_template_id ?? null,
+    templateRevision: p.template_revision ?? 1,
     name: p.name,
     level: p.level,
     durationWeeks: p.duration_weeks,
@@ -411,3 +414,4 @@ export function serializeShopPolicies(s: Record<string, any> | null | undefined)
     cancellationPolicyText: s.cancellation_policy_text || "",
   };
 }
+

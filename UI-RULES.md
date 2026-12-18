@@ -25,3 +25,10 @@ Approved scope: presentation-only cleanup. Keep the existing Sewsiness logo, mar
 ## Approved existing-account Academy learning exception (17 December 2026)
 
 - Existing authenticated studio members use their current account to enter free published online Academy learning without a second email verification. Resolve learner ownership by the immutable authenticated user ID, not by matching email. Preserve separate email-only learner records, public visitor verification, privacy, studio role/platform controls, and private apprenticeship eligibility. A bounded additive learner-identity migration is required for this explicit authentication exception; no unrelated auth or data changes.
+
+## Approved Academy curriculum exception (18 December 2026)
+
+- Online business courses and apprenticeship curriculum are different catalogues. Set START, START Tools, RUN, RUN Tools, GROW, GROW Tools order and allow Academy admins to reorder the courses without changing content or enrolments.
+- Withdraw the exact Academy-wide curriculum programmes START, RUN (all exact copies) and GROW; do not delete learner records or studio-specific programmes. Allow Academy admins to withdraw and restore published curriculum. Existing learners can finish; no new enrolments into withdrawn programmes.
+- The Academy-wide default publishes suggested templates, not enrolment targets. Signed-in studios may browse outlines; eligible owners/trainers customize independent studio copies. Preserve shared originals, tenant boundaries, draft privacy, and training eligibility. Protect curriculum already in use; make a fresh version instead of rewriting learner history.
+- Public website: keep existing brand, content settings, site destinations, shopping, order tracking, registration, live/replay sessions, learning and verification. Put published Academy courses before the registration form; keep all actions reachable.
