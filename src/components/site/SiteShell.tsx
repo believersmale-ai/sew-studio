@@ -64,14 +64,14 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
   return (
     <footer className="bg-[#260711] text-white">
       <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-8 sm:pt-12">
-        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-[1.25fr_1fr_1fr] md:gap-10">
-          <div className="min-w-0 min-[400px]:col-span-2 md:col-span-1">
-            <div className="inline-flex rounded-lg bg-white px-2 py-1.5"><BrandLogo width={108} /></div>
+        <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
+          <div className="min-w-0 sm:col-span-2 md:col-span-1">
+            <div className="inline-flex rounded-lg bg-white px-2 py-1.5"><BrandLogo width={116} eager={false} /></div>
             <p className="mt-3 max-w-sm text-sm leading-6 text-white/75">{site.line}.{footer.blurb ? ` ${footer.blurb}` : ""}</p>
           </div>
           <div className="min-w-0">
             <h2 className="text-xs font-bold uppercase tracking-[.14em] text-[#e5bd83]">Explore</h2>
-            <nav aria-label="Footer navigation" className="mt-2 flex flex-col text-sm text-white/80">
+            <nav aria-label="Footer navigation" className="mt-2 grid grid-cols-2 gap-x-3 text-sm text-white/80 sm:grid-cols-1">
               <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/our-story">Our story</Link>
               <a className="flex min-h-11 items-center py-2 hover:text-white" href="/#app">The platform</a>
               <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/academy">Free Academy</Link>
@@ -81,12 +81,12 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
               <a className="flex min-h-11 items-center py-2 hover:text-white" href="/#products">Resources</a>
             </nav>
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 border-t border-white/15 pt-5 sm:border-0 sm:pt-0">
             <h2 className="text-xs font-bold uppercase tracking-[.14em] text-[#e5bd83]">Get in touch</h2>
             <div className="mt-2 flex flex-col text-sm text-white/80">
-              {contact.generalEmail && <a className="break-words py-2 hover:text-white" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}
-              {contact.supportEmail && <a className="break-words py-2 hover:text-white" href={`mailto:${contact.supportEmail}`}>{contact.supportEmail}</a>}
-              {contact.whatsappLink && <a className="flex min-h-11 items-center py-2 hover:text-white" href={contact.whatsappLink}>WhatsApp <span className="block md:inline">{contact.whatsappDisplay}</span></a>}
+              {contact.generalEmail && <a className="flex min-h-11 items-center py-2 [overflow-wrap:anywhere] hover:text-white" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}
+              {contact.supportEmail && <a className="flex min-h-11 items-center py-2 [overflow-wrap:anywhere] hover:text-white" href={`mailto:${contact.supportEmail}`}>{contact.supportEmail}</a>}
+              {contact.whatsappLink && <a className="flex min-h-11 flex-wrap items-center gap-x-2 py-2 hover:text-white" href={contact.whatsappLink}><span>WhatsApp</span>{contact.whatsappDisplay && <span className="whitespace-nowrap tabular-nums">{contact.whatsappDisplay}</span>}</a>}
               {contact.community && <a className="flex min-h-11 items-center py-2 hover:text-white" href={contact.community}>WhatsApp community</a>}
             </div>
           </div>
