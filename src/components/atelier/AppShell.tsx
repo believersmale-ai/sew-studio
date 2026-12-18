@@ -455,6 +455,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
               <BrandMark size={30} />
             </div>
+            <span className="min-w-0 text-left">
+              <span className="block truncate text-base font-semibold tracking-tight text-white">Sewsiness</span>
+              <span className="block truncate text-[10px] tracking-wide text-[#E9CDA5]">Design · Manage · Grow</span>
+            </span>
           </button>
         </div>
 
