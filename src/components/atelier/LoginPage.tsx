@@ -243,11 +243,11 @@ export function LoginPage() {
         <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="min-w-0 animate-fade-in text-[#30272A] motion-reduce:animate-none max-sm:rounded-2xl max-sm:bg-white max-sm:p-4 max-sm:shadow-[0_12px_36px_rgba(31,7,14,0.2)]">
           <h2 className="font-sans text-[28px] font-semibold leading-tight tracking-tight text-[#2F151B] sm:text-[36px]">Register your studio</h2>
           <p className="mt-1 text-xs text-stone-600">Complete your business and owner details.</p>
-          <div className="mt-5 border-b border-[#EDE5E7] pb-4">
+          <div className="mt-4 border-b border-[#EDE5E7] pb-3 sm:mt-5 sm:pb-4">
             <RegistrationSteps labels={stepLabels} current={step} activeRef={activeStep}/>
           </div>
-          <form noValidate onSubmit={submitRegister} className="mt-5 space-y-5">
-            <fieldset disabled={submitting} className="min-w-0 space-y-5">
+          <form noValidate onSubmit={submitRegister} className="mt-4 space-y-4 sm:mt-5 sm:space-y-5">
+            <fieldset disabled={submitting} className="min-w-0 space-y-4 sm:space-y-5">
               {step===0&&<RegistrationSection>
                 <RegistrationField label="Studio / business name" htmlFor="shopName" required>
                   <input id="shopName" type="text" required maxLength={120} autoComplete="organization" value={shopName} onChange={e=>setShopName(e.target.value)} className={registrationControl} placeholder="e.g. Adom Couture"/>
