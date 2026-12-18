@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import { BrandMark } from "@/components/atelier/BrandMark";
 
 /** The authenticated learning workspace, separate from the public marketing site. */
@@ -18,7 +19,7 @@ export function AcademyLearningShell({ children, studio = false, current = "cour
 
   return (
     <div data-academy-lms className="clean-route min-h-dvh min-w-0 bg-white font-sans text-[#30272A]">
-      <a href="#academy-main" className="sr-only focus:not-sr-only focus:block focus:bg-white focus:p-3 focus:text-[#800020]">Skip to content</a>
+      <SkipLink target="academy-main" />
       <header data-academy-lms-header className="bg-[#800020] text-white">
         <div className="mx-auto flex max-w-7xl min-w-0 flex-wrap items-center justify-between gap-x-6 px-4 sm:px-8">
           <div className="flex min-h-16 min-w-0 items-center gap-3">
@@ -30,7 +31,7 @@ export function AcademyLearningShell({ children, studio = false, current = "cour
           </nav>
         </div>
       </header>
-      <main id="academy-main" className="min-w-0">{children}</main>
+      <main id="academy-main" tabIndex={-1} className="min-w-0">{children}</main>
     </div>
   );
 }
