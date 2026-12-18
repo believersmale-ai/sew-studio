@@ -1,4 +1,5 @@
 "use client";
+import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
 import { useEffect, useState } from "react";
@@ -438,6 +439,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="studio-shell clean-workspace min-h-dvh flex flex-col md:flex-row" data-ui-clean-dashboard={cleanOwnerDashboard?"true":undefined}>
+      <SkipLink target="studio-main" />
       <ForcePasswordChange />
       {/* ─── Large-screen navigation ─────────────────────────────
           Phones use bottom navigation; tablets and desktops can hide the sidebar. */}
@@ -481,7 +483,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* One responsive title bar for the entire studio workspace. */}
-      <main data-workspace-main className={cn("flex-1 pl-safe pr-safe pb-mobile-nav md:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", !sidebarHidden && "md:pl-[240px] xl:pl-[272px]")}>
+      <main id="studio-main" tabIndex={-1} data-workspace-main className={cn("flex-1 pl-safe pr-safe pb-mobile-nav md:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", !sidebarHidden && "md:pl-[240px] xl:pl-[272px]")}>
         <WorkspaceHeader showDesktopLogo={sidebarHidden} title={view==="dashboard"?shopDisplayName:pageTitle} brand={view==="dashboard"?"Sewsiness":shopDisplayName}
           leading={<button type="button" onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"} title={sidebarHidden ? "Show sidebar" : "Hide sidebar"} className="grid size-12 shrink-0 place-items-center rounded-lg text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
             {sidebarHidden ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
