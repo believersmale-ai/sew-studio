@@ -37,8 +37,11 @@ export async function addManualStaff(shopId: string, addedBy: string, entry: Man
          select 1 from public.studio_memberships m
          where m.user_id=p.id and m.shop_id=$1 and m.status='active'
        )
-     -- Re-adding an existing roster account updates its studio-specific role\n     -- instead of failing with a duplicate error. This never changes the account's home studio.\n     on conflict (shop_id, account_id) do update set
+     -- Only a removed entry can be restored. Add must not overwrite an
+     -- active entry's name or role when a request is repeated.
+     on conflict (shop_id, account_id) do update set
        full_name=excluded.full_name,email=excluded.email,added_by=excluded.added_by,role=excluded.role,removed_at=null
+     where manual_staff_roster.removed_at is not null
      returning id, full_name, email, role`,
     [shopId, addedBy, entry.fullName, entry.email, normalizeEmail(entry.email), entry.role ?? "staff"]
   );
