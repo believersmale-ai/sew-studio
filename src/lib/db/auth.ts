@@ -10,6 +10,7 @@ import { hash as argonHash, verify as argonVerify } from "@node-rs/argon2";
 import type { PoolClient } from "pg";
 import { getPool } from "./pool";
 import { sendEmail } from "../mailer";
+import { studioSessionNotIdle } from "./studio-session-idle";
 
 export const SESSION_COOKIE = "sew_session";
 
@@ -242,12 +243,33 @@ export class AuthApi {
            on m.user_id=sess.user_id and m.shop_id=sess.active_shop_id
          join public.shops sh on sh.id=m.shop_id
         where sess.token_hash=$1 and sess.expires_at>now()
+          and ${studioSessionNotIdle("sess")}
           and m.status='active' and sh.suspended_at is null
           and exists (select 1 from auth.users u where u.id=sess.user_id
               and (u.banned_until is null or u.banned_until<=now()))`,
       [sha256(token)]
     );
     return rows[0]?.shop_id ?? null;
+  }
+
+  /**
+   * Enrol this cookie's Studio session or record a real UI interaction. Normal
+   * requests and automatic polling never touch the Studio inactivity clock.
+   * A single guarded update prevents an expired session from being revived.
+   */
+  async markStudioActivity(interaction: boolean): Promise<boolean> {
+    const token = this.currentToken();
+    if (!token) return false;
+    const result = await getPool().query(
+      `update private.sessions s
+          set studio_activity_at = case when $2 then now() else coalesce(s.studio_activity_at, now()) end
+         from auth.users u
+        where s.token_hash = $1 and s.user_id = u.id and s.expires_at > now()
+          and ${studioSessionNotIdle("s")}
+          and (u.banned_until is null or u.banned_until <= now())`,
+      [sha256(token), interaction]
+    );
+    return result.rowCount === 1;
   }
 
   /** Resolve the signed-in user from the session cookie, or null. */
@@ -258,6 +280,7 @@ export class AuthApi {
       `select u.id, u.email, s.last_seen_at
          from private.sessions s join auth.users u on u.id = s.user_id
         where s.token_hash = $1 and s.expires_at > now()
+          and ${studioSessionNotIdle("s")}
           and (u.banned_until is null or u.banned_until <= now())`,
       [sha256(token)]
     );
@@ -281,7 +304,7 @@ export class AuthApi {
         // An owner reset and a member password change cannot race each other.
         const identity = await client.query("select id from auth.users where id=$1 and (banned_until is null or banned_until<=now()) for update", [user.id]);
         await client.query("select user_id from private.credentials where user_id=$1 for update", [user.id]);
-        const session = token && await client.query("select 1 from private.sessions where user_id=$1 and token_hash=$2 and expires_at>now()", [user.id, sha256(token)]);
+        const session = token && await client.query(`select 1 from private.sessions s where user_id=$1 and token_hash=$2 and expires_at>now() and ${studioSessionNotIdle("s")}`, [user.id, sha256(token)]);
         if (!identity.rowCount || !session || !session.rowCount) {
           await client.query("rollback");
           return { data: { user: null }, error: { message: "Auth session missing!", status: 401 } };
