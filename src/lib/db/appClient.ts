@@ -1,4 +1,4 @@
-import { DbClient, type DbRole } from "./client";
+import { DbClient, type DbRole, type DbTransaction } from "./client";
 import { AuthApi, type CookieAdapter } from "./auth";
 
 /**
@@ -25,7 +25,7 @@ export class AppClient extends DbClient {
     };
   }
 
-  async run(sql: string, params: unknown[]) {
+  override async withTransaction<T>(work: (db: DbTransaction) => Promise<T>): Promise<T> {
     if (!this.resolved) {
       this.resolved = true;
       this.userId = (await this.auth.lookup())?.id ?? null;
@@ -37,6 +37,6 @@ export class AppClient extends DbClient {
     } else {
       this.activeShopId = null;
     }
-    return super.run(sql, params);
+    return super.withTransaction(work);
   }
 }
