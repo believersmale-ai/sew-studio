@@ -53,9 +53,9 @@ export const authLinkClass =
 export const phoneButton =
   "max-sm:rounded-2xl max-sm:bg-[#F2D49A] max-sm:text-[#580F2B] max-sm:shadow-[0_8px_20px_rgba(49,10,19,0.3)] max-sm:hover:bg-[#FAF0F2] max-sm:focus-visible:ring-white/60 max-sm:focus-visible:ring-offset-[#5C1626]";
 
-export function LoginPage() {
+export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}) {
   const { login, register, hydrate, status } = useAuth();
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode);
 
   // shared / login state
   const [email, setEmail] = useState("");
@@ -239,7 +239,7 @@ export function LoginPage() {
         </section>
       ) : (
         <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="min-w-0 animate-fade-in text-[#30272A] motion-reduce:animate-none max-sm:rounded-2xl max-sm:bg-white max-sm:p-4 max-sm:shadow-[0_12px_36px_rgba(31,7,14,0.2)]">
-          <h2 className="font-sans text-[28px] font-semibold leading-tight tracking-tight text-[#2F151B] sm:text-[36px]">Register your studio</h2>
+          <h2 className="font-sans text-[28px] font-semibold leading-tight tracking-tight text-[#2F151B] sm:text-[36px]">Create your studio</h2>
           <p className="mt-1 text-xs text-stone-600">Complete your business and owner details.</p>
           <div className="mt-4 border-b border-[#EDE5E7] pb-3 sm:mt-5 sm:pb-4">
             <RegistrationSteps labels={stepLabels} current={step} activeRef={activeStep}/>

@@ -7,6 +7,7 @@ import { usePlatformSettings } from "@/components/atelier/PlatformExperience";
 
 export function PlatformLogin({
   children,
+  initialMode,
   eyebrow,
   heading,
   description,
@@ -14,6 +15,7 @@ export function PlatformLogin({
   tagline,
 }: {
   children?: React.ReactNode;
+  initialMode?: "login" | "register";
   eyebrow?: string;
   heading?: string;
   description?: string;
@@ -70,7 +72,7 @@ export function PlatformLogin({
             <div className="mb-3 hidden sm:block lg:hidden">
               <BrandLogo width={168} />
             </div>
-            {children ?? <LoginPage />}
+            {children ?? <LoginPage initialMode={initialMode} />}
             <footer className="mt-3 text-center text-xs leading-relaxed text-white/70 [@media(max-height:700px)]:hidden sm:mt-4 sm:text-[#6F565D]">
               <p>{settings.loginFooter}</p>
             </footer>
