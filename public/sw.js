@@ -35,8 +35,10 @@ self.addEventListener("fetch", (event) => {
   // Only handle page navigations specially; let every other request
   // (API calls, assets) go straight to the network untouched.
   if (request.mode === "navigate") {
+    const { origin, pathname } = new URL(request.url);
+    const studio = origin === self.location.origin && /^\/(app|studio)(\/|$)/.test(pathname);
     event.respondWith(
-      fetch(request).catch(async () => (await caches.open(CACHE_NAME)).match(OFFLINE_URL).then(response => response ?? new Response("You are offline. Reconnect to access your studio.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } })))
+      (studio ? fetch(request, { cache: "no-store" }) : fetch(request)).catch(async () => (await caches.open(CACHE_NAME)).match(OFFLINE_URL).then(response => response ?? new Response("You are offline. Reconnect to access your studio.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } })))
     );
   }
 });
