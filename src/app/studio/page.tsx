@@ -8,6 +8,7 @@ import { PlatformExperience } from "@/components/atelier/PlatformExperience";
 import { useAuth } from "@/stores/auth";
 import { useNav } from "@/stores/nav";
 import { setOnSessionExpired } from "@/lib/api";
+import { getStudioEntry } from "@/lib/studio-entry";
 import { useIdleLogout } from "@/hooks/useIdleLogout";
 import { Lock, Crown, Eye } from "lucide-react";
 import { BrandMark } from "@/components/atelier/BrandMark";
@@ -260,9 +261,9 @@ function StudioIntro({ onContinue }: { onContinue: () => void }) {
 function AuthGate() {
   const { status, hydrate } = useAuth();
   const [introDismissed, setIntroDismissed] = useState(false);
-  const [showIntro, setShowIntro] = useState(false);
+  const [entry, setEntry] = useState<ReturnType<typeof getStudioEntry> | null>(null);
   useEffect(() => {
-    setShowIntro(window.location.pathname.replace(/\/$/, "") === "/app");
+    setEntry(getStudioEntry(window.location.pathname, window.location.search));
   }, []);
   useEffect(() => {
     if (status === "authenticated") setIntroDismissed(true);
@@ -285,8 +286,10 @@ function AuthGate() {
   // Load only the active view. Background module downloads compete with the
   // dashboard on mobile connections; navigation retains its lazy imports.
 
-  if (status === "loading") return <FullScreenLoader />;
-  if (status === "unauthenticated") return showIntro && !introDismissed ? <StudioIntro onContinue={() => setIntroDismissed(true)} /> : <PlatformLogin />;
+  if (!entry || status === "loading") return <FullScreenLoader />;
+  if (status === "unauthenticated") return entry.showIntro && !introDismissed
+    ? <StudioIntro onContinue={() => setIntroDismissed(true)} />
+    : <PlatformLogin initialMode={entry.mode} />;
   return <AppShell><CurrentView /></AppShell>;
 }
 
