@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Pencil, TrendingUp, User as UserIcon, Shirt, CalendarDays, Wallet, Users, Ruler } from "lucide-react";
 
 import { apiGet, apiPost } from "@/lib/api";
+import { orderSaveFeedback, shouldRetryOrderSave } from "@/lib/order-save-feedback";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { ORDER_STATUSES, PRIORITY_LEVELS, todayISO, formatCurrency, formatDate, orderOverheadMargin, overheadRecoveryRatePercent, defaultMarkupPercent, suggestedPriceFor } from "@/lib/format";
@@ -122,9 +123,12 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const depositDue = Math.round(price * depositPercent) / 100;
   const balanceDue = price - depositDue;
 
-  const createMut = useMutation({
-    mutationFn: () => {
+  const attempt = useRef<Record<string, unknown> | null>(null);
+  const saving = useRef(false);
+  const [saveError, setSaveError] = useState<ReturnType<typeof orderSaveFeedback> | null>(null);
+  const buildPayload = () => {
       const body: Record<string, unknown> = {
+        requestId: crypto.randomUUID(),
         customerId,
         quoteCostLines: params.quoteCostLines || JSON.stringify([
           { key: "materials", label: "Fabric / materials", amount: Math.max(0, Number(fabricCost) || 0) },
@@ -149,18 +153,59 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
       if (assignedStaffId && assignedStaffId !== "none")
         body.assignedStaffId = assignedStaffId;
       if (designImage.trim()) body.designImage = designImage.trim();
-      return apiPost<Order>("/api/orders", body);
+      return body;
+  };
+  const createMut = useMutation({
+    networkMode: "always",
+    retry: shouldRetryOrderSave,
+    retryDelay: 500,
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const result = await apiPost<Order & { saveOutcome?: "created" | "recovered" }>("/api/orders/reliable-save", payload);
+      if (result.id !== payload.requestId || !["created", "recovered"].includes(result.saveOutcome ?? "")) {
+        throw new Error("Could not verify the saved order.");
+      }
+      return result;
     },
     onSuccess: async (created) => {
-      toast.success("Order created");
-      await qc.invalidateQueries({ queryKey: ["orders"] });
+      attempt.current = null;
+      toast.success(created.saveOutcome === "recovered" ? "Order was already saved. No duplicate was created." : "Order created");
+      void qc.invalidateQueries({ queryKey: ["orders"] });
       if (onCreated) onCreated(created.id);
       else go("order", { id: created.id });
     },
-    onError: (e: Error) => toast.error(e.message),
   });
 
   const valid = !!customerId && !!garmentDesign.trim() && !!orderDate;
+
+  const saveOrder = async () => {
+    if (!canCreate || saving.current || (!valid && !attempt.current)) return;
+    saving.current = true;
+    setSaveError(null);
+    try {
+      attempt.current ??= buildPayload();
+      await createMut.mutateAsync(attempt.current);
+    } catch (error) {
+      const feedback = orderSaveFeedback(error);
+      if (feedback.confirmedRejected) attempt.current = null;
+      setSaveError(feedback);
+    } finally {
+      saving.current = false;
+    }
+  };
+  const formLocked = createMut.isPending || (!!saveError && !saveError.confirmedRejected);
+  const saveActions = (
+    <div className="space-y-2">
+      {saveError && <p role="alert" className="rounded-lg border border-[#E3C8CC] bg-[#FFF8F8] px-3 py-2 text-sm text-[#512331]">{saveError.message} Your entries are still here.</p>}
+      <div className={cn("flex flex-col gap-2", embedded && "sm:flex-row-reverse")}>
+        <PremiumButton type="button" className={cn("w-full", embedded && "sm:w-auto")}
+          loading={createMut.isPending} disabled={!valid && !attempt.current} onClick={() => void saveOrder()}>
+          {createMut.isPending ? (createMut.failureCount ? "Confirming save…" : "Saving…") : saveError ? "Retry save" : "Create order"}
+        </PremiumButton>
+        <PremiumButton type="button" variant="outline" className={cn("w-full", embedded && "sm:w-auto")}
+          onClick={() => (onClose ? onClose() : go("orders"))} disabled={createMut.isPending}>Cancel</PremiumButton>
+      </div>
+    </div>
+  );
 
   // Safety-net guard: only owners can create orders. The nav hides this view
   // from non-owners, but if a trainee/staff reaches it directly we render an
@@ -222,7 +267,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
       )}
 
       <div className={embedded ? "grid gap-5 items-start" : "grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start"}>
-        <div className="space-y-5">
+        <fieldset className="min-w-0 space-y-5" aria-label="Order details" disabled={formLocked} inert={formLocked}>
             <details open className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">1. Customer<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard className="animate-fade-in-up">
               <div className="space-y-4">
                 <div>
@@ -459,7 +504,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               </div>
             </SectionCard></div></details>
 
-        </div>
+        </fieldset>
 
         {/* Order summary */}
         <aside className="lg:sticky lg:top-6 space-y-4">
@@ -527,34 +572,12 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
             )}
           </SectionCard></div></details>
 
-          {!embedded && <div className="flex flex-col gap-2">
-            <PremiumButton
-              className="w-full"
-              loading={createMut.isPending}
-              disabled={!valid || createMut.isPending}
-              onClick={() => createMut.mutate()}
-            >
-              {createMut.isPending ? "Saving…" : "Create order"}
-            </PremiumButton>
-            <PremiumButton variant="outline" className="w-full" onClick={() => (onClose ? onClose() : go("orders"))} disabled={createMut.isPending}>
-              Cancel
-            </PremiumButton>
-          </div>}
+          {!embedded && saveActions}
         </aside>
       </div>
       {embedded && (
-        <div className="sticky bottom-[calc(-1*max(1.5rem,env(safe-area-inset-bottom)))] z-10 -mx-4 mt-5 flex flex-col gap-2 border-t border-[#EEDFE3] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:flex-row-reverse sm:px-6 [&>button]:min-h-11 sm:[&>button]:w-auto">
-            <PremiumButton
-              className="w-full sm:w-auto"
-              loading={createMut.isPending}
-              disabled={!valid || createMut.isPending}
-              onClick={() => createMut.mutate()}
-            >
-              {createMut.isPending ? "Saving…" : "Create order"}
-            </PremiumButton>
-            <PremiumButton variant="outline" className="w-full sm:w-auto" onClick={() => (onClose ? onClose() : go("orders"))} disabled={createMut.isPending}>
-              Cancel
-            </PremiumButton>
+        <div className="sticky bottom-[calc(-1*max(1.5rem,env(safe-area-inset-bottom)))] z-10 -mx-4 mt-5 border-t border-[#EEDFE3] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6">
+          {saveActions}
         </div>
       )}
     </div>
