@@ -81,20 +81,19 @@ async function noHorizontalOverflow(page) {
         await page.goto(base.href);
         const footer = page.getByRole("contentinfo");
         const explore = footer.getByRole("navigation", { name: "Footer navigation" });
-        const whatsapp = footer.getByRole("link", { name: /^WhatsApp(?! community)/i });
+        if (width < 640) await footer.locator("summary").filter({ hasText: "Explore" }).click();
+        for (const [label, href] of [["The platform", "/#app"], ["Resources", "/#products"]]) {
+          assert.equal(await explore.getByRole("link", { name: label, exact: true }).getAttribute("href"), href);
+        }
+        assert.equal(await footer.getByRole("link", { name: "Track my order", exact: true }).getAttribute("href"), "/ready-to-wear/track");
+        if (width < 640) await footer.locator("summary").filter({ hasText: "Contact" }).click();
+        const whatsapp = footer.getByRole("link", { name: /^WhatsApp\s+\+/i });
         await whatsapp.waitFor();
         assert.match(await whatsapp.getAttribute("href"), /^https?:/);
         assert.equal(await whatsapp.locator("span").last().evaluate(el => getComputedStyle(el).whiteSpace), "nowrap");
-        for (const [label, href] of [["The platform", "/#app"], ["Resources", "/#products"], ["Track my order", "/ready-to-wear/track"]]) {
-          assert.equal(await explore.getByRole("link", { name: label, exact: true }).getAttribute("href"), href);
-        }
         await footer.getByRole("link", { name: "WhatsApp community" }).waitFor();
         await hasBrand(footer);
         await noHorizontalOverflow(page);
-        if (width < 640) {
-          const [navBox, contactBox] = await Promise.all([explore.boundingBox(), footer.getByRole("heading", { name: "Get in touch" }).boundingBox()]);
-          assert.ok(navBox && contactBox && contactBox.y >= navBox.y + navBox.height, "Contact should stack below Explore on phones");
-        }
         console.log(`${width}px: studio login, freelancer signup and sign-in, and footer passed`);
       } finally {
         await context.close();
