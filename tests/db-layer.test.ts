@@ -193,7 +193,19 @@ async function mkShop(admin: AppClient, name: string, email: string) {
     assert.notEqual(entry.id, B.userId);
     assert.deepEqual(await listManualStaff(A.shopId), [entry]);
     assert.deepEqual(await listManualStaff(B.shopId), []);
-    assert.equal(await addManualStaff(A.shopId, A.userId, {fullName:"Duplicate",email}), null);
+    // Concurrent re-adds, even with a different case, name and role, cannot
+    // alter the active entry or create a second row.
+    const duplicates = await Promise.all([
+      addManualStaff(A.shopId, A.userId, {fullName:"Duplicate",email}),
+      addManualStaff(A.shopId, A.userId, {fullName:"Different role",email:email.toUpperCase(),role:"trainer"}),
+    ]);
+    assert.deepEqual(duplicates, [null,null]);
+    assert.deepEqual(await listManualStaff(A.shopId), [entry]);
+    const stored = await getPool().query(
+      "select id from private.manual_staff_roster where shop_id=$1 and account_id=$2",
+      [A.shopId,B.userId],
+    );
+    assert.deepEqual(stored.rows,[{id:entry.id}]);
     assert.equal(await addManualStaff(A.shopId, A.userId, {fullName:"Same studio",email:`a-${tag}@t.com`}), null);
 
     const identity = await getPool().query("select shop_id, role from public.profiles where id=$1", [B.userId]);
@@ -206,6 +218,10 @@ async function mkShop(admin: AppClient, name: string, email: string) {
     assert.equal(await removeManualStaff(B.shopId, entry.id), false);
     assert.equal(await removeManualStaff(A.shopId, entry.id), true);
     assert.deepEqual(await listManualStaff(A.shopId), []);
+    const restored = await addManualStaff(A.shopId, A.userId, {fullName:"Beta Madam",email,role:"trainer"});
+    assert.equal(restored?.id,entry.id);
+    assert.equal(restored?.role,"trainer");
+    assert.equal(await removeManualStaff(A.shopId,entry.id),true);
     const unchanged = await getPool().query("select role,shop_id from public.profiles where id=$1", [B.userId]);
     assert.equal(unchanged.rows[0].role, "madam");
     assert.equal(unchanged.rows[0].shop_id, B.shopId);
