@@ -44,7 +44,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/academy-lms-navigation.test.cjs tests/academy-studio-auth.test.cjs
+      - run: node --test tests/academy-lms-navigation.test.cjs tests/academy-studio-auth.test.cjs tests/studio-idle.test.cjs
       - run: npx --no-install next typegen
       - run: npx --no-install tsc --noEmit --incremental false
       - run: npm run build
@@ -160,3 +160,31 @@ jobs:
       - run: node --test tests/website-publishing.test.cjs
         env:
           WEBSITE_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/website_publishing_test
+
+  studio-idle-sessions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: studio_idle_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d studio_idle_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/studio-idle-db.test.cjs
+        env:
+          STUDIO_IDLE_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/studio_idle_test

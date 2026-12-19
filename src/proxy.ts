@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getPool } from "@/lib/db/pool";
+import { studioSessionNotIdle } from "@/lib/db/studio-session-idle";
 import { menuForApiPath, menuForPagePath, ACADEMY_MENU_KEYS } from "@/lib/menu-config";
 import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { effectiveAccess } from "@/lib/role-access.server";
@@ -70,6 +71,7 @@ export async function proxy(request: NextRequest) {
              from private.sessions s
              join public.system_admins a on a.id = s.user_id
             where s.token_hash = $1 and s.expires_at > now()
+              and ${studioSessionNotIdle("s")}
             limit 1`,
           [sha256(adminToken)]
         );
@@ -104,6 +106,7 @@ export async function proxy(request: NextRequest) {
              join public.profiles p on p.id = s.user_id
              join public.shops sh on sh.id = p.shop_id
             where s.token_hash = $1 and s.expires_at > now()
+              and ${studioSessionNotIdle("s")}
             limit 1`,
           [sha256(token)]
         );
