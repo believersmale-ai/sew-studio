@@ -22,7 +22,7 @@ targets:
     info:
       path: Generated-Info.plist
       properties:
-        CFBundleDisplayName: Sewsiness Studio
+        CFBundleDisplayName: Sewsiness
         UIApplicationSupportsIndirectInputEvents: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
