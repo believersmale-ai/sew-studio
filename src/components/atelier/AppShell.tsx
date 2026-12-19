@@ -586,7 +586,7 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
       {/* A five-slot maximum on every phone. The complete authorized directory is always one tap away. */}
       <DialogPrimitive.Root open={moreOpen} onOpenChange={setMoreOpen}>
         <nav data-workspace-bottom-nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E4DEDD] bg-white pb-safe pl-safe pr-safe md:hidden">
-          <div className="flex h-16 items-stretch">
+          <div data-workspace-nav-items className="flex h-16 items-stretch">
             {mobileItems.map(item => {
               const Icon = item.icon;
               const active = itemActive(item);
@@ -596,7 +596,7 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
               </button>;
             })}
             <DialogPrimitive.Trigger asChild>
-              <button type="button" aria-label="Workspace menu" className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", moreActive ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
+              <button type="button" aria-label="Workspace menu" data-active={moreActive || undefined} className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", moreActive ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
                 <span className={cn("grid h-8 w-11 place-items-center rounded-xl", moreActive && "bg-[#f3e5e9]")}><Menu className="size-[21px]" strokeWidth={moreActive ? 2 : 1.7} aria-hidden="true"/></span>
                 <span>More</span>
               </button>
@@ -606,7 +606,7 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/40 md:hidden"/>
           <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-0 z-[71] flex h-[min(100dvh,var(--mobile-visible-height,100dvh))] min-w-0 flex-col overflow-hidden bg-white font-sans text-[#30272a] outline-none md:hidden">
-            <div className="shrink-0 bg-[#800020] px-4 pt-safe text-white">
+            <div data-workspace-menu-heading className="shrink-0 bg-[#800020] px-4 pt-safe text-white">
               <div className="flex min-h-16 items-center justify-between">
                 <DialogPrimitive.Title className="text-xl font-semibold">Menu</DialogPrimitive.Title>
                 <DialogPrimitive.Close asChild><button type="button" aria-label="Close workspace menu" className="grid size-11 place-items-center rounded-md text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><X className="size-6" aria-hidden="true"/></button></DialogPrimitive.Close>

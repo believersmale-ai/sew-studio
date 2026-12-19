@@ -52,6 +52,13 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           const img = document.querySelector("[data-workspace-header] img[alt='Sewsiness']");
           return img?.complete && img.naturalWidth > 0 && decodeURIComponent(img.currentSrc).includes("/brand/sewsiness-wordmark.png");
         });
+        if (mobile) {
+          assert.equal(await header.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 253, 251)");
+          if (process.env.STUDIO_TEST_DASHBOARD && width === 390) {
+            await page.getByRole("button", { name: "New order", exact: true }).waitFor();
+            await page.screenshot({ path: process.env.STUDIO_TEST_DASHBOARD });
+          }
+        }
         const payments = page.getByRole("navigation", { name: mobile ? "Primary mobile navigation" : "Primary", exact: true }).getByRole("button", { name: "Payments", exact: true });
         if (!mobile) await header.getByRole("button", { name: "Show sidebar" }).click();
         await payments.click();
@@ -72,7 +79,33 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         await notifications.click();
         await header.getByRole("heading", { name: "Notifications" }).waitFor();
         await header.getByRole("button", { name: "Close notifications" }).click();
-        console.log(`${width}px: masthead, Payments and notifications passed`);
+        const filter = page.getByRole("textbox", { name: "Search payments and balances" });
+        await filter.fill("Sample customer");
+        assert.equal(await filter.inputValue(), "Sample customer");
+        await page.getByRole("button", { name: "Reset filters" }).click();
+        assert.equal(await filter.inputValue(), "");
+        for (const label of ["Receipt trends", "Cash movement", "Suppliers", "Wages", "Expenses"]) {
+          const trigger = page.locator("summary").filter({ hasText: new RegExp(`^${label}$`) });
+          await trigger.click();
+          assert.ok(await trigger.evaluate(el => el.parentElement.open));
+          await trigger.click();
+          assert.ok(!(await trigger.evaluate(el => el.parentElement.open)));
+        }
+        if (mobile) {
+          await page.getByRole("button", { name: "Workspace menu" }).click();
+          const menu = page.locator("[data-workspace-menu]");
+          await menu.getByRole("searchbox", { name: "Search navigation" }).fill("Team");
+          await menu.getByRole("button", { name: "Team members", exact: true }).waitFor();
+          await menu.getByRole("searchbox", { name: "Search navigation" }).clear();
+          const close = menu.getByRole("button", { name: "Close workspace menu" });
+          assert.equal(await close.evaluate(el => getComputedStyle(el).color), "rgb(128, 0, 32)");
+          if (process.env.STUDIO_TEST_MENU && width === 390) {
+            await menu.focus();
+            await page.screenshot({ path: process.env.STUDIO_TEST_MENU });
+          }
+          await close.click();
+        }
+        console.log(`${width}px: branding, payment tools and notifications passed`);
       } finally {
         await page.close();
       }

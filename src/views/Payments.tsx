@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useQuery } from "@tanstack/react-query";
 import { CashMovementSummary } from "@/components/atelier/CashMovementSummary";
 import { CashExpenses } from "@/components/atelier/CashExpenses";
-import { Lock, Wallet } from "lucide-react";
+import { ChevronDown, Lock, Wallet } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
@@ -18,6 +18,16 @@ import { SectionCard } from "@/components/atelier/SectionCard";
 import { MetricCard } from "@/components/atelier/MetricCard";
 import { EmptyState } from "@/components/atelier/EmptyState";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
+
+function PaymentDisclosure({ title, children }: { title: string; children: ReactNode }) {
+  return <details className="group clean-disclosure payment-disclosure">
+    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">
+      {title}
+      <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+    </summary>
+    <div className="pb-3">{children}</div>
+  </details>;
+}
 
 /** Money in: every payment received, and what each order still owes. */
 export default function Payments() {
@@ -76,13 +86,15 @@ export default function Payments() {
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1180px] mx-auto w-full">
       <PageHeader title="Finance" />
-      <section aria-label="Payment overview" className="mb-5">
+      <section aria-label="Payment overview" className="mb-5 payment-overview">
         <CleanValueRow label="Received this month" value={isLoading||isError?"—":formatCurrency(month,currency)}/>
         <CleanValueRow label="Received, all time" value={isLoading||isError?"—":formatCurrency(received,currency)}/>
-        <CleanValueRow label="Owed to you" value={isLoading||isError?"—":formatCurrency(outstanding,currency)}/>
+        <div className="payment-owed"><CleanValueRow label="Owed to you" value={isLoading||isError?"—":formatCurrency(outstanding,currency)}/></div>
         {!isLoading&&!isError&&<p className="mt-2 text-sm text-stone-600">{owing.length} {owing.length===1?"order":"orders"} with a balance</p>}
       </section>
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">Receipt trends<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2 sm:px-3">{!isLoading&&!isError&&settings&&<SectionCard className="mb-5">
+      <div className="mb-5 payment-tools">
+        <PaymentDisclosure title="Receipt trends">
+          {!isLoading&&!isError&&settings&&<SectionCard className="mb-2">
         <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Last six months</h3><button type="button" onClick={()=>{setReceiptMonth("all");setPeriod("all")}} className="inline-flex min-h-11 items-center text-sm text-[#580F2B] underline">All receipts</button></div>
             <div>{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} onClick={()=>{setReceiptMonth(t.key);setPeriod("all")}} className={`flex min-h-11 w-full items-center justify-between gap-3 border-b text-left text-sm ${receiptMonth===t.key?"font-semibold text-[#800020]":"text-stone-700"}`}><span>{t.label}</span><span className="tabular-nums">{formatCurrency(t.amount,currency)}</span></button>)}</div>
@@ -92,11 +104,12 @@ export default function Payments() {
         </div>
         <p className="mt-3 text-xs text-stone-500">Receipts are not profit. Ready-to-wear sales and other income are excluded; historical currency changes cannot be reconstructed.</p>
       </SectionCard>}
-      </div></details>
-      {isOwner()&&<details className="mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Cash movement</summary><CashMovementSummary orders={orders||[]} currency={currency} unavailable={isLoading||isError||!settings}/></details>}
-      {isOwner()&&<>{(["supplier","wage"] as const).map(kind=><details key={kind} className="mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">{kind==="supplier"?"Suppliers":"Wages"}</summary><ResourceRegister kind={kind} currency={currency}/></details>)}</>}
+        </PaymentDisclosure>
+        {isOwner()&&<PaymentDisclosure title="Cash movement"><CashMovementSummary orders={orders||[]} currency={currency} unavailable={isLoading||isError||!settings}/></PaymentDisclosure>}
+        {isOwner()&&(["supplier","wage"] as const).map(kind=><PaymentDisclosure key={kind} title={kind==="supplier"?"Suppliers":"Wages"}><ResourceRegister kind={kind} currency={currency}/></PaymentDisclosure>)}
+      </div>
       <SectionCard className="mb-5"><div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-3"><input aria-label="Search payments and balances" placeholder="Customer or garment" className="min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={search} onChange={e=>{setSearch(e.target.value);}}/><select aria-label="Payment period" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={period} onChange={e=>{setPeriod(e.target.value);setReceiptMonth("all");}}><option value="all">All time</option><option value="month">This month</option></select><select aria-label="Payment method" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={method} onChange={e=>{setMethod(e.target.value);}}><option value="all">All methods</option>{methods.map(m=><option key={m} value={m}>{m}</option>)}</select><PremiumButton disabled={isLoading||isError||!filtered.length} onClick={exportPayments}>Export payments</PremiumButton></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-stone-600">{receiptMonth!=="all"&&`Selected month: ${receiptMonth} · `}Filtered receipts: {isLoading||isError?"—":formatCurrency(filtered.reduce((n,p)=>n+Number(p.amount||0),0),currency)} · {isLoading||isError?"—":filtered.length} {filtered.length===1?"transaction":"transactions"}</p><button type="button" className="min-h-12 text-sm text-[#800020] underline" onClick={()=>{setSearch("");setPeriod("all");setMethod("all");setReceiptMonth("all");setBalanceFilter("all")}}>Reset filters</button></div></SectionCard>
-      <details className="mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Expenses</summary><CashExpenses currency={currency}/></details>
+      <div className="mb-5 payment-tools"><PaymentDisclosure title="Expenses"><CashExpenses currency={currency}/></PaymentDisclosure></div>
       <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-2">
         <SectionCard title="Balances to collect">
           <label className="mb-3 block text-xs">Balance range<select value={balanceFilter} onChange={e=>setBalanceFilter(e.target.value)} className="mt-1 block w-full min-h-12 rounded-xl border p-2 text-base"><option value="all">All balances</option><option value="large">1,000 {currency} and above</option><option value="small">Below 1,000 {currency}</option></select></label>
