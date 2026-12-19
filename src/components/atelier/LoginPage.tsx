@@ -231,9 +231,9 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
             >
               Create a studio account
             </button>
-            <nav aria-label="Freelancer account" className="mt-2 flex flex-wrap items-center justify-center gap-x-4 text-sm sm:mt-4 sm:justify-start">
+            <nav aria-label="Freelancer account" className="mt-2 flex flex-wrap items-center justify-center gap-x-4 text-sm max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] max-sm:items-stretch max-sm:gap-3 max-sm:border-t max-sm:border-white/20 max-sm:pt-1 max-sm:text-left max-sm:text-[13px] sm:mt-4 sm:justify-start">
               <a href="/freelancer" className={authLinkClass}>Freelancer sign in</a>
-              <a href="/freelancer?mode=register" className={authLinkClass}>Create freelancer account</a>
+              <a href="/freelancer?mode=register" className={cn(authLinkClass, "max-sm:justify-end max-sm:text-right")}>Create freelancer account</a>
             </nav>
           </div>
         </section>
