@@ -15,7 +15,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
       const page = await browser.newPage({ viewport: { width, height: 850 }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce", serviceWorkers: "block" });
       try {
         page.setDefaultTimeout(10_000);
-        const user = { id: "owner", role: "madam", fullName: "Example Owner", shopId: "fixture", shop: { id: "fixture", name: studioName, currency: "GHS", plan: "enterprise" } };
+        const user = { id: "owner", role: "madam", fullName: "Example Owner", email: "owner@example.invalid", shopId: "fixture", shop: { id: "fixture", name: studioName, currency: "GHS", plan: "enterprise" } };
         const settings = { currency: "GHS", studioName };
         const enabled = { dashboard: true, orders: true, payments: true, customers: true };
         const access = Object.fromEntries(Object.keys(enabled).map(key => [key, { view: true, edit: true }]));
@@ -42,6 +42,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const logo = header.getByRole("img", { name: "Sewsiness", exact: true });
         const heading = header.getByRole("heading", { level: 1 });
         const notifications = header.getByRole("button", { name: /^Notifications/ });
+        const account = header.getByRole("button", { name: "Account menu", exact: true });
         await header.getByRole("heading", { level: 1, name: studioName, exact: true }).waitFor();
         if (!mobile) {
           assert.equal(await logo.count(), 0, "the desktop sidebar already carries the brand");
@@ -65,16 +66,31 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         await header.getByRole("heading", { level: 1, name: "Payments", exact: true }).waitFor();
         await page.getByText("1 order with a balance", { exact: true }).waitFor();
         if (mobile) {
-          const boxes = await Promise.all([logo.boundingBox(), heading.boundingBox(), notifications.boundingBox()]);
-          const [mark, title, bell] = boxes;
+          const boxes = await Promise.all([logo.boundingBox(), heading.boundingBox(), notifications.boundingBox(), account.boundingBox()]);
+          const [mark, title, bell, avatar] = boxes;
           assert.ok(mark.width >= 96 && mark.x >= 0 && mark.x + mark.width < title.x, "official logo is readable and does not overlap the title");
           assert.ok(title.x + title.width <= bell.x && bell.x + bell.width <= width, "the title and bell fit inside the phone");
           assert.ok(bell.width >= 44 && bell.height >= 44, "notification touch target stays usable");
+          assert.ok(avatar && avatar.width >= 44 && avatar.height >= 44, "account touch target stays usable");
+          assert.ok(bell.x + bell.width <= avatar.x && avatar.x + avatar.width <= width, "account avatar fits independently to the right of the bell");
           if (process.env.STUDIO_TEST_SCREENSHOT && width === 390) {
             await page.screenshot({ path: process.env.STUDIO_TEST_SCREENSHOT });
           }
         }
         assert.equal(await header.count(), 1);
+        assert.equal(await account.count(), 1);
+        if (mobile) assert.equal((await account.innerText()).trim(), "E", "initial appears without a profile photo");
+        await account.click();
+        const accountMenu = page.getByRole("menu");
+        await accountMenu.getByRole("menuitem", { name: "My profile" }).waitFor();
+        await accountMenu.getByRole("menuitem", { name: "Settings" }).waitFor();
+        await accountMenu.getByRole("menuitem", { name: "Sign out" }).waitFor();
+        assert.ok(await accountMenu.getByText("Example Owner").isVisible());
+        if (process.env.STUDIO_TEST_ACCOUNT && width === 390) {
+          await page.screenshot({ path: process.env.STUDIO_TEST_ACCOUNT, animations: "disabled" });
+        }
+        await page.keyboard.press("Escape");
+        await accountMenu.waitFor({ state: "hidden" });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         await notifications.click();
         await header.getByRole("heading", { name: "Notifications" }).waitFor();
@@ -105,7 +121,11 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           }
           await close.click();
         }
-        console.log(`${width}px: branding, payment tools and notifications passed`);
+        await account.click();
+        await accountMenu.getByRole("menuitem", { name: "My profile" }).click();
+        await header.getByRole("heading", { level: 1, name: "My profile", exact: true }).waitFor();
+        await accountMenu.waitFor({ state: "hidden" });
+        console.log(`${width}px: branding, payment tools, account menu and notifications passed`);
       } finally {
         await page.close();
       }
