@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name">Sewsiness Studio</string>
+  <string name="app_name">Sewsiness</string>
   <string name="connection_error">Couldn’t open Sewsiness Studio. Check your connection and try again.</string>
   <string name="retry">Try again</string>
   <style name="StudioTheme" parent="android:style/Theme.Material.Light.NoActionBar">
