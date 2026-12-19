@@ -181,3 +181,73 @@ main :is([data-slot="card"]) { border-color: var(--studio-divider); }
 .clean-login :is(h1,h2,h3,p,label) {overflow-wrap:anywhere;}
 .clean-login :is(button,a):focus-visible {outline:2px solid #F2D49A;outline-offset:2px;}
 @media(max-width:639px){.clean-login :is(input:not([type="checkbox"],[type="radio"]),select,textarea){font-size:16px;}}
+
+/* Mobile Studio chrome: an integrated wordmark, readable title and quiet toolbars. */
+@media (max-width: 767px) {
+  .studio-shell.clean-workspace [data-workspace-header] {
+    --workspace-masthead-height: 74px;
+    background: #fffdfb;
+    color: #35121d;
+    border-bottom: 1px solid #eadde0;
+    box-shadow: inset 0 3px #800020;
+  }
+  .clean-workspace [data-workspace-masthead] {
+    min-height: var(--workspace-masthead-height);
+    padding-inline: 14px;
+  }
+  .clean-workspace [data-workspace-wordmark] {
+    background: transparent;
+    padding-inline: 0 10px;
+    padding-block: 0;
+    border-radius: 0;
+    border-right: 1px solid #eadde0;
+    box-shadow: none;
+  }
+  .clean-workspace [data-workspace-title] h1 {
+    color: #35121d;
+    font-size: 21px;
+    letter-spacing: -0.025em;
+  }
+  .clean-workspace [data-workspace-title] p {
+    color: #66545a;
+    margin-bottom: 2px;
+    letter-spacing: 0.015em;
+  }
+  .clean-workspace [data-workspace-notifications] {
+    border-radius: 12px;
+    background: #f8f1f2;
+  }
+  [data-workspace-nav-items] {
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  [data-workspace-nav-items] button > span:first-child {
+    height: 29px;
+    width: 38px;
+    border-radius: 9px;
+  }
+  [data-workspace-nav-items] button:is([aria-current="page"],[data-active="true"]) > span:first-child {
+    background: #f4e7ea;
+  }
+  [data-workspace-menu-heading] {
+    background: #fffdfb;
+    color: #35121d;
+    border-top: 3px solid #800020;
+    border-bottom: 1px solid #eadde0;
+  }
+  [data-workspace-menu-heading] button { color: #800020; }
+  [data-workspace-menu-heading] button:focus-visible { outline-color: #800020; }
+  .clean-workspace .payment-overview {
+    padding: 0 14px 10px;
+    background: #fcf8f8;
+    border: 1px solid #eadde0;
+    border-radius: 12px;
+  }
+  .clean-workspace .payment-owed > div { color: #800020; }
+  .clean-workspace .payment-tools {
+    padding-inline: 14px;
+    border: 1px solid #eadde0;
+    border-radius: 12px;
+  }
+  .clean-workspace .payment-tools .payment-disclosure:last-child { border-bottom-width: 0; }
+}
