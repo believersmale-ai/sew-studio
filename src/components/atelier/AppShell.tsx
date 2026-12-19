@@ -56,6 +56,7 @@ import { hasPersonalizedWorkspace } from "@/lib/studio-registration";
 import { canShowNavigationItem, filterNavigationSections, navigationItemKey, primaryNavigation } from "@/lib/workspace-navigation";
 import { WorkspaceNavigationContext, type NavItem, type NavSection } from "@/components/atelier/clean/WorkspaceNavigationContext";
 import { cn } from "@/lib/utils";
+import { StudioReleaseNotice } from "@/components/atelier/StudioReleaseNotice";
 import { WorkspaceHeader } from "@/components/atelier/clean/WorkspaceUI";
 import { BrandMark } from "@/components/atelier/BrandMark";
 import { ForcePasswordChange } from "@/components/atelier/ForcePasswordChange";
@@ -315,7 +316,7 @@ function AccountPhoto({url,name}:{url?:string|null;name:string}) {
   return <Avatar className="size-full"><AvatarImage src={url || undefined} alt="" className="object-cover"/><AvatarFallback className="bg-transparent text-inherit">{name.trim().charAt(0).toUpperCase() || "?"}</AvatarFallback></Avatar>;
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, release = null }: { children: React.ReactNode; release?: string | null }) {
   const { role, studioName } = useRole();
   const { view, go, selectedId, params } = useNav();
   const { user, logout } = useAuth();
@@ -531,6 +532,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </DropdownMenuContent>
           </DropdownMenu></div>
           </>}/>
+        <StudioReleaseNotice release={release} />
 
         {planAccess?.trialExpired ? (
           <div
