@@ -52,43 +52,96 @@ function SiteHeader({ content }: { content: WebsiteContent }) {
   );
 }
 
+const footerItem = "flex min-h-11 min-w-0 items-center py-2 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f3d097]";
+const trackOrderHref = "/ready-to-wear/track";
+
+function FooterExplore({ compact = false }: { compact?: boolean }) {
+  return (
+    <nav aria-label="Footer navigation" className={`grid gap-x-3 text-sm text-white/80 ${compact ? "grid-cols-2 pb-2" : "mt-2 grid-cols-1"}`}>
+      <Link className={footerItem} href="/our-story">Our story</Link>
+      <a className={footerItem} href="/#app">The platform</a>
+      <Link className={footerItem} href="/academy">Free Academy</Link>
+      <Link className={footerItem} href="/verify-certificate">Verify certificate</Link>
+      <Link className={footerItem} href="/ready-to-wear">Ready to Wear</Link>
+      {!compact && <Link className={footerItem} href={trackOrderHref}>Track my order</Link>}
+      <a className={footerItem} href="/#products">Resources</a>
+    </nav>
+  );
+}
+
+function FooterContact({ contact, compact = false }: { contact: WebsiteContent["contact"]; compact?: boolean }) {
+  return (
+    <div className={`flex flex-col text-sm text-white/80 ${compact ? "pb-2" : "mt-2"}`}>
+      {contact.generalEmail && <a className={`${footerItem} [overflow-wrap:anywhere]`} href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}
+      {contact.supportEmail && <a className={`${footerItem} [overflow-wrap:anywhere]`} href={`mailto:${contact.supportEmail}`}>{contact.supportEmail}</a>}
+      {contact.whatsappLink && (!compact || contact.whatsappDisplay) && (
+        <a className={`${footerItem} flex-wrap gap-x-2`} href={contact.whatsappLink}>
+          <span>WhatsApp</span>{contact.whatsappDisplay && <span className="whitespace-nowrap tabular-nums">{contact.whatsappDisplay}</span>}
+        </a>
+      )}
+      {contact.community && <a className={footerItem} href={contact.community}>WhatsApp community</a>}
+    </div>
+  );
+}
+
+function FooterDisclosure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details name="sewsiness-mobile-footer" className="group border-t border-white/15">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f3d097] [&::-webkit-details-marker]:hidden">
+        {label}
+        <span aria-hidden="true" className="text-lg font-normal text-[#f3d097] group-open:hidden">+</span>
+        <span aria-hidden="true" className="hidden text-lg font-normal text-[#f3d097] group-open:inline">−</span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+function FooterLegal({ siteName }: { siteName: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-white/15 py-1 text-xs leading-5 text-white/70 sm:mt-8 sm:gap-y-2 sm:py-4">
+      <p className="py-1">© {new Date().getFullYear()} {siteName}<span className="hidden sm:inline">. All rights reserved.</span></p>
+      <nav aria-label="Legal links" className="flex gap-4 sm:gap-5"><Link className={footerItem} href="/privacy">Privacy</Link><Link className={footerItem} href="/terms">Terms</Link></nav>
+    </div>
+  );
+}
+
 function SiteFooter({ content }: { content: WebsiteContent }) {
   const { site, contact, footer, nav } = content;
+  const studioUrl = resolveStudioUrl(site);
+  const hasContactDetails = Boolean(contact.generalEmail || contact.supportEmail || contact.community || (contact.whatsappLink && contact.whatsappDisplay));
   return (
     <footer className="bg-[#260711] text-white">
-      <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-8 sm:pt-12">
-        <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
-          <div className="min-w-0 sm:col-span-2 md:col-span-1">
+      <div className="px-4 pt-4 sm:hidden">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <Link href="/" aria-label={`${site.name} home`} className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-white px-1.5"><BrandLogo width={78} eager={false} /></Link>
+          <a href={studioUrl} className={`${footerItem} max-w-full break-words text-sm font-semibold text-[#f3d097] underline-offset-4 hover:underline`}>{nav.enterLabelShort}</a>
+        </div>
+        <nav aria-label="Footer shortcuts" className="mt-1 flex flex-wrap gap-x-5 text-sm text-white/80">
+          <Link className={footerItem} href={trackOrderHref}>Track my order</Link>
+          {contact.whatsappLink && <a className={footerItem} href={contact.whatsappLink}>WhatsApp</a>}
+        </nav>
+        <FooterDisclosure label="Explore"><FooterExplore compact /></FooterDisclosure>
+        {hasContactDetails && <FooterDisclosure label="Contact"><FooterContact contact={contact} compact /></FooterDisclosure>}
+        <FooterLegal siteName={site.name} />
+      </div>
+      <div className="mx-auto hidden max-w-7xl px-8 pt-12 sm:block">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
+          <div className="col-span-2 min-w-0 md:col-span-1">
             <div className="inline-flex rounded-lg bg-white px-2 py-1.5"><BrandLogo width={116} eager={false} /></div>
             <p className="mt-3 max-w-sm text-sm leading-6 text-white/75">{site.line}.{footer.blurb ? ` ${footer.blurb}` : ""}</p>
-            <a href={resolveStudioUrl(site)} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#f3d097] underline underline-offset-4 hover:text-white"><span className="sm:hidden">{nav.enterLabelShort}</span><span className="hidden sm:inline">{nav.enterLabel}</span></a>
+            <a href={studioUrl} className={`${footerItem} mt-2 inline-flex text-sm font-semibold text-[#f3d097] underline underline-offset-4`}>{nav.enterLabel}</a>
           </div>
           <div className="min-w-0">
             <h2 className="text-xs font-bold uppercase tracking-[.14em] text-[#e5bd83]">Explore</h2>
-            <nav aria-label="Footer navigation" className="mt-2 grid grid-cols-2 gap-x-3 text-sm text-white/80 sm:grid-cols-1">
-              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/our-story">Our story</Link>
-              <a className="flex min-h-11 items-center py-2 hover:text-white" href="/#app">The platform</a>
-              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/academy">Free Academy</Link>
-              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/verify-certificate">Verify certificate</Link>
-              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/ready-to-wear">Ready to Wear</Link>
-              <Link className="flex min-h-11 items-center py-2 hover:text-white" href="/ready-to-wear/track">Track my order</Link>
-              <a className="flex min-h-11 items-center py-2 hover:text-white" href="/#products">Resources</a>
-            </nav>
+            <FooterExplore />
           </div>
-          <div className="min-w-0 border-t border-white/15 pt-5 sm:border-0 sm:pt-0">
+          <div className="min-w-0">
             <h2 className="text-xs font-bold uppercase tracking-[.14em] text-[#e5bd83]">Get in touch</h2>
-            <div className="mt-2 flex flex-col text-sm text-white/80">
-              {contact.generalEmail && <a className="flex min-h-11 items-center py-2 [overflow-wrap:anywhere] hover:text-white" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}
-              {contact.supportEmail && <a className="flex min-h-11 items-center py-2 [overflow-wrap:anywhere] hover:text-white" href={`mailto:${contact.supportEmail}`}>{contact.supportEmail}</a>}
-              {contact.whatsappLink && <a className="flex min-h-11 flex-wrap items-center gap-x-2 py-2 hover:text-white" href={contact.whatsappLink}><span>WhatsApp</span>{contact.whatsappDisplay && <span className="whitespace-nowrap tabular-nums">{contact.whatsappDisplay}</span>}</a>}
-              {contact.community && <a className="flex min-h-11 items-center py-2 hover:text-white" href={contact.community}>WhatsApp community</a>}
-            </div>
+            <FooterContact contact={contact} />
           </div>
         </div>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-white/15 py-4 text-xs leading-5 text-white/70 sm:mt-8">
-          <p>© {new Date().getFullYear()} {site.name}. All rights reserved.</p>
-          <nav aria-label="Legal links" className="flex gap-5"><Link className="flex min-h-11 items-center py-2 hover:text-white" href="/privacy">Privacy</Link><Link className="flex min-h-11 items-center py-2 hover:text-white" href="/terms">Terms</Link></nav>
-        </div>
+        <FooterLegal siteName={site.name} />
       </div>
     </footer>
   );
