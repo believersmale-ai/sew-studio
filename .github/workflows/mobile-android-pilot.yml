@@ -1,0 +1,47 @@
+name: Build signed Android pilot APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-pilot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    environment: android-pilot
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/config.test.cjs tests/secure-session.test.mjs
+      - name: Build and verify signed pilot APK
+        env:
+          ANDROID_TEST_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_PILOT_KEYSTORE_BASE64: ${{ secrets.ANDROID_PILOT_KEYSTORE_BASE64 }}
+          ANDROID_PILOT_STORE_PASSWORD: ${{ secrets.ANDROID_PILOT_STORE_PASSWORD }}
+          ANDROID_PILOT_KEY_ALIAS: ${{ secrets.ANDROID_PILOT_KEY_ALIAS }}
+          ANDROID_PILOT_KEY_PASSWORD: ${{ secrets.ANDROID_PILOT_KEY_PASSWORD }}
+        run: bash scripts/build-android-pilot.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sewsiness-Android-pilot
+          path: mobile/android-pilot-output/
+          if-no-files-found: error
+          retention-days: 7

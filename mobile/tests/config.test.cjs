@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 const config = path.resolve(__dirname, "../capacitor.config.js");
-function load(url, release = "") {
+function load(url, release = "", prototype = "", pilot = "") {
   return spawnSync(process.execPath, ["-e", "console.log(JSON.stringify(require(process.argv[1])))", config], {
-    encoding: "utf8", env: { ...process.env, APP_URL: url, SEW_NATIVE_RELEASE: release }
+    encoding: "utf8", env: { ...process.env, APP_URL: url, SEW_NATIVE_RELEASE: release, SEW_NATIVE_PROTOTYPE: prototype, SEW_NATIVE_PILOT: pilot }
   });
 }
 test("preserves app identity and dedicated studio entry", () => {
@@ -29,6 +29,29 @@ test("rejects insecure and malformed entry URLs", () => {
     assert.notEqual(load(url).status, 0, url);
   }
 });
-test("blocks unreviewed production remote wrapper", () => {
+test("tested native packaging uses a local entry and has no remote navigation privileges", () => {
+  const built = load("https://www.sewsiness.com/app", "", "1");
+  assert.equal(built.status, 0, built.stderr);
+  const config = JSON.parse(built.stdout);
+  assert.equal(config.webDir, "prototype");
+  assert.equal(config.server.url, undefined);
+  assert.equal(config.server.errorPath, undefined);
+  assert.deepEqual(config.server.allowNavigation, []);
+  assert.equal(config.android.allowMixedContent, false);
+});
+test("blocks unreviewed production releases of both clients", () => {
   assert.notEqual(load("https://app.sewsiness.com", "1").status, 0);
+  assert.notEqual(load("https://app.sewsiness.com", "1", "1").status, 0);
+});
+
+test("customer pilot requires the local client and keeps the production guard", () => {
+  const url = "https://www.sewsiness.com/app";
+  assert.notEqual(load(url, "", "", "1").status, 0);
+  const built = load(url, "", "1", "1");
+  assert.equal(built.status, 0, built.stderr);
+  const config = JSON.parse(built.stdout);
+  assert.equal(config.webDir, "pilot-client");
+  assert.equal(config.server.url, undefined);
+  assert.deepEqual(config.server.allowNavigation, []);
+  assert.notEqual(load(url, "1", "1", "1").status, 0);
 });
