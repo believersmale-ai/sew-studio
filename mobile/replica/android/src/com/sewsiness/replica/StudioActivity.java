@@ -114,10 +114,15 @@ public final class StudioActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 if (!StudioOrigin.isStudio(url)) {
                     view.stopLoading();
-                    showFailure();
+                    if (StudioOrigin.isPublicSiteUrl(url)) returnToStudio();
+                    else showFailure();
                     return;
                 }
                 retryUrl = url;
+            }
+            @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+                // The site can change routes without loading a new document.
+                if (StudioOrigin.isPublicSiteUrl(url)) returnToStudio();
             }
             @Override public void onPageFinished(WebView view, String url) {
                 if (!failed && StudioOrigin.isStudio(url)) {
@@ -166,11 +171,22 @@ public final class StudioActivity extends Activity {
         return true;
     }
 
+    private void returnToStudio() {
+        studio.setVisibility(View.INVISIBLE);
+        studio.post(() -> {
+            if (!isFinishing() && !isDestroyed() && StudioOrigin.isPublicSiteUrl(studio.getUrl())) {
+                openStudio(StudioOrigin.STUDIO_START);
+            } else if (!failed && !isFinishing() && !isDestroyed()) {
+                studio.setVisibility(View.VISIBLE);
+            }
+        });
+    }
+
     private void openStudio(String url) {
         failed = false;
         studio.setVisibility(View.VISIBLE);
         fallback.setVisibility(View.GONE);
-        studio.loadUrl(StudioOrigin.isStudio(url) ? url : StudioOrigin.STUDIO_START);
+        studio.loadUrl(StudioOrigin.launchUrl(url));
     }
 
     private void showFailure() {

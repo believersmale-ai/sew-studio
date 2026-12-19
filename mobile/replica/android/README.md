@@ -1,6 +1,6 @@
 # Sewsiness Studio in an Android app window
 
-The launcher opens `https://www.sewsiness.com/app` inside the installed Android app. It uses the existing web sign-in and the existing server-side studio, permissions and data. There is no separate native sign-in service, database, data import, or desktop change. Sign in separately on each device using the same account. The app needs internet access, just like the web app.
+The launcher opens `https://www.sewsiness.com/studio` directly inside the installed Android app. If signed out, it shows the Studio sign-in form without a public landing page. Tapped public website links open in the device browser; account recovery and signed-in Academy pages still use the first-party session. It uses the existing web sign-in and the existing server-side studio, permissions and data. There is no separate native sign-in service, database, data import, or desktop change. Sign in separately on each device using the same account. The app needs internet access, just like the web app.
 
 This Android shell does not use a Capacitor bridge or inject a JavaScript interface into the web app. It accepts only the exact studio HTTPS origin in its main window, does not allow mixed content or file URLs, and sends tapped external HTTPS links to the browser. The site still controls access, cookies and logout. WebView-specific flows such as file uploads and printing should be checked on a physical device before a customer rollout.
 
