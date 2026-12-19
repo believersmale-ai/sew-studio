@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight, ArrowUpRight, BookOpen, ClipboardList, Gem, Layers, LayoutTemplate,
   MessageCircle, Package, PenTool, Ruler, Scissors, Shirt, Store, Users, Target, Eye, Calculator, TrendingUp,
 } from "lucide-react";
+import { FeaturedAteliers } from "@/components/site/FeaturedAteliers";
 import { AtelierStory } from "@/components/site/AtelierStory";
 import { ExampleQuote } from "@/components/site/ExampleQuote";
 import { SiteShell, heading } from "@/components/site/SiteShell";
@@ -83,6 +85,8 @@ export default async function HomePage() {
           <Link href="/ready-to-wear/track" className="inline-flex min-h-12 items-center text-sm font-semibold text-[#624650] hover:underline">Track my order</Link>
         </div>
       </nav>
+
+      <Suspense fallback={null}><FeaturedAteliers /></Suspense>
 
       {/* ───────── Three promises ───────── */}
       <section className="bg-[#F5ECE8]">
