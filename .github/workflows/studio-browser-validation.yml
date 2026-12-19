@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   browser-regressions:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 supports Chromium on Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
