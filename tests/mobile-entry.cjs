@@ -54,7 +54,7 @@ async function noHorizontalOverflow(page) {
           const studioTab = page.getByRole("tab", { name: "Sign in", exact: true });
           await studioTab.press("ArrowRight");
           assert.equal(await page.getByRole("tab", { name: "Sign up" }).getAttribute("aria-selected"), "true");
-          await page.getByRole("heading", { name: "Register your studio" }).waitFor();
+          await page.getByRole("heading", { name: "Create your studio" }).waitFor();
           await page.getByRole("tab", { name: "Sign up" }).press("Home");
           await studio.waitFor();
         }

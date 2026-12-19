@@ -1,7 +1,6 @@
 import Link from "next/link";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
-import { ArrowUpRight } from "lucide-react";
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import { SiteFragmentLanding } from "@/components/site/SiteFragmentLanding";
 import { MobileMenu } from "@/components/site/MobileMenu";
@@ -39,7 +38,6 @@ function NavLink({ href, className, children }: { href: string; className: strin
 
 function SiteHeader({ content }: { content: WebsiteContent }) {
   const { site, nav, contact } = content;
-  const studioUrl = resolveStudioUrl(site);
   return (
     <header className="sticky top-0 z-40 border-b border-[#eadde0] bg-white">
       <div className="bg-[#35121D] text-white"><div className="mx-auto flex min-h-8 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1 text-xs sm:px-8"><span className="text-[#E6C58D]">{site.line}</span><div className="flex flex-wrap items-center gap-x-4">{contact.generalEmail && <a className="hidden hover:underline sm:inline" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}{contact.whatsappLink && <a className="hover:underline" href={contact.whatsappLink}>WhatsApp</a>}<a className="hover:underline" href="/#contact">Contact</a></div></div></div>
@@ -48,19 +46,14 @@ function SiteHeader({ content }: { content: WebsiteContent }) {
         <nav aria-label="Main navigation" className="hidden min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 xl:flex">
           {[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"}].map((item) => <NavLink key={`${item.href}-${item.label}`} href={item.href} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#35121D] transition hover:text-[#800020]">{item.label}</NavLink>)}
         </nav>
-        <div className="flex shrink-0 items-center gap-2">
-          <a href={studioUrl} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[#800020] px-3 text-[13px] sm:px-4 font-semibold text-white transition-colors hover:bg-[#650019]">
-            <span className="whitespace-nowrap"><span className="hidden sm:inline">{nav.enterLabel}</span><span className="sm:hidden">{nav.enterLabelShort}</span></span> <ArrowUpRight className="hidden size-4 sm:block" />
-          </a>
-          <MobileMenu signInHref={studioUrl} signInLabel={nav.enterLabelShort} items={[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track my order"}]} />
-        </div>
+        <MobileMenu items={[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track my order"}]} />
       </div>
     </header>
   );
 }
 
 function SiteFooter({ content }: { content: WebsiteContent }) {
-  const { site, contact, footer } = content;
+  const { site, contact, footer, nav } = content;
   return (
     <footer className="bg-[#260711] text-white">
       <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-8 sm:pt-12">
@@ -68,6 +61,7 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
           <div className="min-w-0 sm:col-span-2 md:col-span-1">
             <div className="inline-flex rounded-lg bg-white px-2 py-1.5"><BrandLogo width={116} eager={false} /></div>
             <p className="mt-3 max-w-sm text-sm leading-6 text-white/75">{site.line}.{footer.blurb ? ` ${footer.blurb}` : ""}</p>
+            <a href={resolveStudioUrl(site)} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#f3d097] underline underline-offset-4 hover:text-white"><span className="sm:hidden">{nav.enterLabelShort}</span><span className="hidden sm:inline">{nav.enterLabel}</span></a>
           </div>
           <div className="min-w-0">
             <h2 className="text-xs font-bold uppercase tracking-[.14em] text-[#e5bd83]">Explore</h2>

@@ -4,6 +4,8 @@ import {
   ArrowRight, ArrowUpRight, BookOpen, ClipboardList, Gem, Layers, LayoutTemplate,
   MessageCircle, Package, PenTool, Ruler, Scissors, Shirt, Store, Users, Target, Eye, Calculator, TrendingUp,
 } from "lucide-react";
+import { AtelierStory } from "@/components/site/AtelierStory";
+import { ExampleQuote } from "@/components/site/ExampleQuote";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { TrainingSessions } from "@/components/site/TrainingSessions";
 import { ContinueLearning } from "@/components/academy/ContinueLearning";
@@ -14,6 +16,7 @@ import {
 import { isPastSession, loadPublicTrainings } from "@/lib/public-trainings";
 import { loadWebsiteContent } from "@/lib/website-content.server";
 import { resolveStudioUrl } from "@/lib/website-content";
+import { studioRegistrationHref } from "@/lib/studio-entry";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { seo } = await loadWebsiteContent();
@@ -41,40 +44,45 @@ const PRODUCT_ICONS: Record<string, typeof Ruler> = {
 export default async function HomePage() {
   const content = await loadWebsiteContent();
   const { home, contact } = content;
-  const studioUrl = resolveStudioUrl(content.site);
+  const createStudio = studioRegistrationHref(resolveStudioUrl(content.site));
   const upcoming = (await loadPublicTrainings()).filter((s) => !isPastSession(s)).slice(0, 3);
   const courses = await listPublishedCoursesStrict(6).catch(error=>{console.error("[home academy]",error);return null;});
   const [costing, clients, accra, projection, inventory] = home.features;
 
   return (
     <SiteShell>
-      {/* ───────── Hero ───────── */}
-      <section className="relative isolate overflow-hidden bg-[#2b0813] text-white">
-        <img src={home.heroImage} alt={home.heroImageAlt} fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_35%]" />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#260711]/95 via-[#260711]/80 to-[#260711]/35" />
-        <div className={`${wrap} flex min-h-[440px] items-center py-14 sm:min-h-[520px] sm:py-20 lg:min-h-[580px]`}>
-          <div className="max-w-3xl">
-            <h1 className={`${heading} text-[clamp(2rem,5.5vw,4.5rem)] font-semibold leading-[1.05] text-white break-words`}>
-              {home.heroHeadline}
-            </h1>
-            <p className="mt-4 max-w-lg text-sm leading-6 sm:mt-7 sm:leading-8 text-white/75 sm:text-lg">
-              {home.heroText}
-            </p>
-            <div className="mt-6 flex flex-col gap-2 sm:mt-9 sm:flex-row">
-              <a href={studioUrl} className={`${pill} bg-[#F4E8D5] text-[#4b1424] shadow-xl hover:bg-white`}>
-                {home.heroPrimaryCta} <ArrowRight className="size-4" />
-              </a>
-              <a href="#products" className={`${pill} border border-white/30 text-white hover:bg-white/10`}>
-                {home.heroSecondaryCta}
-              </a>
+      {/* ───────── Atelier editorial ───────── */}
+      <section className="bg-[#FAF6EF] pb-6 pt-5 sm:pb-10 sm:pt-8">
+        <div className={wrap}>
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-2 sm:mb-6">
+            <div>
+              <p className="mb-1 text-[11px] font-bold uppercase tracking-[.21em] text-[#800020]">Inside the atelier</p>
+              <h1 className={`${heading} text-[clamp(2.65rem,7.4vw,6.5rem)] font-semibold leading-[.95] text-[#35121D]`}>The work behind the stitch.</h1>
             </div>
-            <div className="mt-2 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:items-center"><Link href="/ready-to-wear" className={`${pill} border border-white/40 text-white hover:bg-white/10`}><Shirt className="size-4"/> Shop ready-to-wear dresses <ArrowRight className="size-4"/></Link><Link href="/ready-to-wear/track" className="inline-flex min-h-11 items-center text-sm font-semibold text-white underline">Track my order</Link></div>
-            {home.heroNote && <p className="mt-4 text-xs leading-5 text-white/70 sm:mt-6 sm:text-sm">{home.heroNote}</p>}
+            <p className="pb-0.5 text-[10px] font-semibold uppercase tracking-[.18em] text-[#6A444C] sm:text-xs">Design • Manage • Grow</p>
           </div>
-
+          <AtelierStory studioImage={home.heroImage} studioImageAlt={home.heroImageAlt} />
+          <div className="grid gap-4 pt-5 sm:pt-8 lg:grid-cols-[1.1fr_.9fr] lg:gap-14">
+            <div>
+              <h2 className={`${heading} max-w-2xl break-words text-3xl font-semibold leading-tight text-[#35121D] sm:text-4xl`}>{home.heroHeadline}</h2>
+              <p className="mt-2 max-w-xl text-sm leading-7 text-[#624650] sm:text-base">{home.heroText}</p>
+            </div>
+            <div className="self-center">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <a href={createStudio} className={`${pill} rounded-none bg-[#800020] text-white hover:bg-[#650019]`}>{home.heroPrimaryCta}<ArrowRight aria-hidden="true" className="size-4 shrink-0" /></a>
+                <a href="#products" className="inline-flex min-h-11 items-center py-2 text-sm font-semibold text-[#800020] underline underline-offset-4">{home.heroSecondaryCta}</a>
+              </div>
+              {home.heroNote && <p className="mt-2 text-xs leading-5 text-[#624650]">{home.heroNote}</p>}
+            </div>
+          </div>
         </div>
-        <RulerRule className="absolute inset-x-0 bottom-0 text-[#E6C58D]/45" />
       </section>
+      <nav aria-label="Shop shortcuts" className="border-b border-[#E7D8CE] bg-white">
+        <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-6`}>
+          <Link href="/ready-to-wear" className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#800020] hover:underline">Shop ready-to-wear dresses <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></Link>
+          <Link href="/ready-to-wear/track" className="inline-flex min-h-12 items-center text-sm font-semibold text-[#624650] hover:underline">Track my order</Link>
+        </div>
+      </nav>
 
       {/* ───────── Three promises ───────── */}
       <section className="bg-[#F5ECE8]">
@@ -88,11 +96,17 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section aria-label="Explore Sewsiness" className="border-b border-[#EADDE0] bg-white py-8 sm:py-12">
-        <div className={`${wrap} grid grid-cols-2 gap-3 lg:grid-cols-4`}>
-          {[{href:"/#app",label:"Studio management",Icon:Store},{href:"/academy",label:"Sewsiness Academy",Icon:BookOpen},{href:"/ready-to-wear",label:"Ready to Wear",Icon:Shirt},{href:"/#products",label:"Business resources",Icon:ClipboardList}].map(({href,label,Icon})=><Link key={href} href={href} className="group flex min-h-24 flex-col justify-between gap-3 rounded-xl border border-[#EADDE0] p-4 transition hover:border-[#800020] hover:bg-[#FCF8F5] sm:p-6"><Icon className="size-6 text-[#800020]"/><span className="flex items-center justify-between gap-2 text-sm font-semibold text-[#35121d]">{label}<ArrowRight className="size-4 shrink-0 text-[#800020]"/></span></Link>)}
+      <nav aria-label="Explore Sewsiness" className="border-y border-[#E7D8CE] bg-white">
+        <div className={`${wrap} grid grid-cols-2 lg:grid-cols-4`}>
+          {[{href:"/#app",label:"Studio management"},{href:"/academy",label:"Sewsiness Academy"},{href:"/ready-to-wear",label:"Ready to wear"},{href:"/#products",label:"Business resources"}].map(({href,label}, index) => (
+            <Link key={href} href={href} className="group flex min-h-16 items-center gap-2 border-b border-[#E7D8CE] py-3 pr-2 text-sm font-semibold text-[#35121d] hover:text-[#800020] [&:nth-child(n+3)]:border-b-0 sm:gap-3 lg:border-b-0 lg:py-5">
+              <span aria-hidden="true" className="text-[10px] tracking-widest text-[#805025]">0{index + 1}</span>
+              <span className="group-hover:underline group-hover:underline-offset-4">{label}</span>
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-[#800020]" />
+            </Link>
+          ))}
         </div>
-      </section>
+      </nav>
       {/* ───────── Who we are ───────── */}
       <section id="who" className="scroll-mt-24 py-14 sm:py-20">
         <div className={`${wrap} grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center`}>
@@ -180,10 +194,7 @@ export default async function HomePage() {
               </div>
               <p className="mt-3 max-w-xl text-[15px] leading-7 text-[#5b3e46]">{costing.text}</p>
               <CostBars />
-              <p className="mt-auto pt-8 text-sm text-[#5b3e46]">
-                <span className="[font-variant-numeric:lining-nums]">GHS 900</span> of costs + <span className="[font-variant-numeric:lining-nums]">GHS 200</span> profit ={" "}
-                <strong className={`${heading} text-2xl text-[#800020] [font-variant-numeric:lining-nums]`}>GHS 1,100</strong> to quote
-              </p>
+              <ExampleQuote />
             </article>
 
             <article className="rounded-xl border border-[#EADDE0] border-t-4 border-t-[#800020] p-5 sm:p-7 lg:col-span-2">
@@ -226,7 +237,7 @@ export default async function HomePage() {
             <p className="mt-4 max-w-sm text-[15px] leading-7 text-white/75">
               {home.tryText}
             </p>
-            <a href={studioUrl} className={`${pill} mt-8 bg-white text-[#650019] hover:bg-[#F8E9EC]`}>
+            <a href={createStudio} className={`${pill} mt-8 bg-white text-[#650019] hover:bg-[#F8E9EC]`}>
               {home.tryCta} <ArrowRight className="size-4" />
             </a>
           </article>
@@ -355,7 +366,7 @@ export default async function HomePage() {
           <RulerRule className="absolute inset-x-8 bottom-0 text-white/35" />
           <div className="relative max-w-2xl">
             <h2 className={`${heading} text-4xl font-semibold leading-[1.02] text-white sm:text-6xl`}>{home.closingHeading}</h2>
-            <a href={studioUrl} className={`${pill} mt-9 bg-[#F4E8D5] text-[#4b1424] hover:bg-white`}>
+            <a href={createStudio} className={`${pill} mt-9 bg-[#F4E8D5] text-[#4b1424] hover:bg-white`}>
               {home.closingCta} <ArrowRight className="size-4" />
             </a>
           </div>
