@@ -1,0 +1,62 @@
+name: Studio browser validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'db/migrations/**'
+      - 'tests/**'
+      - 'scripts/migrate.mjs'
+      - 'scripts/check-studio-browser.sh'
+      - '.github/workflows/studio-browser-validation.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'next.config.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: rtw_showcase_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d rtw_showcase_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/rtw_showcase_fixture
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install isolated Chromium test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/studio-browser" --no-save --no-package-lock playwright@1.57.0
+          "$RUNNER_TEMP/studio-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Build and verify Studio workflows with test data
+        env:
+          NODE_PATH: ${{ runner.temp }}/studio-browser/node_modules
+        run: |
+          npm run build
+          bash scripts/check-studio-browser.sh
