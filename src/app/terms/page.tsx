@@ -19,7 +19,7 @@ export default async function TermsPage() {
       <h2>Ready-to-wear: payment, delivery and returns</h2>
       <ul>
         <li><strong>Payment.</strong> Pay through Paystack where online checkout is offered, or follow the selling studio’s verified instructions for manual Mobile Money or bank transfer. For manual payments, submit your transaction reference for the studio to verify. A submitted reference does not confirm payment.</li>
-        <li><strong>Delivery.</strong> Check your delivery address before placing an order. Confirm delivery timing and any delivery charge with the selling studio if these are not shown at checkout. Keep your order number and use <Link href="/ready-to-wear/track">Track my order</Link> to check its status.</li>
+        <li><strong>Delivery.</strong> Before placing an order, check your delivery address and confirm the delivery timing and any delivery charge with the selling studio if these are not shown at checkout. Keep your order number and use <Link href="/ready-to-wear/track">Track my order</Link> to check its status.</li>
         <li><strong>Returns, exchanges and refunds.</strong> Check the selling studio’s terms before ordering. If the wrong item arrives, an item is damaged or defective, or you want to request a return or exchange, contact the selling studio with your order number before sending anything back. {orderSupport && <>If you cannot reach the studio, email <a href={`mailto:${orderSupport}`}>{orderSupport}</a>. </>}These terms do not limit your rights under applicable law.</li>
       </ul>
       <p>See the <Link href="/privacy#ready-to-wear">Privacy Policy</Link> for how we use order and payment information.</p>
