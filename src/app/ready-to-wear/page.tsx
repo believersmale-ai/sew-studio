@@ -2,19 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, PackageCheck, Shirt, Store } from "lucide-react";
 import { SiteShell, heading } from "@/components/site/SiteShell";
+import { listPublicAteliers, type PublicAtelier } from "@/lib/public-ateliers";
 import { getPool } from "@/lib/db/pool";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Ready-to-Wear | Sewsiness",description:"Discover ready-made garments from Sewsiness studios. Browse collections and order directly from the studio."};
 type Dress={id:string;shop_id:string;title:string;category:string;price:number;regular_price:number;image_url:string|null;studio_name:string;stock:number};
-type Studio={id:string;name:string;slug:string|null;items:number;preview:string|null};
 export default async function ReadyToWearLanding(){
- let studios:Studio[]=[];let dresses:Dress[]=[];let unavailable=false;
+ let studios:PublicAtelier[]=[];let dresses:Dress[]=[];let unavailable=false;
  try{
-  const {rows}=await getPool().query(`select s.id,s.name,s.slug,count(distinct p.id)::integer as items,(array_agg(p.image_url order by p.created_at desc) filter(where p.image_url is not null))[1] as preview
-    from public.shops s join public.rtw_products p on p.shop_id=s.id
-    where p.published=true and p.archived_at is null and s.suspended_at is null and exists(select 1 from public.rtw_variants v where v.product_id=p.id and v.stock>0)
-    group by s.id,s.name,s.slug order by s.name asc limit 60`);
-  studios=rows;
+  studios=await listPublicAteliers();
   const items=await getPool().query(`select p.id,p.shop_id,p.title,p.category,case when p.sale_price is not null and now()>=p.sale_start and now()<p.sale_end then p.sale_price else p.price end as price,p.price as regular_price,p.image_url,s.name as studio_name,sum(v.stock)::integer as stock from public.rtw_products p join public.shops s on s.id=p.shop_id join public.rtw_variants v on v.product_id=p.id where p.published=true and p.archived_at is null and s.suspended_at is null and v.stock>0 group by p.id,p.shop_id,p.title,p.category,p.price,p.image_url,s.name order by p.created_at desc limit 60`);
   dresses=items.rows;
  }catch(e){unavailable=true;console.error("[rtw] website collection listing failed",e)}
