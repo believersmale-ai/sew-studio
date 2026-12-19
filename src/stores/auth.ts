@@ -44,7 +44,7 @@ interface AuthState {
   login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
   updateProfile: (patch: { fullName: string; phone: string | null; gender: string | null; avatarUrl?: string | null; certification?: string | null; yearsExperience?: string | number | null; country?: string | null }) => Promise<AuthUser>;
   register: (data: StudioSignup) => Promise<AuthUser>;
-  logout: () => Promise<void>;
+  logout: (reason?: "idle") => Promise<void>;
 }
 
 const genderToOwnerLabel = (gender?: string | null): string => {
@@ -66,6 +66,7 @@ const syncRoleStore = (user: AuthUser) => {
 
 // Share only an in-flight startup request; never persist session responses.
 let hydration: Promise<void> | null = null;
+let signOutRequest: Promise<void> | null = null;
 
 export const useAuth = create<AuthState>((set, get) => ({
   user: null,
@@ -92,29 +93,39 @@ export const useAuth = create<AuthState>((set, get) => ({
     return hydration;
   },
   login: async (email, password, rememberMe = false) => {
+    if (signOutRequest) await signOutRequest;
     const res = await apiPost<{ user: AuthUser }>("/api/auth/login", { email, password, rememberMe });
     set({ user: res.user, status: "authenticated" });
     syncRoleStore(res.user);
     return res.user;
   },
   updateProfile: async (patch) => {
+    const before = get().user;
     const res = await apiPatch<{ user: AuthUser }>("/api/auth/profile", patch);
-    set({ user: res.user, status: "authenticated" });
-    syncRoleStore(res.user);
+    if (get().user === before && get().status === "authenticated") {
+      set({ user: res.user, status: "authenticated" });
+      syncRoleStore(res.user);
+    }
     return res.user;
   },
   register: async (data) => {
+    if (signOutRequest) await signOutRequest;
     const res = await apiPost<{ user: AuthUser }>("/api/auth/register", data);
     set({ user: res.user, status: "authenticated" });
     syncRoleStore(res.user);
     return res.user;
   },
-  logout: async () => {
-    try {
-      await apiPost("/api/auth/logout", {});
-    } catch {
-      // ignore network errors on logout
+  logout: async (reason) => {
+    if (!signOutRequest) {
+      signOutRequest = apiPost("/api/auth/logout", {})
+        .then(() => undefined, () => undefined)
+        .finally(() => { signOutRequest = null; });
     }
-    set({ user: null, status: "unauthenticated" });
+    if (reason === "idle") {
+      set({ user: null, status: "unauthenticated" });
+    } else {
+      await signOutRequest;
+      set({ user: null, status: "unauthenticated" });
+    }
   },
 }));
