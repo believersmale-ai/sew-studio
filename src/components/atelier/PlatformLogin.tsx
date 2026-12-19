@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { BrandLogo } from "@/components/atelier/BrandMark";
 import { LoginPage } from "@/components/atelier/LoginPage";
+import { cn } from "@/lib/utils";
 import { usePlatformSettings } from "@/components/atelier/PlatformExperience";
 
 export function PlatformLogin({
@@ -23,13 +24,14 @@ export function PlatformLogin({
   tagline?: string;
 } = {}) {
   const settings = usePlatformSettings();
+  const isStudio = children == null;
   return (
     <main
       className="clean-login h-[var(--mobile-visible-height,100dvh)] max-h-dvh overflow-y-auto bg-[#580F2B] p-0 text-[#2F151B] sm:bg-[var(--login-bg)] sm:p-3 md:p-4 lg:p-6"
       style={{ "--login-bg": settings.backgroundColor } as React.CSSProperties}
     >
-      <div className="mx-auto grid min-h-full content-start grid-rows-[auto_1fr] sm:grid-rows-1 w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#580F2B] max-sm:bg-[linear-gradient(180deg,rgba(59,0,16,.78),rgba(48,8,24,.94)),url(/atelier-login.jpg)] max-sm:bg-cover max-sm:bg-center sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]">
-        <aside className="relative isolate overflow-hidden bg-transparent sm:hidden lg:block lg:h-full lg:min-h-0 lg:bg-[#3B0010]">
+      <div className={cn("mx-auto grid min-h-full content-start grid-rows-[auto_1fr] sm:grid-rows-1 w-full max-w-[1440px] grid-cols-1 overflow-hidden bg-[#580F2B] max-sm:bg-[linear-gradient(180deg,rgba(59,0,16,.78),rgba(48,8,24,.94)),url(/atelier-login.jpg)] max-sm:bg-cover max-sm:bg-center sm:rounded-[30px] sm:bg-[#fffdfc] sm:shadow-[0_30px_100px_rgba(57,16,25,0.18)] sm:ring-1 sm:ring-white/70 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:rounded-[30px]", isStudio && "max-sm:grid-rows-[minmax(min-content,1fr)]")}>
+        <aside className={cn("relative isolate overflow-hidden bg-transparent sm:hidden lg:block lg:h-full lg:min-h-0 lg:bg-[#3B0010]", isStudio && "max-sm:hidden")}>
           <Image
             src="/atelier-login.jpg"
             alt=""
@@ -67,8 +69,16 @@ export function PlatformLogin({
           </div>
         </aside>
 
-        <section className="flex min-h-0 items-start justify-center px-4 sm:items-center pb-[max(12px,env(safe-area-inset-bottom))] pt-1 text-white sm:px-8 sm:py-8 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]">
-          <div className="w-full min-w-0 max-w-[480px] py-1 sm:my-auto sm:py-3">
+        <section className={cn(
+          "flex min-h-0 items-start justify-center px-4 sm:items-center pb-[max(12px,env(safe-area-inset-bottom))] pt-1 text-white sm:px-8 sm:py-8 sm:text-inherit md:px-8 lg:px-12 xl:px-[76px]",
+          isStudio && "max-sm:min-h-min max-sm:px-5 max-sm:pb-[max(20px,env(safe-area-inset-bottom))] max-sm:pt-[max(20px,env(safe-area-inset-top))]",
+        )}>
+          <div data-studio-login-frame={isStudio ? "" : undefined} className={cn("w-full min-w-0 max-w-[480px] py-1 sm:my-auto sm:py-3", isStudio && "max-sm:my-auto max-sm:max-w-[400px]")}>
+            {isStudio && <div data-studio-login-brand className="mb-4 flex w-full justify-center sm:hidden">
+              <div className="inline-flex shrink-0 items-center rounded-2xl bg-white px-3 py-2 shadow-[0_5px_18px_rgba(48,8,24,.18)]">
+                <BrandLogo width={144} />
+              </div>
+            </div>}
             <div className="mb-3 hidden sm:block lg:hidden">
               <BrandLogo width={168} />
             </div>
