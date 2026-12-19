@@ -494,9 +494,10 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
             {sidebarHidden ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           </button>}
           actions={<><StudioNotificationCentre/>
-          <div className="hidden md:block"><DropdownMenu>
+          {user && <DropdownMenu>
             <DropdownMenuTrigger
-              className="flex items-center gap-2.5 rounded-full border border-[#EEDFE3] bg-white py-1 pl-1 pr-3 text-left transition-colors hover:bg-[#FCF8F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45]"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[#EEDFE3] bg-white text-left transition-colors hover:bg-[#FCF8F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45] max-md:size-11 md:justify-start md:gap-2.5 md:py-1 md:pl-1 md:pr-3"
+              data-workspace-account
               aria-label="Account menu"
             >
               <span
@@ -509,9 +510,9 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
                 <span className="block max-w-[10rem] truncate text-[13px] font-medium text-[#2F151B]">{user?.fullName}</span>
                 <span className="block text-[11px] text-stone-500">{ROLE_LABELS[role]}</span>
               </span>
-              <ChevronDown className="size-4 text-stone-400" aria-hidden="true" />
+              <ChevronDown className="hidden size-4 text-stone-400 md:block" aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuContent align="end" sideOffset={8} className="w-56 max-w-[calc(100vw-1rem)]">
               <DropdownMenuLabel className="font-normal">
                 <span className="block truncate text-sm font-medium">{user?.fullName}</span>
                 <span className="block truncate text-xs text-stone-500">{user?.email}</span>
@@ -530,7 +531,7 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
                 <LogOut className="size-4" /> Sign out
               </DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu></div>
+          </DropdownMenu>}
           </>}/>
         <StudioReleaseNotice release={release} />
 
