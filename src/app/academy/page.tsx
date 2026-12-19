@@ -28,7 +28,7 @@ export default async function AcademyPage() {
         <div className="relative mx-auto max-w-7xl">
           <p className="mb-3 text-xs font-bold text-[#E6C58D]">Sewsiness Academy</p>
           <h1 className={`${heading} max-w-3xl text-4xl font-semibold leading-[1.08] text-white sm:text-6xl`}>Build your fashion business.</h1>
-          <p className="mt-6 max-w-xl text-base leading-8 text-white/80">Learn at your own pace with free courses, live classes and certificates from Sewsiness Academy.</p>
+          <p className="mt-6 max-w-xl text-base leading-8 text-white/80">Explore free courses, check when live classes are available, and see each course’s requirements for earning a certificate.</p>
           <div className="mt-6 flex flex-wrap gap-3"><a href="#courses" className="inline-flex min-h-12 items-center rounded-lg bg-[#E6C58D] px-5 py-3 font-semibold text-[#35121D]">Explore courses</a><a href="#register-interest" className="inline-flex min-h-12 items-center rounded-lg border border-white/70 px-5 py-3 font-semibold text-white">Register training interest</a></div>
           <div className="mt-8 max-w-2xl"><ContinueLearning tone="dark" /></div>
           <div className="mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm text-white/80">
