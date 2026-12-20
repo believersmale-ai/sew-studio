@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { AcademyCard, AcademyCardGrid } from "@/components/atelier/AcademyCards";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/stores/auth";
 import { apiGet } from "@/lib/api";
-import { CleanSection, CleanListRow, CleanButton, CleanLoading, CleanError, CleanEmpty } from "@/components/atelier/clean/WorkspaceUI";
+import { CleanSection, CleanButton, CleanLoading, CleanError, CleanEmpty } from "@/components/atelier/clean/WorkspaceUI";
 
 type OnlineCourse = { id: string; slug: string; title: string; subtitle: string; level: string; category: string; lessonCount: number };
 type Source = "curriculum" | "webinars";
@@ -27,14 +27,12 @@ export function AcademyOnlineCourses({ source }: { source: Source }) {
     {courses.isPending ? <CleanLoading label="Loading Academy courses…"/>
       : courses.isError ? <CleanError title="Could not load Academy courses" retry={() => void courses.refetch()}/>
       : !courses.data?.length ? <CleanEmpty title="No online courses published yet" description="Check back after the Academy publishes a course."/>
-      : <div className="min-w-0">
-        {courses.data.map(course => <Link key={course.id} href={`/academy/learn/${encodeURIComponent(course.slug)}`} aria-label={`Open course: ${course.title}`} className="block min-w-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] hover:bg-[#FAF7F8]">
-          <CleanListRow title={course.title} subtitle={<>
-            {course.subtitle && <span className="block break-words">{course.subtitle}</span>}
-            <span className="block text-xs text-stone-600">{[course.level, course.category, `${course.lessonCount} ${course.lessonCount === 1 ? "lesson" : "lessons"}`].filter(Boolean).join(" · ")}</span>
-          </>} trailing={<span className="font-semibold text-[#800020]">Open course</span>}/>
-        </Link>)}
-      </div>}
+      : <AcademyCardGrid>
+        {courses.data.map(course => <AcademyCard key={course.id} kind="course" title={course.title}
+          category={course.category} description={course.subtitle}
+          meta={[course.level, `${course.lessonCount} ${course.lessonCount === 1 ? "lesson" : "lessons"}`]}
+          href={`/academy/learn/${encodeURIComponent(course.slug)}`} action="Open course"/>)}
+      </AcademyCardGrid>}
   </CleanSection>;
 }
 

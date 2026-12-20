@@ -58,6 +58,15 @@ jobs:
       - name: Build and verify Studio workflows with test data
         env:
           NODE_PATH: ${{ runner.temp }}/studio-browser/node_modules
+          STUDIO_TEST_ACADEMY_PREVIEW_DIR: ${{ runner.temp }}/academy-preview
         run: |
           npm run build
           bash scripts/check-studio-browser.sh
+
+      - name: Upload sample Academy previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: sewsiness-academy-preview
+          path: ${{ runner.temp }}/academy-preview/*.png
+          if-no-files-found: error
+          retention-days: 7
