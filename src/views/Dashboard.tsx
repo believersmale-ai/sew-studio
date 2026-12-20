@@ -37,7 +37,8 @@ import {
   isOverdue,
   ORDER_STATUSES,
   ENTRY_SOURCES,
-  orderTrueCost,
+  bookedOrderProfitSummary,
+  isBookedPricedOrder,
 } from "@/lib/format";
 import type {
   Order,
@@ -87,10 +88,6 @@ function paymentTotalsByOrder(payments: Payment[]) {
     totals.set(p.orderId, (totals.get(p.orderId) ?? 0) + (Number(p.amount) || 0));
   }
   return totals;
-}
-
-function orderCostTotal(order: Order, settings?: Settings | null) {
-  return orderTrueCost(order, settings);
 }
 
 function sameDay(d: string | Date | null | undefined, ref: Date) { return !!d && new Date(d).toDateString()===ref.toDateString(); }
@@ -208,7 +205,9 @@ function MainDashboard() {
     const outstandingAlertThreshold = Number.isFinite(configuredThreshold) && configuredThreshold >= 0 ? configuredThreshold : 2000;
     const staffCapacity = Math.max(1, Number(settings?.typicalActiveOrdersPerStaff) || 4);
 
-    const salesThisMonth = orders
+    const bookedOrders = orders.filter(isBookedPricedOrder);
+    const profitSummary = bookedOrderProfitSummary(orders, settings);
+    const salesThisMonth = bookedOrders
       .filter((o) => sameMonth(o.orderDate, now))
       .reduce((s, o) => s + (Number(o.sellingPrice) || 0), 0);
 
@@ -222,11 +221,6 @@ function MainDashboard() {
         const paid = paidByOrder.get(o.id) ?? 0;
         return s + Math.max(0, (Number(o.sellingPrice) || 0) - paid);
       }, 0);
-
-    const profit = orders.reduce(
-      (s, o) => s + (Number(o.sellingPrice) || 0) - orderCostTotal(o, settings),
-      0
-    );
 
     const activeOrders = orders.filter(isActiveStudioOrder);
 
@@ -269,13 +263,7 @@ function MainDashboard() {
       };
     });
 
-    const margins = orders.map(
-      (o) => (Number(o.sellingPrice) || 0) - orderCostTotal(o, settings)
-    );
-    const avgMargin =
-      margins.length > 0
-        ? margins.reduce((a, b) => a + b, 0) / margins.length
-        : 0;
+    const avgMargin = profitSummary.averageMargin;
 
     const healthStatus =
       outstanding > outstandingAlertThreshold || overdueTasks.length > 3 || overdueOrders.length > 0
@@ -380,7 +368,7 @@ function MainDashboard() {
       outstandingAlertThreshold,
       outstandingOverThreshold: outstanding > outstandingAlertThreshold,
       staffCapacity,
-      profit,
+      profitSummary,
       activeOrders,
       statusCounts,
       upcomingFittings,

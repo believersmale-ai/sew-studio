@@ -32,11 +32,12 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           { id: "new-payment", orderId: order.id, amount: 350.50, method: "Mobile Money", date: "2026-01-05", receiptNumber: "RCPT-2026-00001", receiptCurrency: "GHS" },
           { id: "old-payment", orderId: order.id, amount: 10, method: "Cash", date: "2026-01-04" },
         ] };
+        const bookedFixture = { ...order, id: "booked-profit-fixture", status: "Completed", sellingPrice: 1500, fabricCost: 300, labourCost: 150, otherCost: 50, overheadAmountSnapshot: 100 };
         const fixtures = {
           "/api/auth/me": { user },
           "/api/menu-settings": enabled,
           "/api/role-access": { role: "madam", access },
-          "/api/dashboard": { orders: [waiting], payments: [], fittings: [], tasks: [], users: [], customers: [], settings },
+          "/api/dashboard": { orders: [waiting, bookedFixture], payments: [], fittings: [], tasks: [], users: [], customers: [], settings },
           "/api/settings": settings,
           "/api/platform-settings": {},
           "/api/orders": [order, waiting],
@@ -266,16 +267,18 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           await money.first().waitFor();
           assert.equal(await money.count(), 3);
           const moneyLayout = await money.first().evaluate(el => getComputedStyle(el.parentElement).gridTemplateColumns.split(" ").length);
-          assert.equal(moneyLayout, 3, "outstanding amount is separate from the three supporting amounts");
-          const moneyCard = page.getByRole("region", { name: "Money · Owed to you" });
+          assert.equal(moneyLayout, 3, "profit amount is separate from the three supporting amounts");
+          const moneyCard = page.getByRole("region", { name: "Order profit / loss · all time" });
           assert.match(await moneyCard.evaluate(el => getComputedStyle(el).backgroundImage), /gradient/);
-          const moneyHeading = moneyCard.getByRole("heading", { name: "Money · Owed to you" });
+          const moneyHeading = moneyCard.getByRole("heading", { name: "Order profit / loss · all time" });
           assert.equal(await moneyHeading.evaluate(el => getComputedStyle(el).color), "rgb(248, 232, 238)", "the Money title stays light on burgundy");
-          const outstanding = moneyCard.locator("[data-dashboard-outstanding]");
-          assert.match(await outstanding.innerText(), /GHS/);
-          assert.ok((await outstanding.boundingBox()).width > (await money.first().boundingBox()).width);
+          const profit = moneyCard.locator("[data-dashboard-profit]");
+          assert.equal(await profit.innerText(), fixtureMoney.format(900), "unpaid booked order contributes profit");
+          assert.ok((await profit.boundingBox()).width > (await money.first().boundingBox()).width);
           assert.ok(await money.evaluateAll(rows => rows.every(el => getComputedStyle(el).borderBottomWidth === "0px")));
-          await moneyCard.getByText("Estimated profit is order value less estimated costs, not cash received.", { exact: true }).waitFor();
+          await moneyCard.getByText("Confirmed order sales less recorded costs and allocated overhead, before other business expenses.", { exact: true }).waitFor();
+          assert.deepEqual(await money.locator("dt").allTextContents(), ["Booked sales", "Recorded costs", "Sales this month"]);
+          await moneyCard.getByRole("button", { name: "Payments and balances in Finance" }).waitFor();
           assert.equal(await moneyCard.getByRole("button", { name: /GHS/ }).count(), 4, "all dashboard figures link to Finance");
           const actions = page.getByRole("region", { name: "Quick actions", exact: true });
           const newOrder = actions.getByRole("button", { name: "New order", exact: true });

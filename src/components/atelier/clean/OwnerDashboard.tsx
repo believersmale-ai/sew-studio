@@ -8,14 +8,14 @@ import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
 import type { MenuKey } from "@/lib/menu-config";
 import { BOARD_STAGE_LABELS } from "@/lib/production-stages";
-import { formatCurrency, shortDate } from "@/lib/format";
+import { formatCurrency, shortDate, type bookedOrderProfitSummary } from "@/lib/format";
 import type { Order, Customer, User, Settings, Payment, Fitting, Task } from "@/lib/types";
 import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
 import { ActivityOverview } from "@/components/atelier/ActivityOverview";
 import { CleanButton, CleanDialog, CleanEmpty, CleanError, CleanField, CleanListRow, CleanLoading, CleanScreen, CleanSection, CleanValueRow } from "./WorkspaceUI";
 
 type Summary = {
-  salesThisMonth:number; receivedThisMonth:number; outstanding:number; profit:number;
+  salesThisMonth:number; receivedThisMonth:number; outstanding:number; profitSummary:ReturnType<typeof bookedOrderProfitSummary>;
   urgentOrders:Order[]; activeOrders:Order[]; orders:Order[]; customers:Customer[];
   statusCounts:{status:string;count:number}[];
   upcomingFittings:Fitting[]; upcomingFittingsCount:number;
@@ -96,19 +96,21 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
       {s.urgentOrders.slice().sort((a,b)=>Date.parse(String(a.deliveryDate))-Date.parse(String(b.deliveryDate))).map(o=><div key={o.id} className="flex min-w-0 items-center gap-3 rounded-xl bg-[#FBF1DA] p-4"><div className="min-w-0 flex-1 text-sm"><p className="mb-1 font-semibold">{dueLabel(o.deliveryDate)}</p><p className="break-words">{orderTitle(o)}{o.customer?.name?" for "+o.customer.name:""}, {shortDate(o.deliveryDate)}. {o.status}.</p></div><CleanButton variant="link" className="shrink-0 px-0" onClick={()=>openOrder(o)}>Open</CleanButton></div>)}
     </section>}
     <section className="atelier-home-money" aria-labelledby="home-money-heading">
-      <h2 id="home-money-heading" className="text-sm font-semibold sm:text-base">Money · Owed to you</h2>
-      <p data-dashboard-outstanding className="mt-1 break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(s.outstanding)}</button>:money(s.outstanding)}</p>
+      <h2 id="home-money-heading" className="text-sm font-semibold sm:text-base">Order profit / loss · all time</h2>
+      <p data-dashboard-profit className="mt-1 break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{s.profitSummary.profit===null?"Costs needed":canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(s.profitSummary.profit)}</button>:money(s.profitSummary.profit)}</p>
       <dl data-dashboard-money-summary data-keep-cols className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
         {[
+          { label:"Booked sales", value:s.profitSummary.sales },
+          { label:"Recorded costs", value:s.profitSummary.costs },
           { label:"Sales this month", value:s.salesThisMonth },
-          { label:"Received this month", value:s.receivedThisMonth },
-          { label:"Est. profit, all time", value:s.profit },
         ].map(({label,value})=><div key={label} className="min-w-0 rounded-xl bg-white/10 px-2 py-2 sm:px-3">
           <dt className="text-[10px] leading-snug text-[#f8e8ee] sm:text-xs">{label}</dt>
           <dd className="mt-1.5 text-xs font-semibold leading-tight tabular-nums text-white [overflow-wrap:anywhere] sm:text-sm">{canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(value)}</button>:money(value)}</dd>
         </div>)}
       </dl>
-      <p className="mt-2 text-[11px] text-[#f8e8ee]">Estimated profit is order value less estimated costs, not cash received.</p>
+      <p className="mt-2 text-[11px] text-[#f8e8ee]">Confirmed order sales less recorded costs and allocated overhead, before other business expenses.</p>
+      {s.profitSummary.missingCostCount>0&&<p role="status" className="mt-1 text-xs font-medium text-[#f8e8ee]">{s.profitSummary.missingCostCount} booked {s.profitSummary.missingCostCount===1?"order needs":"orders need"} costing. Their sales are excluded from profit until costs are entered.</p>}
+      {canView("payments")&&<button type="button" className="mt-2 min-h-11 text-xs font-semibold text-white underline underline-offset-4" onClick={finances}>Payments and balances in Finance</button>}
     </section>
     {(canView("orders") || canView("fittings") || canView("tasks")) && <section aria-label="Studio priorities" className="atelier-home-panel">
       <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-[#301522] sm:text-xl">Needs attention</h2><span className="text-xs text-stone-500">Today</span></div>
