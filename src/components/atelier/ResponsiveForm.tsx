@@ -37,7 +37,7 @@ export function ResponsiveForm({ open, onOpenChange, title, description, maxWidt
   }
   if (!open) return null;
   return (
-    <section aria-label={title} className="mb-6 border-y border-[#E4DEDD] bg-white py-5">
+    <section data-responsive-inline-form="" aria-label={title} className="mb-6 border-y border-[#E4DEDD] bg-white py-5">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 className="font-sans text-xl font-semibold text-[#2F151B]">{title}</h2>
