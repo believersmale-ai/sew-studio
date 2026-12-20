@@ -249,7 +249,7 @@ const SHORT_LABEL: Partial<Record<ViewKey, string>> = {
 // Mobile: top 5 priority items per role (rest in a "More" sheet)
 const MOBILE_PRIORITY: Record<Role, ViewKey[]> = {
   // Owners start with the everyday four; every other tool is under "More".
-  madam: ["dashboard", "customers", "orders", "payments"],
+  madam: ["dashboard", "customers", "orders", "board"],
   trainer: ["dashboard", "orders", "progress", "board", "community", "tasks"],
   staff: ["dashboard", "orders", "board", "tasks", "community"],
   trainee: ["dashboard", "tasks", "progress", "curriculum", "orders", "board", "community"],
@@ -647,14 +647,14 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
             </div>
             <DialogPrimitive.Description className="sr-only">Choose a page available to your workspace role.</DialogPrimitive.Description>
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 pt-1">
-              {mobileSections.map(section => <section key={section.label} className="border-b border-[#eadfe0] py-2 last:border-b-0">
-                <h3 className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[.11em] text-[#75555f]">{section.label}</h3>
+              {mobileSections.map(section => <section key={section.label} className="border-b border-[#efe6e7] pb-1.5 pt-2 last:border-b-0">
+                <h3 className="px-2 pb-1 pt-1 text-xs font-semibold text-[#68515b]">{section.label === "Finance" ? "Money and pricing" : section.label}</h3>
                 {section.items.map(item => {
                   const Icon = item.icon;
                   const active = itemActive(item);
                   return <button key={navigationItemKey(item)} data-nav-destination={navigationItemKey(item)} type="button" aria-current={active ? "page" : undefined} onClick={() => navigate(item)} className={cn("flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-left text-[15px] leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#800020]", active ? "bg-[#f4e7eb] font-semibold text-[#710d2b]" : "font-medium text-[#30272a] hover:bg-[#f8f0f1]")}>
                     <Icon className={cn("size-5 shrink-0",active ? "text-[#800020]" : "text-[#745765]")} strokeWidth={1.7} aria-hidden="true"/>
-                    <span className="min-w-0 flex-1 break-words">{item.label}</span>{active && <span className="mr-1 size-1.5 shrink-0 rounded-full bg-[#800020]" aria-hidden="true"/>}
+                    <span className="min-w-0 flex-1 break-words">{item.to === "payments" ? "Finance" : item.label}</span>{active && <span className="mr-1 size-1.5 shrink-0 rounded-full bg-[#800020]" aria-hidden="true"/>}
                   </button>;
                 })}
               </section>)}
