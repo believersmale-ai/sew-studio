@@ -1,0 +1,50 @@
+/* Scope to opt-in Studio views. Dashboard and production indicators are intentionally excluded. */
+.studio-shell [data-atelier-surface] {
+  --atelier-paper: #fffaf7;
+  --atelier-row: #f8eef1;
+  --atelier-row-even: #f8f1ed;
+  --atelier-row-hover: #f1e2e9;
+}
+
+.studio-shell [data-atelier-surface] [data-atelier-soft-rows] {
+  padding: .4rem;
+}
+
+.studio-shell [data-atelier-surface] [data-atelier-soft-rows] > * {
+  min-width: 0;
+  margin-block-end: .4rem;
+  border-radius: .85rem;
+  background-color: var(--atelier-row);
+}
+.studio-shell [data-atelier-surface] [data-atelier-soft-rows] > :last-child { margin-block-end: 0; }
+.studio-shell [data-atelier-surface] [data-atelier-soft-rows] > :nth-child(even) { background-color: var(--atelier-row-even); }
+.studio-shell [data-atelier-surface] [data-atelier-soft-rows] > button,
+.studio-shell [data-atelier-surface] [data-atelier-soft-rows] > li > button { border-radius: .85rem; }
+
+.studio-shell [data-atelier-surface] [data-atelier-soft-fold] { background-color: var(--atelier-row-even); }
+.studio-shell [data-atelier-surface] :is([data-atelier-soft-rows] button,[data-atelier-soft-fold] summary):active {
+  background-color: var(--atelier-row-hover);
+}
+
+.studio-shell [data-atelier-surface] [data-atelier-soft-table] { border-collapse: separate; border-spacing: 0 .38rem; }
+.studio-shell [data-atelier-surface] [data-atelier-soft-table] tbody tr { background-color: var(--atelier-row); }
+.studio-shell [data-atelier-surface] [data-atelier-soft-table] tbody tr:nth-child(even) { background-color: var(--atelier-row-even); }
+.studio-shell [data-atelier-surface] [data-atelier-soft-table] tbody tr td:first-child { border-radius: .7rem 0 0 .7rem; }
+.studio-shell [data-atelier-surface] [data-atelier-soft-table] tbody tr td:last-child { border-radius: 0 .7rem .7rem 0; }
+.studio-shell [data-atelier-surface] [data-atelier-soft-table] tbody tr:is(:hover,:focus-visible) { background-color: var(--atelier-row-hover); }
+
+.studio-shell [data-atelier-surface="finance"] .payment-overview { border-color: transparent; background: var(--atelier-paper); }
+.studio-shell [data-atelier-surface] :is([data-atelier-soft-rows] button,[data-atelier-soft-rows] > button,[data-atelier-soft-table] tr,[data-atelier-soft-fold] summary):focus-visible {
+  outline: 2px solid #800020;
+  outline-offset: -2px;
+}
+
+@keyframes atelier-soft-appear { from { opacity: .74; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .studio-shell [data-atelier-surface] [data-atelier-soft-rows],
+  .studio-shell [data-atelier-surface] [data-atelier-soft-fold][open] > :not(summary) { animation: atelier-soft-appear .16s ease-out both; }
+}
+@media (forced-colors: active) {
+  .studio-shell [data-atelier-surface] [data-atelier-soft-rows] > *,
+  .studio-shell [data-atelier-surface] [data-atelier-soft-fold] { outline: 1px solid CanvasText; }
+}

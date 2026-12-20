@@ -251,3 +251,72 @@ main :is([data-slot="card"]) { border-color: var(--studio-divider); }
   }
   .clean-workspace .payment-tools .payment-disclosure:last-child { border-bottom-width: 0; }
 }
+
+/* Sewsiness workspace finish. Presentation only: existing boxes, ordering and
+   responsive rules stay in place. No rules apply to public marketing pages. */
+.studio-shell.clean-workspace,
+[data-academy-lms] {
+  --finish-divider: #e4d8db;
+  --finish-heading: #351820;
+  --finish-muted: #59484d;
+  --finish-focus: #800020;
+  --finish-frame: #fff7f8;
+  --finish-accent: #b78536;
+}
+
+.studio-shell.clean-workspace [data-workspace-header] {
+  box-shadow: inset 0 3px var(--finish-accent), 0 1px 0 rgb(59 0 16 / .12);
+}
+[data-academy-lms] [data-academy-lms-header] {
+  background-image: linear-gradient(110deg, #4a0c1e, #740722);
+  box-shadow: inset 0 3px var(--finish-accent), 0 1px 0 rgb(59 0 16 / .12);
+}
+
+.studio-shell.clean-workspace [data-workspace-main] .clean-section:not(details),
+.studio-shell.clean-workspace [data-workspace-main] .clean-surface,
+[data-academy-lms] main .clean-surface {
+  border-color: var(--finish-divider);
+}
+.studio-shell.clean-workspace [data-workspace-main] .clean-section > :is(h2,div > h2),
+[data-academy-lms] main .clean-surface > :is(h2,h3) {
+  color: var(--finish-heading);
+}
+.studio-shell.clean-workspace [data-workspace-main] :is(.clean-metric,table) {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.studio-shell.clean-workspace [data-workspace-main] table thead th {
+  background-color: #f7eff1;
+  color: var(--finish-muted);
+}
+.studio-shell.clean-workspace [data-workspace-nav-items] button[aria-current="page"] > span:first-child {
+  box-shadow: inset 0 0 0 1px #d7afb9;
+}
+.studio-shell.clean-workspace [data-workspace-main] [data-clean-button="outline"]:not(:disabled):hover {
+  background-color: var(--finish-frame);
+}
+
+.studio-shell.clean-workspace [data-workspace-main] :is(a,button,summary,[role="tab"],[role="combobox"]):focus-visible,
+[data-academy-lms] main :is(a,button,summary,[role="tab"],[role="combobox"]):focus-visible {
+  outline: 2px solid var(--finish-focus);
+  outline-offset: 3px;
+}
+[data-academy-lms] [data-academy-lms-header] :is(a,button):focus-visible,
+.studio-shell.clean-workspace [data-workspace-header] :is(a,button):focus-visible {
+  outline: 2px solid #f3d6a8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #62112a;
+}
+@media (forced-colors: active) {
+  .studio-shell.clean-workspace :is(a,button,summary,[role="tab"]):focus-visible,
+  [data-academy-lms] :is(a,button,summary,[role="tab"]):focus-visible {
+    outline-color: Highlight;
+    box-shadow: none;
+  }
+}
+@media print {
+  .studio-shell.clean-workspace [data-workspace-header],
+  [data-academy-lms] [data-academy-lms-header] {
+    background-image: none;
+    box-shadow: none;
+  }
+}

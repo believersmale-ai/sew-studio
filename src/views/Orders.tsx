@@ -175,7 +175,7 @@ export default function Orders() {
   const paging=usePage(rows,2,JSON.stringify([search,statusFilter,staffFilter,deadline,sort]));
 
   return (
-    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full" data-atelier-surface="orders">
       <PageHeader
         eyebrow={scopeToMine ? "My work" : "Production"}
         eyebrowIcon={ShoppingBag}
@@ -197,7 +197,7 @@ export default function Orders() {
         </ResponsiveForm>
       )}
 
-      {!isLoading&&!isError&&<p className="mb-3 border-b border-[#E4DEDD] pb-3 text-sm text-stone-600">{stats.active} active · {stats.ready} ready · {stats.completedThisMonth} completed (booked this month)</p>}
+      {!isLoading&&!isError&&<p className="mb-3 pb-3 text-sm text-stone-600">{stats.active} active · {stats.ready} ready · {stats.completedThisMonth} completed (booked this month)</p>}
       {!isLoading&&!isError&&<div className="mb-4 flex flex-wrap gap-2">
         <PremiumButton variant="outline" aria-pressed={deadline==="late"} onClick={()=>setDeadline(deadline==="late"?"all":"late")}>Overdue ({stats.overdue})</PremiumButton>
         <PremiumButton variant="outline" aria-pressed={deadline==="soon"} onClick={()=>setDeadline(deadline==="soon"?"all":"soon")}>Due within 7 days ({stats.upcoming})</PremiumButton>
@@ -216,7 +216,7 @@ export default function Orders() {
             />
           </div>
         </div>
-        <details className="group mt-2 rounded-xl border border-[#EEDFE3]">
+        <details data-atelier-soft-fold className="group mt-2 rounded-xl">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Filters &amp; sorting</span><span className="text-xs font-normal">{[statusFilter!=="all",!scopeToMine&&staffFilter!=="all",deadline!=="all",sort!=="newest"].filter(Boolean).length || "No"} active <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary>
           <div className="px-3 pb-3"><div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -282,7 +282,7 @@ export default function Orders() {
           <>
             {/* Desktop: invoice register table */}
             <div className="hidden @min-[900px]:block overflow-x-auto scroll-slim">
-              <table className="w-full lg:min-w-[900px] table-fixed border-collapse text-sm">
+              <table data-atelier-soft-table className="w-full lg:min-w-[900px] table-fixed text-sm">
                 <colgroup>
                   <col className="w-[132px]" />
                   <col />
@@ -299,7 +299,7 @@ export default function Orders() {
                   )}
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-[#EEDFE3] bg-[#FCF8F9]/60 text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">
+                  <tr className="bg-[#FCF8F9]/60 text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">
                     <th className="px-4 py-3 text-left font-semibold">Invoice</th>
                     <th className="px-3 py-3 text-left font-semibold">Customer</th>
                     <th className="px-3 py-3 text-left font-semibold">Garment</th>
@@ -315,7 +315,7 @@ export default function Orders() {
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEDFE3]/70">
+                <tbody>
                   {paging.items.map((o) => {
                     const overdue = late(o);
                     const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
@@ -411,13 +411,13 @@ export default function Orders() {
             </div>
 
             {/* Mobile: one card per invoice */}
-            <ul className="@min-[900px]:hidden divide-y divide-[#EEDFE3]/70">
+            <ul data-atelier-soft-rows className="@min-[900px]:hidden">
               {paging.items.map((o) => {
                 const overdue = late(o);
                 const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
                 const settled = o.sellingPrice > 0 && balance === 0;
                 return (
-                  <li key={o.id} className="md:border md:border-[#EEDFE3] md:rounded-lg md:overflow-hidden md:bg-white">
+                  <li key={o.id} className="rounded-xl">
                     <button
                       onClick={() => go("order", { id: o.id })}
                       className="w-full h-full min-w-0 text-left px-3 py-4 sm:px-4 active:bg-[#FCF8F9] hover:bg-[#FCF8F9] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]"
@@ -455,7 +455,7 @@ export default function Orders() {
                             <div className="text-[11px] uppercase tracking-wide text-stone-400">Paid</div>
                             <div className="text-stone-600">{formatCurrency(o.paid)}</div>
                           </div>
-                          <div className="col-span-2 min-w-0 border-t border-[#EEDFE3] pt-2 text-left min-[420px]:col-span-1 min-[420px]:border-0 min-[420px]:pt-0 min-[420px]:text-right">
+                          <div className="col-span-2 min-w-0 pt-1 text-left min-[420px]:col-span-1 min-[420px]:border-0 min-[420px]:pt-0 min-[420px]:text-right">
                             <div className="text-[11px] uppercase tracking-wide text-stone-400">Balance</div>
                             <div className={cn("font-semibold", settled ? "text-emerald-700" : balance > 0 ? "text-[#800020]" : "text-stone-400")}>
                               {settled ? "Settled" : formatCurrency(balance)}
