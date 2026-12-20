@@ -8,7 +8,7 @@ test('pilot sends one fixed-scope test and rejects non-test, invalid and quota-l
   const messages = [];
   const values = { SEWSINESS_SECRET:'fixture-secret-not-valid-in-production', SEWSINESS_TEST_RECIPIENT:'owner@example.invalid' };
   let quota = 1;
-  let effective = "hello@sewsiness.com";
+  let effective = "sewsinessapp@gmail.com";
   let aliases = [];
   const sandbox = vm.createContext({
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>values[k]})},
@@ -29,6 +29,8 @@ test('pilot sends one fixed-scope test and rejects non-test, invalid and quota-l
   assert.equal(post({}).code,'accepted');
   assert.equal(messages.length,1);
   assert.equal(messages[0].name,'Sewsiness');
+  assert.equal(messages[0].replyTo,"hello@sewsiness.com");
+  values.SEWSINESS_FROM="hello@sewsiness.com";
   effective="owner@example.invalid";
   assert.equal(post({}).code,"sender_unverified");
   assert.equal(messages.length,1);

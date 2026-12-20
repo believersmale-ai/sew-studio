@@ -28,16 +28,17 @@ function doPost(e) {
   }
   try {
     if (MailApp.getRemainingDailyQuota() < 1) return reply(false, 'quota_exhausted');
-    var from = 'hello@sewsiness.com';
+    var from = props.getProperty('SEWSINESS_FROM') || 'sewsinessapp@gmail.com';
+    if (from !== 'sewsinessapp@gmail.com' && from !== 'hello@sewsiness.com') return reply(false, 'sender_unverified');
     var current = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
     if (current === from) {
-      MailApp.sendEmail({to: p.recipient, subject: p.title, body: p.body, name: 'Sewsiness'});
+      MailApp.sendEmail({to: p.recipient, subject: p.title, body: p.body, name: 'Sewsiness', replyTo: 'hello@sewsiness.com'});
     } else {
       // Gmail only accepts a verified Send mail as alias. Never fall back
       // to the deployment account or substitute a Reply-To header.
       var alias = GmailApp.getAliases().filter(function(v) { return v.toLowerCase() === from; })[0];
       if (!alias) return reply(false, 'sender_unverified');
-      GmailApp.sendEmail(p.recipient, p.title, p.body, { name: 'Sewsiness', from: alias });
+      GmailApp.sendEmail(p.recipient, p.title, p.body, { name: 'Sewsiness', from: alias, replyTo: 'hello@sewsiness.com' });
     }
     return reply(true, 'accepted');
   } catch (_) {
