@@ -7,8 +7,9 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.MOBILE_ENTRY_CHROMIUM || undefined });
   try {
-    for (const width of [320, 390, 768, 1440]) {
-      const page = await browser.newPage({ viewport: { width, height: 850 }, reducedMotion: "reduce", serviceWorkers: "block" });
+    for (const [width, reducedMotion] of [[320, "reduce"], [390, "no-preference"], [768, "reduce"], [1440, "no-preference"]]) {
+      const motionEnabled = reducedMotion === "no-preference";
+      const page = await browser.newPage({ viewport: { width, height: 850 }, reducedMotion, serviceWorkers: "block" });
       page.setDefaultTimeout(15_000);
       const assertFits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       try {
@@ -20,6 +21,9 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         });
         await page.goto(base.href);
         await assertFits();
+        const introAnimation = await page.locator("[data-editorial-intro]").evaluate(el => getComputedStyle(el).animationName);
+        assert.equal(introAnimation !== "none", motionEnabled);
+        assert.equal(await page.locator("#atelier-image img").evaluate(el => getComputedStyle(el).animationName), "none", "initial hero photograph does not animate");
         const header = page.getByRole("banner");
         const signIn = /sign in|enter your studio/i;
         assert.equal(await header.getByRole("link", { name: signIn }).count(), 0);
@@ -30,12 +34,18 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           await page.keyboard.press("Escape");
         }
         const story = page.getByRole("group", { name: "Atelier photo chapters" });
+        let previousImageAnimation = "none";
         for (const [label, source] of [["Materials", "/site/thread.webp"], ["In the studio", "/site/seamstress.webp"], ["Handwork", "/site/hero.webp"]]) {
           const chapter = story.getByRole("button", { name: label, exact: true });
           await chapter.press("Enter");
           assert.equal(await chapter.getAttribute("aria-pressed"), "true");
           const image = page.locator("#atelier-image img");
           assert.equal(await image.getAttribute("src"), source);
+          assert.ok(await chapter.evaluate(el => el === document.activeElement), "chapter switch preserves keyboard focus");
+          const imageAnimation = await image.evaluate(el => getComputedStyle(el).animationName);
+          assert.equal(imageAnimation !== "none", motionEnabled);
+          if (motionEnabled) assert.notEqual(imageAnimation, previousImageAnimation, "each chapter starts a fresh transition");
+          previousImageAnimation = imageAnimation;
           assert.ok(await image.evaluate(async el => { await el.decode(); return el.naturalWidth > 0; }));
         }
         await assertFits();
@@ -53,7 +63,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         await assertFits();
         await page.goto(base.href);
         await page.getByRole("contentinfo").getByRole("link", { name: signIn }).waitFor();
-        console.log(`${width}px: public header, quote, direct studio sign-up and footer passed`);
+        console.log(`${width}px: public header, chapter motion, quote, direct studio sign-up and footer passed`);
       } finally { await page.close(); }
     }
   } finally { await browser.close(); }
