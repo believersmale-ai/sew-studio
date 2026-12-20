@@ -67,7 +67,7 @@ export function IntegrationsAdmin() {
   async function runTest(target: Target) {
     setTesting(target);
     try {
-      const r = await api<{ ok: boolean; message: string }>("/api/admin/integrations/test", { method: "POST", body: JSON.stringify({ target, to: testTo.trim() || undefined }) });
+      const r = await api<{ ok: boolean; message: string }>((target === "apps-script" ? "/api/admin/integrations/test-notification" : "/api/admin/integrations/test"), { method: "POST", body: JSON.stringify({ target, to: testTo.trim() || undefined }) });
       setResults((x) => ({ ...x, [target]: r }));
     } catch (err) { setResults((x) => ({ ...x, [target]: { ok: false, message: apiErrorMessage(err, "The test could not run.") } })); }
     finally { setTesting(null); }
