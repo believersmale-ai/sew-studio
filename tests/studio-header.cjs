@@ -20,7 +20,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const settings = { currency: "GHS", studioName };
         const enabled = { dashboard: true, orders: true, payments: true, customers: true, board: true, fittings: true };
         const access = Object.fromEntries(Object.keys(enabled).map(key => [key, { view: true, edit: true }]));
-        const order = { id: "example-order", garmentDesign: "Sample garment", customer: { id: "fixture-customer", name: "Sample customer" }, status: "In Production", createdAt: "2026-01-01T10:00:00Z", sellingPrice: 1040, payments: [] };
+        const order = { id: "example-order", garmentDesign: "Sample garment", customer: { id: "fixture-customer", name: "Sample customer" }, status: "In Production", createdAt: "2026-01-01T10:00:00Z", orderDate: "2000-01-01", sellingPrice: 1040, fabricCost: 300, labourCost: 150, otherCost: 50, overheadAmountSnapshot: 100, payments: [] };
         const waiting = {
           ...order, id: "waiting-order", garmentDesign: "Waiting enquiry fixture",
           status: "Enquiry", sellingPrice: 0, productionStartedAt: null,
@@ -32,12 +32,19 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           { id: "new-payment", orderId: order.id, amount: 350.50, method: "Mobile Money", date: "2026-01-05", receiptNumber: "RCPT-2026-00001", receiptCurrency: "GHS" },
           { id: "old-payment", orderId: order.id, amount: 10, method: "Cash", date: "2026-01-04" },
         ] };
-        const bookedFixture = { ...order, id: "booked-profit-fixture", status: "Completed", sellingPrice: 1500, fabricCost: 300, labourCost: 150, otherCost: 50, overheadAmountSnapshot: 100 };
+        const now = new Date();
+        const currentMonth = now.toISOString().slice(0, 7);
+        const previousMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15)).toISOString().slice(0, 10);
+        const monthLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Accra", month: "long", year: "numeric" }).format(now);
+        const bookedFixture = { ...order, id: "booked-profit-fixture", status: "Completed", orderDate: currentMonth + "-01", sellingPrice: 1500 };
+        const lossFixture = { ...bookedFixture, id: "booked-loss-fixture", sellingPrice: 550 };
+        const priorFixture = { ...bookedFixture, id: "prior-profit-fixture", orderDate: previousMonth, sellingPrice: 2500 };
+        const uncostedFixture = { ...bookedFixture, id: "uncosted-fixture", sellingPrice: 700, fabricCost: 0, labourCost: 0, otherCost: 0, overheadAmountSnapshot: 0 };
         const fixtures = {
           "/api/auth/me": { user },
           "/api/menu-settings": enabled,
           "/api/role-access": { role: "madam", access },
-          "/api/dashboard": { orders: [waiting, bookedFixture], payments: [], fittings: [], tasks: [], users: [], customers: [], settings },
+          "/api/dashboard": { orders: [waiting, bookedFixture, lossFixture, priorFixture, uncostedFixture], payments: [], fittings: [], tasks: [], users: [], customers: [], settings },
           "/api/settings": settings,
           "/api/platform-settings": {},
           "/api/orders": [order, waiting],
@@ -169,10 +176,12 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const refresh = page.getByRole("button", { name: "Refresh Finance" });
         const refreshStatus = page.locator("[data-finance-refresh-status]");
         assert.deepEqual(await amounts.locator("dt").allTextContents(), [
-          "Received this month", "Received, all time", "Booked order value, all time", "Owed to you",
+          "Received this month", "Received, all time", "Owed to you",
         ]);
         const fixtureMoney = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GHS", maximumFractionDigits: 0 });
-        assert.deepEqual(await amounts.locator("dd").allTextContents(), [0, 0, 1040, 1040].map(value => fixtureMoney.format(value)));
+        assert.deepEqual(await amounts.locator("dd").allTextContents(), [0, 0, 1040].map(value => fixtureMoney.format(value)));
+        const allTime = page.getByRole("region", { name: "Order profit / loss · all time" });
+        assert.equal(await allTime.locator("[data-finance-order-profit]").innerText(), fixtureMoney.format(440), "Finance includes a booked order from a prior month and no cash received");
         const previous = await amounts.innerText();
         let releaseFinance;
         financeGate = new Promise(resolve => { releaseFinance = resolve; });
@@ -268,16 +277,18 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           assert.equal(await money.count(), 3);
           const moneyLayout = await money.first().evaluate(el => getComputedStyle(el.parentElement).gridTemplateColumns.split(" ").length);
           assert.equal(moneyLayout, 3, "profit amount is separate from the three supporting amounts");
-          const moneyCard = page.getByRole("region", { name: "Order profit / loss · all time" });
+          const moneyCard = page.getByRole("region", { name: `Order profit / loss · ${monthLabel}` });
           assert.match(await moneyCard.evaluate(el => getComputedStyle(el).backgroundImage), /gradient/);
-          const moneyHeading = moneyCard.getByRole("heading", { name: "Order profit / loss · all time" });
+          const moneyHeading = moneyCard.getByRole("heading", { name: `Order profit / loss · ${monthLabel}` });
           assert.equal(await moneyHeading.evaluate(el => getComputedStyle(el).color), "rgb(248, 232, 238)", "the Money title stays light on burgundy");
           const profit = moneyCard.locator("[data-dashboard-profit]");
-          assert.equal(await profit.innerText(), fixtureMoney.format(900), "unpaid booked order contributes profit");
+          assert.equal(await profit.innerText(), fixtureMoney.format(850), "unpaid order and booked loss contribute; prior month and missing costs do not");
           assert.ok((await profit.boundingBox()).width > (await money.first().boundingBox()).width);
           assert.ok(await money.evaluateAll(rows => rows.every(el => getComputedStyle(el).borderBottomWidth === "0px")));
-          await moneyCard.getByText("Confirmed order sales less recorded costs and allocated overhead, before other business expenses.", { exact: true }).waitFor();
-          assert.deepEqual(await money.locator("dt").allTextContents(), ["Booked sales", "Recorded costs", "Sales this month"]);
+          await moneyCard.getByText("Based on order dates in Ghana time. Profit applies only to costed orders, before other business expenses.", { exact: true }).waitFor();
+          assert.deepEqual(await money.locator("dt").allTextContents(), ["Booked sales", "Costed sales", "Recorded costs"]);
+          assert.deepEqual(await money.locator("dd").allTextContents(), [2750, 2050, 1200].map(value => fixtureMoney.format(value)));
+          await moneyCard.getByText(/1 booked order needs costing/).waitFor();
           await moneyCard.getByRole("button", { name: "Payments and balances in Finance" }).waitFor();
           assert.equal(await moneyCard.getByRole("button", { name: /GHS/ }).count(), 4, "all dashboard figures link to Finance");
           const actions = page.getByRole("region", { name: "Quick actions", exact: true });

@@ -10,7 +10,7 @@ import { apiGet } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { receiptNumber, receiptCurrency, formatReceiptAmount } from "@/lib/payment-receipt";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { bookedOrderProfitSummary, formatCurrency, formatDate } from "@/lib/format";
 import type { Order, Settings } from "@/lib/types";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { ResourceRegister } from "@/components/atelier/ResourceRegister";
@@ -59,7 +59,8 @@ export default function Payments() {
   const [balanceFilter,setBalanceFilter]=useState("all");
   const currency = settings?.currency || "GHS";
 
-  const { payments, owing, received, month, outstanding, booked } = useMemo(() => {
+  const orderResults = useMemo(() => orders && settings ? bookedOrderProfitSummary(orders, settings) : null, [orders, settings]);
+  const { payments, owing, received, month, outstanding } = useMemo(() => {
     const list = (orders || []).flatMap((o) => (o.payments || []).map((p) => ({ ...p, order: o })));
     list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     const received = list.reduce((n, p) => n + Number(p.amount || 0), 0);
@@ -72,8 +73,7 @@ export default function Payments() {
       .map((o) => ({ order: o, balance: Number(o.sellingPrice || 0) - (o.payments || []).reduce((n, p) => n + Number(p.amount || 0), 0) }))
       .filter((r) => r.balance > 0.005)
       .sort((a, b) => b.balance - a.balance);
-    const booked = (orders ?? []).reduce((sum, order) => sum + (Number(order.sellingPrice) || 0), 0);
-    return { payments: list, owing, received, month, booked, outstanding: owing.reduce((n, r) => n + r.balance, 0) };
+    return { payments: list, owing, received, month, outstanding: owing.reduce((n, r) => n + r.balance, 0) };
   }, [orders]);
 
   const matches = (o: Order) => `${o.customer?.name ?? ""} ${o.garmentDesign ?? ""}`.toLowerCase().includes(search.trim().toLowerCase());
@@ -112,11 +112,10 @@ export default function Payments() {
             {financeRefresh === "pending" ? "Refreshing…" : "Refresh"}
           </button>
         </div>
-        <dl data-finance-amounts className="grid grid-cols-2 gap-2 @min-[760px]:grid-cols-4">
+        <dl data-finance-amounts className="grid grid-cols-2 gap-2 @min-[760px]:grid-cols-3">
           {[
             { label: "Received this month", amount: month },
             { label: "Received, all time", amount: received },
-            { label: "Booked order value, all time", amount: booked },
             { label: "Owed to you", amount: outstanding },
           ].map(({ label, amount }) => <div key={label} className={`min-w-0 rounded-xl p-3 ${label === "Owed to you" ? "bg-[#f5e9d8]" : "bg-[#f8eef1]"}`}>
             <dt className="text-xs text-[#5b414a]">{label}</dt>
@@ -172,6 +171,28 @@ export default function Payments() {
       </div>
       <div className="mt-5 border-t border-[#E4DEDD]">
         <PaymentDisclosure title="More finance tools">
+      {isOwner() && <section aria-labelledby="finance-order-results-title" className="mb-5 rounded-xl border border-[#EEDFE3] bg-white p-4">
+        <h2 id="finance-order-results-title" className="text-lg font-semibold text-[#351322]">Order profit / loss · all time</h2>
+        {orderResults ? <>
+          <p data-finance-order-profit className="mt-1 text-2xl font-semibold tabular-nums text-[#451225]">
+            {orderResults.profit === null ? "Costs needed" : formatCurrency(orderResults.profit, currency)}
+          </p>
+          <dl className="mt-3 grid grid-cols-1 gap-2 @min-[480px]:grid-cols-3">
+            {[
+              ["Booked sales", orderResults.sales],
+              ["Costed sales", orderResults.costedSales],
+              ["Recorded costs", orderResults.costs],
+            ].map(([label, amount]) => <div key={label} className="min-w-0 rounded-lg bg-[#f8eef1] p-3">
+              <dt className="text-xs text-[#5b414a]">{label}</dt>
+              <dd className="break-words font-semibold tabular-nums">{formatCurrency(Number(amount), currency)}</dd>
+            </div>)}
+          </dl>
+          {orderResults.missingCostCount > 0 && <p className="mt-2 text-sm text-[#5b414a]">
+            {orderResults.missingCostCount} booked {orderResults.missingCostCount === 1 ? "order needs" : "orders need"} costing. Their sales are excluded from profit until costs are entered.
+          </p>}
+          <p className="mt-2 text-xs text-stone-600">Includes unpaid booked orders. This is order margin after recorded costs and allocated overhead, not cash received or profit after other business expenses.</p>
+        </> : <p role="status" className="mt-2 text-sm text-stone-600">{isLoading ? "Loading order results…" : "Order results unavailable. Refresh Finance to try again."}</p>}
+      </section>}
       <div className="payment-tools [&_[data-finance-trend-row]]:mt-1 [&_[data-finance-trend-row]]:bg-[#f8eef1] [&_[data-finance-trend-row]]:aria-pressed:bg-[#edd8e1]">
         <PaymentDisclosure title="Receipt trends">
           {!isLoading&&!isError&&settings&&<SectionCard className="mb-2">
