@@ -58,7 +58,7 @@ export default function Payments() {
   const [balanceFilter,setBalanceFilter]=useState("all");
   const currency = settings?.currency || "GHS";
 
-  const { payments, owing, received, month, outstanding } = useMemo(() => {
+  const { payments, owing, received, month, outstanding, booked } = useMemo(() => {
     const list = (orders || []).flatMap((o) => (o.payments || []).map((p) => ({ ...p, order: o })));
     list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     const received = list.reduce((n, p) => n + Number(p.amount || 0), 0);
@@ -71,7 +71,8 @@ export default function Payments() {
       .map((o) => ({ order: o, balance: Number(o.sellingPrice || 0) - (o.payments || []).reduce((n, p) => n + Number(p.amount || 0), 0) }))
       .filter((r) => r.balance > 0.005)
       .sort((a, b) => b.balance - a.balance);
-    return { payments: list, owing, received, month, outstanding: owing.reduce((n, r) => n + r.balance, 0) };
+    const booked = (orders ?? []).reduce((sum, order) => sum + (Number(order.sellingPrice) || 0), 0);
+    return { payments: list, owing, received, month, booked, outstanding: owing.reduce((n, r) => n + r.balance, 0) };
   }, [orders]);
 
   const matches = (o: Order) => `${o.customer?.name ?? ""} ${o.garmentDesign ?? ""}`.toLowerCase().includes(search.trim().toLowerCase());
@@ -91,7 +92,7 @@ export default function Payments() {
   if (!canSee) {
     return (
       <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[820px] mx-auto w-full">
-        <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Payments" />
+        <PageHeader eyebrow="Money" eyebrowIcon={Wallet} title="Finance" />
         <SectionCard><EmptyState icon={Lock} title="Payments are for the studio owner" description="Money received and owed is only shown to the owner." /></SectionCard>
       </div>
     );
@@ -109,10 +110,11 @@ export default function Payments() {
             {financeRefresh === "pending" ? "Refreshing…" : "Refresh"}
           </button>
         </div>
-        <dl data-finance-amounts className="grid grid-cols-2 gap-2 @min-[760px]:grid-cols-3">
+        <dl data-finance-amounts className="grid grid-cols-2 gap-2 @min-[760px]:grid-cols-4">
           {[
             { label: "Received this month", amount: month },
             { label: "Received, all time", amount: received },
+            { label: "Booked order value, all time", amount: booked },
             { label: "Owed to you", amount: outstanding },
           ].map(({ label, amount }) => <div key={label} className={`min-w-0 rounded-xl p-3 ${label === "Owed to you" ? "bg-[#f5e9d8]" : "bg-[#f8eef1]"}`}>
             <dt className="text-xs text-[#5b414a]">{label}</dt>
