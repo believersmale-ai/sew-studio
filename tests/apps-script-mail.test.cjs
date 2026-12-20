@@ -8,9 +8,13 @@ test('pilot sends one fixed-scope test and rejects non-test, invalid and quota-l
   const messages = [];
   const values = { SEWSINESS_SECRET:'fixture-secret-not-valid-in-production', SEWSINESS_TEST_RECIPIENT:'owner@example.invalid' };
   let quota = 1;
+  let effective = "hello@sewsiness.com";
+  let aliases = [];
   const sandbox = vm.createContext({
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>values[k]})},
     ContentService:{MimeType:{JSON:'application/json'},createTextOutput:t=>({setMimeType:()=>JSON.parse(t)})},
+    Session:{getEffectiveUser:()=>({getEmail:()=>effective})},
+    GmailApp:{getAliases:()=>aliases,sendEmail:(to,subject,body,opts)=>messages.push({to,subject,body,...opts})},
     MailApp:{getRemainingDailyQuota:()=>quota,sendEmail:m=>messages.push(m)},
   });
   vm.runInContext(code,sandbox);
@@ -25,7 +29,13 @@ test('pilot sends one fixed-scope test and rejects non-test, invalid and quota-l
   assert.equal(post({}).code,'accepted');
   assert.equal(messages.length,1);
   assert.equal(messages[0].name,'Sewsiness');
+  effective="owner@example.invalid";
+  assert.equal(post({}).code,"sender_unverified");
+  assert.equal(messages.length,1);
+  aliases=["hello@sewsiness.com"];
+  assert.equal(post({}).code,"accepted");
+  assert.equal(messages[1].from,"hello@sewsiness.com");
   quota=0;
   assert.equal(post({}).code,'quota_exhausted');
-  assert.equal(messages.length,1);
+  assert.equal(messages.length,2);
 });

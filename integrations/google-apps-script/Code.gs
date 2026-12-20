@@ -28,7 +28,17 @@ function doPost(e) {
   }
   try {
     if (MailApp.getRemainingDailyQuota() < 1) return reply(false, 'quota_exhausted');
-    MailApp.sendEmail({to: p.recipient, subject: p.title, body: p.body, name: 'Sewsiness'});
+    var from = 'hello@sewsiness.com';
+    var current = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+    if (current === from) {
+      MailApp.sendEmail({to: p.recipient, subject: p.title, body: p.body, name: 'Sewsiness'});
+    } else {
+      // Gmail only accepts a verified Send mail as alias. Never fall back
+      // to the deployment account or substitute a Reply-To header.
+      var alias = GmailApp.getAliases().filter(function(v) { return v.toLowerCase() === from; })[0];
+      if (!alias) return reply(false, 'sender_unverified');
+      GmailApp.sendEmail(p.recipient, p.title, p.body, { name: 'Sewsiness', from: alias });
+    }
     return reply(true, 'accepted');
   } catch (_) {
     return reply(false, 'send_unconfirmed');
