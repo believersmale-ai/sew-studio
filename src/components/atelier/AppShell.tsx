@@ -2,7 +2,7 @@
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -252,6 +252,21 @@ const MOBILE_PRIORITY: Record<Role, ViewKey[]> = {
   freelancer: ["dashboard", "my-jobs", "portfolio", "community", "orders"],
 };
 
+// Atelier-specific dock symbols. Keep existing labels and role-specific fallbacks.
+const DOCK_GLYPHS: Partial<Record<ViewKey | "more", ReactNode>> = {
+  dashboard: <><path d="M3.5 11 12 4l8.5 7v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z"/><path d="M8.2 20.5v-4.2h7.6v4.2M9 11.8h.1m2.9 0h.1m2.9 0h.1"/></>,
+  customers: <><circle cx="8.5" cy="8" r="2.6"/><path d="M3.5 18.6V17a5 5 0 0 1 10 0v1.6M14.5 6a2.6 2.6 0 0 1 0 5.2m2 2.1a4.3 4.3 0 0 1 3.5 4.2v1.1M5.1 20.5h.1m3.3 0h.1m3.3 0h.1"/></>,
+  orders: <><path d="M3.5 12.1 11.6 4h7.8l1.1 1.1v7.8l-8.1 8.1a1.4 1.4 0 0 1-2 0l-6.9-6.9a1.4 1.4 0 0 1 0-2Z"/><circle cx="16" cy="8.5" r="1.25"/><path d="m8.2 14.1 3 3m-1.1-5 3 3"/></>,
+  payments: <><path d="M5 5.2h12.8a2 2 0 0 1 2 2v11.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.2a2 2 0 0 1 2-2ZM3 10h16.8M7 5.2v15.6M11.3 14h5m-5 3h3"/></>,
+  board: <><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16m6-16v16M6.5 8h.1m5.2 4h.1m5.3-3h.1m0 6h.1"/></>,
+  more: <><path d="M4 7h7m3 0h6M4 12h4m3 0h9M4 17h10m3 0h3"/></>,
+};
+
+function AtelierDockGlyph({ name, fallback }: { name: ViewKey | "more"; fallback: ReactNode }) {
+  const glyph = DOCK_GLYPHS[name];
+  return glyph ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className="size-[21px]" aria-hidden="true">{glyph}</svg> : fallback;
+}
+
 const ROLE_LABELS: Record<Role, string> = {
   madam: "Owner",
   staff: "Staff",
@@ -316,7 +331,7 @@ function AccountPhoto({url,name}:{url?:string|null;name:string}) {
   return <Avatar className="size-full"><AvatarImage src={url || undefined} alt="" className="object-cover"/><AvatarFallback className="bg-transparent text-inherit">{name.trim().charAt(0).toUpperCase() || "?"}</AvatarFallback></Avatar>;
 }
 
-export function AppShell({ children, release = null }: { children: React.ReactNode; release?: string | null }) {
+export function AppShell({ children, release = null }: { children: ReactNode; release?: string | null }) {
   const { role, studioName } = useRole();
   const { view, go, selectedId, params } = useNav();
   const { user, logout } = useAuth();
@@ -418,7 +433,10 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
   const desktopSections = filterNavigationSections(menuSections, navSearch);
   const mobileSections = filterNavigationSections(menuSections, moreSearch, moreSection);
   const mobileItems = primaryNavigation(allItems, MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff);
-  const moreActive = moreOpen || !mobileItems.some(item => itemActive(item));
+  const primaryActiveIndex = mobileItems.findIndex(itemActive);
+  const moreActive = moreOpen || primaryActiveIndex < 0;
+  const dockIndex = moreActive ? mobileItems.length : primaryActiveIndex;
+  const dockPosition = `${100 * (dockIndex + 0.5) / (mobileItems.length + 1)}%`;
 
   function navigate(item: NavItem) {
     setMoreOpen(false);
@@ -586,19 +604,20 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
 
       {/* A five-slot maximum on every phone. The complete authorized directory is always one tap away. */}
       <DialogPrimitive.Root open={moreOpen} onOpenChange={setMoreOpen}>
-        <nav data-workspace-bottom-nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E4DEDD] bg-white pb-safe pl-safe pr-safe md:hidden">
-          <div data-workspace-nav-items className="flex h-16 items-stretch">
+        <nav data-workspace-bottom-nav data-atelier-motion-dock aria-label="Primary mobile navigation" style={{ "--atelier-dock-x": dockPosition } as CSSProperties} className="fixed inset-x-0 bottom-0 z-30 pb-safe pl-safe pr-safe md:hidden">
+          <div data-workspace-nav-items className="relative isolate flex h-16 items-stretch">
+            <span aria-hidden="true" data-atelier-dock-cradle />
             {mobileItems.map(item => {
               const Icon = item.icon;
               const active = itemActive(item);
-              return <button key={item.to} data-nav-destination={item.to} type="button" aria-label={item.label} aria-current={active ? "page" : undefined} onClick={() => navigate(item)} className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", active ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
-                <span className={cn("grid h-8 w-11 place-items-center rounded-xl", active && "bg-[#f3e5e9]")}><Icon className="size-[21px]" strokeWidth={active ? 2 : 1.7} aria-hidden="true"/></span>
+              return <button key={item.to} data-nav-destination={item.to} type="button" aria-label={item.label} aria-current={active ? "page" : undefined} onClick={() => navigate(item)} data-active={active && !moreOpen || undefined} className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", active ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
+                <span data-atelier-dock-icon className="grid h-8 w-11 place-items-center rounded-xl"><AtelierDockGlyph name={item.to} fallback={<Icon className="size-[21px]" strokeWidth={active ? 2 : 1.7} aria-hidden="true"/>}/></span>
                 <span className="block max-w-full truncate whitespace-nowrap px-0.5 text-center">{SHORT_LABEL[item.to] ?? item.label}</span>
               </button>;
             })}
             <DialogPrimitive.Trigger asChild>
               <button type="button" aria-label="Workspace menu" data-active={moreActive || undefined} className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", moreActive ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
-                <span className={cn("grid h-8 w-11 place-items-center rounded-xl", moreActive && "bg-[#f3e5e9]")}><Menu className="size-[21px]" strokeWidth={moreActive ? 2 : 1.7} aria-hidden="true"/></span>
+                <span data-atelier-dock-icon className="grid h-8 w-11 place-items-center rounded-xl"><AtelierDockGlyph name="more" fallback={<Menu className="size-[21px]" strokeWidth={moreActive ? 2 : 1.7} aria-hidden="true"/>}/></span>
                 <span>More</span>
               </button>
             </DialogPrimitive.Trigger>
@@ -609,7 +628,7 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
           <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-0 z-[71] flex h-[min(100dvh,var(--mobile-visible-height,100dvh))] min-w-0 flex-col overflow-hidden bg-white font-sans text-[#30272a] outline-none md:hidden">
             <div data-workspace-menu-heading className="shrink-0 bg-[#800020] px-4 pt-safe text-white">
               <div className="flex min-h-16 items-center justify-between">
-                <DialogPrimitive.Title className="text-xl font-semibold">Menu</DialogPrimitive.Title>
+                <DialogPrimitive.Title className="text-xl font-semibold">Workspace menu</DialogPrimitive.Title>
                 <DialogPrimitive.Close asChild><button type="button" aria-label="Close workspace menu" className="grid size-11 place-items-center rounded-md text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><X className="size-6" aria-hidden="true"/></button></DialogPrimitive.Close>
               </div>
             </div>
@@ -617,7 +636,7 @@ export function AppShell({ children, release = null }: { children: React.ReactNo
             <div className="shrink-0 space-y-2 border-b border-[#E4DEDD] px-4 py-3">
               <div className="flex min-h-12 items-center gap-2 rounded-lg border border-[#D7CCCF] bg-white px-3 focus-within:border-[#800020] focus-within:ring-1 focus-within:ring-[#800020]">
                 <Search className="size-5 shrink-0 text-[#65595d]" aria-hidden="true"/>
-                <input aria-label="Search navigation" type="search" value={moreSearch} onChange={e => { setMoreSearch(e.target.value); setMoreSection(""); }} placeholder="Search all pages" className="min-h-11 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base !outline-none !ring-0 !shadow-none placeholder:text-[#65595d]"/>
+                <input aria-label="Search navigation" type="search" value={moreSearch} onChange={e => { setMoreSearch(e.target.value); setMoreSection(""); }} placeholder="Find a page" className="min-h-11 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base !outline-none !ring-0 !shadow-none placeholder:text-[#65595d]"/>
                 {moreSearch && <button type="button" aria-label="Clear search" onClick={() => setMoreSearch("")} className="-mr-2 grid size-11 shrink-0 place-items-center text-[#65595d]"><X className="size-4" aria-hidden="true"/></button>}
               </div>
               <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-[#65595d]">

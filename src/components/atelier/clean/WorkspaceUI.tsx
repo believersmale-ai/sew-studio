@@ -50,7 +50,7 @@ export function CleanLoading({ label="Loading…" }: { label?: string }) {
   return <div role="status" className="space-y-3 py-4"><p className="text-sm text-stone-600">{label}</p>{[1,2,3].map(i=><div key={i} aria-hidden="true" className="h-11 border-b border-[#E4DEDD]"><div className="h-3 w-2/3 rounded bg-stone-200 motion-safe:animate-pulse"/></div>)}</div>;
 }
 export function CleanError({ title="Could not load this information", retry }: { title?: string; retry: () => void }) {
-  return <div role="alert" className="space-y-2 border-y border-[#E4DEDD] py-5 text-sm"><p className="font-semibold">{title}</p><p className="text-stone-600">Check your connection and try again.</p><CleanButton variant="outline" onClick={retry}>Retry</CleanButton></div>;
+  return <div data-studio-feedback="" role="alert" className="space-y-2 border-y border-[#E4DEDD] py-5 text-sm"><p className="font-semibold">{title}</p><p className="text-stone-600">Check your connection and try again.</p><CleanButton variant="outline" onClick={retry}>Retry</CleanButton></div>;
 }
 export function CleanDialog({ open, onOpenChange, title, description, children }: { open: boolean; onOpenChange: (open:boolean)=>void; title:string; description:string; children:ReactNode }) {
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="clean-dialog w-[calc(100vw-24px)] max-h-[90dvh] max-w-md overflow-y-auto rounded-xl bg-white p-5 font-sans"><DialogHeader><DialogTitle className="text-lg font-semibold">{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>{children}</DialogContent></Dialog>;
