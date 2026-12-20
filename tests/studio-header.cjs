@@ -96,7 +96,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const payments = page.getByRole("navigation", { name: mobile ? "Primary mobile navigation" : "Primary", exact: true }).getByRole("button", { name: "Payments", exact: true });
         if (!mobile) await header.getByRole("button", { name: "Show sidebar" }).click();
         await payments.click();
-        await header.getByRole("heading", { level: 1, name: "Payments", exact: true }).waitFor();
+        await header.getByRole("heading", { level: 1, name: "Finance", exact: true }).waitFor();
         await page.getByText("1 order with a balance", { exact: true }).waitFor();
         if (mobile) {
           const boxes = await Promise.all([logo.boundingBox(), heading.boundingBox(), notifications.boundingBox(), account.boundingBox()]);
@@ -239,6 +239,10 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           const production = page.getByRole("heading", { name: "Production", exact: true }).locator("xpath=../..");
           const stage = production.getByRole("button", { name: /Sewing/ });
           assert.equal(await stage.evaluate(el => getComputedStyle(el).borderTopWidth), "4px");
+          await actions.getByRole("button", { name: "Take measurement", exact: true }).click();
+          await page.getByText("Select the customer you want to take measurements for.", { exact: true }).waitFor();
+          await page.locator('[data-workspace-bottom-nav] [data-nav-destination="dashboard"]').click();
+          await page.getByRole("region", { name: "Quick actions", exact: true }).waitFor();
         }
         await account.click();
         await accountMenu.getByRole("menuitem", { name: "My profile" }).click();

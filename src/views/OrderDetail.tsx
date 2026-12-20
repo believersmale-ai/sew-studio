@@ -1407,7 +1407,10 @@ function FittingDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
+  const fittingDate = time && date ? new Date(`${date}T${time}`) : null;
+  const validDate = Boolean(date) && (fittingDate === null || Number.isFinite(fittingDate.getTime()));
 
   return (
     <Dialog
@@ -1417,6 +1420,7 @@ function FittingDialog({
         if (!v) {
           setNotes("");
           setDate(todayISO());
+          setTime("");
         }
       }}
     >
@@ -1431,13 +1435,19 @@ function FittingDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Date *</Label>
+            <Label htmlFor="order-fitting-date">Fitting date *</Label>
             <Input
+              id="order-fitting-date"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="rounded-md mt-1"
             />
+          </div>
+          <div>
+            <Label htmlFor="order-fitting-time">Fitting time (optional)</Label>
+            <Input id="order-fitting-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="mt-1 rounded-md" />
+            <p className="mt-1 text-xs text-stone-600">Uses your device’s local time.</p>
           </div>
           <div>
             <Label>Notes</Label>
@@ -1455,8 +1465,10 @@ function FittingDialog({
             Cancel
           </PremiumButton>
           <PremiumButton
+            disabled={!validDate}
             onClick={() => {
-              onConfirm({ date, notes: notes || undefined });
+              if (!validDate) return;
+              onConfirm({ date: fittingDate?.toISOString() ?? date, notes: notes || undefined });
               setOpen(false);
             }}
           >
