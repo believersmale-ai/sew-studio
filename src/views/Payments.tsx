@@ -130,6 +130,28 @@ export default function Payments() {
             : ""}
         </p>
       </section>
+      {isOwner() && <section aria-labelledby="finance-order-results-title" className="mb-5 rounded-xl border border-[#EEDFE3] bg-white p-4">
+        <h2 id="finance-order-results-title" className="text-lg font-semibold text-[#351322]">Order profit / loss · all time</h2>
+        {orderResults ? <>
+          <p data-finance-order-profit className="mt-1 text-2xl font-semibold tabular-nums text-[#451225]">
+            {orderResults.profit === null ? "Costs needed" : formatCurrency(orderResults.profit, currency)}
+          </p>
+          <dl className="mt-3 grid grid-cols-1 gap-2 @min-[480px]:grid-cols-3">
+            {[
+              ["Booked sales", orderResults.sales],
+              ["Costed sales", orderResults.costedSales],
+              ["Recorded costs", orderResults.costs],
+            ].map(([label, amount]) => <div key={label} className="min-w-0 rounded-lg bg-[#f8eef1] p-3">
+              <dt className="text-xs text-[#5b414a]">{label}</dt>
+              <dd className="break-words font-semibold tabular-nums">{formatCurrency(Number(amount), currency)}</dd>
+            </div>)}
+          </dl>
+          {orderResults.missingCostCount > 0 && <p className="mt-2 text-sm text-[#5b414a]">
+            {orderResults.missingCostCount} booked {orderResults.missingCostCount === 1 ? "order needs" : "orders need"} costing. Their sales are excluded from profit until costs are entered.
+          </p>}
+          <p className="mt-2 text-xs text-stone-600">Includes unpaid booked orders. This is order margin after recorded costs and allocated overhead, not cash received or profit after other business expenses.</p>
+        </> : <p role="status" className="mt-2 text-sm text-stone-600">{isLoading ? "Loading order results…" : "Order results unavailable. Refresh Finance to try again."}</p>}
+      </section>}
       <SectionCard className="mb-5"><div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-3"><input aria-label="Search payments and balances" placeholder="Customer or garment" className="min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={search} onChange={e=>{setSearch(e.target.value);}}/><select aria-label="Payment period" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={period} onChange={e=>{setPeriod(e.target.value);setReceiptMonth("all");}}><option value="all">All time</option><option value="month">This month</option></select><select aria-label="Payment method" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={method} onChange={e=>{setMethod(e.target.value);}}><option value="all">All methods</option>{methods.map(m=><option key={m} value={m}>{m}</option>)}</select><PremiumButton disabled={isLoading||isError||!filtered.length} onClick={exportPayments}>Export payments</PremiumButton></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-stone-600">{receiptMonth!=="all"&&`Selected month: ${receiptMonth} · `}Filtered receipts: {isLoading||isError?"—":formatCurrency(filtered.reduce((n,p)=>n+Number(p.amount||0),0),currency)} · {isLoading||isError?"—":filtered.length} {filtered.length===1?"transaction":"transactions"}</p><button type="button" className="min-h-12 text-sm text-[#800020] underline" onClick={()=>{setSearch("");setPeriod("all");setMethod("all");setReceiptMonth("all");setBalanceFilter("all")}}>Reset filters</button></div></SectionCard>
       <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-2">
         <SectionCard title="Balances to collect">
@@ -171,28 +193,6 @@ export default function Payments() {
       </div>
       <div className="mt-5 border-t border-[#E4DEDD]">
         <PaymentDisclosure title="More finance tools">
-      {isOwner() && <section aria-labelledby="finance-order-results-title" className="mb-5 rounded-xl border border-[#EEDFE3] bg-white p-4">
-        <h2 id="finance-order-results-title" className="text-lg font-semibold text-[#351322]">Order profit / loss · all time</h2>
-        {orderResults ? <>
-          <p data-finance-order-profit className="mt-1 text-2xl font-semibold tabular-nums text-[#451225]">
-            {orderResults.profit === null ? "Costs needed" : formatCurrency(orderResults.profit, currency)}
-          </p>
-          <dl className="mt-3 grid grid-cols-1 gap-2 @min-[480px]:grid-cols-3">
-            {[
-              ["Booked sales", orderResults.sales],
-              ["Costed sales", orderResults.costedSales],
-              ["Recorded costs", orderResults.costs],
-            ].map(([label, amount]) => <div key={label} className="min-w-0 rounded-lg bg-[#f8eef1] p-3">
-              <dt className="text-xs text-[#5b414a]">{label}</dt>
-              <dd className="break-words font-semibold tabular-nums">{formatCurrency(Number(amount), currency)}</dd>
-            </div>)}
-          </dl>
-          {orderResults.missingCostCount > 0 && <p className="mt-2 text-sm text-[#5b414a]">
-            {orderResults.missingCostCount} booked {orderResults.missingCostCount === 1 ? "order needs" : "orders need"} costing. Their sales are excluded from profit until costs are entered.
-          </p>}
-          <p className="mt-2 text-xs text-stone-600">Includes unpaid booked orders. This is order margin after recorded costs and allocated overhead, not cash received or profit after other business expenses.</p>
-        </> : <p role="status" className="mt-2 text-sm text-stone-600">{isLoading ? "Loading order results…" : "Order results unavailable. Refresh Finance to try again."}</p>}
-      </section>}
       <div className="payment-tools [&_[data-finance-trend-row]]:mt-1 [&_[data-finance-trend-row]]:bg-[#f8eef1] [&_[data-finance-trend-row]]:aria-pressed:bg-[#edd8e1]">
         <PaymentDisclosure title="Receipt trends">
           {!isLoading&&!isError&&settings&&<SectionCard className="mb-2">

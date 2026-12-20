@@ -163,6 +163,10 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.equal(await filter.inputValue(), "");
         const financeTools = page.locator("summary").filter({ hasText: /^More finance tools$/ });
         assert.ok(!(await financeTools.evaluate(el => el.parentElement.open)), "secondary tools are collapsed on arrival");
+        const fixtureMoney = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GHS", maximumFractionDigits: 0 });
+        const allTime = page.getByRole("region", { name: "Order profit / loss · all time" });
+        assert.equal(await allTime.locator("[data-finance-order-profit]").innerText(), fixtureMoney.format(440), "Finance includes a booked order from a prior month and no cash received");
+        assert.ok(await allTime.isVisible(), "Owner order results are visible while More finance tools is still collapsed");
         await financeTools.click();
         for (const label of ["Receipt trends", "Cash movement", "Suppliers", "Wages", "Expenses"]) {
           const trigger = page.locator("summary").filter({ hasText: new RegExp(`^${label}$`) });
@@ -178,10 +182,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.deepEqual(await amounts.locator("dt").allTextContents(), [
           "Received this month", "Received, all time", "Owed to you",
         ]);
-        const fixtureMoney = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GHS", maximumFractionDigits: 0 });
         assert.deepEqual(await amounts.locator("dd").allTextContents(), [0, 0, 1040].map(value => fixtureMoney.format(value)));
-        const allTime = page.getByRole("region", { name: "Order profit / loss · all time" });
-        assert.equal(await allTime.locator("[data-finance-order-profit]").innerText(), fixtureMoney.format(440), "Finance includes a booked order from a prior month and no cash received");
         const previous = await amounts.innerText();
         let releaseFinance;
         financeGate = new Promise(resolve => { releaseFinance = resolve; });
