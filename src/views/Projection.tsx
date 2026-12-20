@@ -91,7 +91,7 @@ export default function Projection() {
             <MetricCard label="BOOKED REVENUE" value={fmt(projection.booked)} sub={`${projection.active.length} active orders`} />
             <MetricCard label="PAYMENTS RECEIVED" value={fmt(projection.collected)} sub="Against active orders" />
             <MetricCard label="OUTSTANDING BALANCE" value={fmt(projection.toCollect)} sub="Still to collect" accent />
-            <MetricCard label="PROJECTED TRUE COST" value={fmt(projection.cost)} sub="Direct costs + overhead share" />
+            <MetricCard label="Projected true cost" value={fmt(projection.cost)} sub="Direct costs + overhead share" />
           </div>
 
           <div className="mb-5 grid gap-4 @min-[900px]:grid-cols-[minmax(0,1.55fr)_minmax(300px,.85fr)]">

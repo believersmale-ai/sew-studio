@@ -510,7 +510,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
               </div>
             </SectionCard></div></details>
 
-            <details open className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">4. Pricing · True Costing<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard className="animate-fade-in-up">
+            <details open className="group rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden">4. Pricing · True cost<span aria-hidden="true" className="group-open:rotate-180">⌄</span></summary><div className="px-2 pb-2"><SectionCard className="animate-fade-in-up">
               <div className="space-y-4">
                 <p className="text-xs text-stone-500">
                   Enter what this job really costs. We add your studio overhead and your mark-up to suggest a price.

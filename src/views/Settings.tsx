@@ -606,9 +606,9 @@ export default function Settings() {
 
             <div className="rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4 grid gap-3">
               <div>
-                <p className="text-sm font-semibold text-[#2F151B]">Mark-up on True Cost</p>
+                <p className="text-sm font-semibold text-[#2F151B]">Mark-up on true cost</p>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  When you book an order, the price is worked out from its True Cost (materials, labour,
+                  When you book an order, the price is worked out from its true cost (materials, labour,
                   other costs and overhead) plus this mark-up. You can still change the final price on every order.
                 </p>
               </div>
