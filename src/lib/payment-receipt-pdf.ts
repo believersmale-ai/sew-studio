@@ -60,11 +60,11 @@ export async function makePaymentReceiptPdf(receipt: ReceiptDocument): Promise<U
   text(receipt.reference, { font: bold, size: 13, color: burgundy });
   text(`Payment date: ${receipt.paymentDate}`, { color: muted });
   y -= 13;
-  page.drawRectangle({ x: left, y: y - 58, width, height: 72, color: blush });
+  page.drawRectangle({ x: left, y: y - 70, width, height: 84, color: blush });
   y -= 7;
-  text("Amount received", { size: 11, font: bold, color: burgundy, x: left + 16, max: width - 32 });
+  text("Amount received", { size: 11, rowHeight: 30, font: bold, color: burgundy, x: left + 16, max: width - 32 });
   text(receipt.amount, { size: 25, font: bold, x: left + 16, max: width - 32 });
-  y -= 29;
+  y -= 16;
   for (const [label, value] of receipt.details) {
     const rowTop = y;
     text(label, { color: muted, size: 10, max: 122 });
