@@ -29,7 +29,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const [ordersRes, measurementsRes, feedbackRes, styleConceptsRes] = await Promise.all([
     ctx.db
       .from("orders")
-      .select("*, assigned_staff:profiles!orders_assigned_staff_id_fkey(*)")
+      .select(ctx.role === "madam" ? "*, assigned_staff:profiles!orders_assigned_staff_id_fkey(*), payments(*)" : "*, assigned_staff:profiles!orders_assigned_staff_id_fkey(*)")
       .eq("customer_id", id)
       .eq("shop_id", ctx.shopId)
       .order("order_date", { ascending: false }),
@@ -64,15 +64,12 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   // Load fittings through orders belonging to this customer and studio.
   // Quote visibility follows the existing owner-only policy.
   const orderIds = (ordersRes.data ?? []).map((order) => order.id);
-  const [fittingsRes, quotesRes, paymentsRes] = await Promise.all([
+  const [fittingsRes, quotesRes] = await Promise.all([
     orderIds.length
       ? ctx.db.from("fittings").select("*").in("order_id", orderIds)
       : Promise.resolve({ data: [], error: null }),
     ctx.role === "madam"
       ? ctx.db.from("quotes").select("id, customer_id, garment, total, created_at, valid_until").eq("shop_id", ctx.shopId).eq("customer_id", id).order("created_at", { ascending: false })
-      : Promise.resolve({ data: [], error: null }),
-    ctx.role === "madam" && orderIds.length
-      ? ctx.db.from("payments").select("id, order_id, amount, method, date").in("order_id", orderIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
   // Fittings and quotations are supplementary profile sections. A schema mismatch,
@@ -92,10 +89,17 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   // loose Record<string, any>) is correct.
   type OrderWithStaffRow = Database["public"]["Tables"]["orders"]["Row"] & Record<string, unknown>;
 
+  const rows = (ordersRes.data ?? []) as unknown as OrderWithStaffRow[];
+  const paymentHistory = ctx.role === "madam" && rows.every(row => Array.isArray(row.payments))
+    ? rows.flatMap(row => (row.payments as Database["public"]["Tables"]["payments"]["Row"][]).map(p => ({
+      id: p.id, orderId: row.id, amount: Number(p.amount), method: p.method, date: p.date,
+    })))
+    : null;
+
   return NextResponse.json({
-    paymentHistory: ctx.role === "madam" && !paymentsRes.error ? (paymentsRes.data ?? []).map(p => ({id:p.id,orderId:p.order_id,amount:Number(p.amount),method:p.method,date:p.date})) : null,
+    paymentHistory,
     customer: serializeCustomer(customer),
-    orders: (ordersRes.data as unknown as OrderWithStaffRow[] ?? []).map((o) =>
+    orders: rows.map((o) =>
       { const order = serializeOrder({ ...o, assigned_staff: o.assigned_staff }); return { ...order, fittings: (fittingsByOrder.get(o.id) ?? []).map((f) => ({ id: f.id, orderId: f.order_id, date: f.date, status: f.status, notes: f.notes })) }; }
     ),
     measurements: (measurementsRes.data ?? []).map((m) => ({
