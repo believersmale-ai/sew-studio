@@ -17,9 +17,14 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         page.setDefaultTimeout(10_000);
         const user = { id: "owner", role: "madam", fullName: "Example Owner", email: "owner@example.invalid", shopId: "fixture", shop: { id: "fixture", name: studioName, currency: "GHS", plan: "enterprise" } };
         const settings = { currency: "GHS", studioName };
-        const enabled = { dashboard: true, orders: true, payments: true, customers: true };
+        const enabled = { dashboard: true, orders: true, payments: true, customers: true, board: true, fittings: true };
         const access = Object.fromEntries(Object.keys(enabled).map(key => [key, { view: true, edit: true }]));
         const order = { id: "example-order", garmentDesign: "Sample garment", customer: { id: "fixture-customer", name: "Sample customer" }, status: "In Production", createdAt: "2026-01-01T10:00:00Z", sellingPrice: 1040, payments: [] };
+        const waiting = {
+          ...order, id: "waiting-order", garmentDesign: "Waiting enquiry fixture",
+          status: "Enquiry", sellingPrice: 0, productionStartedAt: null,
+          fittings: [{ id: "past-fitting", orderId: "waiting-order", date: "2000-01-01T10:30:00Z", status: "Scheduled" }],
+        };
         let refreshStarted = 0, stageWrites = 0;
         let financeGate, stageGate;
         let orderData = { ...order };
@@ -27,10 +32,10 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           "/api/auth/me": { user },
           "/api/menu-settings": enabled,
           "/api/role-access": { role: "madam", access },
-          "/api/dashboard": { orders: [], payments: [], fittings: [], tasks: [], users: [], customers: [], settings },
+          "/api/dashboard": { orders: [waiting], payments: [], fittings: [], tasks: [], users: [], customers: [], settings },
           "/api/settings": settings,
           "/api/platform-settings": {},
-          "/api/orders": [order],
+          "/api/orders": [order, waiting],
           "/api/plan": { plan: "enterprise" },
         };
         await page.route("**/*", async route => {
@@ -48,10 +53,11 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           }
           if (!["GET", "HEAD"].includes(req.method())) return route.abort();
           if (url.pathname === "/api/orders/example-order") return route.fulfill({ json: orderData });
+          if (url.pathname === "/api/orders/waiting-order") return route.fulfill({ json: waiting });
           if (url.pathname === "/api/orders" && financeGate) {
             refreshStarted++;
             await financeGate;
-            return route.fulfill({ json: [{ ...order, sellingPrice: 1240 }] });
+            return route.fulfill({ json: [{ ...order, sellingPrice: 1240 }, waiting] });
           }
           if (!url.pathname.startsWith("/api/")) return route.continue();
           return route.fulfill({ json: fixtures[url.pathname] ?? [] });
@@ -237,8 +243,18 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
           console.log(`${width}px: approved Home card hierarchy and existing payment route verified.`);
           const production = page.getByRole("heading", { name: "Production", exact: true }).locator("xpath=../..");
-          const stage = production.getByRole("button", { name: /Sewing/ });
+          const stage = production.getByRole("button", { name: /Garment Production/ });
           assert.equal(await stage.evaluate(el => getComputedStyle(el).borderTopWidth), "4px");
+          if (width === 390) {
+            const waitingButton = production.getByRole("button", { name: /1\s*Waiting/ });
+            assert.equal(await page.getByText("No active orders", { exact: true }).count(), 1);
+            await waitingButton.click();
+            const waitingColumn = page.locator("#board-col-waiting");
+            await waitingColumn.getByRole("heading", { name: "Waiting", exact: true }).waitFor();
+            await waitingColumn.getByRole("button", { name: waiting.garmentDesign, exact: true }).click();
+            await page.getByText("Overdue", { exact: true }).waitFor();
+            assert.equal(await page.getByText(/In production for/).count(), 0);
+          }
         }
         await account.click();
         await accountMenu.getByRole("menuitem", { name: "My profile" }).click();
