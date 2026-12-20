@@ -49,7 +49,10 @@
   [data-workspace-menu][data-state="open"] { animation: atlas-workspace-enter .21s ease-out both; }
   [data-workspace-menu] [data-workspace-menu-heading] {
     background: radial-gradient(ellipse at 93% 0%, #a4335d, transparent 65%), #641331;
+    color: #fff;
   }
+  [data-workspace-menu] [data-workspace-menu-heading] button { color: inherit; }
+  [data-workspace-menu] [data-workspace-menu-heading] button:focus-visible { outline-color: currentColor; }
   [data-workspace-menu] [aria-label="Workspace destinations"] h3 {
     letter-spacing: .07em;
     text-transform: uppercase;
@@ -70,6 +73,8 @@
 }
 
 @media (forced-colors: active) {
+  [data-workspace-menu] [data-workspace-menu-heading] { background: Canvas; color: CanvasText; }
+  [data-workspace-menu] [data-workspace-menu-heading] button:focus-visible { outline-color: Highlight; }
   [data-atelier-dock-cradle] { background: Canvas; border-top: 1px solid CanvasText; mask-image: none; }
   [data-atelier-motion-dock] [data-workspace-nav-items] button[data-active="true"] > [data-atelier-dock-icon] {
     border: 2px solid Highlight;

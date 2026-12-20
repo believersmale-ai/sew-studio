@@ -48,3 +48,13 @@
   .studio-shell [data-atelier-surface] [data-atelier-soft-rows] > *,
   .studio-shell [data-atelier-surface] [data-atelier-soft-fold] { outline: 1px solid CanvasText; }
 }
+
+/* Home Money only. Production stage indicators retain their functional lines. */
+.studio-shell [data-dashboard-money-summary] {
+  display: grid;
+  gap: .25rem;
+  background: #faf6f7;
+  border-radius: .875rem;
+  padding: .375rem .875rem;
+}
+.studio-shell [data-dashboard-money-summary] > div { border-bottom: 0; }
