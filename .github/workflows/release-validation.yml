@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --experimental-strip-types --test tests/core-business.test.mjs tests/manual-staff.test.mjs tests/trainee-registration.test.mjs tests/academy-curriculum.test.mjs tests/menu-availability.test.mjs
+      - run: node --experimental-strip-types --test tests/core-business.test.mjs tests/manual-staff.test.mjs tests/trainee-registration.test.mjs tests/academy-curriculum.test.mjs tests/menu-availability.test.mjs tests/studio-trial.test.mjs
       - run: node --test mobile/tests/config.test.cjs
       - run: node --test tests/release-smoke.test.mjs
   dependency-audit:

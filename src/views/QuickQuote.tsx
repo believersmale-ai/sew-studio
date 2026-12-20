@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ShoppingBag, TrendingUp, Save } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { SavedQuotes } from "@/components/quotes/SavedQuotes";
+import { SavedQuotes, type SavedQuote } from "@/components/quotes/SavedQuotes";
 import { apiErrorMessage, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { useAuth } from "@/stores/auth";
 import { useRole } from "@/stores/role";
@@ -182,11 +182,11 @@ export default function QuickQuote() {
   const complexityDefault = complexityRates.find(x => x.name === complexity)?.multiplier ?? complexityRates[0]?.multiplier ?? 1;
   const complexityMultiplier = complexityMultiplierOverride ?? complexityDefault;
   useEffect(() => {
-    if (garmentRates.length && !garmentRates.some(x => x.name === garment)) { setGarment(garmentRates[0].name); setLabourBaseOverride(null); }
-  }, [garmentRates, garment]);
+    if (garmentRates.length && !garmentRates.some(x => x.name === garment) && labourBaseOverride == null) { setGarment(garmentRates[0].name); setLabourBaseOverride(null); }
+  }, [garmentRates, garment, labourBaseOverride]);
   useEffect(() => {
-    if (complexityRates.length && !complexityRates.some(x => x.name === complexity)) { setComplexity(complexityRates[0].name); setComplexityMultiplierOverride(null); }
-  }, [complexityRates, complexity]);
+    if (complexityRates.length && !complexityRates.some(x => x.name === complexity) && complexityMultiplierOverride == null) { setComplexity(complexityRates[0].name); setComplexityMultiplierOverride(null); }
+  }, [complexityRates, complexity, complexityMultiplierOverride]);
   const calc = useMemo(() => {
     const fabricBase =
       fabricRate ?? FABRICS.find((f) => f.label === fabric)?.basePerYard ?? 150;
@@ -258,12 +258,55 @@ export default function QuickQuote() {
     queryKey: ["customers"],
     queryFn: () => apiGet<Customer[]>("/api/customers"),
   });
+  const [openedQuote, setOpenedQuote] = useState<SavedQuote | null>(null);
+  const calculatorStart = useRef<HTMLHeadingElement>(null);
+  const canUpdateQuote = openedQuote?.status === "Draft" && typeof openedQuote.inputs?.garment === "string"
+    && typeof openedQuote.inputs?.fabric === "string" && typeof openedQuote.inputs?.finalPrice === "number"
+    && Number.isFinite(openedQuote.inputs.finalPrice);
+  const openQuote = (q: SavedQuote) => {
+    if (saveQuote.isPending) return;
+    const x = q.inputs ?? {};
+    const n = (v: unknown, fallback: number) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : fallback;
+    const [savedGarment, savedFabric] = q.garment.split(" — ");
+    const fabricName = x.fabric ?? savedFabric;
+    const loadedItems = Array.isArray(x.items) ? x.items.filter((i): i is CostItem => !!i && typeof i.id === "string" && typeof i.name === "string" && n(i.quantity, -1) >= 0 && n(i.unitCost, -1) >= 0) : [];
+    const loadedExtras = Array.isArray(x.extras) ? x.extras.filter((i): i is Extra => !!i && typeof i.id === "string" && typeof i.name === "string" && typeof i.accepted === "boolean" && n(i.price, -1) >= 0 && n(i.cost, -1) >= 0) : [];
+    const extraPrice = loadedExtras.reduce((sum, i) => sum + (i.accepted ? i.price : 0), 0);
+    const isComplete = typeof x.garment === "string" && typeof x.fabric === "string" && n(x.finalPrice, -1) >= 0;
+    setOpenedQuote(q);
+    setGarment(typeof x.garment === "string" ? x.garment : savedGarment || garmentRates[0]?.name || "Gown");
+    setFabric(FABRICS.find(i => i.label === fabricName)?.label ?? "Other");
+    setFabricRate(n(x.fabricRate, 0));
+    setYards(n(x.yards, 0));
+    setComplexity(typeof x.complexity === "string" ? x.complexity : complexityRates[0]?.name ?? "Moderate");
+    setComplexityMultiplierOverride(n(x.complexityMultiplier, 1));
+    setLabourBaseOverride(n(x.labourBase, 0));
+    setEmbellishment(typeof x.embellishment === "string" && Object.prototype.hasOwnProperty.call(EMBELLISHMENT_COST, x.embellishment) ? x.embellishment as Embellishment : "None");
+    setRush(x.rush === true);
+    setRushPercentOverride(n(x.rushPercent, 0));
+    setWastagePct(n(x.wastagePct, 0));
+    setOtherCosts(n(x.otherCosts, 0));
+    setItems(loadedItems);
+    setExtras(loadedExtras);
+    setClientFabric(x.clientFabric === true);
+    setHandlingCost(n(x.handlingCost, 0));
+    setMarkupOverride(n(x.markup, 0));
+    setFinalOverride(Math.max(0, n(x.finalPrice, q.total) - extraPrice));
+    setDiscountPct(Math.min(100, n(x.discountPct, 0)));
+    setDepositOverride(n(x.depositPct, q.total > 0 ? 100 * q.deposit / q.total : 0));
+    setQuoteCustomerId(q.customerId ?? "");
+    setValidDays(null);
+    calculatorStart.current?.focus();
+    calculatorStart.current?.scrollIntoView({ block: "start" });
+    if (!isComplete) toast.info("Original pricing inputs are incomplete. Review the amounts before saving a copy.");
+  };
+
   const saveQuote = useMutation({
     mutationFn: () => {
       if (!canQuote) throw new Error("Check pricing settings and quote validity before saving.");
-      const until = new Date(Date.now() + Number(validDays) * 864e5).toISOString().slice(0, 10);
+      const until = openedQuote && validDaysOverride == null ? openedQuote.validUntil : new Date(Date.now() + Number(validDays) * 864e5).toISOString().slice(0, 10);
       const c = customers.find((x) => x.id === quoteCustomerId);
-      return apiPost("/api/quotes", {
+      const payload = {
         garment: `${garment} — ${fabric}`,
         customerId: quoteCustomerId || null,
         customerName: c?.name,
@@ -271,9 +314,10 @@ export default function QuickQuote() {
         deposit: calc.suggestedDeposit,
         validUntil: until,
         inputs: { garment, fabric, fabricRate: calc.fabricBase, yards, complexity, complexityMultiplier, embellishment, rush, labourBase: calc.labourBase, labour: calc.labour, rushPercent: calc.rushPercent, wastagePct, otherCosts, items, extras, clientFabric, handlingCost, markup: calc.markup, finalPrice: calc.finalPrice, discountPct, trueCost: calc.trueCost, profit: calc.estMargin, overhead: calc.overhead, depositPct: calc.depositPct },
-      });
+        };
+      return canUpdateQuote && openedQuote ? apiPatch<SavedQuote>(`/api/quotes/${openedQuote.id}`, { pricing: payload }) : apiPost<SavedQuote>("/api/quotes", payload);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["quotes"] }); toast.success("Quote saved"); },
+    onSuccess: (saved) => { qc.invalidateQueries({ queryKey: ["quotes"] }); toast.success("Quote saved"); setOpenedQuote(saved); setValidDays(null); },
     onError: (e) => toast.error(apiErrorMessage(e)),
   });
 
@@ -306,6 +350,8 @@ export default function QuickQuote() {
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 max-w-[1200px] mx-auto w-full min-w-0">
+      <h2 ref={calculatorStart} tabIndex={-1} className="sr-only focus:not-sr-only">Quote calculator</h2>
+      {openedQuote && <p role="status" className="mb-3 text-sm text-stone-600">Opened {openedQuote.garment}. Saved quote: {formatCurrency(openedQuote.total)}. {openedQuote.validUntil ? `Valid until ${openedQuote.validUntil}. ` : ""}Review current costs before saving.</p>}
       <div className="grid grid-cols-1 @min-[850px]:grid-cols-5 gap-4 items-start">
         {/* Calculator form (3/5) */}
         <SectionCard
@@ -525,7 +571,7 @@ export default function QuickQuote() {
             {clientFabric && <LineItem label="Customer fabric handling" value={handlingCost} />}
             {extras.filter(x => x.accepted).map(x => <LineItem key={x.id} label={"Extra cost · " + x.name} value={x.cost} />)}
             <LineItem label="Allocated overhead" value={calc.overhead} />
-            <LineItem label="TRUE COST" value={calc.trueCost} emphasized />
+            <LineItem label="True cost" value={calc.trueCost} emphasized />
             
             <LineItem label={`Settings mark-up (${calc.markup}%)`} value={(calc.trueCost - calc.extrasCost) * calc.markup / 100} />
             <Separator />
@@ -580,7 +626,7 @@ export default function QuickQuote() {
               </select>
               <PremiumButton variant="secondary" size="md" className="w-full" onClick={() => saveQuote.mutate()} disabled={saveQuote.isPending || !canQuote}>
                 <Save className="w-4 h-4" />
-                {saveQuote.isPending ? "Saving…" : "Save quote"}
+                {saveQuote.isPending ? "Saving…" : openedQuote ? (canUpdateQuote ? "Update draft" : "Save as new quote") : "Save quote"}
               </PremiumButton>
             </div>
 
@@ -592,7 +638,7 @@ export default function QuickQuote() {
       </div>
 
       <div className="mt-5">
-        <SavedQuotes shopName={shopName} />
+        <SavedQuotes shopName={shopName} onOpen={openQuote} />
       </div>
     </div>
   );
