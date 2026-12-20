@@ -191,6 +191,14 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         if (mobile) {
           await page.getByRole("button", { name: "Workspace menu" }).click();
           const menu = page.locator("[data-workspace-menu]");
+          const destinations = menu.getByRole("navigation", { name: "Workspace destinations" });
+          assert.ok(await destinations.getByRole("heading", { level: 3 }).count() > 0, "role-based destinations are grouped");
+          const sectionSelect = menu.getByRole("combobox", { name: "Menu section" });
+          await sectionSelect.selectOption({ index: 1 });
+          assert.equal(await destinations.getByRole("heading", { level: 3 }).count(), 1, "section filter keeps only its group");
+          await sectionSelect.selectOption("");
+          const box = await menu.boundingBox();
+          assert.ok(box.y >= 0 && box.y + box.height <= 851 && box.width <= width, "menu sheet fits on a phone");
           const menuFilter = menu.getByRole("searchbox", { name: "Filter menu", exact: true });
           await menuFilter.fill("Team");
           await menu.getByRole("button", { name: "Team members", exact: true }).waitFor();

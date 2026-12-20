@@ -624,16 +624,16 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           </div>
         </nav>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/40 md:hidden"/>
-          <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-0 z-[71] flex h-[min(100dvh,var(--mobile-visible-height,100dvh))] min-w-0 flex-col overflow-hidden bg-white font-sans text-[#30272a] outline-none md:hidden">
-            <div data-workspace-menu-heading className="shrink-0 bg-[#800020] px-4 pt-safe text-white">
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-[#28141d]/50 md:hidden"/>
+          <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-[max(env(safe-area-inset-top),0.625rem)] z-[71] mx-auto flex h-[calc(min(100dvh,var(--mobile-visible-height,100dvh))_-_max(env(safe-area-inset-top),0.625rem))] w-full max-w-[36rem] min-w-0 flex-col overflow-hidden rounded-t-2xl bg-[#fbf8f7] font-sans text-[#30272a] shadow-xl outline-none md:hidden">
+            <div data-workspace-menu-heading className="shrink-0 bg-[#800020] px-4 text-white">
               <div className="flex min-h-12 items-center justify-between gap-3">
                 <DialogPrimitive.Title className="min-w-0 break-words text-xl font-semibold">Workspace menu</DialogPrimitive.Title>
                 <DialogPrimitive.Close asChild><button type="button" aria-label="Close workspace menu" className="grid size-11 shrink-0 place-items-center rounded-md text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><X className="size-6" aria-hidden="true"/></button></DialogPrimitive.Close>
               </div>
             </div>
             <DialogPrimitive.Description className="sr-only">Search or choose any page available to your workspace role.</DialogPrimitive.Description>
-            <div data-workspace-menu-controls className="shrink-0 space-y-2 px-4 py-3">
+            <div data-workspace-menu-controls className="shrink-0 space-y-1.5 border-b border-[#eee2e6] bg-white px-4 pb-2 pt-3">
               <div className="flex min-h-12 items-center gap-2 rounded-lg border border-[#D7CCCF] bg-white px-3 focus-within:border-[#800020] focus-within:ring-1 focus-within:ring-[#800020]">
                 <Search className="size-5 shrink-0 text-[#65595d]" aria-hidden="true"/>
                 <input aria-label="Filter menu" type="search" value={moreSearch} onChange={e => { setMoreSearch(e.target.value); setMoreSection(""); }} placeholder="Filter menu" className="min-h-11 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base !outline-none !ring-0 !shadow-none placeholder:text-[#65595d]"/>
@@ -647,13 +647,13 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
                 </select>
               </label>
             </div>
-            <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-              {mobileSections.map(section => <section key={section.label} className="py-2.5">
-                <h3 className="mb-1 px-2 text-xs font-semibold text-[#65595d]">{section.label}</h3>
+            <nav aria-label="Workspace destinations" className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-2.5">
+              {mobileSections.map(section => <section key={section.label} className="overflow-hidden rounded-xl border border-[#eee2e6] bg-white">
+                <h3 className="border-b border-[#eee2e6] bg-[#f5ecee] px-3 py-2 text-xs font-semibold text-[#68162c]">{section.label}</h3>
                 {section.items.map(item => {
                   const Icon = item.icon;
                   const active = itemActive(item);
-                  return <button key={navigationItemKey(item)} data-nav-destination={navigationItemKey(item)} type="button" aria-current={active ? "page" : undefined} onClick={() => navigate(item)} className={cn("flex min-h-12 w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left text-sm leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]", active ? "bg-[#f5e9ed] font-semibold text-[#800020]" : "font-medium text-[#30272a] hover:bg-[#faf7f8]")}>
+                  return <button key={navigationItemKey(item)} data-nav-destination={navigationItemKey(item)} type="button" aria-current={active ? "page" : undefined} onClick={() => navigate(item)} className={cn("flex min-h-11 w-full min-w-0 items-center gap-3 border-b border-[#f2e9eb] px-3 py-2 text-left text-sm leading-snug last:border-b-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#800020]", active ? "bg-[#f5e9ed] font-semibold text-[#800020] shadow-[inset_3px_0_0_#800020]" : "font-medium text-[#30272a] hover:bg-[#faf7f8]")}>
                     <Icon className={cn("size-5 shrink-0",active ? "text-[#800020]" : "text-[#65595d]")} strokeWidth={1.7} aria-hidden="true"/>
                     <span className="min-w-0 flex-1 break-words">{item.label}</span><ChevronRight className="size-4 shrink-0 text-[#8a777e]" aria-hidden="true"/>
                   </button>;
@@ -661,7 +661,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
               </section>)}
               {!mobileSections.length && <div role="status" className="py-8 text-sm"><p className="font-semibold">No matching pages</p><p className="mt-2 text-[#65595d]">Try another search or select all sections.</p><button type="button" className="mt-3 min-h-11 font-semibold text-[#800020] underline" onClick={() => { setMoreSearch(""); setMoreSection(""); }}>Show all pages</button></div>}
             </nav>
-            {user && <div className="shrink-0 border-t border-[#E4DEDD] px-4 pb-safe">
+            {user && <div className="shrink-0 border-t border-[#eee2e6] bg-white px-4 pb-safe">
               <button type="button" onClick={() => { setMoreOpen(false); logout(); }} className="flex min-h-12 w-full items-center gap-3 px-2 text-sm font-semibold text-[#800020] focus-visible:outline focus-visible:outline-[#800020]"><LogOut className="size-5" aria-hidden="true"/> Sign out</button>
             </div>}
           </DialogPrimitive.Content>

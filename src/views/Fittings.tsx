@@ -137,35 +137,32 @@ export default function Fittings() {
     return { scheduled, completedThisMonth, alterationsNeeded };
   }, [fittings]);
 
+  const filtersActive = search.trim() !== "" || statusFilter !== "All";
+  function resetFilters() {
+    setSearch("");
+    setStatusFilter("All");
+    setLimit(15);
+  }
+
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1100px] mx-auto w-full">
-      <PageHeader
-        eyebrow="Atelier calendar"
-        eyebrowIcon={CalendarClock}
-        title="Fittings"
-        actions={
-          <Select
-            value={statusFilter}
-            onValueChange={(v) => setStatusFilter(v as StatusFilter)}
-          >
-            <SelectTrigger
-              className="w-full sm:w-[180px] min-h-12 bg-white"
-              aria-label="Filter by status"
-            >
+      <PageHeader eyebrow="Atelier calendar" eyebrowIcon={CalendarClock} title="Fittings" />
+
+      <div className="mb-4 space-y-2">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+          <input aria-label="Search fittings" className="min-h-12 w-full min-w-0 rounded-md border bg-white px-3 text-base" placeholder="Search customer or garment" value={search} onChange={e => { setSearch(e.target.value); setLimit(15); }} />
+          <Select value={statusFilter} onValueChange={value => { setStatusFilter(value as StatusFilter); setLimit(15); }}>
+            <SelectTrigger className="min-h-12 w-full bg-white" aria-label="Filter by status">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
-              {STATUS_FILTERS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
+            <SelectContent>{STATUS_FILTERS.map(status => <SelectItem key={status} value={status}>{status === "All" ? "All fitting statuses" : status}</SelectItem>)}</SelectContent>
           </Select>
-        }
-      />
-
-      <div className="mb-4 space-y-2"><input aria-label="Search fittings" className="w-full min-w-0 min-h-12 rounded-md border bg-white px-3 text-base" placeholder="Search customer or garment" value={search} onChange={e=>{setSearch(e.target.value);setLimit(15);}}/><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching appointments`}</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setLimit(15)}}>Clear search</button></div></div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
+          {!isLoading && !isError && <span role="status">{filtered.length} {filtered.length === 1 ? "fitting" : "fittings"}</span>}
+          {filtersActive && <button type="button" className="min-h-11 text-[#800020] underline" onClick={resetFilters}>Clear filters</button>}
+        </div>
+      </div>
       {!isLoading&&!isError&&<p className="mb-4 text-sm text-stone-600">{stats.completedThisMonth} completed this month · {stats.alterationsNeeded} {stats.alterationsNeeded===1?"alteration":"alterations"} needed</p>}
 
       {isError ? (
@@ -184,6 +181,10 @@ export default function Fittings() {
             <SkeletonList rows={4} />
           </SectionCard>
         </div>
+      ) : filtersActive && filtered.length === 0 ? (
+        <SectionCard>
+          <EmptyState icon={CalendarDays} title="No fittings match your filters" description="Try a different search or fitting status." />
+        </SectionCard>
       ) : (
         <div className="grid gap-5">
           {overdue.length>0&&<SectionCard title={`Overdue appointments · ${overdue.length}`} bodyClassName="p-0"><ul className="divide-y">{overdue.map(f=><FittingRow key={f.id} fitting={f} onClick={()=>go("order",{id:f.orderId})} onDelete={owner?()=>setToDelete(f):undefined}/>)}</ul></SectionCard>}
