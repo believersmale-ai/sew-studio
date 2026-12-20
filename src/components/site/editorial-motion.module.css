@@ -1,0 +1,39 @@
+/* Public atelier homepage only. Content is never hidden, even without motion. */
+@keyframes editorialEntrance {
+  from { opacity: .88; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Alternating names replay the fade without remounting the responsive image. */
+@keyframes chapterArrivalOdd {
+  from { opacity: .78; }
+  to { opacity: 1; }
+}
+
+@keyframes chapterArrivalEven {
+  from { opacity: .78; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .intro {
+    animation: editorialEntrance 440ms cubic-bezier(.2, .65, .25, 1) both;
+  }
+
+  .chapterOdd { animation: chapterArrivalOdd 300ms ease-out both; }
+  .chapterEven { animation: chapterArrivalEven 300ms ease-out both; }
+
+  .arrow {
+    transition: transform 180ms ease-out;
+  }
+
+  .action:focus-visible .arrow {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .action:hover .arrow {
+    transform: translateX(3px);
+  }
+}

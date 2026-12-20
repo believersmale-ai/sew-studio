@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { FeaturedAteliers } from "@/components/site/FeaturedAteliers";
 import { AtelierStory } from "@/components/site/AtelierStory";
+import motion from "@/components/site/editorial-motion.module.css";
 import { ExampleQuote } from "@/components/site/ExampleQuote";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { TrainingSessions } from "@/components/site/TrainingSessions";
@@ -56,7 +57,7 @@ export default async function HomePage() {
       {/* ───────── Atelier editorial ───────── */}
       <section className="bg-[#FAF6EF] pb-6 pt-5 sm:pb-10 sm:pt-8">
         <div className={wrap}>
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-2 sm:mb-6">
+          <div data-editorial-intro className={`${motion.intro} mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-2 sm:mb-6`}>
             <div>
               <p className="mb-1 text-[11px] font-bold uppercase tracking-[.21em] text-[#800020]">Inside the atelier</p>
               <h1 className={`${heading} text-[clamp(2.65rem,7.4vw,6.5rem)] font-semibold leading-[.95] text-[#35121D]`}>The work behind the stitch.</h1>
@@ -71,7 +72,7 @@ export default async function HomePage() {
             </div>
             <div className="self-center">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <a href={createStudio} className={`${pill} rounded-none bg-[#800020] text-white hover:bg-[#650019]`}>{home.heroPrimaryCta}<ArrowRight aria-hidden="true" className="size-4 shrink-0" /></a>
+                <a href={createStudio} className={`${pill} ${motion.action} rounded-none bg-[#800020] text-white hover:bg-[#650019]`}>{home.heroPrimaryCta}<ArrowRight aria-hidden="true" className={`size-4 shrink-0 ${motion.arrow}`} /></a>
                 <a href="#products" className="inline-flex min-h-11 items-center py-2 text-sm font-semibold text-[#800020] underline underline-offset-4">{home.heroSecondaryCta}</a>
               </div>
               {home.heroNote && <p className="mt-2 text-xs leading-5 text-[#624650]">{home.heroNote}</p>}
@@ -103,10 +104,10 @@ export default async function HomePage() {
       <nav aria-label="Explore Sewsiness" className="border-y border-[#E7D8CE] bg-white">
         <div className={`${wrap} grid grid-cols-2 lg:grid-cols-4`}>
           {[{href:"/#app",label:"Studio management"},{href:"/academy",label:"Sewsiness Academy"},{href:"/ready-to-wear",label:"Ready to wear"},{href:"/#products",label:"Business resources"}].map(({href,label}, index) => (
-            <Link key={href} href={href} className="group flex min-h-16 items-center gap-2 border-b border-[#E7D8CE] py-3 pr-2 text-sm font-semibold text-[#35121d] hover:text-[#800020] [&:nth-child(n+3)]:border-b-0 sm:gap-3 lg:border-b-0 lg:py-5">
+            <Link key={href} href={href} className={`${motion.action} group flex min-h-16 items-center gap-2 border-b border-[#E7D8CE] py-3 pr-2 text-sm font-semibold text-[#35121d] hover:text-[#800020] [&:nth-child(n+3)]:border-b-0 sm:gap-3 lg:border-b-0 lg:py-5`}>
               <span aria-hidden="true" className="text-[10px] tracking-widest text-[#805025]">0{index + 1}</span>
               <span className="group-hover:underline group-hover:underline-offset-4">{label}</span>
-              <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-[#800020]" />
+              <ArrowRight aria-hidden="true" className={`size-4 shrink-0 text-[#800020] ${motion.arrow}`} />
             </Link>
           ))}
         </div>
