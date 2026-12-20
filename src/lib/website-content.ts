@@ -1,3 +1,4 @@
+import { TRIAL_DURATION } from "@/lib/studio-trial";
 import { z } from "zod";
 import { APP_FEATURES, AUDIENCE, CONTACT, MISSION, PRODUCT_GROUPS, SITE, VISION } from "@/lib/site-config";
 
@@ -178,7 +179,7 @@ export const DEFAULT_WEBSITE_CONTENT: WebsiteContent = {
       "Business coaching, training, tools and an app for people who sew for a living. The craft skill is already there; we teach the business side: pricing, structure and systems.",
     heroPrimaryCta: "Create your studio account",
     heroSecondaryCta: "See the products",
-    heroNote: "Free for two months. Made for sewing businesses in Ghana and beyond.",
+    heroNote: `Free for ${TRIAL_DURATION}. Made for sewing businesses in Ghana and beyond.`,
     heroImage: "/site/seamstress.webp",
     heroImageAlt: "A smiling seamstress sewing a colourful wax print dress at a vintage sewing machine, with a jacket on a mannequin beside her",
     promises: [
@@ -202,10 +203,10 @@ export const DEFAULT_WEBSITE_CONTENT: WebsiteContent = {
     appHeading: "Run your sewing business in one place",
     appIntro: "Clients, measurements, orders, production and fittings.",
     features: APP_FEATURES.map((f) => ({ name: f.name, text: f.text })),
-    tryBadge: "Free for two months",
+    tryBadge: `Free for ${TRIAL_DURATION}`,
     tryHeading: "Try it",
     tryText:
-      "Free for two months, with every feature available at that time. After that, choose the plan that fits your studio. Your records stay visible, and adding new entries requires a plan. The app is in early testing.",
+      `Free for ${TRIAL_DURATION}, with every feature available at that time. After that, choose the plan that fits your studio. Your records stay visible, and adding new entries requires a plan. The app is in early testing.`,
     tryCta: "Create your studio account",
     tryImage: "/site/gown.webp",
     academyBadge: "Sewsiness Academy",
@@ -284,6 +285,10 @@ export function resolveWebsiteContent(stored: unknown): WebsiteContent {
   // Correct only the old published defaults; preserve unrelated owner edits.
   resolved.home = {
     ...resolved.home,
+    // Update the trial phrase in published copy without replacing the surrounding text.
+    heroNote: resolved.home.heroNote.replace(/(free for )(?:two|2) months\b/gi, `$1${TRIAL_DURATION}`),
+    tryBadge: resolved.home.tryBadge.replace(/(free for )(?:two|2) months\b/gi, `$1${TRIAL_DURATION}`),
+    tryText: resolved.home.tryText.replace(/(free for )(?:two|2) months\b/gi, `$1${TRIAL_DURATION}`),
     features: resolved.home.features.map(feature => {
       if (/^accra runs?$/i.test(feature.name)) return { ...feature, name: "Market Runs" };
       if (/^inventory$/i.test(feature.name) && feature.text === "A forecast of your studio.") {

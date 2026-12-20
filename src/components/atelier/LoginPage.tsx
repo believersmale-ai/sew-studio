@@ -1,5 +1,6 @@
 "use client";
 
+import { TRIAL_ADJECTIVE } from "@/lib/studio-trial";
 import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useAuth } from "@/stores/auth";
@@ -300,7 +301,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
                   <RegistrationField label="Password" htmlFor="reg-password" required hint="At least 8 characters."><PasswordInput id="reg-password" value={password} onChange={setPassword} show={showPassword} onToggle={()=>setShowPassword(v=>!v)} autoComplete="new-password" minLength={8} maxLength={1024} controlClassName={registrationControl}/></RegistrationField>
                   <RegistrationField label="Confirm password" htmlFor="reg-confirm" required><PasswordInput id="reg-confirm" value={confirmPassword} onChange={setConfirmPassword} show={showPassword} onToggle={()=>setShowPassword(v=>!v)} autoComplete="new-password" minLength={8} maxLength={1024} controlClassName={registrationControl}/></RegistrationField>
                 </RegistrationSection>
-                <p className="rounded-lg border border-[#EFE2C9] bg-[#FBF7ED] px-3 py-2.5 text-xs leading-relaxed text-[#6B5028]">Your two-month studio trial starts when you create your account.</p>
+                <p className="rounded-lg border border-[#EFE2C9] bg-[#FBF7ED] px-3 py-2.5 text-xs leading-relaxed text-[#6B5028]">Your {TRIAL_ADJECTIVE} studio trial starts when you create your account.</p>
               </>}
             </fieldset>
             <RegistrationError message={error}/>

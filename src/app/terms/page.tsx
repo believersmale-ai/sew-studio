@@ -1,3 +1,4 @@
+import { TRIAL_DURATION } from "@/lib/studio-trial";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/site/SiteShell";
@@ -49,7 +50,7 @@ export default async function TermsPage() {
         <h2>The app</h2>
         <ul>
           <li><strong>Early testing.</strong> The app is in early testing. Features may change, and there may be mistakes or interruptions. Please keep your own copy of anything important.</li>
-          <li><strong>Free for two months.</strong> New studios get two months free, with every feature available during that time.</li>
+          <li><strong>Free for {TRIAL_DURATION}.</strong> New studios get {TRIAL_DURATION} free, with every feature available during that time.</li>
           <li><strong>After the free period.</strong> You choose the plan that fits your studio. Your records stay visible, and adding new entries requires a plan.</li>
           <li><strong>Your account.</strong> Give us accurate details, keep your password private, and tell us if you think someone else has used your account. You are responsible for what happens under it, including anyone you add to your studio.</li>
         </ul>
