@@ -849,7 +849,7 @@ export default function OrderDetail() {
           {/* Fittings */}
           <SectionCard
             title="Fittings"
-            action={<div className="flex flex-wrap gap-2"><FittingDialog onConfirm={(b) => fitMut.mutate(b)} />{owner&&<PremiumButton variant="outline" size="sm" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</PremiumButton>}</div>}
+            action={<div className="flex flex-wrap gap-2"><FittingDialog initialOpen={params.scheduleFitting==="1"} onConfirm={(b) => fitMut.mutate(b)} />{owner&&<PremiumButton variant="outline" size="sm" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</PremiumButton>}</div>}
           >
             {order.fittings && order.fittings.length > 0 ? (
               <div className="space-y-2.5">
@@ -1395,13 +1395,17 @@ function PaymentDialog({
 }
 
 function FittingDialog({
-  onConfirm,
+  onConfirm, initialOpen=false,
 }: {
+  initialOpen?: boolean;
   onConfirm: (b: { date: string; notes?: string }) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
+  const fittingDate = time && date ? new Date(`${date}T${time}`) : null;
+  const validDate = Boolean(date) && (fittingDate === null || Number.isFinite(fittingDate.getTime()));
 
   return (
     <Dialog
@@ -1411,6 +1415,7 @@ function FittingDialog({
         if (!v) {
           setNotes("");
           setDate(todayISO());
+          setTime("");
         }
       }}
     >
@@ -1425,13 +1430,19 @@ function FittingDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Date *</Label>
+            <Label htmlFor="order-fitting-date">Fitting date *</Label>
             <Input
+              id="order-fitting-date"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="rounded-md mt-1"
             />
+          </div>
+          <div>
+            <Label htmlFor="order-fitting-time">Fitting time (optional)</Label>
+            <Input id="order-fitting-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="mt-1 rounded-md" />
+            <p className="mt-1 text-xs text-stone-600">Uses your device’s local time.</p>
           </div>
           <div>
             <Label>Notes</Label>
@@ -1449,8 +1460,10 @@ function FittingDialog({
             Cancel
           </PremiumButton>
           <PremiumButton
+            disabled={!validDate}
             onClick={() => {
-              onConfirm({ date, notes: notes || undefined });
+              if (!validDate) return;
+              onConfirm({ date: fittingDate?.toISOString() ?? date, notes: notes || undefined });
               setOpen(false);
             }}
           >

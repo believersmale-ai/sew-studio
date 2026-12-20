@@ -102,7 +102,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const payments = page.getByRole("navigation", { name: mobile ? "Primary mobile navigation" : "Primary", exact: true }).getByRole("button", { name: "Payments", exact: true });
         if (!mobile) await header.getByRole("button", { name: "Show sidebar" }).click();
         await payments.click();
-        await header.getByRole("heading", { level: 1, name: "Payments", exact: true }).waitFor();
+        await header.getByRole("heading", { level: 1, name: "Finance", exact: true }).waitFor();
         await page.getByText("1 order with a balance", { exact: true }).waitFor();
         if (mobile) {
           const boxes = await Promise.all([logo.boundingBox(), heading.boundingBox(), notifications.boundingBox(), account.boundingBox()]);
@@ -227,6 +227,8 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           assert.match(await outstanding.innerText(), /GHS/);
           assert.ok((await outstanding.boundingBox()).width > (await money.first().boundingBox()).width);
           assert.ok(await money.evaluateAll(rows => rows.every(el => getComputedStyle(el).borderBottomWidth === "0px")));
+          await moneyCard.getByText("Estimated profit is order value less estimated costs, not cash received.", { exact: true }).waitFor();
+          assert.equal(await moneyCard.getByRole("button", { name: /GHS/ }).count(), 4, "all dashboard figures link to Finance");
           const actions = page.getByRole("region", { name: "Quick actions", exact: true });
           const newOrder = actions.getByRole("button", { name: "New order", exact: true });
           assert.equal(await newOrder.getAttribute("data-clean-button"), "primary");
@@ -245,6 +247,10 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           const production = page.getByRole("heading", { name: "Production", exact: true }).locator("xpath=../..");
           const stage = production.getByRole("button", { name: /Garment Production/ });
           assert.equal(await stage.evaluate(el => getComputedStyle(el).borderTopWidth), "4px");
+          await actions.getByRole("button", { name: "Take measurement", exact: true }).click();
+          await page.getByText("Select the customer you want to take measurements for.", { exact: true }).waitFor();
+          await page.locator('[data-workspace-bottom-nav] [data-nav-destination="dashboard"]').click();
+          await page.getByRole("region", { name: "Quick actions", exact: true }).waitFor();
           if (width === 390) {
             const waitingButton = production.getByRole("button", { name: /1\s*Waiting/ });
             assert.equal(await page.getByText("No active orders", { exact: true }).count(), 1);

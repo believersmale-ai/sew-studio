@@ -1711,7 +1711,7 @@ function AddMeasurementDialog({
             {suggested.length>0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>I have reviewed the suggested values and will verify them before cutting.</label>}
           </div>}
 
-          <DialogFooter className="sticky bottom-0 gap-2 border-t border-[#EEDFE3] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 [&>button]:w-full sm:[&>button]:w-auto">
+          <DialogFooter className="gap-2 border-t border-[#EEDFE3] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:sticky sm:bottom-0 sm:px-6 [&>button]:w-full sm:[&>button]:w-auto">
             <PremiumButton type="button" variant="outline" size="md" onClick={() => handleOpenChange(false)} disabled={saving}>
               Cancel
             </PremiumButton>

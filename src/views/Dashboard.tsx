@@ -388,6 +388,8 @@ function MainDashboard() {
       avgMargin,
       healthStatus,
       overdueTaskCount: overdueTasks.length,
+      overdueTasks,
+      paidByOrder,
       openTasks,
       readyOrders,
       incomeSeries,

@@ -308,17 +308,17 @@ function FittingRow({
       <button
         onClick={onClick}
         className={cn(
-          "flex-1 min-w-0 text-left flex items-center gap-3 sm:gap-4 pl-4 sm:pl-5 pr-3 py-3.5 hover:bg-[#FAF0F2] transition group",
+          "grid flex-1 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 text-left pl-3 pr-2 py-3.5 hover:bg-[#FAF0F2] transition group @min-[560px]:flex @min-[560px]:gap-4 @min-[560px]:pl-5 @min-[560px]:pr-3",
           overdue && "bg-amber-50/60 hover:bg-amber-50"
         )}
       >
         <DateChip iso={fitting.date} />
 
         <div className="flex-1 min-w-0 grid gap-1">
-          <p className="text-sm font-medium text-[#2F151B] truncate">
+          <p className="break-words text-sm font-medium text-[#2F151B] @min-[560px]:truncate">
             {garment}
           </p>
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <span
               className={cn(
                 "w-1.5 h-1.5 rounded-full bg-[#800020]/60 shrink-0"
@@ -342,7 +342,7 @@ function FittingRow({
 
         <StatusBadge status={status} />
 
-        <ChevronRight className="w-4 h-4 text-stone-300 group-hover:text-stone-500 transition shrink-0" />
+        <ChevronRight className="col-start-3 row-start-1 h-4 w-4 shrink-0 text-stone-500 transition group-hover:text-stone-700" />
       </button>
       {onDelete && (
         <button
