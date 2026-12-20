@@ -15,7 +15,6 @@ export function WorkspaceHeader({ title, brand = "Sewsiness", showDesktopLogo = 
       </span>
       {leading && <div className="hidden shrink-0 md:block">{leading}</div>}
       <div data-workspace-title data-home-overview={overview ? "" : undefined} className="min-w-0 flex-1">
-        {overview && <p className="text-[10px] font-semibold leading-tight">Studio overview</p>}
         {!overview && (brand === "Sewsiness" ? (!showDesktopLogo && <p className="hidden text-xs text-white/90 md:block">{brand}</p>) : (
           <p className="truncate text-xs text-white/90" title={brand}>{brand}</p>
         ))}

@@ -161,7 +161,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
     <CleanDialog open={panel==="setup"} onOpenChange={v=>{if(!v)closePanel()}} title="Studio setup" description={`${setup.filter(x=>x.done).length} of 4 steps complete.`}>
       {setup.map(step=><CleanListRow key={step.title} title={step.title} trailing={step.done?"Done":step.allowed?"Open":"Unavailable"} onClick={!step.done&&step.allowed?step.action:undefined}/>)}
     </CleanDialog>
-    <CleanDialog open={panel==="overview"} onOpenChange={v=>{if(!v)closePanel()}} title="Studio overview" description="Review studio activity, upcoming work and financial performance.">
+    <CleanDialog open={panel==="overview"} onOpenChange={v=>{if(!v)closePanel()}} title="Studio insights" description="Review studio activity, upcoming work and financial performance.">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
         {updatedAt>0&&<span>Updated {new Date(updatedAt).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</span>}
         <CleanButton variant="outline" disabled={refreshing} onClick={retry}>{refreshing?"Refreshing…":"Refresh"}</CleanButton>

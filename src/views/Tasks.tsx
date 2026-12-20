@@ -398,6 +398,13 @@ export default function Tasks() {
   });
 
   const showFilters = !traineeMode && staffOptions.length > 0;
+  const filtersActive = search.trim() !== "" || deadline !== "all" || (showFilters && staffFilter !== "All") || (ownerMode && workType !== "all");
+  function resetFilters() {
+    setSearch("");
+    setDeadline("all");
+    setStaffFilter("All");
+    setWorkType("all");
+  }
 
   const subtitle = traineeMode
     ? "Your practice assignments and graded work from the atelier."
@@ -434,8 +441,11 @@ export default function Tasks() {
 
       {ownerMode&&<div className="mb-4 flex flex-wrap gap-2" aria-label="Task type">{(["all","staff","trainee"] as const).map(kind=><button key={kind} type="button" aria-pressed={workType===kind} onClick={()=>{setWorkType(kind);setStaffFilter("All");}} className={cn("min-h-11 rounded-md border px-3 text-sm font-medium",workType===kind?"bg-[#800020] text-white border-[#800020]":"bg-white text-stone-700")}>{kind==="all"?"All work":kind==="staff"?"Staff work":"Trainee assignments"}</button>)}</div>}
       {ownerMode&&manualStaffError&&<p role="alert" className="mb-3 text-sm text-stone-600">Other-studio staff could not load. Refresh to assign them.</p>}
-      <div className="mb-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search tasks" placeholder="Search task, notes or garment" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Task deadline" className="rounded-md border p-2 text-sm" value={deadline} onChange={e=>setDeadline(e.target.value)}><option value="all">All deadlines</option><option value="overdue">Overdue tasks</option><option value="missing">No deadline</option></select></div>
-      <div className="mb-4 flex items-center justify-between gap-2 text-sm text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching tasks`}</span><button type="button" className="min-h-10 text-xs text-[#800020] underline" onClick={()=>{setSearch("");setDeadline("all")}}>Clear search and deadline</button></div>
+      <div className="mb-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search tasks" placeholder="Search task, notes or garment" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Task deadline" className="min-h-11 w-full rounded-md border bg-white px-3 text-base" value={deadline} onChange={e=>setDeadline(e.target.value)}><option value="all">All deadlines</option><option value="overdue">Overdue tasks</option><option value="missing">No deadline</option></select></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
+        {!isLoading && !isError && <span role="status">{filtered.length} {filtered.length === 1 ? "task" : "tasks"}</span>}
+        {filtersActive && <button type="button" className="min-h-11 text-[#800020] underline" onClick={resetFilters}>Clear filters</button>}
+      </div>
       {/* Premium stat strip */}
       <div data-keep-cols className="grid grid-cols-3 gap-2.5 sm:gap-4 mb-6">
         <PremiumMetric
@@ -607,14 +617,18 @@ export default function Tasks() {
           <EmptyState
             icon={traineeMode ? GraduationCap : ListTodo}
             title={
-              traineeMode
+              filtersActive
+                ? "No tasks match your filters"
+                : traineeMode
                 ? "No assignments yet"
                 : trainerOnlyMode||workType==="trainee"
                 ? "No trainee assignments"
                 : "No tasks yet"
             }
             description={
-              traineeMode
+              filtersActive
+                ? "Try a different search or clear the filters."
+                : traineeMode
                 ? "Your mentor will assign practice work and graded assignments here."
                 : trainerOnlyMode||workType==="trainee"
                 ? "Assign tasks to trainees to start tracking their grades."
