@@ -84,7 +84,7 @@ export default function Payments() {
   }
 
   return (
-    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1180px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1180px] mx-auto w-full" data-atelier-surface="finance">
       <PageHeader title="Finance" />
       <section aria-label="Payment overview" className="mb-5 payment-overview">
         <CleanValueRow label="Received this month" value={isLoading||isError?"—":formatCurrency(month,currency)}/>
@@ -116,7 +116,7 @@ export default function Payments() {
           {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p> : isError ? <p role="alert" className="p-5 text-sm">Could not load balances. <button className="underline" onClick={()=>void refetch()}>Retry</button></p> : balances.length === 0 ? (
             <EmptyState icon={Wallet} title={owing.length?"No matching balances":"Nothing owed"} description={owing.length?"Try another search.":"Every order is paid up."} />
           ) : (
-            <ul className="divide-y divide-[#EEDFE3]">
+            <ul data-atelier-soft-rows>
               {balancesPage.items.map(({ order, balance }) => (
                 <li key={order.id}>
                   <button type="button" onClick={() => go("order", { id: order.id })} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#FBF1F3]">
@@ -134,7 +134,7 @@ export default function Payments() {
             <EmptyState icon={Wallet} title={payments.length?"No matching payments":"No payments yet"} description={payments.length?"Adjust your filters.":"Open an order and record the deposit to see it here."}
               action={<PremiumButton size="sm" onClick={() => go("orders")}>Open orders</PremiumButton>} />
           ) : (
-            <ul className="divide-y divide-[#EEDFE3]">
+            <ul data-atelier-soft-rows>
               {receiptsPage.items.map((p) => (
                 <li key={p.id}>
                   <button type="button" onClick={() => go("order", { id: p.order.id })} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#FBF1F3]">
