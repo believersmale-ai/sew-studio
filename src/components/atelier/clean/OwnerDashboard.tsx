@@ -8,7 +8,7 @@ import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
 import type { MenuKey } from "@/lib/menu-config";
 import { formatCurrency, shortDate } from "@/lib/format";
-import type { Order, Customer, User, Settings, Payment, Fitting } from "@/lib/types";
+import type { Order, Customer, User, Settings, Payment, Fitting, Task } from "@/lib/types";
 import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
 import { ActivityOverview } from "@/components/atelier/ActivityOverview";
 import { CleanButton, CleanDialog, CleanEmpty, CleanError, CleanField, CleanListRow, CleanLoading, CleanScreen, CleanSection, CleanValueRow } from "./WorkspaceUI";
@@ -20,7 +20,7 @@ type Summary = {
   upcomingFittings:Fitting[]; upcomingFittingsCount:number;
   staffWorkload:{user:User;openTasks:number;activeOrders:number;capacityPct:number;overCapacity:boolean}[];
   staffCapacity:number; avgMargin:number; healthStatus:string;
-  overdueTaskCount:number; overdueOrdersCount:number; dueSoonCount:number; readyOrders:Order[];
+  overdueTaskCount:number; overdueTasks:Task[]; paidByOrder:Map<string,number>; overdueOrdersCount:number; dueSoonCount:number; readyOrders:Order[];
   incomeSeries:{key:string;label:string;total:number}[]; totalReceived6m:number;
   outstandingAlertThreshold:number; outstandingOverThreshold:boolean;
 
@@ -41,6 +41,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
   const activities=useWorkspaceActivities();
   const navigation=useWorkspaceNavigation();
   const [paymentOpen,setPaymentOpen]=useState(false);
+  const [fittingOpen,setFittingOpen]=useState(false);
   const [search,setSearch]=useState("");
   const canView=(key:MenuKey)=>enabled?.[key]!==false && roleAccess?.access[key]?.view!==false;
   const canEdit=(key:MenuKey)=>canView(key)&&roleAccess?.access[key]?.edit!==false;
@@ -53,6 +54,22 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
   const orderTitle=(o:Order)=>o.garmentDesign||"Untitled garment";
   const openOrder=(o:Order)=>go("order",{id:o.id});
   const q=search.trim().toLowerCase();
+  const balance=(o:Order)=>Math.max(0,(Number(o.sellingPrice)||0)-(s.paidByOrder.get(o.id)??0));
+  const balanceLabel=(o:Order)=>!(Number(o.sellingPrice)>0)?"No price set":balance(o)>0?"Balance: "+money(balance(o)):"Paid in full";
+  const fittingDate=(value:string)=>{
+    const date=new Date(value);
+    if(!Number.isFinite(date.getTime())) return "Date not set";
+    const hasTime=/\d{2}:\d{2}/.test(value)&&!(/T00:00:00(?:\.000)?Z$/.test(value));
+    return date.toLocaleString("en-GB", {day:"numeric",month:"short",year:"numeric",...(hasTime?{hour:"numeric",minute:"2-digit"}:{}),timeZone:"Africa/Accra"});
+  };
+  const finances=()=>go("payments");
+  const lateOrders=()=>go("orders",{params:{deadline:"late"}});
+  const dueOrders=()=>go("orders",{params:{deadline:"soon"}});
+  const overdueTasks=()=>go("tasks",{params:{deadline:"overdue"}});
+  const nextFitting=canView("fittings")?s.upcomingFittings[0]:undefined;
+  const nextFittingOrder=nextFitting&&canView("orders")?s.orders.find(o=>o.id===nextFitting.orderId):undefined;
+  const thisWeekOrders=canView("orders")?s.urgentOrders.slice().sort((a,b)=>Date.parse(a.deliveryDate||"")-Date.parse(b.deliveryDate||"")).slice(0,3):[];
+  const thisWeekTasks=canView("tasks")?s.overdueTasks.slice().sort((a,b)=>Date.parse(a.dueDate||"")-Date.parse(b.dueDate||"")).slice(0,3):[];
   // Search every visible destination using the same permission-filtered directory as More.
   const tools=filterNavigationSections(navigation,q).flatMap(section=>section.items
     .filter(item=>item.params?.dashboardPanel!=="search")
@@ -81,7 +98,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
     </section>}
     <section className="atelier-home-money" aria-labelledby="home-money-heading">
       <h2 id="home-money-heading" className="text-sm font-semibold sm:text-base">Money · Owed to you</h2>
-      <p data-dashboard-outstanding className="mt-1 break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{money(s.outstanding)}</p>
+      <p data-dashboard-outstanding className="mt-1 break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(s.outstanding)}</button>:money(s.outstanding)}</p>
       <dl data-dashboard-money-summary data-keep-cols className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
         {[
           { label:"Sales this month", value:s.salesThisMonth },
@@ -89,20 +106,21 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
           { label:"Est. profit, all time", value:s.profit },
         ].map(({label,value})=><div key={label} className="min-w-0 rounded-xl bg-white/10 px-2 py-2 sm:px-3">
           <dt className="text-[10px] leading-snug text-[#f8e8ee] sm:text-xs">{label}</dt>
-          <dd className="mt-1.5 text-xs font-semibold leading-tight tabular-nums text-white [overflow-wrap:anywhere] sm:text-sm">{money(value)}</dd>
+          <dd className="mt-1.5 text-xs font-semibold leading-tight tabular-nums text-white [overflow-wrap:anywhere] sm:text-sm">{canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(value)}</button>:money(value)}</dd>
         </div>)}
       </dl>
+      <p className="mt-2 text-[11px] text-[#f8e8ee]">Estimated profit is order value less estimated costs, not cash received.</p>
     </section>
     {(canView("orders") || canView("fittings") || canView("tasks")) && <section aria-label="Studio priorities" className="atelier-home-panel">
       <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-[#301522] sm:text-xl">Needs attention</h2><span className="text-xs text-stone-500">Today</span></div>
       <div className="atelier-home-tiles">
         {([
-          {key:"orders",label:"Overdue orders",count:s.overdueOrdersCount,to:"orders"},
-          {key:"orders",label:"Due soon",count:s.dueSoonCount,to:"orders"},
-          {key:"fittings",label:"Upcoming fittings",count:s.upcomingFittingsCount,to:"fittings"},
-          {key:"tasks",label:"Overdue tasks",count:s.overdueTaskCount,to:"tasks"},
-        ] as const).filter(item=>canView(item.key)).map(item=><button key={item.label} type="button" onClick={()=>go(item.to)} className="atelier-home-tile min-h-[4.5rem] min-w-0 rounded-xl bg-[#fbf6f7] px-2 py-2.5 text-left ring-1 ring-inset ring-[#e8dade] motion-safe:transition-colors hover:bg-[#f5e8ed] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
-          <span className={`block text-2xl font-semibold tabular-nums ${item.count>0&&item.label.startsWith("Overdue")?"text-[#800020]":"text-[#292524]"}`}>{item.count}</span>
+          {key:"orders",label:"Overdue orders",count:s.overdueOrdersCount,open:lateOrders},
+          {key:"orders",label:"Due soon",count:s.dueSoonCount,open:dueOrders},
+          {key:"fittings",label:"Upcoming fittings",count:s.upcomingFittingsCount,open:()=>go("fittings")},
+          {key:"tasks",label:"Overdue tasks",count:s.overdueTaskCount,open:overdueTasks},
+        ] as const).filter(item=>canView(item.key)).map(item=><button key={item.label} type="button" onClick={item.open} className={"atelier-home-tile min-w-0 rounded-xl bg-[#fbf6f7] px-2 text-left ring-1 ring-inset ring-[#e8dade] motion-safe:transition-colors hover:bg-[#f5e8ed] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] "+(item.count?"min-h-[4.5rem] py-2.5":"min-h-11 py-1")}>
+          <span className={`block font-semibold tabular-nums ${item.count===0?"text-sm text-stone-600":item.label.startsWith("Overdue")?"text-2xl text-[#800020]":"text-2xl text-[#292524]"}`}>{item.count}</span>
           <span className="mt-1 block text-[11px] leading-snug text-stone-700 [overflow-wrap:anywhere] sm:text-xs">{item.label}</span>
         </button>)}
       </div>
@@ -119,12 +137,21 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
         })}
       </div>
     </section>}
+    {(thisWeekOrders.length>0||thisWeekTasks.length>0||nextFitting||canView("payments")&&s.outstanding>0||canEdit("fittings")&&canView("orders")&&s.orders.length>0)&&<CleanSection title="Today and next 7 days" className="atelier-home-panel" action={canEdit("fittings")&&canView("orders")?<CleanButton variant="link" onClick={()=>setFittingOpen(true)}>Schedule fitting</CleanButton>:undefined}>
+      {thisWeekOrders.map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name} trailing={dueLabel(o.deliveryDate)} onClick={()=>openOrder(o)}/>)}
+      {thisWeekTasks.map(t=><CleanListRow key={t.id} title={t.title} subtitle="Overdue task" trailing={shortDate(t.dueDate)} onClick={overdueTasks}/>)}
+      {nextFitting&&<CleanListRow title="Next fitting" subtitle={nextFittingOrder?orderTitle(nextFittingOrder):undefined} trailing={fittingDate(nextFitting.date)} onClick={()=>nextFittingOrder?openOrder(nextFittingOrder):go("fittings")}/>}
+      {canView("payments")&&s.outstanding>0&&<CleanListRow title="Payments to follow up" trailing={money(s.outstanding)} onClick={finances}/>}
+    </CleanSection>}
     {canView("orders")&&<CleanSection title="Production" className="atelier-home-panel">
       <div className="grid grid-cols-5 gap-1">{stages.map(([key,label])=>{const count=s.statusCounts.find(x=>x.status===key)?.count??0;return <button key={key} type="button" disabled={!canView("board")} onClick={()=>go("board")} className={"min-w-0 min-h-14 border-t-4 pt-2 text-center "+(count?"border-[#800020]":"border-[#E4DEDD]")}><span className="block font-semibold tabular-nums">{count}</span><span className="block break-words text-[11px] leading-tight text-stone-600 sm:text-xs">{label}</span></button>})}</div>
     </CleanSection>}
     {canView("orders")&&<CleanSection title="Active orders" action={s.activeOrders.length>10?<CleanButton variant="link" onClick={()=>go("orders")}>View all</CleanButton>:undefined}>
-      {s.activeOrders.length?<div data-dashboard-active-orders>{s.activeOrders.slice(0,10).map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name||"Customer order"} trailing={o.deliveryDate?shortDate(o.deliveryDate):undefined} onClick={()=>openOrder(o)}/>)}</div>:<CleanEmpty title="No active orders" description="Create an order to start tracking production."/>}
+      {s.activeOrders.length?<div data-dashboard-active-orders>{s.activeOrders.slice(0,10).map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={[o.customer?.name||"Customer order",canView("payments")?balanceLabel(o):null].filter(Boolean).join(" · ")} trailing={o.deliveryDate?shortDate(o.deliveryDate):undefined} onClick={()=>openOrder(o)}/>)}</div>:<CleanEmpty title="No active orders" description="Create an order to start tracking production."/>}
     </CleanSection>}
+    <CleanDialog open={fittingOpen} onOpenChange={setFittingOpen} title="Schedule fitting" description="Choose an order to schedule its fitting.">
+      {s.orders.length?s.orders.map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name||"Customer order"} onClick={()=>{setFittingOpen(false);go("order",{id:o.id,params:{scheduleFitting:"1"}})}}/>):<CleanEmpty title="No orders yet" description="Create an order before scheduling a fitting."/>}
+    </CleanDialog>
     <CleanDialog open={paymentOpen} onOpenChange={setPaymentOpen} title="Record payment" description="Choose the order to record its payment.">
       {s.orders.length?s.orders.map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name||"Customer order"} trailing={shortDate(o.deliveryDate)} onClick={()=>{setPaymentOpen(false);go("order",{id:o.id,params:{recordPayment:"1"}})}}/>):<CleanEmpty title="No orders yet" description="Create an order before recording a payment." action={canEdit("orders")?<CleanButton variant="outline" onClick={()=>{setPaymentOpen(false);newOrder()}}>New order</CleanButton>:undefined}/>}
     </CleanDialog>
@@ -141,9 +168,9 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
         <CleanButton variant="outline" disabled={refreshing} onClick={retry}>{refreshing?"Refreshing…":"Refresh"}</CleanButton>
       </div>
       <CleanSection title="Action centre">
-        {canView("orders")&&<><CleanListRow title="Overdue deliveries" trailing={String(s.overdueOrdersCount)} onClick={()=>go("orders")}/><CleanListRow title="Due within 7 days" trailing={String(s.dueSoonCount)} onClick={()=>go("orders")}/><CleanListRow title="Ready for collection" trailing={String(s.readyOrders.length)} onClick={()=>go("orders")}/></>}
+        {canView("orders")&&<><CleanListRow title="Overdue deliveries" trailing={String(s.overdueOrdersCount)} onClick={lateOrders}/><CleanListRow title="Due within 7 days" trailing={String(s.dueSoonCount)} onClick={dueOrders}/><CleanListRow title="Ready for collection" trailing={String(s.readyOrders.length)} onClick={()=>go("orders")}/></>}
         {canView("fittings")&&<CleanListRow title="Upcoming fittings" trailing={String(s.upcomingFittingsCount)} onClick={()=>go("fittings")}/>}
-        {canView("tasks")&&<CleanListRow title="Overdue tasks" trailing={String(s.overdueTaskCount)} onClick={()=>go("tasks")}/>}
+        {canView("tasks")&&<CleanListRow title="Overdue tasks" trailing={String(s.overdueTaskCount)} onClick={overdueTasks}/>}
         {canView("payments")&&s.outstandingOverThreshold&&<CleanListRow title="Outstanding above alert threshold" subtitle={"Threshold: "+money(s.outstandingAlertThreshold)} trailing={money(s.outstanding)} onClick={()=>go("payments")}/>}
         {!["orders","fittings","tasks","payments"].some(key=>canView(key as MenuKey))&&<CleanEmpty title="No available activity" description="Ask your administrator about access to studio tools."/>}
       </CleanSection>
@@ -151,7 +178,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
         {recentOrders.length?recentOrders.map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={[o.customer?.name,o.status].filter(Boolean).join(" · ")} trailing={shortDate(o.deliveryDate)} onClick={()=>openOrder(o)}/>):<CleanEmpty title="No orders yet" description="Create an order to track your work."/>}
       </CleanSection>}
       {canView("fittings")&&<CleanSection title="Upcoming appointments" action={<CleanButton variant="link" onClick={()=>go("fittings")}>View fittings</CleanButton>}>
-        {s.upcomingFittings.length?s.upcomingFittings.map(f=>{const order=canView("orders")?s.orders.find(o=>o.id===f.orderId):undefined;return <CleanListRow key={f.id} title={order?orderTitle(order):"Scheduled fitting"} subtitle={order?.customer?.name} trailing={shortDate(f.date)} onClick={()=>order?openOrder(order):go("fittings")}/>;}):<CleanEmpty title="No fittings scheduled" description="Open Fittings to manage upcoming appointments."/>}
+        {s.upcomingFittings.length?s.upcomingFittings.map(f=>{const order=canView("orders")?s.orders.find(o=>o.id===f.orderId):undefined;return <CleanListRow key={f.id} title={order?orderTitle(order):"Scheduled fitting"} subtitle={order?.customer?.name} trailing={fittingDate(f.date)} onClick={()=>order?openOrder(order):go("fittings")}/>;}):<CleanEmpty title="No fittings scheduled" description="Open Fittings to manage upcoming appointments."/>}
       </CleanSection>}
       {canView("team")&&<CleanSection title="Staff workload" action={<CleanButton variant="link" onClick={()=>go("team")}>View team</CleanButton>}>
         {s.staffWorkload.length?s.staffWorkload.map(w=><CleanListRow key={w.user.id} title={w.user.fullName} subtitle={[canView("orders")?`${w.activeOrders} active order${w.activeOrders===1?"":"s"}`:null,canView("tasks")?`${w.openTasks} open task${w.openTasks===1?"":"s"}`:null].filter(Boolean).join(" · ")} trailing={canView("orders")&&w.overCapacity?"Above capacity":undefined}/>):<CleanEmpty title="No team members yet" description="Add team members to assign work."/>}

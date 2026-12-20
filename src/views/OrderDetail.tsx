@@ -855,7 +855,7 @@ export default function OrderDetail() {
           {/* Fittings */}
           <SectionCard
             title="Fittings"
-            action={<div className="flex flex-wrap gap-2"><FittingDialog onConfirm={(b) => fitMut.mutate(b)} />{owner&&<PremiumButton variant="outline" size="sm" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</PremiumButton>}</div>}
+            action={<div className="flex flex-wrap gap-2"><FittingDialog initialOpen={params.scheduleFitting==="1"} onConfirm={(b) => fitMut.mutate(b)} />{owner&&<PremiumButton variant="outline" size="sm" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</PremiumButton>}</div>}
           >
             {order.fittings && order.fittings.length > 0 ? (
               <div className="space-y-2.5">
@@ -1401,11 +1401,12 @@ function PaymentDialog({
 }
 
 function FittingDialog({
-  onConfirm,
+  onConfirm, initialOpen=false,
 }: {
+  initialOpen?: boolean;
   onConfirm: (b: { date: string; notes?: string }) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [date, setDate] = useState(todayISO());
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");

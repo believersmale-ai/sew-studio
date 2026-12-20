@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -84,7 +84,7 @@ function late(o: Order) { return awaitingDelivery(o) && !!o.deliveryDate && isOv
 function dueSoon(o: Order) { if (!awaitingDelivery(o) || !o.deliveryDate || late(o)) return false; const end = new Date(); end.setHours(23,59,59,999); end.setDate(end.getDate()+7); return new Date(o.deliveryDate).getTime() <= end.getTime(); }
 
 export default function Orders() {
-  const { go } = useNav();
+  const { go, params } = useNav();
   const { user } = useAuth();
   const {
     isTrainee,
@@ -102,7 +102,9 @@ export default function Orders() {
 
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [staffFilter, setStaffFilter] = useState<string>("all");
-  const [deadline, setDeadline] = useState("all");
+  const entryDeadline = params.deadline === "late" || params.deadline === "soon" ? params.deadline : "all";
+  const [deadline, setDeadline] = useState(entryDeadline);
+  useEffect(() => setDeadline(entryDeadline), [entryDeadline]);
   const [sort, setSort] = useState("newest");
   const [search, setSearch] = useState("");
   const formMode = useFormMode();
