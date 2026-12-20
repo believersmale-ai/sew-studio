@@ -53,10 +53,21 @@
   }
   [data-workspace-menu] [data-workspace-menu-heading] button { color: inherit; }
   [data-workspace-menu] [data-workspace-menu-heading] button:focus-visible { outline-color: currentColor; }
+  [data-workspace-menu] [data-workspace-menu-controls] {
+    background: #fbf6f7;
+  }
   [data-workspace-menu] [aria-label="Workspace destinations"] h3 {
+    align-items: center;
+    display: flex;
+    gap: .45rem;
     letter-spacing: .07em;
     text-transform: uppercase;
     color: #784254;
+  }
+  [data-workspace-menu] [aria-label="Workspace destinations"] h3::before {
+    content: "";
+    flex: 0 0 .65rem;
+    border-block-start: 2px solid #ad7632;
   }
   [data-workspace-menu] [aria-label="Workspace destinations"] button {
     transition: background-color .16s, box-shadow .16s;

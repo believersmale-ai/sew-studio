@@ -52,9 +52,38 @@
 /* Home Money only. Production stage indicators retain their functional lines. */
 .studio-shell [data-dashboard-money-summary] {
   display: grid;
-  gap: .25rem;
-  background: #faf6f7;
-  border-radius: .875rem;
-  padding: .375rem .875rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: .5rem;
 }
-.studio-shell [data-dashboard-money-summary] > div { border-bottom: 0; }
+.studio-shell [data-dashboard-money-summary] > div {
+  display: grid;
+  align-content: start;
+  justify-content: stretch;
+  gap: .4rem;
+  border: 0;
+  border-radius: .875rem;
+  background: #faf6f7;
+  padding: .75rem .875rem;
+}
+.studio-shell [data-dashboard-money-summary] > div > span:last-child {
+  color: #4a1228;
+  text-align: start;
+  font-size: clamp(1rem, 3vw, 1.35rem);
+  overflow-wrap: anywhere;
+}
+.studio-shell [data-dashboard-money-summary] > div:nth-child(3) { background: #f7ead7; }
+@media (max-width: 767px) {
+  .studio-shell [data-dashboard-money-summary] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.studio-shell [data-dashboard-active-orders] {
+  display: grid;
+  gap: .375rem;
+}
+.studio-shell [data-dashboard-active-orders] > button {
+  border-bottom: 0;
+  border-radius: .75rem;
+  padding-inline: .875rem;
+  background: #faf6f7;
+}
+.studio-shell [data-dashboard-active-orders] > button:hover { background: #f5e8ed; }

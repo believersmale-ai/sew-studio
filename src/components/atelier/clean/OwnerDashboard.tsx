@@ -86,7 +86,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
         <CleanValueRow label="Estimated profit, all time" value={money(s.profit)}/>
       </div>
     </CleanSection>
-    {(canView("orders") || canView("fittings") || canView("tasks")) && <section aria-label="Studio priorities" className="rounded-2xl border border-[#E8DDE0] bg-white p-4 shadow-sm sm:p-5">
+    {(canView("orders") || canView("fittings") || canView("tasks")) && <section aria-label="Studio priorities" className="rounded-2xl bg-[#faf6f7] p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-sm font-semibold text-[#3B0010]">Needs attention</h2><span className="text-xs text-stone-500">Today</span></div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {([
@@ -94,7 +94,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
           {key:"orders",label:"Due soon",count:s.dueSoonCount,to:"orders"},
           {key:"fittings",label:"Upcoming fittings",count:s.upcomingFittingsCount,to:"fittings"},
           {key:"tasks",label:"Overdue tasks",count:s.overdueTaskCount,to:"tasks"},
-        ] as const).filter(item=>canView(item.key)).map(item=><button key={item.label} type="button" onClick={()=>go(item.to)} className="min-w-0 rounded-xl border border-[#EFE6E8] bg-[#FFFCFB] p-3 text-left transition-colors hover:border-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
+        ] as const).filter(item=>canView(item.key)).map(item=><button key={item.label} type="button" onClick={()=>go(item.to)} className="min-w-0 rounded-xl bg-white p-3 text-left motion-safe:transition-colors hover:bg-[#f5e8ed] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
           <span className={`block text-2xl font-semibold tabular-nums ${item.count>0&&item.label.startsWith("Overdue")?"text-[#800020]":"text-[#292524]"}`}>{item.count}</span>
           <span className="mt-1 block text-xs leading-snug text-stone-600">{item.label}</span>
         </button>)}
@@ -105,7 +105,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
       <div className="grid grid-cols-5 gap-1">{stages.map(([key,label])=>{const count=s.statusCounts.find(x=>x.status===key)?.count??0;return <button key={key} type="button" disabled={!canView("board")} onClick={()=>go("board")} className={"min-w-0 min-h-14 border-t-4 pt-2 text-center "+(count?"border-[#800020]":"border-[#E4DEDD]")}><span className="block font-semibold tabular-nums">{count}</span><span className="block break-words text-[11px] leading-tight text-stone-600 sm:text-xs">{label}</span></button>})}</div>
     </CleanSection>}
     {canView("orders")&&<CleanSection title="Active orders" action={s.activeOrders.length>10?<CleanButton variant="link" onClick={()=>go("orders")}>View all</CleanButton>:undefined}>
-      {s.activeOrders.length?s.activeOrders.slice(0,10).map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name||"Customer order"} trailing={o.deliveryDate?shortDate(o.deliveryDate):undefined} onClick={()=>openOrder(o)}/>):<CleanEmpty title="No active orders" description="Create an order to start tracking production."/>}
+      {s.activeOrders.length?<div data-dashboard-active-orders>{s.activeOrders.slice(0,10).map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name||"Customer order"} trailing={o.deliveryDate?shortDate(o.deliveryDate):undefined} onClick={()=>openOrder(o)}/>)}</div>:<CleanEmpty title="No active orders" description="Create an order to start tracking production."/>}
     </CleanSection>}
     <CleanDialog open={paymentOpen} onOpenChange={setPaymentOpen} title="Record payment" description="Choose the order to record its payment.">
       {s.orders.length?s.orders.map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name||"Customer order"} trailing={shortDate(o.deliveryDate)} onClick={()=>{setPaymentOpen(false);go("order",{id:o.id,params:{recordPayment:"1"}})}}/>):<CleanEmpty title="No orders yet" description="Create an order before recording a payment." action={canEdit("orders")?<CleanButton variant="outline" onClick={()=>{setPaymentOpen(false);newOrder()}}>New order</CleanButton>:undefined}/>}
