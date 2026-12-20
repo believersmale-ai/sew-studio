@@ -37,7 +37,7 @@ import {
   isOverdue,
   ORDER_STATUSES,
   ENTRY_SOURCES,
-  bookedOrderProfitSummary,
+  currentGhanaOrderProfitSummary,
   isBookedPricedOrder,
 } from "@/lib/format";
 import type {
@@ -206,10 +206,7 @@ function MainDashboard() {
     const staffCapacity = Math.max(1, Number(settings?.typicalActiveOrdersPerStaff) || 4);
 
     const bookedOrders = orders.filter(isBookedPricedOrder);
-    const profitSummary = bookedOrderProfitSummary(orders, settings);
-    const salesThisMonth = bookedOrders
-      .filter((o) => sameMonth(o.orderDate, now))
-      .reduce((s, o) => s + (Number(o.sellingPrice) || 0), 0);
+    const profitSummary = currentGhanaOrderProfitSummary(orders, settings, now);
 
     const receivedThisMonth = payments
       .filter((p) => sameMonth(p.date, now))
@@ -362,7 +359,6 @@ function MainDashboard() {
     }
 
     return {
-      salesThisMonth,
       receivedThisMonth,
       outstanding,
       outstandingAlertThreshold,

@@ -83,6 +83,20 @@ export function isBookedPricedOrder(order: Pick<Order, "status" | "sellingPrice"
   return BOOKED_ORDER_STATUSES.has(order.status) && Number.isFinite(Number(order.sellingPrice)) && Number(order.sellingPrice) > 0;
 }
 
+const ghanaMonthKey = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Accra", year: "numeric", month: "numeric" });
+const ghanaMonthLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Accra", year: "numeric", month: "long" });
+
+/** Use the Ghana calendar month regardless of the device's time zone. */
+export function currentGhanaOrderProfitSummary(orders: readonly Order[], settings: Settings | null | undefined, asOf = new Date()) {
+  const monthKey = ghanaMonthKey.format(asOf);
+  const monthlyOrders = orders.filter(order => {
+    if (!order.orderDate) return false;
+    const date = new Date(order.orderDate);
+    return Number.isFinite(date.getTime()) && ghanaMonthKey.format(date) === monthKey;
+  });
+  return { monthLabel: ghanaMonthLabel.format(asOf), ...bookedOrderProfitSummary(monthlyOrders, settings) };
+}
+
 /** Management order margin, not statutory net income or cash flow.
  * Zero-filled cost fields don't distinguish uncosted work from genuinely free
  * production, so keep such orders in sales but out of the profit calculation.

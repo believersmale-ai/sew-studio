@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthlyOverheadTotal, overheadRecoveryRatePercent, orderOverheadMargin, orderTrueCost, suggestedPriceFor, markupAchieved, defaultMarkupPercent, bookedOrderProfitSummary, isBookedPricedOrder } from "../src/lib/format.ts";
+import { monthlyOverheadTotal, overheadRecoveryRatePercent, orderOverheadMargin, orderTrueCost, suggestedPriceFor, markupAchieved, defaultMarkupPercent, bookedOrderProfitSummary, currentGhanaOrderProfitSummary, isBookedPricedOrder } from "../src/lib/format.ts";
 import { cleanImageRef } from "../src/lib/image-ref.ts";
 
 const settings = { overheadItems: [{amount: 300}, {amount: 200}], overheadAmount: 900, overheadRecoveryBasis: 2500 };
@@ -261,4 +261,20 @@ test("booked order profit includes unpaid confirmed sales and excludes enquiries
   assert.equal(isBookedPricedOrder({...order, status:"Consultation"}), false);
   assert.equal(isBookedPricedOrder({...order, sellingPrice:0}), false);
   assert.equal(bookedOrderProfitSummary([loss], null).profit, -200);
+});
+
+test("current Ghana month isolates booked profit while Finance keeps all-time results", () => {
+  const unpaid = { status: "Confirmed", orderDate: "2026-12-01T00:00:00Z", sellingPrice: 1200, fabricCost: 300, labourCost: 200, otherCost: 100, overheadAmountSnapshot: 100, payments: [] };
+  const loss = { ...unpaid, status: "Completed", sellingPrice: 500, orderDate: "2026-12-05" };
+  const prior = { ...unpaid, sellingPrice: 2700, orderDate: "2026-11-30T19:59:59-04:00" };
+  const missing = { ...unpaid, sellingPrice: 800, fabricCost: 0, labourCost: 0, otherCost: 0, overheadAmountSnapshot: 0 };
+  const enquiry = { ...unpaid, status: "Enquiry", sellingPrice: 3000 };
+  const orders = [unpaid, loss, prior, missing, enquiry];
+  assert.deepEqual(currentGhanaOrderProfitSummary(orders, null, new Date("2026-11-30T20:05:00-04:00")), {
+    monthLabel: "December 2026", sales: 2500, costedSales: 1700, costs: 1400, bookedCount: 3, costedCount: 2,
+    missingCostCount: 1, profit: 300, averageMargin: 150,
+  });
+  assert.equal(bookedOrderProfitSummary(orders, null).profit, 2300);
+  assert.equal(currentGhanaOrderProfitSummary([loss], null, new Date("2026-12-05T08:00:00Z")).profit, -200);
+  assert.equal(currentGhanaOrderProfitSummary([missing], null, new Date("2026-12-05T08:00:00Z")).profit, null);
 });
