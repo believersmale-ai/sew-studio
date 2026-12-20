@@ -104,7 +104,7 @@ function FooterLegal({ siteName }: { siteName: string }) {
       <p className="col-start-1 row-start-1 self-end leading-4 sm:self-auto sm:py-1 sm:leading-5">© {new Date().getFullYear()} {siteName}<span className="hidden sm:inline">. All rights reserved.</span></p>
       <p className="col-start-1 row-start-2 flex min-w-0 items-center gap-1.5 self-start text-[10px] leading-[11px] text-white/80 sm:gap-2.5 sm:self-auto sm:text-xs sm:leading-5">
         <Image src="/brand/bmle-tech-invoice-logo.jpg" width={374} height={114} alt="" unoptimized className="h-auto w-12 shrink-0 rounded-[2px] bg-white p-[2px] sm:w-[72px]" />
-        <span>Designed and developed by BMT Technologies</span>
+        <span>Designed and developed by BMLE Tech</span>
       </p>
       <nav aria-label="Legal links" className="col-start-2 row-span-2 row-start-1 flex gap-2 sm:gap-5"><Link className={footerItem} href="/privacy">Privacy</Link><Link className={footerItem} href="/terms">Terms</Link></nav>
     </div>
