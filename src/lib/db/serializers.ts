@@ -61,6 +61,8 @@ export function serializePayment(p: Record<string, any>) {
   return {
     id: p.id,
     orderId: p.order_id,
+    receiptNumber: p.receipt_number ?? null,
+    receiptCurrency: p.receipt_currency ?? null,
     amount: p.amount,
     method: p.method,
     date: p.date,

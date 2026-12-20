@@ -9,6 +9,7 @@ import { ChevronDown, Lock, Wallet } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
+import { receiptNumber, receiptCurrency, formatReceiptAmount } from "@/lib/payment-receipt";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Order, Settings } from "@/lib/types";
 import { PageHeader } from "@/components/atelier/PageHeader";
@@ -130,24 +131,7 @@ export default function Payments() {
             : ""}
         </p>
       </section>
-      <div className="mb-5 payment-tools [&_[data-finance-trend-row]]:mt-1 [&_[data-finance-trend-row]]:bg-[#f8eef1] [&_[data-finance-trend-row]]:aria-pressed:bg-[#edd8e1]">
-        <PaymentDisclosure title="Receipt trends">
-          {!isLoading&&!isError&&settings&&<SectionCard className="mb-2">
-        <div className="grid gap-5 @min-[760px]:grid-cols-2">
-          <div><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Last six months</h3><button type="button" onClick={()=>{setReceiptMonth("all");setPeriod("all")}} className="inline-flex min-h-11 items-center text-sm text-[#580F2B] underline">All receipts</button></div>
-            <div>{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} data-finance-trend-row onClick={()=>{setReceiptMonth(t.key);setPeriod("all")}} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-sm ${receiptMonth===t.key?"font-semibold text-[#800020]":"text-stone-700"}`}><span>{t.label}</span><span className="tabular-nums">{formatCurrency(t.amount,currency)}</span></button>)}</div>
-            <p className="mt-3 text-sm font-medium" aria-live="polite">{receiptMonth==="all"?"Select a month to explore receipts":formatCurrency(trend.find(t=>t.key===receiptMonth)?.amount||0,currency)+" recorded in selected month"}</p>
-          </div>
-          <div><h3 className="text-sm font-semibold">Largest outstanding balances</h3>{owing.length?owing.slice(0,3).map(r=><button key={r.order.id} type="button" onClick={()=>go("order",{id:r.order.id})} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-3 text-left text-sm"><span className="min-w-0 truncate">{r.order.customer?.name||r.order.garmentDesign}</span><span className="shrink-0 font-semibold text-[#800020]">{formatCurrency(r.balance,currency)}</span></button>):<p className="mt-2 text-sm text-stone-500">No outstanding balances recorded.</p>}</div>
-        </div>
-        <p className="mt-3 text-xs text-stone-500">Receipts are not profit. Ready-to-wear sales and other income are excluded; historical currency changes cannot be reconstructed.</p>
-      </SectionCard>}
-        </PaymentDisclosure>
-        {isOwner()&&<PaymentDisclosure title="Cash movement"><CashMovementSummary orders={orders||[]} currency={currency} unavailable={isLoading||isError||!settings}/></PaymentDisclosure>}
-        {isOwner()&&(["supplier","wage"] as const).map(kind=><PaymentDisclosure key={kind} title={kind==="supplier"?"Suppliers":"Wages"}><ResourceRegister kind={kind} currency={currency}/></PaymentDisclosure>)}
-      </div>
       <SectionCard className="mb-5"><div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-3"><input aria-label="Search payments and balances" placeholder="Customer or garment" className="min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={search} onChange={e=>{setSearch(e.target.value);}}/><select aria-label="Payment period" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={period} onChange={e=>{setPeriod(e.target.value);setReceiptMonth("all");}}><option value="all">All time</option><option value="month">This month</option></select><select aria-label="Payment method" className="w-full min-w-0 min-h-12 rounded-xl border bg-white px-3 text-base" value={method} onChange={e=>{setMethod(e.target.value);}}><option value="all">All methods</option>{methods.map(m=><option key={m} value={m}>{m}</option>)}</select><PremiumButton disabled={isLoading||isError||!filtered.length} onClick={exportPayments}>Export payments</PremiumButton></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-stone-600">{receiptMonth!=="all"&&`Selected month: ${receiptMonth} · `}Filtered receipts: {isLoading||isError?"—":formatCurrency(filtered.reduce((n,p)=>n+Number(p.amount||0),0),currency)} · {isLoading||isError?"—":filtered.length} {filtered.length===1?"transaction":"transactions"}</p><button type="button" className="min-h-12 text-sm text-[#800020] underline" onClick={()=>{setSearch("");setPeriod("all");setMethod("all");setReceiptMonth("all");setBalanceFilter("all")}}>Reset filters</button></div></SectionCard>
-      <div className="mb-5 payment-tools"><PaymentDisclosure title="Expenses"><CashExpenses currency={currency}/></PaymentDisclosure></div>
       <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-2">
         <SectionCard title="Balances to collect">
           <label className="mb-3 block text-xs">Balance range<select value={balanceFilter} onChange={e=>setBalanceFilter(e.target.value)} className="mt-1 block w-full min-h-12 rounded-xl border p-2 text-base"><option value="all">All balances</option><option value="large">1,000 {currency} and above</option><option value="small">Below 1,000 {currency}</option></select></label>
@@ -167,7 +151,7 @@ export default function Payments() {
           )}
         {!isError&&!isLoading&&<PageControls {...balancesPage}/>}
         </SectionCard>
-        <SectionCard title="Payment history">
+        <SectionCard title="Payments and receipts">
           {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p> : isError ? <p role="alert" className="p-5 text-sm">Could not load payments. <button className="underline" onClick={()=>void refetch()}>Retry</button></p> : filtered.length === 0 ? (
             <EmptyState icon={Wallet} title={payments.length?"No matching payments":"No payments yet"} description={payments.length?"Adjust your filters.":"Open an order and record the deposit to see it here."}
               action={<PremiumButton size="sm" onClick={() => go("orders")}>Open orders</PremiumButton>} />
@@ -175,9 +159,9 @@ export default function Payments() {
             <ul data-atelier-soft-rows>
               {receiptsPage.items.map((p) => (
                 <li key={p.id}>
-                  <button type="button" onClick={() => go("order", { id: p.order.id })} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#FBF1F3]">
-                    <span className="min-w-0"><span className="block truncate text-sm font-medium text-[#2F151B]">{p.order.customer?.name || "-"} · {p.order.garmentDesign}</span><span className="block text-xs text-stone-500">{formatDate(p.date)}{p.method ? ` · ${p.method}` : ""}</span></span>
-                    <span className="text-sm font-semibold tabular-nums text-emerald-700">{formatCurrency(Number(p.amount), currency)}</span>
+                  <button type="button" onClick={() => go("order", { id: p.order.id, params: { receipt: p.id } })} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#FBF1F3]">
+                    <span className="min-w-0"><span className="block truncate text-sm font-medium text-[#2F151B]">{p.order.customer?.name || "-"} · {p.order.garmentDesign}</span><span className="block text-xs text-stone-500">{formatDate(p.date)}{p.method ? ` · ${p.method}` : ""}</span><span className="block break-all text-xs text-[#800020]">{receiptNumber(p)} · View receipt</span></span>
+                    <span className="text-sm font-semibold tabular-nums text-emerald-700">{formatReceiptAmount(Number(p.amount), receiptCurrency(p, currency))}</span>
                   </button>
                 </li>
               ))}
@@ -185,6 +169,27 @@ export default function Payments() {
           )}
           {!isError&&!isLoading&&<PageControls {...receiptsPage}/>}
         </SectionCard>
+      </div>
+      <div className="mt-5 border-t border-[#E4DEDD]">
+        <PaymentDisclosure title="More finance tools">
+      <div className="payment-tools [&_[data-finance-trend-row]]:mt-1 [&_[data-finance-trend-row]]:bg-[#f8eef1] [&_[data-finance-trend-row]]:aria-pressed:bg-[#edd8e1]">
+        <PaymentDisclosure title="Receipt trends">
+          {!isLoading&&!isError&&settings&&<SectionCard className="mb-2">
+        <div className="grid gap-5 @min-[760px]:grid-cols-2">
+          <div><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Last six months</h3><button type="button" onClick={()=>{setReceiptMonth("all");setPeriod("all")}} className="inline-flex min-h-11 items-center text-sm text-[#580F2B] underline">All receipts</button></div>
+            <div>{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} data-finance-trend-row onClick={()=>{setReceiptMonth(t.key);setPeriod("all")}} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-sm ${receiptMonth===t.key?"font-semibold text-[#800020]":"text-stone-700"}`}><span>{t.label}</span><span className="tabular-nums">{formatCurrency(t.amount,currency)}</span></button>)}</div>
+            <p className="mt-3 text-sm font-medium" aria-live="polite">{receiptMonth==="all"?"Select a month to explore receipts":formatCurrency(trend.find(t=>t.key===receiptMonth)?.amount||0,currency)+" recorded in selected month"}</p>
+          </div>
+          <div><h3 className="text-sm font-semibold">Largest outstanding balances</h3>{owing.length?owing.slice(0,3).map(r=><button key={r.order.id} type="button" onClick={()=>go("order",{id:r.order.id})} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-3 text-left text-sm"><span className="min-w-0 truncate">{r.order.customer?.name||r.order.garmentDesign}</span><span className="shrink-0 font-semibold text-[#800020]">{formatCurrency(r.balance,currency)}</span></button>):<p className="mt-2 text-sm text-stone-500">No outstanding balances recorded.</p>}</div>
+        </div>
+        <p className="mt-3 text-xs text-stone-500">Receipts are not profit. Ready-to-wear sales and other income are excluded; historical currency changes cannot be reconstructed.</p>
+      </SectionCard>}
+        </PaymentDisclosure>
+        {isOwner()&&<PaymentDisclosure title="Cash movement"><CashMovementSummary orders={orders||[]} currency={currency} unavailable={isLoading||isError||!settings}/></PaymentDisclosure>}
+        {isOwner()&&(["supplier","wage"] as const).map(kind=><PaymentDisclosure key={kind} title={kind==="supplier"?"Suppliers":"Wages"}><ResourceRegister kind={kind} currency={currency}/></PaymentDisclosure>)}
+        <PaymentDisclosure title="Expenses"><CashExpenses currency={currency}/></PaymentDisclosure>
+      </div>
+        </PaymentDisclosure>
       </div>
     </div>
   );
