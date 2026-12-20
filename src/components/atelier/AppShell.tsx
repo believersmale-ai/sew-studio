@@ -97,7 +97,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
 ] },
     { label: "Finance", items: [
         { to: "quote", label: "Quotes", icon: Zap },
-        { to: "payments", label: "Payments", icon: Wallet },
+        { to: "payments", label: "Finance", icon: Wallet },
         { to: "costing", label: "True cost", icon: Calculator },
         { to: "projection", label: "Business projection", icon: LineChart },
       ] },
@@ -309,7 +309,7 @@ const VIEW_META: Record<ViewKey, { label: string; icon: IconType }> = {
   "style-assist": { label: "Style assist", icon: Sparkles },
   quote: { label: "Quotes", icon: Zap },
   costing: { label: "True cost", icon: Calculator },
-  payments: { label: "Payments", icon: Wallet },
+  payments: { label: "Finance", icon: Wallet },
   projection: { label: "Business projection", icon: LineChart },
   "accra-runs": { label: "Market runs", icon: Truck },
   assets: { label: "Inventory", icon: Package },
@@ -655,7 +655,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
                   const active = itemActive(item);
                   return <button key={navigationItemKey(item)} data-nav-destination={navigationItemKey(item)} type="button" aria-current={active ? "page" : undefined} onClick={() => navigate(item)} className={cn("flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-left text-[15px] leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#800020]", active ? "bg-[#f4e7eb] font-semibold text-[#710d2b]" : "font-medium text-[#30272a] hover:bg-[#f8f0f1]")}>
                     <Icon className={cn("size-5 shrink-0",active ? "text-[#800020]" : "text-[#745765]")} strokeWidth={1.7} aria-hidden="true"/>
-                    <span className="min-w-0 flex-1 break-words">{item.to === "payments" ? "Finance" : item.label}</span>{active && <span className="mr-1 size-1.5 shrink-0 rounded-full bg-[#800020]" aria-hidden="true"/>}
+                    <span className="min-w-0 flex-1 break-words">{item.label}</span>{active && <span className="mr-1 size-1.5 shrink-0 rounded-full bg-[#800020]" aria-hidden="true"/>}
                   </button>;
                 })}
               </section>)}

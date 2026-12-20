@@ -104,6 +104,10 @@ async function main() {
     const notice = page.getByRole("complementary", { name: "Studio update" });
     const title = name => page.locator("[data-workspace-header]").getByRole("heading", { level: 1, name, exact: true });
     const mobileNav = page.getByRole("navigation", { name: "Primary mobile navigation" });
+    const openFinance = async () => {
+      await mobileNav.getByRole("button", { name: "Workspace menu" }).click();
+      await page.locator("[data-workspace-menu]").getByRole("button", { name: "Finance", exact: true }).click();
+    };
     const checkNow = async () => {
       const checked = updatesChecked;
       const response = page.waitForResponse(r => r.url() === origin + "/api/studio-release");
@@ -118,8 +122,8 @@ async function main() {
     assert.equal((await startup).status(), 200);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     assert.equal(await notice.count(), 0, "same build must not prompt");
-    await mobileNav.getByRole("button", { name: "Payments", exact: true }).click();
-    await title("Payments").waitFor();
+    await openFinance();
+    await title("Finance").waitFor();
     await page.getByText("1 order with a balance", { exact: true }).waitFor();
     const search = page.getByRole("textbox", { name: "Search payments and balances" });
     await search.fill("Keep this unsaved text");
@@ -142,7 +146,7 @@ async function main() {
     await title("Dashboard").waitFor();
     assert.ok(authReads > previousAuthReads, "the original session cookie was used after reload");
     assert.equal(await notice.count(), 0);
-    await mobileNav.getByRole("button", { name: "Payments", exact: true }).click();
+    await openFinance();
     await page.getByText("1 order with a balance", { exact: true }).waitFor();
     assert.ok(await page.getByText("GHS 1,040", { exact: true }).first().isVisible());
     assert.ok(await page.getByRole("img", { name: "Sewsiness" }).first().isVisible());
@@ -164,7 +168,7 @@ async function main() {
     const destinations = {
       dashboard: "Dashboard", customers: "Customers", messages: "Messages", orders: "Orders",
       board: "Production board", fittings: "Fittings", tasks: "Tasks", "style-assist": "Style assist",
-      quote: "Quotes", payments: "Payments", costing: "True costing", projection: "Business projection",
+      quote: "Quotes", payments: "Finance", costing: "True cost", projection: "Business projection",
       "accra-runs": "Market runs", assets: "Inventory", contacts: "Contacts", "asset-register": "Asset register",
       "ready-to-wear": "Ready-to-wear shop", team: "Team members", community: "Community",
       curriculum: "Curriculum", webinars: "Webinars & training", progress: "Training progress", portfolio: "Portfolio",

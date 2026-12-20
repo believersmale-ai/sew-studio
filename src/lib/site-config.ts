@@ -46,7 +46,7 @@ export const AUDIENCE = [
 
 export const APP_FEATURES = [
   {
-    name: "True Costing",
+    name: "True cost",
     text: "Price every job from your real costs (materials, trims, labour and overhead). When you add an order, the price comes from your costing, and you can still change it.",
   },
   {

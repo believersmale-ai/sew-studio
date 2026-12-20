@@ -434,7 +434,7 @@ export default function QuickQuote() {
 
           <div className="grid gap-2 rounded-lg border border-[#EEDFE3] p-3">
             <p className="font-semibold text-sm">Labour costing</p>
-            <p className="text-xs text-stone-500">Labour cost = base labour rate × selected complexity multiplier. Included in True Cost, not profit.</p>
+            <p className="text-xs text-stone-500">Labour cost = base labour rate × selected complexity multiplier. Included in true cost, not profit.</p>
             <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
               <div className="grid gap-1"><Label htmlFor="qq-labour-base">Base labour  (studio currency)</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-labour-base" type="number" inputMode="decimal" min={0} value={labourBaseOverride ?? garmentDefault} onChange={e=>setLabourBaseOverride(Math.max(0,Number(e.target.value)||0))} /></div>
               <div className="grid gap-1"><Label htmlFor="qq-complexity-multiplier">Complexity multiplier ×</Label><Input className="w-full min-w-0 min-h-12 text-base" id="qq-complexity-multiplier" type="number" inputMode="decimal" min={0.01} max={100} step={0.05} value={complexityMultiplier} onChange={e=>setComplexityMultiplierOverride(Math.min(100,Math.max(0.01,Number(e.target.value)||0.01)))} /></div>
@@ -587,7 +587,7 @@ export default function QuickQuote() {
               </span>
             </div>
 
-            {calc.estMargin < 0 && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">Warning: final price is below True Cost. This quote makes a loss.</p>}
+            {calc.estMargin < 0 && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-800">Warning: final price is below true cost. This quote makes a loss.</p>}
             {calc.estMargin >= 0 && calc.estMarginPct < 10 && <p role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Low profit margin: consider reviewing the selling price.</p>}
             <LineItem label="Balance after deposit" value={Math.max(0,calc.total-calc.suggestedDeposit)} emphasized />
             {(pricingLoading || pricingError) && <p role="status" className="text-sm text-amber-800">{pricingLoading ? "Loading studio pricing…" : "Studio pricing could not load."} {pricingError && <button type="button" className="underline" onClick={()=>void retryPricing()}>Retry</button>}</p>}
