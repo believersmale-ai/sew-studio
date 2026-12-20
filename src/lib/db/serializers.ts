@@ -92,6 +92,7 @@ export function serializeOrder(o: Record<string, any>) {
     status: o.status,
     productionStage: o.production_stage ?? null,
     productionLog: o.production_log ?? {},
+    productionStartedAt: o.production_started_at ?? null,
     assignedStaffId: o.assigned_staff_id,
     assignedStaff: o.assigned_staff ? serializeUser(o.assigned_staff) : undefined,
     sellingPrice: o.selling_price,

@@ -7,6 +7,7 @@ import { filterNavigationSections, navigationItemKey } from "@/lib/workspace-nav
 import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
 import type { MenuKey } from "@/lib/menu-config";
+import { BOARD_STAGE_LABELS } from "@/lib/production-stages";
 import { formatCurrency, shortDate } from "@/lib/format";
 import type { Order, Customer, User, Settings, Payment, Fitting, Task } from "@/lib/types";
 import { useWorkspaceActivities } from "@/hooks/useWorkspaceActivities";
@@ -25,9 +26,7 @@ type Summary = {
   outstandingAlertThreshold:number; outstandingOverThreshold:boolean;
 
 };
-const stages = [
-  ["Before production","Waiting"], ["Garment Production","Sewing"], ["Quality Control","Checking"], ["Done","Done"], ["Collected","Collected"]
-] as const;
+const stages = Object.entries(BOARD_STAGE_LABELS);
 function dueLabel(date: Order["deliveryDate"]) {
   if(!date) return "Delivery date not set";
   const d = new Date(date); const now = new Date();
@@ -144,7 +143,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
       {canView("payments")&&s.outstanding>0&&<CleanListRow title="Payments to follow up" trailing={money(s.outstanding)} onClick={finances}/>}
     </CleanSection>}
     {canView("orders")&&<CleanSection title="Production" className="atelier-home-panel">
-      <div className="grid grid-cols-5 gap-1">{stages.map(([key,label])=>{const count=s.statusCounts.find(x=>x.status===key)?.count??0;return <button key={key} type="button" disabled={!canView("board")} onClick={()=>go("board")} className={"min-w-0 min-h-14 border-t-4 pt-2 text-center "+(count?"border-[#800020]":"border-[#E4DEDD]")}><span className="block font-semibold tabular-nums">{count}</span><span className="block break-words text-[11px] leading-tight text-stone-600 sm:text-xs">{label}</span></button>})}</div>
+      <div className="grid grid-cols-5 gap-1">{stages.map(([key,label])=>{const count=s.statusCounts.find(x=>x.status===label)?.count??0;return <button key={key} type="button" disabled={!canView("board")} onClick={()=>go("board")} className={"min-w-0 min-h-14 border-t-4 pt-2 text-center "+(count?"border-[#800020]":"border-[#E4DEDD]")}><span className="block font-semibold tabular-nums">{count}</span><span className="block break-words text-[11px] leading-tight text-stone-600 sm:text-xs">{label}</span></button>})}</div>
     </CleanSection>}
     {canView("orders")&&<CleanSection title="Active orders" action={s.activeOrders.length>10?<CleanButton variant="link" onClick={()=>go("orders")}>View all</CleanButton>:undefined}>
       {s.activeOrders.length?<div data-dashboard-active-orders>{s.activeOrders.slice(0,10).map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={[o.customer?.name||"Customer order",canView("payments")?balanceLabel(o):null].filter(Boolean).join(" · ")} trailing={o.deliveryDate?shortDate(o.deliveryDate):undefined} onClick={()=>openOrder(o)}/>)}</div>:<CleanEmpty title="No active orders" description="Create an order to start tracking production."/>}

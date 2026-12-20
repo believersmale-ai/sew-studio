@@ -23,6 +23,7 @@ import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { formatCurrency, shortDate, isOverdue } from "@/lib/format";
+import { compareFittingsByDate, formatFittingDate, isUpcomingFitting } from "@/lib/fitting-status";
 import type { Order, User, Task } from "@/lib/types";
 
 import { QualityReport } from "@/components/atelier/QualityReport";
@@ -40,6 +41,10 @@ import {
 import { cn } from "@/lib/utils";
 import {
   ALL_STAGES,
+  BOARD_STAGE_LABELS,
+  isActiveStudioOrder,
+  isCollectedStudioOrder,
+  isWaitingStudioOrder,
   STAGE_GROUPS,
   effectiveStage,
   productionBoardStage,
@@ -60,14 +65,14 @@ type ColumnDef = {
   dropStatus?: string;
 };
 
-const PRE_PRODUCTION = ["Enquiry", "Quoted", "Consultation", "Confirmed", "Deposit Paid"];
 const FINISHED = ["Collected/Delivered", "Completed"];
 
 const BOARD_COLUMNS: ColumnDef[] = [
-  {key:"garment",title:"Garment Production",stages:[...STAGE_GROUPS[0].stages,...STAGE_GROUPS[1].stages],dropStatus:"In Production"},
-  {key:"quality",title:"Quality Control",stages:["Quality Check","Final Approval"]},
-  {key:"done",title:"Done",statuses:["Ready"],stages:["Ready for Collection/Delivery"],dropStatus:"Ready"},
-  {key:"collected",title:"Collected",statuses:FINISHED,stages:["Collected/Delivered"],dropStatus:"Collected/Delivered"},
+  {key:"waiting",title:BOARD_STAGE_LABELS.waiting},
+  {key:"garment",title:BOARD_STAGE_LABELS.garment,stages:[...STAGE_GROUPS[0].stages,...STAGE_GROUPS[1].stages],dropStatus:"In Production"},
+  {key:"quality",title:BOARD_STAGE_LABELS.quality,stages:["Quality Check","Final Approval"]},
+  {key:"done",title:BOARD_STAGE_LABELS.done,statuses:["Ready"],stages:["Ready for Collection/Delivery"],dropStatus:"Ready"},
+  {key:"collected",title:BOARD_STAGE_LABELS.collected,statuses:FINISHED,stages:["Collected/Delivered"],dropStatus:"Collected/Delivered"},
 ];
 
 /** Which column an order sits in. Orders in production are placed by their detailed stage. */
@@ -103,8 +108,9 @@ function hashIndex(s: string, mod: number) {
 }
 
 function matchesPriority(o: Order, filter: string) {
-  const finished = FINISHED.includes(o.status);
-  if (filter === "active") return !finished;
+  const finished = isCollectedStudioOrder(o);
+  if (filter === "active") return isActiveStudioOrder(o);
+  if (filter === "waiting") return isWaitingStudioOrder(o);
   if (filter === "completed") return finished;
   if (filter === "overdue") return !finished && !!o.deliveryDate && isOverdue(o.deliveryDate);
   if (filter === "soon") return !finished && !!o.deliveryDate && !isOverdue(o.deliveryDate) && Date.parse(o.deliveryDate) <= Date.now()+7*86400000;
@@ -242,7 +248,7 @@ export default function ProductionBoard() {
     const orderId = String(active.id);
     const targetKey = String(over.id);
     const col = BOARD_COLUMNS.find((c) => c.key === targetKey);
-    if (!col) return;
+    if (!col || (!col.stages && !col.dropStatus)) return;
     const order = flatOrders.get(orderId);
     if (!order) return;
     if (columnKeyFor(order) === col.key) return; // already in this column
@@ -294,10 +300,9 @@ export default function ProductionBoard() {
           <h2 className="font-semibold text-[#35121D]">View</h2>
           <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list",...(canFilterByStaff?["quality"] as const:[])] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-xl min-h-12 px-3 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
         </div>
-        <label className="mt-2 flex items-center gap-2 text-xs font-medium">Priority<select aria-label="Filter production priorities" value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)} className="min-h-11 flex-1 rounded-md border bg-white px-2 text-sm">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><option key={f.key} value={f.key}>{f.label} · {(orders||[]).filter(o=>columnKeyFor(o)!==null&&matchesPriority(o,f.key)&&(staffFilter==="all"||o.assignedStaffId===staffFilter)&&`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase())).length}</option>)}</select></label>
+        <label className="mt-2 flex items-center gap-2 text-xs font-medium">Priority<select aria-label="Filter production priorities" value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)} className="min-h-11 flex-1 rounded-md border bg-white px-2 text-sm">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"waiting",label:"Waiting"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><option key={f.key} value={f.key}>{f.label} · {(orders||[]).filter(o=>columnKeyFor(o)!==null&&matchesPriority(o,f.key)&&(staffFilter==="all"||o.assignedStaffId===staffFilter)&&`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase())).length}</option>)}</select></label>
       </section>}
       {tasksError&&<p className="mb-2 text-xs text-amber-800">Task details unavailable.</p>}
-      {layout==="board"&&!isLoading&&!ordersError&&<nav aria-label="Production stages" className="mb-3 grid grid-cols-2 gap-1 sm:grid-cols-4">{columns.map(c=><a key={c.key} href={`#board-col-${c.key}`} className="flex min-h-11 items-center justify-between gap-1 rounded-md border border-[#EEDFE3] bg-white px-2 py-1 text-xs font-semibold text-[#800020]"><span>{c.title}</span><span className="tabular-nums">{c.cards.length}</span></a>)}</nav>}
       {/* Board */}
       {layout==="quality"&&canFilterByStaff?<QualityReport/>:ordersError ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 sm:p-6">
@@ -352,7 +357,7 @@ export default function ProductionBoard() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveId(null)}
         >
-          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 2xl:grid-cols-5">
             {columns.map(col=><Column key={col.key} col={col} total={col.cards.length} cards={col.cards} onOpen={id=>go("order",{id})} onMove={(id,value)=>{if(!statusMut.isPending)statusMut.mutate({id,move:moveFromValue(value)})}} isUpdating={statusMut.isPending}/>)}
           </div>
           <DragOverlay dropAnimation={null}>
@@ -392,7 +397,7 @@ function Column({
   onMove: (id: string, status: string) => void;
   isUpdating: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: col.key });
+  const { setNodeRef, isOver } = useDroppable({ id: col.key, disabled: !col.stages && !col.dropStatus });
   return (
     <div
       ref={setNodeRef}
@@ -459,7 +464,7 @@ function Card({
     setNodeRef,
     transform,
     isDragging,
-  } = useDraggable({ id: order.id, disabled: overlay });
+  } = useDraggable({ id: order.id, disabled: overlay || isWaitingStudioOrder(order) });
 
   const style: React.CSSProperties = {
     transform: transform ? CSS.Translate.toString(transform) : undefined,
@@ -506,7 +511,7 @@ function Card({
             {order.customer?.name || "—"}
           </div>
         </div>
-        <button
+        {!isWaitingStudioOrder(order) && <button
           type="button"
           {...listeners}
           {...attributes}
@@ -515,7 +520,7 @@ function Card({
           className="-m-2 grid size-9 shrink-0 cursor-grab touch-none place-items-center rounded-md text-stone-400 hover:bg-[#FAF0F2] hover:text-[#800020] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45] active:cursor-grabbing"
         >
           <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        </button>}
       </div>
 
       {/* Garment, with a small picture only when the order has one */}
@@ -536,7 +541,7 @@ function Card({
 
       {/* Status + priority */}
       <div className="flex items-center gap-1.5 flex-wrap mt-2">
-
+        {isWaitingStudioOrder(order) && <StatusBadge status={order.status} />}
         {order.priority === "High" && (
           <span
             className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wide text-[#800020] font-semibold"
@@ -551,7 +556,7 @@ function Card({
       {/* Where the garment is in the workshop */}
       {(() => {
         const stage = effectiveStage(order);
-        if (!stage || PRE_PRODUCTION.includes(order.status)) return null;
+        if (!stage || isWaitingStudioOrder(order)) return null;
         const log = logOf(order);
         const done = completedCount(log);
         const rework = stage === "Alterations Required" || stage === "Alterations in Progress";
@@ -579,17 +584,17 @@ function Card({
 
 
       {/* Mobile-friendly status control: drag remains available on larger screens. */}
-      {!overlay && (
+      {!overlay && !isWaitingStudioOrder(order) && (
         <div className="mt-3" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
           <label className="sr-only" htmlFor={`move-${order.id}`}>Set the stage for {order.garmentDesign}</label>
           <select
             id={`move-${order.id}`}
             value={columnKeyFor(order)??"garment"}
             disabled={isUpdating}
-            onChange={(event) => {const col=BOARD_COLUMNS.find(c=>c.key===event.target.value);if(col)onMove(order.id,col.stages?`stage:${col.stages[0]}`:`status:${col.dropStatus}`)}}
+            onChange={(event) => {const col=BOARD_COLUMNS.find(c=>c.key===event.target.value);if(col&&(col.stages||col.dropStatus))onMove(order.id,col.stages?`stage:${col.stages[0]}`:`status:${col.dropStatus}`)}}
             className="w-full min-h-10 rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-3 text-xs font-medium text-[#4B2630] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10 disabled:opacity-60"
           >
-            {BOARD_COLUMNS.map(c=><option key={c.key} value={c.key}>{c.title}</option>)}
+            {BOARD_COLUMNS.filter(c=>c.stages||c.dropStatus).map(c=><option key={c.key} value={c.key}>{c.title}</option>)}
           </select>
         </div>
       )}
@@ -627,11 +632,11 @@ function OrderWork({order}:{order:CardOrder}){
  const {go}=useNav();const role=useRole(s=>s.role);const qc=useQueryClient();
  const [mode,setMode]=useState<"fitting"|"task"|null>(null);
  const [date,setDate]=useState("");const [title,setTitle]=useState("");
- const next=(order.fittings??[]).filter(f=>f.status==="Scheduled"&&!isOverdue(f.date)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+ const next=(order.fittings??[]).filter(f=>isUpcomingFitting(f)).sort(compareFittingsByDate)[0];
  const open=order.tasks?.filter(t=>t.status!=="Done");
  const mutation=useMutation({mutationFn:()=>mode==="fitting"?apiPost(`/api/orders/${order.id}/fittings`,{date,status:"Scheduled"}):apiPost("/api/tasks",{orderId:order.id,title:title.trim(),priority:"Medium",status:"To Do",dueDate:date||undefined}),onSuccess:()=>{setMode(null);setDate("");setTitle("");for(const key of ["orders","order","tasks","dashboard"])void qc.invalidateQueries({queryKey:[key]});toast.success("Saved")},onError:(e:Error)=>toast.error(e.message)});
  return <div className="mt-2 space-y-1 border-t pt-2 text-xs" onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
- <div className="flex flex-wrap justify-between gap-1"><span>Fitting: {next?shortDate(next.date):"None"}</span><span>Tasks: {open?open.length:"Unavailable"}</span></div>
+ <div className="flex flex-wrap justify-between gap-1"><span>Fitting: {next?formatFittingDate(next):"None"}</span><span>Tasks: {open?open.length:"Unavailable"}</span></div>
 
  <div className="flex flex-wrap gap-2">{(role==="madam"||role==="staff")&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("fitting");setDate("");setTitle("")}}>Add fitting</button>}{role!=="trainee"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setMode("task");setDate("");setTitle("")}}>Add task</button>}{role==="madam"&&<button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}</div>
  {mode&&<form className="space-y-2" onSubmit={e=>{e.preventDefault();if(!mutation.isPending)mutation.mutate()}}>{mode==="task"&&<input required aria-label="Task title" value={title} onChange={e=>setTitle(e.target.value)} className="w-full rounded border p-2"/>}<input aria-label={mode==="fitting"?"Fitting date":"Task due date"} type="date" required={mode==="fitting"} value={date} onChange={e=>setDate(e.target.value)} className="w-full rounded border p-2"/><button disabled={mutation.isPending||(mode==="task"&&!title.trim())} className="rounded bg-[#800020] px-3 py-2 text-white">Save</button><button type="button" disabled={mutation.isPending} className="ml-2" onClick={()=>setMode(null)}>Cancel</button></form>}

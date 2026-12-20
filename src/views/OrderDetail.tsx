@@ -64,7 +64,8 @@ import { InternationalSettlements } from "@/components/atelier/InternationalSett
 import { InternationalReceiptMatch } from "@/components/atelier/InternationalReceiptMatch";
 import { QualityInspections } from "@/components/atelier/QualityInspections";
 import { ProductionStageTracker } from "@/components/atelier/ProductionStageTracker";
-import { ALL_STAGES, completedCount, logOf } from "@/lib/production-stages";
+import { formatFittingDate, fittingScheduleStatus, isUpcomingFitting } from "@/lib/fitting-status";
+import { ALL_STAGES, completedCount, daysSinceProductionStarted, logOf } from "@/lib/production-stages";
 import { EmptyState, SkeletonCard } from "@/components/atelier/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -186,12 +187,7 @@ export default function OrderDetail() {
     ? Math.min(100, Math.round((paid / order.sellingPrice) * 100))
     : 0;
 
-  const daysInProduction = useMemo(() => {
-    if (!order) return 0;
-    const start = new Date(order.createdAt).getTime();
-    const end = Date.now();
-    return Math.max(0, Math.round((end - start) / (1000 * 60 * 60 * 24)));
-  }, [order]);
+  const daysInProduction = daysSinceProductionStarted(order);
 
   // Keep the existing controls and endpoint, with immediate guarding across all stage controls.
   type StageChange = string | { stageUpdate: { stage: string; state: "done" | "skipped" | "pending" } };
@@ -549,17 +545,15 @@ export default function OrderDetail() {
                   label="Current Status"
                   valueNode={<StatusBadge status={order.status} />}
                 />
-                <Stat
-                  label="Days in Production"
+                {daysInProduction !== null && <Stat
+                  label="Days in production"
                   value={`${daysInProduction}`}
                   sub={daysInProduction === 1 ? "day" : "days"}
-                />
+                />}
                 <Stat
                   label="Fittings"
-                  value={`${order.fittings?.length ?? 0}`}
-                  sub={
-                    (order.fittings?.length ?? 0) === 1 ? "scheduled" : "scheduled"
-                  }
+                  value={`${(order.fittings ?? []).filter(f => isUpcomingFitting(f)).length}`}
+                  sub="upcoming"
                 />
                 <Stat
                   label="Open Tasks"
@@ -867,7 +861,7 @@ export default function OrderDetail() {
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-[#2F151B] flex items-center gap-1.5">
                         <CalendarDays className="w-3.5 h-3.5 text-stone-400" />
-                        {formatDate(f.date)}
+                        {formatFittingDate(f)}
                       </div>
                       {f.notes && (
                         <div className="text-[12px] text-stone-500 mt-1">
@@ -875,7 +869,7 @@ export default function OrderDetail() {
                         </div>
                       )}
                     </div>
-                    <StatusBadge status={f.status} />
+                    <StatusBadge status={fittingScheduleStatus(f)} />
                   </div>
                 ))}
               </div>
@@ -1064,7 +1058,7 @@ export default function OrderDetail() {
                   </span>
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              {daysInProduction !== null && <div className="flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5 text-[#800020]" />
                 <span>
                   In production for{" "}
@@ -1072,7 +1066,7 @@ export default function OrderDetail() {
                     {daysInProduction} day{daysInProduction === 1 ? "" : "s"}
                   </span>
                 </span>
-              </div>
+              </div>}
             </div>
           </SectionCard>
         </div>

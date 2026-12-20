@@ -1,5 +1,6 @@
 "use client";
-import {productionBoardStage,BOARD_STAGE_LABELS} from "@/lib/production-stages";
+import { productionBoardStage, BOARD_STAGE_LABELS, isActiveStudioOrder } from "@/lib/production-stages";
+import { compareFittingsByDate, isUpcomingFitting } from "@/lib/fitting-status";
 
 import { useEffect, useMemo, useState } from "react";
 import { useMenuSettings } from "@/stores/menu-settings";
@@ -35,7 +36,6 @@ import {
   isWithinDays,
   isOverdue,
   ORDER_STATUSES,
-  ACTIVE_STATUSES,
   ENTRY_SOURCES,
   orderTrueCost,
 } from "@/lib/format";
@@ -130,8 +130,6 @@ function monthlyBuckets<T>(
   }
   return buckets;
 }
-
-const ACTIVE = ACTIVE_STATUSES as readonly string[];
 
 /** Status category → text color class for the pipeline tile count. */
 const STATUS_CATEGORY_COLOR: Record<string, string> = {
@@ -230,14 +228,13 @@ function MainDashboard() {
       0
     );
 
-    const activeOrders = orders.filter((o) => ACTIVE.includes(o.status));
+    const activeOrders = orders.filter(isActiveStudioOrder);
 
     const statusCounts: {status: string; count: number}[] = Object.entries(BOARD_STAGE_LABELS).map(([key,status])=>({status,count:orders.filter(o=>productionBoardStage(o)===key).length}));
-    statusCounts.unshift({status:"Before production",count:orders.filter(o=>productionBoardStage(o)===null).length});
 
-    const scheduledFittings = fittings.filter(f=>f.status==="Scheduled" && !isOverdue(f.date));
+    const scheduledFittings = fittings.filter(f => isUpcomingFitting(f, now.getTime()));
     const upcomingFittings = scheduledFittings
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .sort(compareFittingsByDate)
       .slice(0, 5);
 
     const overdueTasks = tasks.filter(

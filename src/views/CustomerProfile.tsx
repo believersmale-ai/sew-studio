@@ -1,5 +1,8 @@
 "use client";
 
+import { isActiveStudioOrder, isCollectedStudioOrder, isWaitingStudioOrder } from "@/lib/production-stages";
+import { compareFittingsByDate, formatFittingDate, fittingScheduleStatus, isUpcomingFitting } from "@/lib/fitting-status";
+
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -334,13 +337,13 @@ export default function CustomerProfile() {
   const sortedOrders = [...orders].sort(
     (a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()
   );
-  const filteredOrders = sortedOrders.filter(o=>(orderFilter==="all"||(orderFilter==="completed"?FINISHED.has(o.status):!FINISHED.has(o.status)))&&[o.garmentDesign,o.status,o.assignedStaff?.fullName].some(v=>(v||"").toLowerCase().includes(orderSearch.trim().toLowerCase())));
+  const filteredOrders = sortedOrders.filter(o=>(orderFilter==="all"||(orderFilter==="completed"?isCollectedStudioOrder(o):orderFilter==="waiting"?isWaitingStudioOrder(o):isActiveStudioOrder(o)))&&[o.garmentDesign,o.status,o.assignedStaff?.fullName].some(v=>(v||"").toLowerCase().includes(orderSearch.trim().toLowerCase())));
   const latestOrder = sortedOrders[0];
-  const inProgress = orders.filter((o) => !FINISHED.has(o.status)).length;
+  const inProgress = orders.filter(isActiveStudioOrder).length;
   const bookedValue = orders.reduce((n, o) => n + (Number(o.sellingPrice) || 0), 0);
   const stats: { label: string; value: string; hideOnPhone?: boolean }[] = [
     { label: "Orders", value: String(orders.length) },
-    { label: "In progress", value: String(inProgress) },
+    { label: "Active", value: String(inProgress) },
     ...(canSeeMoney ? [{ label: "Booked", value: formatCurrency(bookedValue) }] : []),
     { label: "Last order", value: latestOrder ? shortDate(latestOrder.orderDate) : "None", hideOnPhone: canSeeMoney },
   ];
@@ -365,10 +368,10 @@ export default function CustomerProfile() {
   ].filter((g) => !!g.value);
 
   const latestMeasurements = [...measurements].sort((a, b) => new Date(b.dateTaken).getTime() - new Date(a.dateTaken).getTime())[0];
-  const completedOrders = orders.filter((o) => FINISHED.has(o.status)).length;
-  const pendingOrders = orders.filter((o) => /pending|new|quoted|awaiting/i.test(o.status)).length;
+  const completedOrders = orders.filter(isCollectedStudioOrder).length;
+  const pendingOrders = orders.filter(isWaitingStudioOrder).length;
   const fittings = orders.flatMap((o) => (o.fittings ?? []).map((f) => ({ ...f, garment: o.garmentDesign, orderId: o.id })));
-  const upcomingFittings = fittings.filter((f) => !/complete|done|cancel/i.test(f.status) && new Date(f.date).getTime() >= new Date().setHours(0,0,0,0)).sort((a,b) => Date.parse(a.date) - Date.parse(b.date));
+  const upcomingFittings = fittings.filter(f => isUpcomingFitting(f)).sort(compareFittingsByDate);
   const nextFitting = upcomingFittings[0];
   const completedFittings = fittings.filter((f) => /complete|done/i.test(f.status));
   const alterations = alterationRecords.filter((a) => !["Completed","Cancelled"].includes(a.status));
@@ -394,8 +397,8 @@ export default function CustomerProfile() {
     { key: "measurements", title: "Measurements", icon: Ruler, summary: latestMeasurements ? `Updated ${shortDate(latestMeasurements.dateTaken)}` : "No measurements recorded", lines: latestMeasurements ? (["bust", "waist", "hip"] as const).filter((k) => latestMeasurements[k] != null).map((k) => `${k}: ${fromCm(toCm(latestMeasurements[k], latestMeasurements.unit || "cm"), DEFAULT_MEASUREMENT_UNIT)} ${DEFAULT_MEASUREMENT_UNIT}`) : [], action: "View measurements" },
     { key: "fit", title: "Proportions & fit", icon: ClipboardList, summary: customer.preferredFit || "Fit preference not recorded", lines: [latestMeasurements?.posture && `Posture: ${latestMeasurements.posture}`, latestMeasurements?.notes, customer.styleNotes].filter(Boolean) as string[], action: "View fit details" },
     { key: "style", title: "Style profile", icon: Sparkles, summary: customer.preferredStyles || "No preferred styles recorded", lines: [customer.favouriteColours && `Colours: ${customer.favouriteColours}`, customer.favouriteFabrics && `Fabrics: ${customer.favouriteFabrics}`, customer.designPreferences].filter(Boolean) as string[], action: "View style" },
-    { key: "orders", title: "Orders", icon: ShoppingBag, summary: `${orders.length} total · ${inProgress} active`, lines: [`${completedOrders} completed · ${pendingOrders} pending`, latestOrder && `Latest: ${latestOrder.garmentDesign}`].filter(Boolean) as string[], action: "View orders" },
-    { key: "fittings", title: "Fittings", icon: CalendarDays, summary: `${upcomingFittings.length} upcoming · ${completedFittings.length} completed`, lines: [`${alterations.length} open alterations · ${overdueAlterations.length} overdue`, upcomingFittings[0] && `Next fitting: ${shortDate(upcomingFittings[0].date)}`, upcomingAppointments[0] && `Next appointment: ${shortDate(upcomingAppointments[0].occurredAt)}`].filter(Boolean) as string[], action: "View fittings" },
+    { key: "orders", title: "Orders", icon: ShoppingBag, summary: `${orders.length} total · ${inProgress} active`, lines: [`${completedOrders} completed · ${pendingOrders} waiting`, latestOrder && `Latest: ${latestOrder.garmentDesign}`].filter(Boolean) as string[], action: "View orders" },
+    { key: "fittings", title: "Fittings", icon: CalendarDays, summary: `${upcomingFittings.length} upcoming · ${completedFittings.length} completed`, lines: [`${alterations.length} open alterations · ${overdueAlterations.length} overdue`, upcomingFittings[0] && `Next fitting: ${formatFittingDate(upcomingFittings[0])}`, upcomingAppointments[0] && `Next appointment: ${shortDate(upcomingAppointments[0].occurredAt)}`].filter(Boolean) as string[], action: "View fittings" },
     { key: "gallery", title: "Gallery", icon: ImageIcon, summary: `${gallery.length} saved images`, lines: gallery.slice(0,2).map((g) => g.title), action: "View gallery" },
     { key: "documents", title: "Documents", icon: FileText, summary: `${quotes.length} quotations · ${customerDocuments.length} files`, lines: [...quotes.slice(0,1).map((q) => `${q.garment} · ${shortDate(q.createdAt)}`), ...customerDocuments.slice(0,2).map((d) => `${d.category}: ${d.name}`)], action: "View documents" },
     { key: "feedback", title: "Feedback", icon: Heart, summary: `${feedback.length} feedback entries`, lines: [...feedback].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0,1).map((f) => `${f.rating}/5 · ${f.feedback || f.type}`), action: "View feedback" },
@@ -579,7 +582,7 @@ export default function CustomerProfile() {
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <button type="button" onClick={() => nextFitting ? openOrder(nextFitting.orderId) : setTab("fittings")} className="flex min-h-16 w-full items-center gap-3 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9] focus-visible:ring-2 focus-visible:ring-[#800020]">
                 <CalendarDays className="size-5 shrink-0 text-[#800020]" aria-hidden="true"/>
-                <span className="min-w-0 flex-1"><span className="block text-xs font-medium text-stone-600">Next fitting</span><span className="block break-words text-sm font-semibold text-[#351322]">{nextFitting ? nextFitting.garment : "None scheduled"}</span>{nextFitting && <span className="block text-xs text-stone-600">{shortDate(nextFitting.date)} · {nextFitting.status}</span>}</span>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-medium text-stone-600">Next fitting</span><span className="block break-words text-sm font-semibold text-[#351322]">{nextFitting ? nextFitting.garment : "None scheduled"}</span>{nextFitting && <span className="block text-xs text-stone-600">{formatFittingDate(nextFitting)} · {nextFitting.status}</span>}</span>
                 <ChevronRight className="size-4 shrink-0 text-stone-400" aria-hidden="true"/>
               </button>
               <button type="button" onClick={() => setTab("activity")} className="flex min-h-16 w-full items-center gap-3 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9] focus-visible:ring-2 focus-visible:ring-[#800020]">
@@ -618,8 +621,8 @@ export default function CustomerProfile() {
           <section aria-label="Customer order summary" className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322] sm:p-5 clean-surface">
             <p className="text-sm font-medium text-[#580F2B]">{canSeeMoney?"Total booked value":"Total orders"}</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
-            <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-[#f8eef1] p-2">
-              {[{label:"All",value:orders.length,filter:"all"},{label:"Active",value:inProgress,filter:"active"},{label:"Completed",value:completedOrders,filter:"completed"}].map(item=><button key={item.filter} type="button" aria-pressed={orderFilter===item.filter} onClick={()=>setOrderFilter(item.filter)} className={cn("min-h-16 rounded-lg p-2 text-left",orderFilter===item.filter?"border-b-2 border-[#800020] text-[#800020]":"border-b border-[#E4DEDD] text-stone-700")}><span className="block text-xs text-stone-600">{item.label}</span><span className="block text-xl font-semibold tabular-nums">{item.value}</span></button>)}
+            <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg bg-[#f8eef1] p-2 sm:grid-cols-4">
+              {[{label:"All",value:orders.length,filter:"all"},{label:"Active",value:inProgress,filter:"active"},{label:"Waiting",value:pendingOrders,filter:"waiting"},{label:"Completed",value:completedOrders,filter:"completed"}].map(item=><button key={item.filter} type="button" aria-pressed={orderFilter===item.filter} onClick={()=>setOrderFilter(item.filter)} className={cn("min-h-16 rounded-lg p-2 text-left",orderFilter===item.filter?"border-b-2 border-[#800020] text-[#800020]":"border-b border-[#E4DEDD] text-stone-700")}><span className="block text-xs text-stone-600">{item.label}</span><span className="block text-xl font-semibold tabular-nums">{item.value}</span></button>)}
             </div>
           </section>
           <SectionCard
@@ -648,7 +651,7 @@ export default function CustomerProfile() {
               />
             ) : (
               <div data-atelier-soft-rows>
-                <div className="space-y-2 p-3"><input aria-label="Search customer orders" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="Search garment, status or designer" className="min-h-11 w-full rounded-md border px-3 text-sm"/><div role="group" aria-label="Filter customer orders" className="flex flex-wrap gap-2">{["all","active","completed"].map(v=><button key={v} type="button" aria-pressed={orderFilter===v} onClick={()=>setOrderFilter(v)} className={cn("min-h-11 rounded-lg px-3 py-2 text-sm capitalize",orderFilter===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div></div>
+                <div className="space-y-2 p-3"><input aria-label="Search customer orders" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="Search garment, status or designer" className="min-h-11 w-full rounded-md border px-3 text-sm"/><div role="group" aria-label="Filter customer orders" className="flex flex-wrap gap-2">{["all","active","waiting","completed"].map(v=><button key={v} type="button" aria-pressed={orderFilter===v} onClick={()=>setOrderFilter(v)} className={cn("min-h-11 rounded-lg px-3 py-2 text-sm capitalize",orderFilter===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div></div>
                 {filteredOrders.length===0 && <div className="p-5 text-center text-sm text-stone-600">No matching orders. <button type="button" className="min-h-11 font-medium text-[#580F2B] underline" onClick={()=>{setOrderSearch("");setOrderFilter("all");}}>Clear filters</button></div>}
                 {filteredOrders.map((o) => (
                   <OrderRow key={o.id} o={o} showPrice={canSeeMoney} onOpen={openOrder} />
@@ -817,10 +820,10 @@ export default function CustomerProfile() {
           <section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322] clean-surface">
             <p className="text-sm text-[#580F2B]">Upcoming fittings</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingFittings.length}</h3>
-            {nextFitting && <button type="button" onClick={()=>openOrder(nextFitting.orderId)} className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-[#EEDFE3] p-3 text-left hover:bg-[#FCF8F9]"><span className="min-w-0"><span className="block text-xs text-[#580F2B]">Next fitting · {shortDate(nextFitting.date)}</span><span className="block break-words font-medium">{nextFitting.garment}</span></span><ChevronRight className="size-4 shrink-0"/></button>}
+            {nextFitting && <button type="button" onClick={()=>openOrder(nextFitting.orderId)} className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-[#EEDFE3] p-3 text-left hover:bg-[#FCF8F9]"><span className="min-w-0"><span className="block text-xs text-[#580F2B]">Next fitting · {formatFittingDate(nextFitting)}</span><span className="block break-words font-medium">{nextFitting.garment}</span></span><ChevronRight className="size-4 shrink-0"/></button>}
           </section>
           <SectionCard title="Fitting history">
-            {fittings.length ? <div data-atelier-soft-rows>{[...fittings].sort((a,b)=>new Date(b.date).getTime()-new Date(a.date).getTime()).map(f=><button type="button" key={f.id} onClick={()=>openOrder(f.orderId)} className="flex min-h-16 w-full items-start gap-3 py-3 text-left"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#FAF0F2] text-[#580F2B]"><CalendarDays className="size-5"/></span><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{f.garment}</span><span className="block text-xs text-stone-600">{shortDate(f.date)} · {f.status}</span>{f.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-xs text-stone-600">{f.notes}</span>}</span><ChevronRight className="mt-2 size-4 shrink-0"/></button>)}</div> : <p className="text-sm text-stone-500">No fittings linked to recorded orders.</p>}
+            {fittings.length ? <div data-atelier-soft-rows>{[...fittings].sort((a,b)=>new Date(b.date).getTime()-new Date(a.date).getTime()).map(f=><button type="button" key={f.id} onClick={()=>openOrder(f.orderId)} className="flex min-h-16 w-full items-start gap-3 py-3 text-left"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#FAF0F2] text-[#580F2B]"><CalendarDays className="size-5"/></span><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{f.garment}</span><span className="block text-xs text-stone-600">{formatFittingDate(f)} · {fittingScheduleStatus(f)}</span>{f.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-xs text-stone-600">{f.notes}</span>}</span><ChevronRight className="mt-2 size-4 shrink-0"/></button>)}</div> : <p className="text-sm text-stone-500">No fittings linked to recorded orders.</p>}
           </SectionCard>
         </TabsContent>
         <TabsContent value="alterations" className="mt-3">
@@ -921,7 +924,6 @@ export default function CustomerProfile() {
 }
 
 /** Orders that are done and no longer need attention. */
-const FINISHED = new Set<string>(["Collected/Delivered", "Completed"]);
 
 /** One order as a compact, tappable card: image, name and price, then status and dates. */
 function OrderRow({ o, showPrice, onOpen }: { o: Order; showPrice: boolean; onOpen: (id: string) => void }) {

@@ -1,4 +1,5 @@
 "use client";
+import { isUpcomingFitting } from "@/lib/fitting-status";
 import {useCallback,useEffect,useState} from "react";
 import {Bell,X,ChevronRight} from "lucide-react";
 import {useRole} from "@/stores/role";
@@ -20,7 +21,7 @@ function BusinessAlerts({close}:{close:()=>void}){
  {menu:"orders",count:active.filter(o=>isOverdue(o.deliveryDate)).length,label:"Overdue deliveries"},
  {menu:"orders",count:active.filter(o=>!!o.deliveryDate&&!isOverdue(o.deliveryDate)&&isWithinDays(o.deliveryDate,7)).length,label:"Deliveries due within seven days"},
  {menu:"orders",count:active.filter(o=>o.status==="Ready").length,label:"Ready for collection"},
- {menu:"fittings",count:data.fittings.filter(f=>f.status==="Scheduled"&&!isOverdue(f.date)&&isWithinDays(f.date,7)).length,label:"Upcoming fittings within seven days"},
+ {menu:"fittings",count:data.fittings.filter(f=>isUpcomingFitting(f)&&(isWithinDays(f.date,7)||!isOverdue(f.date)&&Date.parse(f.date)<=Date.now())).length,label:"Upcoming fittings within seven days"},
  {menu:"tasks",count:data.tasks.filter(t=>t.status!=="Done"&&isOverdue(t.dueDate)).length,label:"Overdue tasks"},
  {menu:"payments",count:balance>Number(data.settings?.outstandingBalanceAlertThreshold??2000)?1:0,label:"Outstanding balance above alert threshold"}
  ] as const;
