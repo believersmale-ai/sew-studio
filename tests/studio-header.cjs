@@ -149,7 +149,11 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const amounts = page.locator("[data-finance-amounts]");
         const refresh = page.getByRole("button", { name: "Refresh Finance" });
         const refreshStatus = page.locator("[data-finance-refresh-status]");
-        assert.equal(await amounts.locator("dd").count(), 3);
+        assert.deepEqual(await amounts.locator("dt").allTextContents(), [
+          "Received this month", "Received, all time", "Booked order value, all time", "Owed to you",
+        ]);
+        const fixtureMoney = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GHS", maximumFractionDigits: 0 });
+        assert.deepEqual(await amounts.locator("dd").allTextContents(), [0, 0, 1040, 1040].map(value => fixtureMoney.format(value)));
         const previous = await amounts.innerText();
         let releaseFinance;
         financeGate = new Promise(resolve => { releaseFinance = resolve; });
