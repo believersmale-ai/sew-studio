@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import {usePage,PageControls} from "@/components/atelier/PageControls";
+import {usePage,PageControls,useStudioPageSize} from "@/components/atelier/PageControls";
 import { useQuery } from "@tanstack/react-query";
 import { CashMovementSummary } from "@/components/atelier/CashMovementSummary";
 import { CashExpenses } from "@/components/atelier/CashExpenses";
@@ -81,8 +81,9 @@ export default function Payments() {
   const monthKey=(date:string)=>{const d=new Date(date);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`};
   const filtered = payments.filter(p=> { const d=new Date(p.date), now=new Date(); return (receiptMonth==="all"||monthKey(p.date)===receiptMonth) && matches(p.order) && (method==="all" || p.method===method) && (period==="all" || (d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear())); });
   const balances = owing.filter(r=>matches(r.order)&&(balanceFilter==="all"||(balanceFilter==="large"?r.balance>=1000: r.balance<1000)));
-  const receiptsPage=usePage(filtered,3,JSON.stringify([search,period,method,receiptMonth]));
-  const balancesPage=usePage(balances,3,JSON.stringify([search,balanceFilter]));
+  const pageSize = useStudioPageSize(3, 10);
+  const receiptsPage=usePage(filtered,pageSize,JSON.stringify([search,period,method,receiptMonth]));
+  const balancesPage=usePage(balances,pageSize,JSON.stringify([search,balanceFilter]));
   const exportPayments = () => {
     if (!canSee || isError || isLoading) return;
     const cell = (v: unknown) => { const raw=String(v??""); const safe=typeof v==="string" && /^\s*[=+@-]/.test(raw) ? "\u0027"+raw : raw; return '"'+safe.replace(/"/g,'""')+'"'; };

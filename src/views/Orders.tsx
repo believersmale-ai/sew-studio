@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {usePage,PageControls} from "@/components/atelier/PageControls";
+import {usePage,PageControls,useStudioPageSize} from "@/components/atelier/PageControls";
 import { useQuery } from "@tanstack/react-query";
 import {
   Plus,
@@ -197,7 +197,8 @@ export default function Orders() {
     setSort("newest");
   };
 
-  const paging=usePage(rows,2,JSON.stringify([search,statusFilter,staffFilter,deadline,sort]));
+  const pageSize = useStudioPageSize(2, 10);
+  const paging=usePage(rows,pageSize,JSON.stringify([search,statusFilter,staffFilter,deadline,sort]));
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full" data-atelier-surface="orders">
