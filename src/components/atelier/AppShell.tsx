@@ -349,10 +349,8 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   };
   const [navSearch, setNavSearch] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
-  const [moreSearch, setMoreSearch] = useState("");
-  const [moreSection, setMoreSection] = useState("");
   useEffect(() => {
-    if (!moreOpen) { setMoreSearch(""); setMoreSection(""); return; }
+    if (!moreOpen) return;
     const desktop = window.matchMedia("(min-width: 768px)");
     const onResize = () => { if (desktop.matches) setMoreOpen(false); };
     desktop.addEventListener("change", onResize);
@@ -431,7 +429,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
     ...(user ? [{ label: "Account", items: [{ to: "profile" as const, label: "My profile", icon: UserRound }] }] : []),
   ];
   const desktopSections = filterNavigationSections(menuSections, navSearch);
-  const mobileSections = filterNavigationSections(menuSections, moreSearch, moreSection);
+  const mobileSections = filterNavigationSections(menuSections);
   const mobileItems = primaryNavigation(allItems, MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff);
   const primaryActiveIndex = mobileItems.findIndex(itemActive);
   const moreActive = moreOpen || primaryActiveIndex < 0;
@@ -632,21 +630,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
                 <DialogPrimitive.Close asChild><button type="button" aria-label="Close workspace menu" className="grid size-11 shrink-0 place-items-center rounded-md text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><X className="size-6" aria-hidden="true"/></button></DialogPrimitive.Close>
               </div>
             </div>
-            <DialogPrimitive.Description className="sr-only">Search or choose any page available to your workspace role.</DialogPrimitive.Description>
-            <div data-workspace-menu-controls className="shrink-0 space-y-1.5 border-b border-[#eee2e6] bg-white px-4 pb-2 pt-3">
-              <div className="flex min-h-12 items-center gap-2 rounded-lg border border-[#D7CCCF] bg-white px-3 focus-within:border-[#800020] focus-within:ring-1 focus-within:ring-[#800020]">
-                <Search className="size-5 shrink-0 text-[#65595d]" aria-hidden="true"/>
-                <input aria-label="Filter menu" type="search" value={moreSearch} onChange={e => { setMoreSearch(e.target.value); setMoreSection(""); }} placeholder="Filter menu" className="min-h-11 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base !outline-none !ring-0 !shadow-none placeholder:text-[#65595d]"/>
-                {moreSearch && <button type="button" aria-label="Clear menu filter" onClick={() => setMoreSearch("")} className="-mr-2 grid size-11 shrink-0 place-items-center text-[#65595d]"><X className="size-4" aria-hidden="true"/></button>}
-              </div>
-              <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-[#65595d]">
-                <span>Section</span>
-                <select aria-label="Menu section" value={moreSection} onChange={e => setMoreSection(e.target.value)} className="h-11 min-w-0 flex-1 rounded-md border border-[#D7CCCF] bg-white px-3 text-base font-medium text-[#30272a] focus-visible:outline focus-visible:outline-[#800020]">
-                  <option value="">All sections</option>
-                  {menuSections.map(section => <option key={section.label} value={section.label}>{section.label}</option>)}
-                </select>
-              </label>
-            </div>
+            <DialogPrimitive.Description className="sr-only">Choose a page available to your workspace role.</DialogPrimitive.Description>
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-2.5">
               {mobileSections.map(section => <section key={section.label} className="overflow-hidden rounded-xl border border-[#eee2e6] bg-white">
                 <h3 className="border-b border-[#eee2e6] bg-[#f5ecee] px-3 py-2 text-xs font-semibold text-[#68162c]">{section.label}</h3>
@@ -659,7 +643,6 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
                   </button>;
                 })}
               </section>)}
-              {!mobileSections.length && <div role="status" className="py-8 text-sm"><p className="font-semibold">No matching pages</p><p className="mt-2 text-[#65595d]">Try another search or select all sections.</p><button type="button" className="mt-3 min-h-11 font-semibold text-[#800020] underline" onClick={() => { setMoreSearch(""); setMoreSection(""); }}>Show all pages</button></div>}
             </nav>
             {user && <div className="shrink-0 border-t border-[#eee2e6] bg-white px-4 pb-safe">
               <button type="button" onClick={() => { setMoreOpen(false); logout(); }} className="flex min-h-12 w-full items-center gap-3 px-2 text-sm font-semibold text-[#800020] focus-visible:outline focus-visible:outline-[#800020]"><LogOut className="size-5" aria-hidden="true"/> Sign out</button>
