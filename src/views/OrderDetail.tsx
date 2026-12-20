@@ -119,9 +119,9 @@ export default function OrderDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [generatingPortal, setGeneratingPortal] = useState(false);
-  const [tab, setTab] = useState<"invoice" | "receipts" | "production" | "costing" | null>(()=>params.recordPayment==="1"&&canSeeMoney?"invoice":null);
+  const [tab, setTab] = useState<"invoice" | "receipts" | "production" | "costing" | null>(()=>canSeeMoney && params.receipt ? "receipts" : params.recordPayment==="1"&&canSeeMoney?"invoice":null);
   const [autoPayment,setAutoPayment] = useState(()=>params.recordPayment==="1"&&canSeeMoney);
-  const [receiptPaymentId, setReceiptPaymentId] = useState<string | null>(null);
+  const [receiptPaymentId, setReceiptPaymentId] = useState<string | null>(() => params.receipt || null);
 
   const { data: order, isLoading, isError, error, refetch } = useQuery<Order>({
     queryKey: ["order", selectedId],

@@ -239,3 +239,9 @@ test("activity shortcuts prioritize relevant permitted destinations while retain
   assert.deepEqual(prioritizeWorkspaceViews(retail,["orders","dashboard","ready-to-wear","customers"]).slice(0,2),["dashboard","ready-to-wear"]);
   assert.deepEqual(prioritizeWorkspaceViews(training,["orders","dashboard","team","customers"]).slice(0,2),["dashboard","team"]);
 });
+
+test("new payment receipts use the stored issuance number while older references stay unchanged", () => {
+  assert.equal(receiptNumber({ id: "payment-old" }), "RCPT-payment-old");
+  assert.equal(receiptNumber({ id: "payment-new", receiptNumber: "RCPT-2026-00001" }), "RCPT-2026-00001");
+  assert.equal(receiptNumber({ id: "payment-new", receiptNumber: "RCPT-2026-100000" }), "RCPT-2026-100000");
+});
