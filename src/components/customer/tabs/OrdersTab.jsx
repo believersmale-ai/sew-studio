@@ -1,3 +1,4 @@
+import { isActiveStudioOrder, isCollectedStudioOrder, isWaitingStudioOrder } from "@/lib/production-stages";
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
@@ -6,13 +7,14 @@ import StatusBadge from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 
 export default function OrdersTab({ orders, isStaff, customerId }) {
-  const active = orders.filter(o => !['Completed', 'Collected/Delivered'].includes(o.status)).length;
-  const completed = orders.filter(o => o.status === 'Completed').length;
+  const active = orders.filter(isActiveStudioOrder).length;
+  const waiting = orders.filter(isWaitingStudioOrder).length;
+  const completed = orders.filter(isCollectedStudioOrder).length;
 
   return (
     <div className="bg-white border border-[#E7E5E4] rounded-sm">
       <div className="px-5 py-3 border-b border-[#E7E5E4] flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">Orders ({orders.length}) · {active} active · {completed} completed</h3>
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">Orders ({orders.length}) · {active} active · {waiting} waiting · {completed} completed</h3>
         <Link to={`/orders/new?customer=${customerId}`}><Button size="sm" className="gap-1.5 rounded-sm bg-[#800020] hover:bg-[#6b0018] text-white"><Plus className="w-3.5 h-3.5" /> New Order</Button></Link>
       </div>
       <div className="p-5">

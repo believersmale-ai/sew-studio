@@ -26,7 +26,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiDelete, apiGet } from "@/lib/api";
-import { formatDate, isOverdue } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { compareFittingsByDate, formatFittingDate, fittingScheduleStatus, isUpcomingFitting } from "@/lib/fitting-status";
 import type { Customer, Fitting } from "@/lib/types";
 import { useNav } from "@/stores/nav";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
@@ -46,11 +47,12 @@ interface DashboardFittingsResponse {
   fittings: FittingWithOrder[];
 }
 
-type StatusFilter = "All" | "Scheduled" | "Completed" | "Alterations Needed";
+type StatusFilter = "All" | "Scheduled" | "Overdue" | "Completed" | "Alterations Needed";
 
 const STATUS_FILTERS: StatusFilter[] = [
   "All",
   "Scheduled",
+  "Overdue",
   "Completed",
   "Alterations Needed",
 ];
@@ -98,14 +100,14 @@ export default function Fittings() {
   const fittings = data?.fittings ?? [];
 
   const filtered = useMemo(() => {
-    return fittings.filter(f=>(statusFilter==="All"||f.status===statusFilter)&&`${f.order?.customer?.name??""} ${f.order?.garmentDesign??""}`.toLowerCase().includes(search.trim().toLowerCase()));
+    return fittings.filter(f=>(statusFilter==="All"||fittingScheduleStatus(f)===statusFilter)&&`${f.order?.customer?.name??""} ${f.order?.garmentDesign??""}`.toLowerCase().includes(search.trim().toLowerCase()));
   }, [fittings, statusFilter, search]);
-  const overdue=filtered.filter(f=>f.status==="Scheduled"&&isOverdue(f.date)).sort((a,b)=>new Date(a.date).getTime()-new Date(b.date).getTime());
+  const overdue=filtered.filter(f=>fittingScheduleStatus(f)==="Overdue").sort(compareFittingsByDate);
 
   const upcoming = useMemo(
     () =>
       [...filtered]
-        .filter((f) => f.status === "Scheduled" && !isOverdue(f.date))
+        .filter((f) => isUpcomingFitting(f))
         .sort(
           (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
         ),
@@ -115,7 +117,7 @@ export default function Fittings() {
   const recent = useMemo(
     () =>
       [...filtered]
-        .filter((f) => f.status !== "Scheduled")
+        .filter((f) => f.status !== "Scheduled" || fittingScheduleStatus(f) === "Date unavailable")
         .sort(
           (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
         )
@@ -125,7 +127,7 @@ export default function Fittings() {
 
   const stats = useMemo(() => {
     const now = new Date();
-    const scheduled = fittings.filter((f) => f.status === "Scheduled").length;
+    const scheduled = fittings.filter((f) => isUpcomingFitting(f)).length;
     const completedThisMonth = fittings.filter(
       (f) => f.status === "Completed" && sameMonth(f.date, now)
     ).length;
@@ -296,7 +298,8 @@ function FittingRow({
   onClick: () => void;
   onDelete?: () => void;
 }) {
-  const overdue = fitting.status === "Scheduled" && isOverdue(fitting.date);
+  const status = fittingScheduleStatus(fitting);
+  const overdue = status === "Overdue";
   const customerName = fitting.order?.customer?.name ?? "—";
   const garment = fitting.order?.garmentDesign ?? "—";
 
@@ -333,18 +336,11 @@ function FittingRow({
               overdue && "text-amber-700 font-medium"
             )}
           >
-            {formatDate(fitting.date)}
+            {formatFittingDate(fitting)}
           </span>
-          {overdue && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-              <AlertCircle className="w-3 h-3" />
-              Overdue
-            </span>
-          )}
         </div>
 
-        {overdue&&<span className="@min-[560px]:hidden text-xs text-amber-700">Overdue</span>}
-        <StatusBadge status={fitting.status} />
+        <StatusBadge status={status} />
 
         <ChevronRight className="w-4 h-4 text-stone-300 group-hover:text-stone-500 transition shrink-0" />
       </button>
