@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import {usePage,PageControls} from "@/components/atelier/PageControls";
+import { useMemo, useState } from "react";
+import {usePage,PageControls,useStudioPageSize} from "@/components/atelier/PageControls";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   UserPlus,
@@ -94,14 +94,7 @@ const ALL_STYLES = "All Styles";
 export default function Customers() {
   const { go } = useNav();
   const measuring = useNav((state) => state.params.measure === "1");
-  const [pageSize, setPageSize] = useState(3);
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1024px)");
-    const syncPageSize = () => setPageSize(desktop.matches ? 12 : 3);
-    syncPageSize();
-    desktop.addEventListener("change", syncPageSize);
-    return () => desktop.removeEventListener("change", syncPageSize);
-  }, []);
+  const pageSize = useStudioPageSize(3, 12);
   const { user } = useAuth();
   const { canSeeAllCustomers, canCreateOrders } = useRole();
   // Staff + trainees only see customers whose orders are assigned to them.
