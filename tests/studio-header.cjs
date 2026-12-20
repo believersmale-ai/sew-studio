@@ -271,6 +271,23 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         await header.getByRole("heading", { level: 1, name: "My profile", exact: true }).waitFor();
         await accountMenu.waitFor({ state: "hidden" });
         console.log(`${width}px: branding, payment tools, account menu and notifications passed`);
+        // Keep the original finance amounts fixture independent from pagination.
+        fixtures["/api/orders"] = Array.from({ length: 13 }, (_, index) => ({
+          ...order, id: `page-order-${index}`, garmentDesign: `Pagination garment ${index}`,
+        }));
+        await page.goto(new URL("/app", base).href);
+        const nav = page.getByRole("navigation", { name: mobile ? "Primary mobile navigation" : "Primary", exact: true });
+        await nav.getByRole("button", { name: "Orders", exact: true }).click();
+        const orderPager = page.locator('[data-atelier-surface="orders"]').getByRole("navigation", { name: "Record pagination" });
+        const orderSize = width >= 1024 ? 10 : 2;
+        await orderPager.getByText(`1–${orderSize} of 13 records`, { exact: true }).waitFor();
+        await orderPager.getByRole("button", { name: "Next page" }).click();
+        await orderPager.getByText(`${orderSize + 1}–${Math.min(orderSize * 2, 13)} of 13 records`, { exact: true }).waitFor();
+        await nav.getByRole("button", { name: "Payments", exact: true }).click();
+        const financeSize = width >= 1024 ? 10 : 3;
+        await page.locator('[data-atelier-surface="finance"]').getByText(`1–${financeSize} of 13 records`, { exact: true }).waitFor();
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+        console.log(`${width}px: Orders and Finance show the expected record ranges.`);
       } finally {
         await page.close();
       }
