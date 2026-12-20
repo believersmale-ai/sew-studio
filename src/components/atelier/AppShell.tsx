@@ -94,7 +94,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
     { label: "Finance", items: [
         { to: "quote", label: "Quotes", icon: Zap },
         { to: "payments", label: "Payments", icon: Wallet },
-        { to: "costing", label: "True costing", icon: Calculator },
+        { to: "costing", label: "True cost", icon: Calculator },
         { to: "projection", label: "Business projection", icon: LineChart },
       ] },
     { label: "Resources and shop", items: [
@@ -304,7 +304,7 @@ const VIEW_META: Record<ViewKey, { label: string; icon: IconType }> = {
   "staff-workspaces": { label: "Other studios", icon: Briefcase },
   "style-assist": { label: "Style assist", icon: Sparkles },
   quote: { label: "Quotes", icon: Zap },
-  costing: { label: "True costing", icon: Calculator },
+  costing: { label: "True cost", icon: Calculator },
   payments: { label: "Payments", icon: Wallet },
   projection: { label: "Business projection", icon: LineChart },
   "accra-runs": { label: "Market runs", icon: Truck },
@@ -380,7 +380,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
     : null;
   const roleAccent = ROLE_ACCENT[role] || ROLE_ACCENT.staff;
   const activeMeta = VIEW_META[view] || VIEW_META.dashboard;
-  const pageTitle = view==="profile" && selectedId && selectedId!==user?.id ? "Team profile" : view==="about-studio" ? "About Sewsiness" : view==="studio-sop" ? "Sewsiness SOPs" : activeMeta.label.charAt(0).toUpperCase()+activeMeta.label.slice(1).toLowerCase();
+  const pageTitle = view==="profile" && selectedId && selectedId!==user?.id ? "Team profile" : view==="about-studio" ? "About Sewsiness" : view==="studio-sop" ? "Sewsiness SOPs" : view==="payments" ? "Finance" : activeMeta.label.charAt(0).toUpperCase()+activeMeta.label.slice(1).toLowerCase();
   const cleanOwnerDashboard=role==="madam"&&view==="dashboard";
 
   // Trainee access to Orders + Board is gated by trainer-granted permissions.

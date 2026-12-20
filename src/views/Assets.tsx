@@ -75,7 +75,7 @@ export default function Assets(){
       <label className="text-xs font-medium text-stone-600">Category<select className={`${field} mt-1`} value={form.category} onChange={e=>setForm(v=>({...v,category:e.target.value}))}>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></label>
       <label className="text-xs font-medium text-stone-600">Unit<select className={`${field} mt-1`} value={form.unit} onChange={e=>setForm(v=>({...v,unit:e.target.value}))}>{UNITS.map(x=><option key={x}>{x}</option>)}</select></label>
       {([["openingQuantity","Opening quantity"],["reorderLevel","Low-stock threshold"],["unitCost",`Unit cost (${currency})`]] as const).map(([k,label])=><label key={k} className="text-xs font-medium text-stone-600">{label}<input type="number" inputMode="decimal" min={0} step="0.001" required className={`${field} mt-1`} value={form[k]} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}/></label>)}
-      <div className="flex items-end"><PremiumButton type="submit" disabled={create.isPending}>Save stock item</PremiumButton></div>
+      <div className="flex flex-wrap items-end gap-2"><PremiumButton type="button" variant="outline" disabled={create.isPending} onClick={()=>{setShowForm(false);setForm(blank);}}>Cancel</PremiumButton><PremiumButton type="submit" disabled={create.isPending}>Save stock item</PremiumButton></div>
     </form></SectionCard>}
     <SectionCard title="Stock on hand"><p className="mb-3 text-sm text-stone-600" role="status">{shown.length} matching stock items</p>
       <div className="grid min-w-0 gap-2 border-b border-[#EEDFE3] p-2 @min-[760px]:grid-cols-[minmax(0,1fr)_180px_auto]">

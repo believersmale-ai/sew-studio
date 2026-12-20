@@ -180,7 +180,9 @@ export default function Tasks() {
   const [taskToDelete, setTaskToDelete] = useState<TaskWithRelations | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<TaskWithRelations | null>(null);
   const [search,setSearch]=useState("");
-  const [deadline,setDeadline]=useState("all");
+  const entryDeadline = useNav(s => s.params.deadline) === "overdue" ? "overdue" : "all";
+  const [deadline,setDeadline]=useState(entryDeadline);
+  useEffect(() => setDeadline(entryDeadline), [entryDeadline]);
   const [workType, setWorkType] = useState<"all"|"staff"|"trainee">("all");
   const [staffFilter, setStaffFilter] = useState<string>("All");
   const [priorityFilter, setPriorityFilter] = useState<string>("All Priority");
