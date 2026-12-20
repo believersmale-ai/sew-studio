@@ -19,7 +19,10 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const settings = { currency: "GHS", studioName };
         const enabled = { dashboard: true, orders: true, payments: true, customers: true };
         const access = Object.fromEntries(Object.keys(enabled).map(key => [key, { view: true, edit: true }]));
-        const order = { id: "example-order", garmentDesign: "Sample garment", customer: { name: "Sample customer" }, sellingPrice: 1040, payments: [] };
+        const order = { id: "example-order", garmentDesign: "Sample garment", customer: { id: "fixture-customer", name: "Sample customer" }, status: "In Production", createdAt: "2026-01-01T10:00:00Z", sellingPrice: 1040, payments: [] };
+        let refreshStarted = 0, stageWrites = 0;
+        let financeGate, stageGate;
+        let orderData = { ...order };
         const fixtures = {
           "/api/auth/me": { user },
           "/api/menu-settings": enabled,
@@ -30,10 +33,26 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           "/api/orders": [order],
           "/api/plan": { plan: "enterprise" },
         };
-        await page.route("**/*", route => {
+        await page.route("**/*", async route => {
           const req = route.request();
           const url = new URL(req.url());
-          if (url.origin !== base.origin || !["GET", "HEAD"].includes(req.method())) return route.abort();
+          if (url.origin !== base.origin) return route.abort();
+          if (url.pathname === "/api/orders/example-order" && req.method() === "PATCH") {
+            stageWrites++;
+            const { stageUpdate } = req.postDataJSON();
+            assert.deepEqual(stageUpdate, { stage: "Pattern Drafting", state: "done" });
+            if (stageGate) await stageGate;
+            if (stageWrites === 1) return route.fulfill({ status: 500, json: { error: "Fixture update failed" } });
+            orderData = { ...orderData, productionLog: { "Pattern Drafting": { state: "done" } } };
+            return route.fulfill({ json: orderData });
+          }
+          if (!["GET", "HEAD"].includes(req.method())) return route.abort();
+          if (url.pathname === "/api/orders/example-order") return route.fulfill({ json: orderData });
+          if (url.pathname === "/api/orders" && financeGate) {
+            refreshStarted++;
+            await financeGate;
+            return route.fulfill({ json: [{ ...order, sellingPrice: 1240 }] });
+          }
           if (!url.pathname.startsWith("/api/")) return route.continue();
           return route.fulfill({ json: fixtures[url.pathname] ?? [] });
         });
@@ -115,6 +134,44 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           await trigger.click();
           assert.ok(!(await trigger.evaluate(el => el.parentElement.open)));
         }
+        const amounts = page.locator("[data-finance-amounts]");
+        const refresh = page.getByRole("button", { name: "Refresh Finance" });
+        const refreshStatus = page.locator("[data-finance-refresh-status]");
+        assert.equal(await amounts.locator("dd").count(), 3);
+        const previous = await amounts.innerText();
+        let releaseFinance;
+        financeGate = new Promise(resolve => { releaseFinance = resolve; });
+        await refresh.focus();
+        await page.keyboard.press("Enter");
+        await refreshStatus.getByText("Refreshing Finance…", { exact: true }).waitFor();
+        assert.equal(await amounts.innerText(), previous, "Figures remain visible during refresh");
+        await refresh.evaluate(el => { el.click(); el.click(); });
+        releaseFinance();
+        await refreshStatus.getByText("Finance updated.", { exact: true }).waitFor();
+        assert.equal(refreshStarted, 1);
+        assert.notEqual(await amounts.innerText(), previous);
+        financeGate = null;
+        await page.getByRole("button", { name: /Sample garment.*Sample customer/ }).first().click();
+        const production = page.getByRole("region", { name: "Garment Production", exact: true });
+        const firstStage = production.getByRole("button", { name: /Pattern Drafting.*Mark complete/ });
+        const feedback = page.locator('[data-stage-feedback="checklist"]');
+        let releaseStage;
+        stageGate = new Promise(resolve => { releaseStage = resolve; });
+        await firstStage.focus();
+        await page.keyboard.press("Enter");
+        await feedback.getByText("Saving stage…", { exact: true }).waitFor();
+        assert.ok(await firstStage.isDisabled());
+        await firstStage.evaluate(el => { el.click(); el.click(); });
+        releaseStage();
+        await feedback.getByText("Could not save the stage. Try again.", { exact: true }).waitFor();
+        assert.equal(stageWrites, 1);
+        stageGate = null;
+        await firstStage.click();
+        await feedback.getByText("Pattern Drafting: completed.", { exact: true }).waitFor();
+        await production.getByRole("button", { name: /Pattern Drafting.*Reopen/ }).waitFor();
+        assert.equal(stageWrites, 2);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+        console.log(`${width}px: Finance keeps figures during one refresh; guarded stage error and retry verified.`);
         if (mobile) {
           await page.getByRole("button", { name: "Workspace menu" }).click();
           const menu = page.locator("[data-workspace-menu]");
