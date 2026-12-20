@@ -101,6 +101,7 @@ export interface Order {
   /** Detailed workshop stage (see production-stages.ts); null before work starts. */
   productionStage?: string | null;
   /** Per-stage checklist: stage name -> done / skipped, with when and who. */
+  productionStartedAt?: string | null;
   productionLog?: Record<string, { state: "done" | "skipped"; at?: string; by?: string }>;
   assignedStaffId?: string | null;
   assignedStaff?: User | null;

@@ -18,14 +18,17 @@ import { apiGet } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useAuth } from "@/stores/auth";
 import { useRole } from "@/stores/role";
+import { useMenuSettings } from "@/stores/menu-settings";
+import { useRoleAccess } from "@/stores/role-access";
 import {
   formatCurrency,
   shortDate,
   isOverdue,
   ORDER_STATUSES,
-  ACTIVE_STATUSES,
 } from "@/lib/format";
-import type { Order, Settings, User } from "@/lib/types";
+import { isActiveStudioOrder, isCollectedStudioOrder, isWaitingStudioOrder } from "@/lib/production-stages";
+import { compareFittingsByDate, formatFittingDate, isUpcomingFitting } from "@/lib/fitting-status";
+import type { Order, Settings, User, Task } from "@/lib/types";
 
 import { invoiceNumber } from "@/components/atelier/Invoice";
 import { PageHeader } from "@/components/atelier/PageHeader";
@@ -100,6 +103,29 @@ export default function Orders() {
   const canSeeMoney = canSeeBusiness();
   const canCreate = canCreateOrders();
 
+  const tasksEnabled = useMenuSettings(s => s.enabled?.tasks);
+  const taskAccess = useRoleAccess(s => s.data?.access.tasks?.view);
+  const { data: tasks } = useQuery<Task[]>({
+    queryKey: ["tasks"],
+    queryFn: () => apiGet<Task[]>("/api/tasks"),
+    enabled: !!user && tasksEnabled !== false && taskAccess === true,
+  });
+  const openTasksByOrder = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (tasksEnabled === false || taskAccess !== true) return counts;
+    for (const task of tasks ?? []) {
+      if (task.orderId && task.status !== "Done") {
+        counts.set(task.orderId, (counts.get(task.orderId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [tasks, tasksEnabled, taskAccess]);
+  const orderWorkSummary = (order: Order) => {
+    const next = (order.fittings ?? []).filter(f => isUpcomingFitting(f)).sort(compareFittingsByDate)[0];
+    const count = openTasksByOrder.get(order.id);
+    return [next ? "Next fitting: " + formatFittingDate(next) : "", count ? count + (count === 1 ? " open task" : " open tasks") : ""].filter(Boolean).join(" · ");
+  };
+
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [staffFilter, setStaffFilter] = useState<string>("all");
   const entryDeadline = params.deadline === "late" || params.deadline === "soon" ? params.deadline : "all";
@@ -138,23 +164,20 @@ export default function Orders() {
 
   const stats = useMemo(() => {
     const total = enriched.length;
-    const active = enriched.filter((o) =>
-      ACTIVE_STATUSES.includes(
-        o.status as (typeof ACTIVE_STATUSES)[number]
-      )
-    ).length;
+    const active = enriched.filter(isActiveStudioOrder).length;
+    const waiting = enriched.filter(isWaitingStudioOrder).length;
     const ready = enriched.filter((o) => o.status === "Ready").length;
     const completedThisMonth = enriched.filter(
-      (o) => o.status === "Completed" && sameMonth(o.orderDate)
+      (o) => isCollectedStudioOrder(o) && sameMonth(o.orderDate)
     ).length;
-    return { total, active, ready, completedThisMonth, overdue: enriched.filter(late).length, upcoming: enriched.filter(dueSoon).length };
+    return { total, active, waiting, ready, completedThisMonth, overdue: enriched.filter(late).length, upcoming: enriched.filter(dueSoon).length };
   }, [enriched]);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return enriched
       .filter(o => deadline === "all" || (deadline === "late" ? late(o) : deadline === "soon" ? dueSoon(o) : deadline === "priority" ? awaitingDelivery(o) && o.priority === "High" : awaitingDelivery(o) && !o.deliveryDate))
-      .filter((o) => statusFilter === "all" || o.status === statusFilter)
+      .filter((o) => statusFilter === "all" || (statusFilter === "group-active" ? isActiveStudioOrder(o) : statusFilter === "group-waiting" ? isWaitingStudioOrder(o) : o.status === statusFilter))
       .filter(
         (o) => staffFilter === "all" || o.assignedStaffId === staffFilter
       )
@@ -199,7 +222,7 @@ export default function Orders() {
         </ResponsiveForm>
       )}
 
-      {!isLoading&&!isError&&<p className="mb-3 pb-3 text-sm text-stone-600">{stats.active} active · {stats.ready} ready · {stats.completedThisMonth} completed (booked this month)</p>}
+      {!isLoading&&!isError&&<p className="mb-3 pb-3 text-sm text-stone-600">{stats.active} active · {stats.waiting} waiting · {stats.ready} ready · {stats.completedThisMonth} completed (booked this month)</p>}
       {!isLoading&&!isError&&<div className="mb-4 flex flex-wrap gap-2">
         <PremiumButton variant="outline" aria-pressed={deadline==="late"} onClick={()=>setDeadline(deadline==="late"?"all":"late")}>Overdue ({stats.overdue})</PremiumButton>
         <PremiumButton variant="outline" aria-pressed={deadline==="soon"} onClick={()=>setDeadline(deadline==="soon"?"all":"soon")}>Due within 7 days ({stats.upcoming})</PremiumButton>
@@ -227,6 +250,8 @@ export default function Orders() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="group-active">Active orders</SelectItem>
+              <SelectItem value="group-waiting">Waiting orders</SelectItem>
               {ORDER_STATUSES.map((s) => (
                 <SelectItem key={s} value={s}>
                   {s}
@@ -319,6 +344,7 @@ export default function Orders() {
                 </thead>
                 <tbody>
                   {paging.items.map((o) => {
+                    const workSummary = orderWorkSummary(o);
                     const overdue = late(o);
                     const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
                     const settled = o.sellingPrice > 0 && balance === 0;
@@ -364,6 +390,7 @@ export default function Orders() {
                         </td>
                         <td className="px-3 py-3.5">
                           <div className="truncate text-[#2F151B]">{o.garmentDesign || "—"}</div>
+                          {workSummary && <div className="text-xs text-stone-600">{workSummary}</div>}
                           {o.assignedStaff && (
                             <div className="truncate text-xs text-stone-400">
                               {o.assignedStaff.fullName}
@@ -415,6 +442,7 @@ export default function Orders() {
             {/* Mobile: one card per invoice */}
             <ul data-atelier-soft-rows className="@min-[900px]:hidden">
               {paging.items.map((o) => {
+                const workSummary = orderWorkSummary(o);
                 const overdue = late(o);
                 const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
                 const settled = o.sellingPrice > 0 && balance === 0;
@@ -447,6 +475,7 @@ export default function Orders() {
                           {overdue?"Overdue · ":"Due "}{o.deliveryDate ? shortDate(o.deliveryDate) : "Not scheduled"}
                         </span>
                       </div>
+                      {workSummary && <p className="mt-2 text-xs text-stone-600">{workSummary}</p>}
                       {canSeeMoney && (
                         <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-md bg-[#FCF8F9] px-3 py-2 text-[12px] tabular-nums min-[420px]:grid-cols-3">
                           <div className="min-w-0">

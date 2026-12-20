@@ -190,13 +190,49 @@ export function resolveMove(
   return { status, productionStage: defaultStageForStatus(status) };
 }
 
-export const BOARD_STAGE_LABELS = {garment:"Garment Production",quality:"Quality Control",done:"Done",collected:"Collected"} as const;
-export function productionBoardStage(order:{status:string;productionStage?:string|null}):keyof typeof BOARD_STAGE_LABELS|null {
-  if(["Completed","Collected/Delivered"].includes(order.status))return "collected";
-  if(["Enquiry","Quoted","Consultation","Confirmed","Deposit Paid"].includes(order.status))return null;
-  const stage=effectiveStage(order);
-  if(stage==="Collected/Delivered")return "collected";
-  if(stage==="Quality Check"||stage==="Final Approval")return "quality";
-  if(stage==="Ready for Collection/Delivery"||order.status==="Ready")return "done";
+export const BOARD_STAGE_LABELS = {
+  waiting: "Waiting",
+  garment: "Garment Production",
+  quality: "Quality Control",
+  done: "Done",
+  collected: "Collected",
+} as const;
+export type BoardStage = keyof typeof BOARD_STAGE_LABELS;
+
+const WAITING_STATUSES = new Set(["Enquiry", "Quoted", "Consultation", "Confirmed", "Deposit Paid"]);
+const COLLECTED_STATUSES = new Set(["Completed", "Collected/Delivered"]);
+const ACTIVE_PRODUCTION_STATUSES = new Set(["In Production", "Fitting", "Alterations", "Ready"]);
+
+export function productionBoardStage(order: { status: string; productionStage?: string | null }): BoardStage | null {
+  if (WAITING_STATUSES.has(order.status)) return "waiting";
+  if (COLLECTED_STATUSES.has(order.status)) return "collected";
+  if (!ACTIVE_PRODUCTION_STATUSES.has(order.status)) return null;
+  const stage = effectiveStage(order);
+  if (stage === "Collected/Delivered") return "collected";
+  if (stage === "Ready for Collection/Delivery" || order.status === "Ready") return "done";
+  if (stage === "Quality Check" || stage === "Final Approval") return "quality";
   return "garment";
+}
+
+export function isActiveStudioOrder(order: Parameters<typeof productionBoardStage>[0]): boolean {
+  const stage = productionBoardStage(order);
+  return stage === "garment" || stage === "quality" || stage === "done";
+}
+
+export function isWaitingStudioOrder(order: Parameters<typeof productionBoardStage>[0]): boolean {
+  return productionBoardStage(order) === "waiting";
+}
+
+export function isCollectedStudioOrder(order: Parameters<typeof productionBoardStage>[0]): boolean {
+  return productionBoardStage(order) === "collected";
+}
+
+/** Do not substitute creation date or a checklist milestone for an unknown start. */
+export function daysSinceProductionStarted(
+  order: (Parameters<typeof productionBoardStage>[0] & { productionStartedAt?: string | null }) | null | undefined,
+  nowMs = Date.now(),
+): number | null {
+  if (!order?.productionStartedAt || !isActiveStudioOrder(order)) return null;
+  const start = Date.parse(order.productionStartedAt);
+  return Number.isFinite(start) && start <= nowMs ? Math.floor((nowMs - start) / 86_400_000) : null;
 }
