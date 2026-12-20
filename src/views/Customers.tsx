@@ -216,7 +216,7 @@ export default function Customers() {
   const paging=usePage(filtered,3,JSON.stringify([search,sourceFilter,typeFilter,segment,sort]));
 
   return (
-    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1200px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1200px] mx-auto w-full" data-atelier-surface="customers">
       <PageHeader
         title="Customers"
         actions={
@@ -236,7 +236,7 @@ export default function Customers() {
       {/* The form lives on the page (desktop) or in a pop-up (phone/tablet). It must never sit inside the button. */}
       {canCreate && <AddCustomerDialog open={addOpen} onOpenChange={setAddOpen} onCreated={handleCreated} existingCustomers={enriched} onOpenCustomer={(id)=>{setAddOpen(false);go("customer",{id});}} />}
 
-      {!rosterLoading&&!rosterError&&enriched.length>0&&<p className="mb-4 border-b border-[#E4DEDD] pb-3 text-sm text-stone-600">{stats.vips} VIP{stats.vips===1?"":"s"} · {stats.newThisMonth} new this month</p>}
+      {!rosterLoading&&!rosterError&&enriched.length>0&&<p className="mb-4 pb-3 text-sm text-stone-600">{stats.vips} VIP{stats.vips===1?"":"s"} · {stats.newThisMonth} new this month</p>}
 
       {/* Search + filter bar */}
       <SectionCard bodyClassName="p-4" className="mb-6">
@@ -366,7 +366,7 @@ export default function Customers() {
         </SectionCard>
       ) : (
         <SectionCard bodyClassName="p-0">
-          <div className="divide-y divide-[#EEDFE3]/70">
+          <div data-atelier-soft-rows>
             {paging.items.map((c) => (
               <button
                 key={c.id}
