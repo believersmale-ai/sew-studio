@@ -54,6 +54,22 @@
   background: radial-gradient(ellipse at top right, #f3e5e5 0%, transparent 48%), #faf5f0;
   padding-inline: clamp(.75rem, 3.5vw, 2rem);
 }
+.studio-shell.clean-workspace main .atelier-home-dashboard [data-home-title] {
+  font-size: clamp(1.75rem, 6vw, 2.375rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-panel > h2,
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-panel > div:first-child > h2 {
+  font-size: clamp(1.05rem, 4.4vw, 1.25rem);
+}
+.studio-shell main .atelier-home-dashboard [data-dashboard-money-summary] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 639px) {
+  .studio-shell.clean-workspace main .clean-screen.atelier-home-dashboard { padding-inline: clamp(.75rem, 3.5vw, 1rem) !important; }
+}
 .studio-shell .atelier-home-panel {
   border: 1px solid #e8dade;
   border-radius: 1.125rem;
@@ -74,19 +90,19 @@
 @media (min-width: 360px) {
   .studio-shell .atelier-home-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-.studio-shell .atelier-home-action[data-clean-button="primary"] {
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="primary"] {
   border-color: #790e31;
   background: #790e31;
 }
-.studio-shell .atelier-home-action[data-clean-button="primary"]:hover { background: #650e2b; }
-.studio-shell .atelier-home-action[data-clean-button="outline"] {
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="primary"]:hover { background: #650e2b; }
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="outline"] {
   border-color: #e8dade;
   background: #fbf6f7;
   color: #790e31;
 }
-.studio-shell .atelier-home-action[data-clean-button="outline"]:hover { background: #f5e8ed; }
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="outline"]:hover { background: #f5e8ed; }
 .studio-shell .atelier-home-action-icon { background: #790e3114; }
-.studio-shell .atelier-home-action[data-clean-button="primary"] .atelier-home-action-icon { background: #ffffff25; }
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="primary"] .atelier-home-action-icon { background: #ffffff25; }
 @media (forced-colors: active) {
   .studio-shell .atelier-home-money,
   .studio-shell .atelier-home-tile,
