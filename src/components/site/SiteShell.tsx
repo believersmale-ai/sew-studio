@@ -99,9 +99,13 @@ function FooterDisclosure({ label, children }: { label: string; children: ReactN
 
 function FooterLegal({ siteName }: { siteName: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-white/15 py-1 text-xs leading-5 text-white/70 sm:mt-8 sm:gap-y-2 sm:py-4">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center justify-between gap-x-2 border-t border-white/15 py-1 text-xs leading-5 text-white/70 sm:mt-8 sm:flex sm:flex-wrap sm:gap-x-4 sm:gap-y-2 sm:py-4">
       <p className="py-1">© {new Date().getFullYear()} {siteName}<span className="hidden sm:inline">. All rights reserved.</span></p>
-      <nav aria-label="Legal links" className="flex gap-4 sm:gap-5"><Link className={footerItem} href="/privacy">Privacy</Link><Link className={footerItem} href="/terms">Terms</Link></nav>
+      <p className="flex min-w-0 items-center gap-1.5 text-[10px] leading-[11px] text-white/80 sm:gap-2.5 sm:text-xs sm:leading-5">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 150 74" width="42" height="21" className="h-auto w-8 shrink-0 sm:w-[48px]"><g transform="translate(0 4) scale(.87)" fill="#FAF7F0"><path fillRule="evenodd" d="M1 4H26C38 4 44 9 44 17C44 23 40 27 35 29C42 32 46 36 46 43C46 53 39 59 26 59H1V4ZM11 13V25H25C30 25 34 23 34 19C34 15 31 13 25 13H11ZM11 34V50H26C33 50 36 47 36 42C36 37 33 34 26 34H11Z"/><path d="M54 59V4H64L82 34L100 4H110V59H100V23L82 51L64 23V59Z"/><path d="M119 4H165V14H147V59H137V14H119Z"/><path d="M159 50H169V59H159Z" fill="#F1B484"/></g><text x="0" y="70" fill="#FAF7F0" fontFamily="DejaVu Sans,sans-serif" fontSize="12" fontWeight="700" letterSpacing="2.0">TECHNOLOGIES</text></svg>
+        <span>Designed and developed by BMT Technologies</span>
+      </p>
+      <nav aria-label="Legal links" className="flex gap-2 sm:gap-5"><Link className={footerItem} href="/privacy">Privacy</Link><Link className={footerItem} href="/terms">Terms</Link></nav>
     </div>
   );
 }
@@ -142,12 +146,6 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
           </div>
         </div>
         <FooterLegal siteName={site.name} />
-      </div>
-      <div className="mx-auto max-w-7xl px-4 pb-3 sm:px-8 sm:pb-5">
-        <p className="flex items-center gap-2.5 text-xs leading-5 text-white/80">
-          <svg aria-hidden="true" focusable="false" viewBox="0 0 150 74" width="58" height="29" className="h-auto w-[58px] shrink-0"><g transform="translate(0 4) scale(.87)" fill="#FAF7F0"><path fillRule="evenodd" d="M1 4H26C38 4 44 9 44 17C44 23 40 27 35 29C42 32 46 36 46 43C46 53 39 59 26 59H1V4ZM11 13V25H25C30 25 34 23 34 19C34 15 31 13 25 13H11ZM11 34V50H26C33 50 36 47 36 42C36 37 33 34 26 34H11Z"/><path d="M54 59V4H64L82 34L100 4H110V59H100V23L82 51L64 23V59Z"/><path d="M119 4H165V14H147V59H137V14H119Z"/><path d="M159 50H169V59H159Z" fill="#F1B484"/></g><text x="0" y="70" fill="#FAF7F0" fontFamily="DejaVu Sans,sans-serif" fontSize="12" fontWeight="700" letterSpacing="2.0">TECHNOLOGIES</text></svg>
-          <span>Designed and developed by BMT Technologies</span>
-        </p>
       </div>
     </footer>
   );
