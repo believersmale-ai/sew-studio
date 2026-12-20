@@ -96,13 +96,13 @@ async function atelier(name, {stock=3,published=true,archived=false,suspended=fa
         await order.waitFor({state:"visible"});
         await page.keyboard.press("Escape");
         await order.waitFor({state:"hidden"});
-        assert.ok(await photo.evaluate(el=>el===document.activeElement),"Photo regains focus after closing order");
+        await photo.and(page.locator(":focus")).waitFor({state:"visible",timeout:5000});
         assert.equal(captured.orders.length,0);
         await card.click();
         await order.waitFor({state:"visible"});
         await page.keyboard.press("Escape");
         await order.waitFor({state:"hidden"});
-        assert.ok(await card.evaluate(el=>el===document.activeElement));
+        await card.and(page.locator(":focus")).waitFor({state:"visible",timeout:5000});
         await card.click();
         await order.getByText("Photos & item details",{exact:true}).click();
         await order.getByRole("button",{name:"View photograph 2"}).click();

@@ -163,6 +163,10 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.equal(await filter.inputValue(), "");
         const financeTools = page.locator("summary").filter({ hasText: /^More finance tools$/ });
         assert.ok(!(await financeTools.evaluate(el => el.parentElement.open)), "secondary tools are collapsed on arrival");
+        const fixtureMoney = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GHS", maximumFractionDigits: 0 });
+        const allTime = page.getByRole("region", { name: "Order profit / loss · all time" });
+        assert.equal(await allTime.locator("[data-finance-order-profit]").innerText(), fixtureMoney.format(440), "Finance includes a booked order from a prior month and no cash received");
+        assert.ok(await allTime.isVisible(), "Owner order results are visible while More finance tools is still collapsed");
         await financeTools.click();
         for (const label of ["Receipt trends", "Cash movement", "Suppliers", "Wages", "Expenses"]) {
           const trigger = page.locator("summary").filter({ hasText: new RegExp(`^${label}$`) });
@@ -178,10 +182,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.deepEqual(await amounts.locator("dt").allTextContents(), [
           "Received this month", "Received, all time", "Owed to you",
         ]);
-        const fixtureMoney = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GHS", maximumFractionDigits: 0 });
         assert.deepEqual(await amounts.locator("dd").allTextContents(), [0, 0, 1040].map(value => fixtureMoney.format(value)));
-        const allTime = page.getByRole("region", { name: "Order profit / loss · all time" });
-        assert.equal(await allTime.locator("[data-finance-order-profit]").innerText(), fixtureMoney.format(440), "Finance includes a booked order from a prior month and no cash received");
         const previous = await amounts.innerText();
         let releaseFinance;
         financeGate = new Promise(resolve => { releaseFinance = resolve; });
@@ -346,6 +347,24 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         await page.locator('[data-atelier-surface="finance"]').getByText(`1–${financeSize} of 13 records`, { exact: true }).waitFor();
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         console.log(`${width}px: Orders and Finance show the expected record ranges.`);
+        // Production List: a stage-aware register on wider content, readable rows on phones/tablets.
+        fixtures["/api/orders"] = [waiting,{...order,productionStage:"Pattern Drafting",deliveryDate:"2099-01-04",fittings:[{id:"list-fitting",orderId:order.id,date:"2099-01-02T10:00:00Z",status:"Scheduled"}]}];
+        fixtures["/api/tasks"] = [{id:"list-task",orderId:order.id,title:"Check lining",status:"To Do",priority:"Normal",createdAt:"2026-01-01"}];
+        await page.goto(new URL("/app",base).href);
+        await nav.locator('[data-nav-destination="board"]').click();
+        await page.getByRole("group",{name:"Production layout"}).getByRole("button",{name:/^list$/i}).click();
+        const register=page.locator("[data-production-register]");
+        await register.getByRole("heading",{name:"Production register"}).waitFor();
+        await register.getByText("Pattern Drafting",{exact:true}).filter({visible:true}).waitFor();
+        await register.getByText(/2 Jan 2099/).filter({visible:true}).waitFor();
+        await register.getByText("1 open",{exact:true}).filter({visible:true}).waitFor();
+        const table=register.getByRole("table",{name:"Orders grouped by production stage"});
+        assert.equal(await table.isVisible(),width===1440,"wide content uses the register table");
+        await page.getByRole("textbox",{name:"Search production orders"}).fill("Sample garment");
+        await page.getByRole("status").filter({hasText:"1 matching order"}).waitFor();
+        assert.equal(await register.getByRole("button",{name:/Waiting enquiry fixture/}).count(),0);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+        console.log(`${width}px: production register shows actual step, fitting, task count and search.`);
       } finally {
         await page.close();
       }
