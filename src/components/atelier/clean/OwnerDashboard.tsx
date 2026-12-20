@@ -75,11 +75,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
     {title:"Take measurement",allowed:canEdit("customers"),action:()=>go("customers",{params:{measure:"1"}})},
     {title:"Record payment",allowed:canEdit("payments")&&canView("orders"),action:()=>setPaymentOpen(true)}
   ].filter(a=>a.allowed);
-  return <CleanScreen className="atelier-home-dashboard">
-    <div className="space-y-1">
-      <p className="text-xs font-bold uppercase tracking-[.1em] text-[#790e31]">Studio overview</p>
-      <h2 data-home-title className="text-[clamp(1.75rem,6vw,2.375rem)] font-bold leading-none tracking-tight text-[#301522]">Dashboard</h2>
-    </div>
+  return <CleanScreen className="atelier-home-dashboard space-y-3 sm:space-y-4">
     {canView("orders") && s.urgentOrders.length>0 && <section aria-label="Urgent orders" className="space-y-2">
       {s.urgentOrders.slice().sort((a,b)=>Date.parse(String(a.deliveryDate))-Date.parse(String(b.deliveryDate))).map(o=><div key={o.id} className="flex min-w-0 items-center gap-3 rounded-xl bg-[#FBF1DA] p-4"><div className="min-w-0 flex-1 text-sm"><p className="mb-1 font-semibold">{dueLabel(o.deliveryDate)}</p><p className="break-words">{orderTitle(o)}{o.customer?.name?" for "+o.customer.name:""}, {shortDate(o.deliveryDate)}. {o.status}.</p></div><CleanButton variant="link" className="shrink-0 px-0" onClick={()=>openOrder(o)}>Open</CleanButton></div>)}
     </section>}

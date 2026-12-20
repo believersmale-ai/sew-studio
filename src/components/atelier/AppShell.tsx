@@ -507,7 +507,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
 
       {/* One responsive title bar for the entire studio workspace. */}
       <main id="studio-main" tabIndex={-1} data-workspace-main className={cn("flex-1 pl-safe pr-safe pb-mobile-nav md:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", !sidebarHidden && "md:pl-[240px] xl:pl-[272px]")}>
-        <WorkspaceHeader showDesktopLogo={sidebarHidden} title={view==="dashboard"?shopDisplayName:pageTitle} brand={view==="dashboard"?"Sewsiness":shopDisplayName}
+        <WorkspaceHeader showDesktopLogo={sidebarHidden} title={cleanOwnerDashboard?"Dashboard":view==="dashboard"?shopDisplayName:pageTitle} brand={cleanOwnerDashboard?shopDisplayName:view==="dashboard"?"Sewsiness":shopDisplayName} overview={cleanOwnerDashboard}
           leading={<button type="button" onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"} title={sidebarHidden ? "Show sidebar" : "Hide sidebar"} className="grid size-12 shrink-0 place-items-center rounded-lg text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
             {sidebarHidden ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           </button>}

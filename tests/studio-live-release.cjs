@@ -114,7 +114,7 @@ async function main() {
 
     const startup = page.waitForResponse(r => r.url() === origin + "/api/studio-release");
     await page.goto(origin + "/app");
-    await title(studioName).waitFor();
+    await title("Dashboard").waitFor();
     assert.equal((await startup).status(), 200);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     assert.equal(await notice.count(), 0, "same build must not prompt");
@@ -139,7 +139,7 @@ async function main() {
     const reloaded = page.waitForResponse(r => r.url() === origin + "/app" && r.request().isNavigationRequest());
     await notice.getByRole("button", { name: "Reload Studio" }).click();
     assert.match(await (await reloaded).text(), new RegExp(versions[1]));
-    await title(studioName).waitFor();
+    await title("Dashboard").waitFor();
     assert.ok(authReads > previousAuthReads, "the original session cookie was used after reload");
     assert.equal(await notice.count(), 0);
     await mobileNav.getByRole("button", { name: "Payments", exact: true }).click();
@@ -150,7 +150,7 @@ async function main() {
     const reopened = await ctx.newPage();
     const loaded = await reopened.goto(origin + "/app");
     assert.match(await loaded.text(), new RegExp(versions[1]), "reopening uses the new build without a download");
-    await reopened.getByRole("heading", { level: 1, name: studioName }).waitFor();
+    await reopened.getByRole("heading", { level: 1, name: "Dashboard", exact: true }).waitFor();
 
     // Opening each top-level owner destination all the way through its lazy view
     // catches missing build chunks and broken navigation, not business-logic bugs.
@@ -162,7 +162,7 @@ async function main() {
     await workspace.goto(origin + "/studio");
     const primary = workspace.getByRole("navigation", { name: "Primary", exact: true });
     const destinations = {
-      dashboard: studioName, customers: "Customers", messages: "Messages", orders: "Orders",
+      dashboard: "Dashboard", customers: "Customers", messages: "Messages", orders: "Orders",
       board: "Production board", fittings: "Fittings", tasks: "Tasks", "style-assist": "Style assist",
       quote: "Quotes", payments: "Payments", costing: "True costing", projection: "Business projection",
       "accra-runs": "Market runs", assets: "Inventory", contacts: "Contacts", "asset-register": "Asset register",

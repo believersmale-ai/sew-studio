@@ -54,10 +54,15 @@
   background: radial-gradient(ellipse at top right, #f3e5e5 0%, transparent 48%), #faf5f0;
   padding-inline: clamp(.75rem, 3.5vw, 2rem);
 }
-.studio-shell.clean-workspace main .atelier-home-dashboard [data-home-title] {
-  font-size: clamp(1.75rem, 6vw, 2.375rem);
+.studio-shell.clean-workspace main .clean-screen.atelier-home-dashboard { padding-top: clamp(.5rem, 2.5vw, 1rem); }
+.studio-shell.clean-workspace [data-workspace-header] [data-home-overview] h1 {
+  font-size: clamp(.875rem, 4.2vw, 1.15rem);
+  line-height: 1.15;
   font-weight: 700;
-  letter-spacing: -.035em;
+}
+.studio-shell.clean-workspace [data-workspace-header] [data-home-overview] p {
+  margin: 0;
+  line-height: 1.2;
 }
 .studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-panel > h2,
 .studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-panel > div:first-child > h2 {
