@@ -27,6 +27,7 @@ import {
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { StudioCurriculumTemplates, EditStudioCurriculum, SuggestedTemplateOutlines } from "@/components/atelier/CurriculumTemplates";
 import { CleanButton } from "@/components/atelier/clean/WorkspaceUI";
+import { AcademyCover } from "@/components/atelier/AcademyCards";
 import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
 import { LearningTabs } from "@/components/atelier/LearningTabs";
 import { EmptyState, SkeletonList } from "@/components/atelier/EmptyState";
@@ -373,6 +374,7 @@ function CourseHeader({
 
   return (
     <section aria-labelledby="course-title" className="rounded-lg border border-[#E6D4D8] bg-white p-5 md:p-6 clean-surface">
+      <div className="mb-4"><AcademyCover compact kind="programme" topic={program.name}/></div>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <span className="inline-flex rounded-full bg-[#800020]/10 px-2 py-0.5 text-xs font-medium text-[#650019]">
@@ -871,6 +873,7 @@ function ProgramCard({
 
   return (
     <div className="overflow-hidden rounded-lg border border-[#E6D4D8] bg-white">
+      <div className="mx-4 mt-4 md:mx-5 md:mt-5"><AcademyCover compact kind="programme" topic={program.name}/></div>
       <div className="flex items-start gap-2 p-4 md:p-5">
         <button
           type="button"
