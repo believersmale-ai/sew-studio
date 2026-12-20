@@ -449,7 +449,7 @@ export default function OrderDetail() {
                 value={formatCurrency(order.otherCost ?? 0, currency)}
               />
               <Stat
-                label={overheadRate > 0 ? `Overhead (${overheadRate.toFixed(1)}% of fabric)` : "Overhead"}
+                label={order.overheadAmountSnapshot != null ? "Running costs (saved with order)" : overheadRate > 0 ? `Running costs (${overheadRate.toFixed(1)}% of ${settings?.overheadAllocationMethod === "revenue" ? "price before overhead" : "fabric cost"})` : "Running costs"}
                 value={formatCurrency(overhead, currency)}
               />
               <Stat
