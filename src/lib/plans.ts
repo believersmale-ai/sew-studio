@@ -1,5 +1,7 @@
 import { MENU_DEFINITIONS, ACADEMY_MENU_KEYS, type MenuKey } from "@/lib/menu-config";
 
+import { TRIAL_DURATION, TRIAL_MONTHS } from "@/lib/studio-trial";
+
 export type PlanKey = "trial" | "pro" | "enterprise";
 
 export interface PlanDefinition {
@@ -32,20 +34,7 @@ const proFeatures = [
   "projection",
 ] as const satisfies readonly MenuKey[];
 
-/** Length of the free trial, counted from each studio's own sign-up date. */
-export const TRIAL_MONTHS = 2;
-
-/** The moment a trial that began at `start` runs out: two calendar months on. */
-export function trialEndDate(start: Date = new Date()): Date {
-  const end = new Date(start.getTime());
-  const day = end.getUTCDate();
-  end.setUTCDate(1);
-  end.setUTCMonth(end.getUTCMonth() + TRIAL_MONTHS);
-  // Clamp 31 Dec -> end of Feb etc. rather than spilling into the next month.
-  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
-  end.setUTCDate(Math.min(day, lastDay));
-  return end;
-}
+export { TRIAL_MONTHS, trialEndDate } from "@/lib/studio-trial";
 
 const allFeatures = MENU_DEFINITIONS.map(({ key }) => key) as readonly MenuKey[];
 
@@ -53,13 +42,13 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
   trial: {
     key: "trial",
     name: "Trial",
-    summary: "Two months with every feature of Pro and Enterprise, so you see the whole app.",
+    summary: `${TRIAL_DURATION[0].toUpperCase() + TRIAL_DURATION.slice(1)} with every feature of Pro and Enterprise, so you see the whole app.`,
     maxMembers: null,
     // The trial opens everything. Pro and Enterprise are what you choose,
-    // and pay for, once the two months are up.
+    // and pay for, once the trial ends.
     features: allFeatures,
     highlights: [
-      "2 months, starting the day you sign up",
+      `${TRIAL_MONTHS} months, starting the day you sign up`,
       "Every Pro and Enterprise feature included",
       "Unlimited studio members while you try",
     ],

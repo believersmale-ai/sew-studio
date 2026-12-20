@@ -5,6 +5,8 @@ import { createRequestClient } from "@/lib/db/requestClient";
 import { findIdentityConflict, identityErrorMessage, isPlausiblePhone, MESSAGES } from "@/lib/identity";
 import { validateStudioContact, validateStudioDetails, validStudioPhone } from "@/lib/studio-registration";
 
+import { trialEndDate } from "@/lib/studio-trial";
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function slugify(name: string): string {
@@ -88,6 +90,8 @@ export async function POST(req: Request) {
         const baseSlug = slugify(shopName);
         await client.query("select pg_advisory_xact_lock(hashtext($1))", [baseSlug]);
 
+        const trialStart = new Date();
+        const trialExpiry = trialEndDate(trialStart);
         let shop: {
           id: string;
           name: string;
@@ -102,10 +106,10 @@ export async function POST(req: Request) {
           const candidate = `${baseSlug.slice(0, 40 - suffixText.length)}${suffixText}`;
           const result = await client.query(
             `insert into public.shops (name, slug, plan, currency, trial_started_at, trial_ends_at)
-             values ($1, $2, 'trial', $3, now(), now() + interval '2 months')
+             values ($1, $2, 'trial', $3, $4, $5)
              on conflict (slug) do nothing
              returning id, name, slug, currency, plan, trial_started_at, trial_ends_at`,
-            [shopName, candidate, contact.currency]
+            [shopName, candidate, contact.currency, trialStart.toISOString(), trialExpiry.toISOString()]
           );
           shop = result.rows[0];
         }

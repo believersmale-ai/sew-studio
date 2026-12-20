@@ -16,6 +16,7 @@ import {
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { apiGet, apiPost, apiErrorMessage } from "@/lib/api";
 import { MENU_DEFINITIONS } from "@/lib/menu-config";
+import { TRIAL_ADJECTIVE } from "@/lib/studio-trial";
 import { PLANS, type PlanKey } from "@/lib/plans";
 
 interface PlanRequest {
@@ -80,7 +81,7 @@ export function PlanSettingsPanel() {
         <p className="text-xs font-semibold text-[#8E3232]">Studio plan</p>
         <h2 className="mt-1 font-sans text-xl font-semibold text-[#2F151B]">Try everything, then choose your plan</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-stone-500">
-          Your two-month trial includes every Pro and Enterprise feature so you can see the whole app. When it ends, choose Pro or Enterprise to carry on. Send a request and our team will follow up to activate it.
+          New studios get a {TRIAL_ADJECTIVE} trial that includes every Pro and Enterprise feature so you can see the whole app. When it ends, choose Pro or Enterprise to carry on. Send a request and our team will follow up to activate it.
         </p>
       </div>
 
@@ -96,8 +97,8 @@ export function PlanSettingsPanel() {
               <p className="mt-1 text-sm text-stone-500">
                 {data.plan === "trial"
                   ? data.trialExpired
-                    ? "Your two-month trial has ended. Your studio is view-only: all your data is kept and you can still export it. Choose Pro or Enterprise to add new entries again."
-                    : `${data.daysRemaining} ${data.daysRemaining === 1 ? "day" : "days"} left in your two-month trial, with every Pro and Enterprise feature included.`
+                    ? "Your trial has ended. Your studio is view-only: all your data is kept and you can still export it. Choose Pro or Enterprise to add new entries again."
+                    : `${data.daysRemaining} ${data.daysRemaining === 1 ? "day" : "days"} left in your current trial, with every Pro and Enterprise feature included.`
                   : PLANS[data.plan].summary}
               </p>
             </div>
@@ -120,7 +121,7 @@ export function PlanSettingsPanel() {
             <Clock3 className="size-4 shrink-0" />
             Your trial started {new Date(data.trialStartedAt).toLocaleDateString(undefined, { dateStyle: "long" })} and ends{" "}
             {new Date(data.trialEndsAt).toLocaleDateString(undefined, { dateStyle: "long" })}.
-            After that, choose Pro or Enterprise to carry on. Until you do, your data stays available to view but changes are paused.
+            These dates reflect any trial extensions. After your trial ends, choose Pro or Enterprise to carry on. Until you do, your data stays available to view but changes are paused.
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 px-5 py-3">
