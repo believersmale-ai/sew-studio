@@ -111,7 +111,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
             await dock.getByRole("button", { name: "Workspace menu" }).click();
             await page.locator("[data-workspace-menu]").getByRole("button", { name: "Finance", exact: true }).click();
           } else {
-            await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Payments", exact: true }).click();
+            await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Finance", exact: true }).click();
           }
         }
         if (!mobile) await header.getByRole("button", { name: "Show sidebar" }).click();

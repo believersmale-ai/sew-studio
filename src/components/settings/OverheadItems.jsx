@@ -46,7 +46,7 @@ export default function OverheadItems() {
   return (
     <div className="bg-white border border-[#E7E5E4] rounded-sm p-5 mb-4 md:mb-5">
       <div className="mb-1"><Label className="text-sm font-semibold text-[#1C1917]">Overhead Breakdown</Label></div>
-      <p className="text-xs text-stone-400 mb-4">List your monthly studio overhead items — rent, electricity, data, transport, maintenance… While at least one item is listed, their total replaces the flat amount below and is added to every order's True Cost.</p>
+      <p className="text-xs text-stone-400 mb-4">List your monthly studio overhead items — rent, electricity, data, transport, maintenance… While at least one item is listed, their total replaces the flat amount below and is added to every order's true cost.</p>
 
       {list.length > 0 && (
         <div className="divide-y divide-[#E7E5E4] border-y border-[#E7E5E4] mb-4">
@@ -67,7 +67,7 @@ export default function OverheadItems() {
             </div>
           ))}
           <div className="flex items-center justify-between py-2.5">
-            <span className="text-xs font-medium text-stone-500">Total added to every order's True Cost</span>
+            <span className="text-xs font-medium text-stone-500">Total added to every order's true cost</span>
             <span className="text-sm font-semibold text-[#800020]">{formatCurrency(total)}</span>
           </div>
         </div>

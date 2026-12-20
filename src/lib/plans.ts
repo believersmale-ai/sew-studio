@@ -61,7 +61,7 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
     features: proFeatures,
     highlights: [
       "Customers, orders, board, fittings and tasks",
-      "Payments, True Costing, quotes, Style Assist and Business Projection",
+      "Finance, true cost, quotes, Style Assist and Business Projection",
       "Up to 10 studio members",
     ],
   },
