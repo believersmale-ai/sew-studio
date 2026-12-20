@@ -229,14 +229,6 @@ main :is([data-slot="card"]) { border-color: var(--studio-divider); }
   [data-workspace-nav-items] button:is([aria-current="page"],[data-active="true"]) > span:first-child {
     background: #f4e7ea;
   }
-  [data-workspace-menu-heading] {
-    background: #fffdfb;
-    color: #35121d;
-    border-top: 3px solid #800020;
-    border-bottom: 1px solid #eadde0;
-  }
-  [data-workspace-menu-heading] button { color: #800020; }
-  [data-workspace-menu-heading] button:focus-visible { outline-color: #800020; }
   .clean-workspace .payment-overview {
     padding: 0 14px 10px;
     background: #fcf8f8;

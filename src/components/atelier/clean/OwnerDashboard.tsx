@@ -79,10 +79,12 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
       {s.urgentOrders.slice().sort((a,b)=>Date.parse(String(a.deliveryDate))-Date.parse(String(b.deliveryDate))).map(o=><div key={o.id} className="flex min-w-0 items-center gap-3 rounded-xl bg-[#FBF1DA] p-4"><div className="min-w-0 flex-1 text-sm"><p className="mb-1 font-semibold">{dueLabel(o.deliveryDate)}</p><p className="break-words">{orderTitle(o)}{o.customer?.name?" for "+o.customer.name:""}, {shortDate(o.deliveryDate)}. {o.status}.</p></div><CleanButton variant="link" className="shrink-0 px-0" onClick={()=>openOrder(o)}>Open</CleanButton></div>)}
     </section>}
     <CleanSection title="Money">
-      <CleanValueRow label="Sales this month" value={money(s.salesThisMonth)}/>
-      <CleanValueRow label="Received this month" value={money(s.receivedThisMonth)}/>
-      <CleanValueRow label="Owed to you" value={money(s.outstanding)}/>
-      <CleanValueRow label="Estimated profit, all time" value={money(s.profit)}/>
+      <div data-dashboard-money-summary>
+        <CleanValueRow label="Sales this month" value={money(s.salesThisMonth)}/>
+        <CleanValueRow label="Received this month" value={money(s.receivedThisMonth)}/>
+        <CleanValueRow label="Owed to you" value={money(s.outstanding)}/>
+        <CleanValueRow label="Estimated profit, all time" value={money(s.profit)}/>
+      </div>
     </CleanSection>
     {(canView("orders") || canView("fittings") || canView("tasks")) && <section aria-label="Studio priorities" className="rounded-2xl border border-[#E8DDE0] bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-sm font-semibold text-[#3B0010]">Needs attention</h2><span className="text-xs text-stone-500">Today</span></div>
@@ -108,7 +110,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
     <CleanDialog open={paymentOpen} onOpenChange={setPaymentOpen} title="Record payment" description="Choose the order to record its payment.">
       {s.orders.length?s.orders.map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name||"Customer order"} trailing={shortDate(o.deliveryDate)} onClick={()=>{setPaymentOpen(false);go("order",{id:o.id,params:{recordPayment:"1"}})}}/>):<CleanEmpty title="No orders yet" description="Create an order before recording a payment." action={canEdit("orders")?<CleanButton variant="outline" onClick={()=>{setPaymentOpen(false);newOrder()}}>New order</CleanButton>:undefined}/>}
     </CleanDialog>
-    <CleanDialog open={panel==="search"} onOpenChange={v=>{if(!v)closePanel()}} title="Search studio" description="Find a customer, order or tool.">
+    <CleanDialog open={panel==="search"} onOpenChange={v=>{if(!v)closePanel()}} title="Search studio records" description="Find customers and orders, or jump to a studio tool.">
       <CleanField label="Search" htmlFor="studio-search"><input id="studio-search" type="search" className="min-h-11 w-full rounded-md border border-[#D2C4C8] px-3 text-base" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Customer, order or tool"/></CleanField>
       {q&&(results.length?results.map(r=><CleanListRow key={r.key} title={r.title} subtitle={r.sub} onClick={r.open}/>):<CleanEmpty title="No matching results" description="Try another name or search term."/>)}
     </CleanDialog>
