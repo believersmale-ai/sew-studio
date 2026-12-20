@@ -87,3 +87,20 @@
   background: #faf6f7;
 }
 .studio-shell [data-dashboard-active-orders] > button:hover { background: #f5e8ed; }
+
+/* Match the mockup's separation without stripping progress, selection or focus indicators. */
+.studio-shell [data-atelier-surface="orders"] [data-atelier-soft-table] :is(thead, tbody, tr, th, td) {
+  border-block-color: transparent;
+}
+.studio-shell [data-order-stage-surface] section[aria-label] {
+  border-color: transparent;
+  background: #faf4f2;
+}
+.studio-shell [data-order-stage-surface] section[aria-label] li:not([aria-current="step"]) {
+  border-color: transparent;
+}
+@media (forced-colors: active) {
+  .studio-shell [data-order-stage-surface] section[aria-label] {
+    border-color: CanvasText;
+  }
+}
