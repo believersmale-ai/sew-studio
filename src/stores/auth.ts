@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { apiPost, apiGet, apiPatch } from "@/lib/api";
 import { useRole, type Role } from "@/stores/role";
 import { setStudioCurrency } from "@/lib/format";
+import { clearTabOrderCostDrafts } from "@/lib/order-cost-draft";
 import type { StudioSignup } from "@/lib/studio-registration";
 
 export interface AuthShop {
@@ -116,6 +117,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     return res.user;
   },
   logout: async (reason) => {
+    try { clearTabOrderCostDrafts(window.sessionStorage); } catch { /* Storage can be disabled. */ }
     if (!signOutRequest) {
       signOutRequest = apiPost("/api/auth/logout", {})
         .then(() => undefined, () => undefined)
