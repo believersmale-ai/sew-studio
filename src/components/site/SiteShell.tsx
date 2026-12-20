@@ -100,13 +100,15 @@ function FooterDisclosure({ label, children }: { label: string; children: ReactN
 
 function FooterLegal({ siteName }: { siteName: string }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-x-2 border-t border-white/15 py-1 text-xs leading-5 text-white/70 sm:mt-8 sm:flex sm:flex-wrap sm:gap-x-4 sm:gap-y-2 sm:py-4">
-      <p className="col-start-1 row-start-1 self-end leading-4 sm:self-auto sm:py-1 sm:leading-5">© {new Date().getFullYear()} {siteName}<span className="hidden sm:inline">. All rights reserved.</span></p>
-      <p className="col-start-1 row-start-2 flex min-w-0 items-center gap-1.5 self-start text-[10px] leading-[11px] text-white/80 sm:gap-2.5 sm:self-auto sm:text-xs sm:leading-5">
-        <Image src="/brand/bmle-tech-invoice-logo.jpg" width={374} height={114} alt="" unoptimized className="h-auto w-12 shrink-0 rounded-[2px] bg-white p-[2px] sm:w-[72px]" />
-        <span>Designed and developed by BMLE Tech</span>
-      </p>
-      <nav aria-label="Legal links" className="col-start-2 row-span-2 row-start-1 flex gap-2 sm:gap-5"><Link className={footerItem} href="/privacy">Privacy</Link><Link className={footerItem} href="/terms">Terms</Link></nav>
+    <div className="border-t border-white/15 text-xs leading-5 text-white/70 sm:mt-8">
+      <div className="flex min-w-0 items-center justify-between gap-x-3">
+        <p className="min-w-0 leading-4 sm:py-2 sm:leading-5">© {new Date().getFullYear()} {siteName}<span className="hidden sm:inline">. All rights reserved.</span></p>
+        <nav aria-label="Legal links" className="flex shrink-0 gap-3 sm:gap-5"><Link className={footerItem} href="/privacy">Privacy</Link><Link className={footerItem} href="/terms">Terms</Link></nav>
+      </div>
+      <div data-developer-credit className="flex min-w-0 items-center justify-center gap-3 border-t border-white/10 py-2.5 sm:gap-4 sm:py-4">
+        <Image src="/brand/bmle-tech-invoice-logo.jpg" width={374} height={114} alt="" unoptimized className="h-auto w-[88px] shrink-0 rounded bg-white p-1 sm:w-[104px]" />
+        <p className="min-w-0 text-[11px] leading-4 text-white/75 sm:text-xs sm:leading-[18px]">Designed and developed by <strong className="block text-xs font-semibold text-white sm:text-sm">BMLE Tech</strong></p>
+      </div>
     </div>
   );
 }
