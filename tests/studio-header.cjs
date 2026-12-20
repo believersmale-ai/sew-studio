@@ -1,6 +1,7 @@
 // Run against a local build with synthetic studio data, never production.
 // STUDIO_TEST_URL=http://127.0.0.1:3100 node tests/studio-header.cjs
 const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
 const { chromium } = require("playwright");
 
 const base = new URL(process.env.STUDIO_TEST_URL || "http://127.0.0.1:3100");
@@ -27,7 +28,10 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         };
         let refreshStarted = 0, stageWrites = 0;
         let financeGate, stageGate;
-        let orderData = { ...order };
+        let orderData = { ...order, orderDate: "2026-01-01", payments: [
+          { id: "new-payment", orderId: order.id, amount: 350.50, method: "Mobile Money", date: "2026-01-05", receiptNumber: "RCPT-2026-00001", receiptCurrency: "GHS" },
+          { id: "old-payment", orderId: order.id, amount: 10, method: "Cash", date: "2026-01-04" },
+        ] };
         const fixtures = {
           "/api/auth/me": { user },
           "/api/menu-settings": enabled,
@@ -149,6 +153,9 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.equal(await filter.inputValue(), "Sample customer");
         await page.getByRole("button", { name: "Reset filters" }).click();
         assert.equal(await filter.inputValue(), "");
+        const financeTools = page.locator("summary").filter({ hasText: /^More finance tools$/ });
+        assert.ok(!(await financeTools.evaluate(el => el.parentElement.open)), "secondary tools are collapsed on arrival");
+        await financeTools.click();
         for (const label of ["Receipt trends", "Cash movement", "Suppliers", "Wages", "Expenses"]) {
           const trigger = page.locator("summary").filter({ hasText: new RegExp(`^${label}$`) });
           await trigger.click();
@@ -156,6 +163,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           await trigger.click();
           assert.ok(!(await trigger.evaluate(el => el.parentElement.open)));
         }
+        await financeTools.click();
         const amounts = page.locator("[data-finance-amounts]");
         const refresh = page.getByRole("button", { name: "Refresh Finance" });
         const refreshStatus = page.locator("[data-finance-refresh-status]");
@@ -198,6 +206,19 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.equal(stageWrites, 2);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         console.log(`${width}px: Finance keeps figures during one refresh; guarded stage error and retry verified.`);
+        await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+        const receipt = page.getByRole("article", { name: "Payment receipt RCPT-2026-00001" });
+        await receipt.getByText("GHS 350.50", { exact: true }).waitFor();
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          page.getByRole("button", { name: "Download PDF", exact: true }).click(),
+        ]);
+        assert.equal(download.suggestedFilename(), "RCPT-2026-00001.pdf");
+        assert.equal((await fs.readFile(await download.path())).subarray(0,5).toString(), "%PDF-");
+        await page.getByRole("combobox", { name: "Select payment" }).selectOption("old-payment");
+        await page.getByRole("article", { name: "Payment receipt RCPT-old-payment" }).waitFor();
+        console.log(`${width}px: direct payment receipt download and legacy reference passed.`);
+
         if (mobile) {
           await page.getByRole("button", { name: "Workspace menu" }).click();
           const menu = page.locator("[data-workspace-menu]");

@@ -128,6 +128,8 @@ export interface Order {
 
 export interface Payment {
   id: string;
+  receiptNumber?: string | null;
+  receiptCurrency?: string | null;
   orderId: string;
   amount: number;
   method?: string | null;
