@@ -22,13 +22,17 @@ import {
   Award,
   Send,
   Briefcase,
-  ChevronRight,
   X,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Settings as SettingsIcon,
   BookOpen,
+  ClipboardList,
+  Info,
+  ChartNoAxesCombined,
+  ListChecks,
+  Activity,
   UserRound,
   AlertCircle,
   Crown,
@@ -115,7 +119,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
         { to: "portfolio", label: "Portfolio", icon: ImageIcon },
         { to: "certificate", label: "Certificates", icon: Award },
       ] },
-    { label: "Administration", items: [{ to: "settings", label: "Settings", icon: SettingsIcon }, { to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }, { to: "about-studio", label: "About Sewsiness", icon: Store }] },
+    { label: "Administration", items: [{ to: "settings", label: "Settings", icon: SettingsIcon }, { to: "studio-sop", label: "Sewsiness SOPs", icon: ClipboardList }, { to: "about-studio", label: "About Sewsiness", icon: Info }] },
   ],
   // TRAINER — manages trainees, sees production
   trainer: [
@@ -145,7 +149,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
         { to: "portfolio", label: "Portfolio", icon: ImageIcon },
       ],
     },
-    { label: "Help and guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }, { to: "about-studio", label: "About Sewsiness", icon: Store }] },
+    { label: "Help and guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: ClipboardList }, { to: "about-studio", label: "About Sewsiness", icon: Info }] },
   ],
   // STAFF — works on assigned orders & tasks
   staff: [
@@ -174,7 +178,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
         { to: "webinars", label: "Webinars & training", icon: Radio },
       ],
     },
-    { label: "Help and guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }, { to: "about-studio", label: "About Sewsiness", icon: Store }] },
+    { label: "Help and guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: ClipboardList }, { to: "about-studio", label: "About Sewsiness", icon: Info }] },
   ],
   // TRAINEE — focused learning journey
   trainee: [
@@ -204,7 +208,7 @@ const SECTIONS: Record<Role, NavSection[]> = {
       label: "People",
       items: [{ to: "community", label: "Community", icon: MessageSquare }],
     },
-    { label: "Help and guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: BookOpen }, { to: "about-studio", label: "About Sewsiness", icon: Store }] },
+    { label: "Help and guidance", items: [{ to: "studio-sop", label: "Sewsiness SOPs", icon: ClipboardList }, { to: "about-studio", label: "About Sewsiness", icon: Info }] },
   ],
   // FREELANCER — commissioned specialist
   freelancer: [
@@ -245,7 +249,7 @@ const SHORT_LABEL: Partial<Record<ViewKey, string>> = {
 // Mobile: top 5 priority items per role (rest in a "More" sheet)
 const MOBILE_PRIORITY: Record<Role, ViewKey[]> = {
   // Owners start with the everyday four; every other tool is under "More".
-  madam: ["dashboard", "customers", "orders", "payments"],
+  madam: ["dashboard", "customers", "orders", "board"],
   trainer: ["dashboard", "orders", "progress", "board", "community", "tasks"],
   staff: ["dashboard", "orders", "board", "tasks", "community"],
   trainee: ["dashboard", "tasks", "progress", "curriculum", "orders", "board", "community"],
@@ -322,8 +326,8 @@ const VIEW_META: Record<ViewKey, { label: string; icon: IconType }> = {
   "my-jobs": { label: "My jobs", icon: Briefcase },
   profile: { label: "My profile", icon: UserRound },
   "ready-to-wear": { label: "Ready-to-wear shop", icon: Store },
-  "about-studio": { label: "About Sewsiness", icon: Store },
-  "studio-sop": { label: "Sewsiness SOPs", icon: BookOpen },
+  "about-studio": { label: "About Sewsiness", icon: Info },
+  "studio-sop": { label: "Sewsiness SOPs", icon: ClipboardList },
   settings: { label: "Settings", icon: SettingsIcon },
 };
 
@@ -349,10 +353,8 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   };
   const [navSearch, setNavSearch] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
-  const [moreSearch, setMoreSearch] = useState("");
-  const [moreSection, setMoreSection] = useState("");
   useEffect(() => {
-    if (!moreOpen) { setMoreSearch(""); setMoreSection(""); return; }
+    if (!moreOpen) return;
     const desktop = window.matchMedia("(min-width: 768px)");
     const onResize = () => { if (desktop.matches) setMoreOpen(false); };
     desktop.addEventListener("change", onResize);
@@ -419,10 +421,10 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   ];
   const allItems = sections.flatMap(section => section.items);
   const dashboardTools: NavItem[] = role === "madam" && allItems.some(item => item.to === "dashboard") ? [
-    { to: "dashboard", label: "Studio overview", icon: LineChart, params: { dashboardPanel: "overview" }, aliases: ["workload", "income", "business health", "activity", "action centre", "refresh"] },
+    { to: "dashboard", label: "Studio insights", icon: ChartNoAxesCombined, params: { dashboardPanel: "overview" }, aliases: ["studio overview", "workload", "income", "business health", "activity", "action centre", "refresh"] },
     { to: "dashboard", label: "Search studio records", icon: Search, params: { dashboardPanel: "search" }, aliases: ["search studio", "find customer", "find order"] },
-    { to: "dashboard", label: "Studio setup", icon: SettingsIcon, params: { dashboardPanel: "setup" }, aliases: ["getting started"] },
-    ...(personalized ? [{ to: "dashboard" as const, label: "Business activity", icon: Store, params: { dashboardPanel: "activity" }, aliases: ["ready to wear", "academy overview"] }] : []),
+    { to: "dashboard", label: "Studio setup", icon: ListChecks, params: { dashboardPanel: "setup" }, aliases: ["getting started"] },
+    ...(personalized ? [{ to: "dashboard" as const, label: "Business activity", icon: Activity, params: { dashboardPanel: "activity" }, aliases: ["ready to wear", "academy overview"] }] : []),
   ] : [];
   const menuSections: NavSection[] = [
     ...sections.slice(0, 1),
@@ -431,8 +433,12 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
     ...(user ? [{ label: "Account", items: [{ to: "profile" as const, label: "My profile", icon: UserRound }] }] : []),
   ];
   const desktopSections = filterNavigationSections(menuSections, navSearch);
-  const mobileSections = filterNavigationSections(menuSections, moreSearch, moreSection);
   const mobileItems = primaryNavigation(allItems, MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff);
+  const dockDestinations = new Set(mobileItems.map(navigationItemKey));
+  const mobileSections = filterNavigationSections(menuSections.map(section => ({
+    ...section,
+    items: section.items.filter(item => !dockDestinations.has(navigationItemKey(item))),
+  })));
   const primaryActiveIndex = mobileItems.findIndex(itemActive);
   const moreActive = moreOpen || primaryActiveIndex < 0;
   const dockIndex = moreActive ? mobileItems.length : primaryActiveIndex;
@@ -624,45 +630,38 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           </div>
         </nav>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/40 md:hidden"/>
-          <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-0 z-[71] flex h-[min(100dvh,var(--mobile-visible-height,100dvh))] min-w-0 flex-col overflow-hidden bg-white font-sans text-[#30272a] outline-none md:hidden">
-            <div data-workspace-menu-heading className="shrink-0 bg-[#800020] px-4 pt-safe text-white">
-              <div className="flex min-h-12 items-center justify-between gap-3">
-                <DialogPrimitive.Title className="min-w-0 break-words text-xl font-semibold">Workspace menu</DialogPrimitive.Title>
-                <DialogPrimitive.Close asChild><button type="button" aria-label="Close workspace menu" className="grid size-11 shrink-0 place-items-center rounded-md text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><X className="size-6" aria-hidden="true"/></button></DialogPrimitive.Close>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-[#24151a]/60 md:hidden"/>
+          <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-[max(env(safe-area-inset-top),0.625rem)] z-[71] mx-auto flex h-[calc(min(100dvh,var(--mobile-visible-height,100dvh))_-_max(env(safe-area-inset-top),0.625rem))] w-full max-w-[36rem] min-w-0 flex-col overflow-hidden rounded-t-[22px] bg-[#fffdfc] font-sans text-[#30272a] shadow-xl outline-none md:hidden">
+            <div data-workspace-menu-heading className="relative isolate shrink-0 overflow-hidden bg-[#520c24] px-5">
+              <span data-menu-photo aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-[57%] bg-[linear-gradient(90deg,#520c24_0%,transparent_42%),url(/sewsiness-atelier-hero.webp)] bg-cover bg-[position:center,72%_68%]"/>
+              <div className="flex min-h-[72px] items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[.13em] text-[#f6e2e8] max-w-[52vw]" title={shopDisplayName || undefined}>{shopDisplayName || "Sewsiness Studio"}</p>
+                  <DialogPrimitive.Title className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-white">Menu</DialogPrimitive.Title>
+                </div>
+                <DialogPrimitive.Close asChild>
+                  <button type="button" aria-label="Close workspace menu" className="grid size-11 shrink-0 place-items-center rounded-full border border-white/40 bg-[#441021] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+                    <X className="size-[19px]" strokeWidth={1.8} aria-hidden="true"/>
+                  </button>
+                </DialogPrimitive.Close>
               </div>
             </div>
-            <DialogPrimitive.Description className="sr-only">Search or choose any page available to your workspace role.</DialogPrimitive.Description>
-            <div data-workspace-menu-controls className="shrink-0 space-y-2 px-4 py-3">
-              <div className="flex min-h-12 items-center gap-2 rounded-lg border border-[#D7CCCF] bg-white px-3 focus-within:border-[#800020] focus-within:ring-1 focus-within:ring-[#800020]">
-                <Search className="size-5 shrink-0 text-[#65595d]" aria-hidden="true"/>
-                <input aria-label="Filter menu" type="search" value={moreSearch} onChange={e => { setMoreSearch(e.target.value); setMoreSection(""); }} placeholder="Filter menu" className="min-h-11 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base !outline-none !ring-0 !shadow-none placeholder:text-[#65595d]"/>
-                {moreSearch && <button type="button" aria-label="Clear menu filter" onClick={() => setMoreSearch("")} className="-mr-2 grid size-11 shrink-0 place-items-center text-[#65595d]"><X className="size-4" aria-hidden="true"/></button>}
-              </div>
-              <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-[#65595d]">
-                <span>Section</span>
-                <select aria-label="Menu section" value={moreSection} onChange={e => setMoreSection(e.target.value)} className="h-11 min-w-0 flex-1 rounded-md border border-[#D7CCCF] bg-white px-3 text-base font-medium text-[#30272a] focus-visible:outline focus-visible:outline-[#800020]">
-                  <option value="">All sections</option>
-                  {menuSections.map(section => <option key={section.label} value={section.label}>{section.label}</option>)}
-                </select>
-              </label>
-            </div>
-            <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-              {mobileSections.map(section => <section key={section.label} className="py-2.5">
-                <h3 className="mb-1 px-2 text-xs font-semibold text-[#65595d]">{section.label}</h3>
+            <DialogPrimitive.Description className="sr-only">Choose a page available to your workspace role.</DialogPrimitive.Description>
+            <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 pt-1">
+              {mobileSections.map(section => <section key={section.label} className="border-b border-[#efe6e7] pb-1.5 pt-2 last:border-b-0">
+                <h3 className="px-2 pb-1 pt-1 text-xs font-semibold text-[#68515b]">{section.label === "Finance" ? "Money and pricing" : section.label}</h3>
                 {section.items.map(item => {
                   const Icon = item.icon;
                   const active = itemActive(item);
-                  return <button key={navigationItemKey(item)} data-nav-destination={navigationItemKey(item)} type="button" aria-current={active ? "page" : undefined} onClick={() => navigate(item)} className={cn("flex min-h-12 w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left text-sm leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]", active ? "bg-[#f5e9ed] font-semibold text-[#800020]" : "font-medium text-[#30272a] hover:bg-[#faf7f8]")}>
-                    <Icon className={cn("size-5 shrink-0",active ? "text-[#800020]" : "text-[#65595d]")} strokeWidth={1.7} aria-hidden="true"/>
-                    <span className="min-w-0 flex-1 break-words">{item.label}</span><ChevronRight className="size-4 shrink-0 text-[#8a777e]" aria-hidden="true"/>
+                  return <button key={navigationItemKey(item)} data-nav-destination={navigationItemKey(item)} type="button" aria-current={active ? "page" : undefined} onClick={() => navigate(item)} className={cn("flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-left text-[15px] leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#800020]", active ? "bg-[#f4e7eb] font-semibold text-[#710d2b]" : "font-medium text-[#30272a] hover:bg-[#f8f0f1]")}>
+                    <Icon className={cn("size-5 shrink-0",active ? "text-[#800020]" : "text-[#745765]")} strokeWidth={1.7} aria-hidden="true"/>
+                    <span className="min-w-0 flex-1 break-words">{item.to === "payments" ? "Finance" : item.label}</span>{active && <span className="mr-1 size-1.5 shrink-0 rounded-full bg-[#800020]" aria-hidden="true"/>}
                   </button>;
                 })}
               </section>)}
-              {!mobileSections.length && <div role="status" className="py-8 text-sm"><p className="font-semibold">No matching pages</p><p className="mt-2 text-[#65595d]">Try another search or select all sections.</p><button type="button" className="mt-3 min-h-11 font-semibold text-[#800020] underline" onClick={() => { setMoreSearch(""); setMoreSection(""); }}>Show all pages</button></div>}
             </nav>
-            {user && <div className="shrink-0 border-t border-[#E4DEDD] px-4 pb-safe">
-              <button type="button" onClick={() => { setMoreOpen(false); logout(); }} className="flex min-h-12 w-full items-center gap-3 px-2 text-sm font-semibold text-[#800020] focus-visible:outline focus-visible:outline-[#800020]"><LogOut className="size-5" aria-hidden="true"/> Sign out</button>
+            {user && <div className="shrink-0 border-t border-[#eadfe0] bg-[#fffaf7] px-5 pb-safe">
+              <button type="button" onClick={() => { setMoreOpen(false); logout(); }} className="flex min-h-12 w-full items-center gap-3 rounded-md px-1 text-sm font-medium text-[#680f2b] focus-visible:outline focus-visible:outline-[#800020]"><LogOut className="size-5" aria-hidden="true"/> Sign out</button>
             </div>}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

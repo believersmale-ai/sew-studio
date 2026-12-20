@@ -69,7 +69,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const notifications = header.getByRole("button", { name: /^Notifications/ });
         const account = header.getByRole("button", { name: "Account menu", exact: true });
         await header.getByRole("heading", { level: 1, name: "Dashboard", exact: true }).waitFor();
-        await header.getByText("Studio overview", { exact: true }).waitFor();
+        assert.equal(await header.getByText("Studio overview", { exact: true }).count(), 0);
         assert.equal(await header.locator("[data-overview-studio]").getAttribute("title"), studioName);
         const dashboard = page.locator(".atelier-home-dashboard");
         await dashboard.waitFor();
@@ -99,9 +99,19 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
             await page.screenshot({ path: process.env.STUDIO_TEST_DASHBOARD });
           }
         }
-        const payments = page.getByRole("navigation", { name: mobile ? "Primary mobile navigation" : "Primary", exact: true }).getByRole("button", { name: "Payments", exact: true });
+        async function openFinance() {
+          if (mobile) {
+            const dock = page.locator("[data-workspace-bottom-nav]");
+            await dock.locator('[data-nav-destination="board"]').waitFor();
+            assert.equal(await dock.locator('[data-nav-destination="payments"]').count(), 0);
+            await dock.getByRole("button", { name: "Workspace menu" }).click();
+            await page.locator("[data-workspace-menu]").getByRole("button", { name: "Finance", exact: true }).click();
+          } else {
+            await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Payments", exact: true }).click();
+          }
+        }
         if (!mobile) await header.getByRole("button", { name: "Show sidebar" }).click();
-        await payments.click();
+        await openFinance();
         await header.getByRole("heading", { level: 1, name: "Finance", exact: true }).waitFor();
         await page.getByText("1 order with a balance", { exact: true }).waitFor();
         if (mobile) {
@@ -191,18 +201,31 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         if (mobile) {
           await page.getByRole("button", { name: "Workspace menu" }).click();
           const menu = page.locator("[data-workspace-menu]");
-          const menuFilter = menu.getByRole("searchbox", { name: "Filter menu", exact: true });
-          await menuFilter.fill("Team");
-          await menu.getByRole("button", { name: "Team members", exact: true }).waitFor();
-          assert.equal(await menu.getByRole("button", { name: "Search studio records", exact: true }).count(), 0);
-          await menu.getByRole("button", { name: "Clear menu filter", exact: true }).click();
-          await menu.getByRole("button", { name: "Search studio records", exact: true }).waitFor();
+          const destinations = menu.getByRole("navigation", { name: "Workspace destinations" });
+          assert.ok(await destinations.getByRole("heading", { level: 3 }).count() > 0, "role-based destinations are grouped");
+          const studioTools = destinations.getByRole("heading", { name: "Studio tools", exact: true });
+          assert.equal(await studioTools.evaluate(el => getComputedStyle(el, "::before").content), "none", "section titles have no decorative dash");
+
+          const dockDestinations = await page.locator("[data-workspace-bottom-nav] [data-nav-destination]").evaluateAll(items => items.map(item => item.dataset.navDestination));
+          const menuDestinations = await destinations.locator("[data-nav-destination]").evaluateAll(items => items.map(item => item.dataset.navDestination));
+          assert.equal(new Set(menuDestinations).size, menuDestinations.length, "More has no duplicate destinations");
+          assert.deepEqual(menuDestinations.filter(key => dockDestinations.includes(key)), [], "More does not repeat the dock destinations");
+          await destinations.getByRole("button", { name: "Studio insights", exact: true }).waitFor();
+
+          const box = await menu.boundingBox();
+          assert.ok(box.y >= 0 && box.y + box.height <= 851 && box.width <= width, "menu sheet fits on a phone");
+          assert.equal(await menu.getByRole("searchbox", { name: "Filter menu", exact: true }).count(), 0);
+          assert.equal(await menu.getByRole("combobox", { name: "Menu section", exact: true }).count(), 0);
+          await destinations.getByRole("button", { name: "Team members", exact: true }).waitFor();
+          await destinations.getByRole("button", { name: "Search studio records", exact: true }).waitFor();
           const close = menu.getByRole("button", { name: "Close workspace menu" });
-          const menuTitle = menu.getByRole("heading", { name: "Workspace menu", exact: true });
+          const menuTitle = menu.getByRole("heading", { name: "Menu", exact: true });
+          assert.match(await menu.locator("[data-menu-photo]").evaluate(el => getComputedStyle(el).backgroundImage), /sewsiness-atelier-hero\.webp/);
           assert.equal(await menuTitle.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+          assert.ok(await menu.getByText(studioName, { exact: true }).isVisible(), "menu identifies the current studio");
           assert.equal(await close.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
-          const titleRow = menuTitle.locator("..");
-          assert.ok((await titleRow.boundingBox()).height <= 52, "menu title uses a compact row at default text size");
+          const titleRow = menu.locator("[data-workspace-menu-heading]");
+          assert.ok((await titleRow.boundingBox()).height <= 82, "menu title uses a compact row at default text size");
           const closeBox = await close.boundingBox();
           assert.ok(closeBox.width >= 44 && closeBox.height >= 44, "close touch target stays usable");
           if (process.env.STUDIO_TEST_MENU && width === 390) {
@@ -283,7 +306,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         await orderPager.getByText(`1–${orderSize} of 13 records`, { exact: true }).waitFor();
         await orderPager.getByRole("button", { name: "Next page" }).click();
         await orderPager.getByText(`${orderSize + 1}–${Math.min(orderSize * 2, 13)} of 13 records`, { exact: true }).waitFor();
-        await nav.getByRole("button", { name: "Payments", exact: true }).click();
+        await openFinance();
         const financeSize = width >= 1024 ? 10 : 3;
         await page.locator('[data-atelier-surface="finance"]').getByText(`1–${financeSize} of 13 records`, { exact: true }).waitFor();
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
