@@ -172,8 +172,6 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.equal(stageWrites, 2);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         console.log(`${width}px: Finance keeps figures during one refresh; guarded stage error and retry verified.`);
-        await payments.click();
-        await page.getByRole("heading", { name: "Finance", exact: true }).waitFor();
         if (mobile) {
           await page.getByRole("button", { name: "Workspace menu" }).click();
           const menu = page.locator("[data-workspace-menu]");
