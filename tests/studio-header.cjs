@@ -209,6 +209,8 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           assert.equal(moneyLayout, 3, "outstanding amount is separate from the three supporting amounts");
           const moneyCard = page.getByRole("region", { name: "Money · Owed to you" });
           assert.match(await moneyCard.evaluate(el => getComputedStyle(el).backgroundImage), /gradient/);
+          const moneyHeading = moneyCard.getByRole("heading", { name: "Money · Owed to you" });
+          assert.equal(await moneyHeading.evaluate(el => getComputedStyle(el).color), "rgb(248, 232, 238)", "the Money title stays light on burgundy");
           const outstanding = moneyCard.locator("[data-dashboard-outstanding]");
           assert.match(await outstanding.innerText(), /GHS/);
           assert.ok((await outstanding.boundingBox()).width > (await money.first().boundingBox()).width);
