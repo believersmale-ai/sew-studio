@@ -62,7 +62,13 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         const heading = header.getByRole("heading", { level: 1 });
         const notifications = header.getByRole("button", { name: /^Notifications/ });
         const account = header.getByRole("button", { name: "Account menu", exact: true });
-        await header.getByRole("heading", { level: 1, name: studioName, exact: true }).waitFor();
+        await header.getByRole("heading", { level: 1, name: "Dashboard", exact: true }).waitFor();
+        await header.getByText("Studio overview", { exact: true }).waitFor();
+        assert.equal(await header.locator("[data-overview-studio]").getAttribute("title"), studioName);
+        const dashboard = page.locator(".atelier-home-dashboard");
+        await dashboard.waitFor();
+        assert.equal(await dashboard.getByRole("heading", { name: "Dashboard", exact: true }).count(), 0);
+        assert.ok(await dashboard.evaluate(el => parseFloat(getComputedStyle(el).paddingTop) <= 16), "Home content starts close to its header");
         if (!mobile) {
           assert.equal(await logo.count(), 0, "the desktop sidebar already carries the brand");
           await header.getByRole("button", { name: "Hide sidebar" }).click();
