@@ -110,16 +110,38 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         if (mobile) {
           await page.getByRole("button", { name: "Workspace menu" }).click();
           const menu = page.locator("[data-workspace-menu]");
-          await menu.getByRole("searchbox", { name: "Search navigation" }).fill("Team");
+          const menuFilter = menu.getByRole("searchbox", { name: "Filter menu", exact: true });
+          await menuFilter.fill("Team");
           await menu.getByRole("button", { name: "Team members", exact: true }).waitFor();
-          await menu.getByRole("searchbox", { name: "Search navigation" }).clear();
+          assert.equal(await menu.getByRole("button", { name: "Search studio records", exact: true }).count(), 0);
+          await menu.getByRole("button", { name: "Clear menu filter", exact: true }).click();
+          await menu.getByRole("button", { name: "Search studio records", exact: true }).waitFor();
           const close = menu.getByRole("button", { name: "Close workspace menu" });
-          assert.equal(await close.evaluate(el => getComputedStyle(el).color), "rgb(128, 0, 32)");
+          const menuTitle = menu.getByRole("heading", { name: "Workspace menu", exact: true });
+          assert.equal(await menuTitle.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+          assert.equal(await close.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+          const closeBox = await close.boundingBox();
+          assert.ok(closeBox.width >= 44 && closeBox.height >= 44, "close touch target stays usable");
           if (process.env.STUDIO_TEST_MENU && width === 390) {
             await menu.focus();
             await page.screenshot({ path: process.env.STUDIO_TEST_MENU });
           }
           await close.click();
+          await menu.waitFor({ state: "hidden" });
+          await page.getByRole("button", { name: "Workspace menu" }).click();
+          await menu.getByRole("button", { name: "Search studio records", exact: true }).click();
+          const records = page.getByRole("dialog", { name: "Search studio records" });
+          await records.getByRole("searchbox", { name: "Search" }).fill("Team");
+          await records.getByRole("button", { name: /Team members/ }).waitFor();
+          await page.keyboard.press("Escape");
+          await records.waitFor({ state: "hidden" });
+          const money = page.locator("[data-dashboard-money-summary] > div");
+          await money.first().waitFor();
+          assert.equal(await money.count(), 4);
+          assert.ok(await money.evaluateAll(rows => rows.every(el => getComputedStyle(el).borderBottomWidth === "0px")));
+          const production = page.getByRole("heading", { name: "Production", exact: true }).locator("xpath=../..");
+          const stage = production.getByRole("button", { name: /Sewing/ });
+          assert.equal(await stage.evaluate(el => getComputedStyle(el).borderTopWidth), "4px");
         }
         await account.click();
         await accountMenu.getByRole("menuitem", { name: "My profile" }).click();

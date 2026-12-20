@@ -420,7 +420,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   const allItems = sections.flatMap(section => section.items);
   const dashboardTools: NavItem[] = role === "madam" && allItems.some(item => item.to === "dashboard") ? [
     { to: "dashboard", label: "Studio overview", icon: LineChart, params: { dashboardPanel: "overview" }, aliases: ["workload", "income", "business health", "activity", "action centre", "refresh"] },
-    { to: "dashboard", label: "Search studio", icon: Search, params: { dashboardPanel: "search" }, aliases: ["find customer", "find order"] },
+    { to: "dashboard", label: "Search studio records", icon: Search, params: { dashboardPanel: "search" }, aliases: ["search studio", "find customer", "find order"] },
     { to: "dashboard", label: "Studio setup", icon: SettingsIcon, params: { dashboardPanel: "setup" }, aliases: ["getting started"] },
     ...(personalized ? [{ to: "dashboard" as const, label: "Business activity", icon: Store, params: { dashboardPanel: "activity" }, aliases: ["ready to wear", "academy overview"] }] : []),
   ] : [];
@@ -627,17 +627,17 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/40 md:hidden"/>
           <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-0 z-[71] flex h-[min(100dvh,var(--mobile-visible-height,100dvh))] min-w-0 flex-col overflow-hidden bg-white font-sans text-[#30272a] outline-none md:hidden">
             <div data-workspace-menu-heading className="shrink-0 bg-[#800020] px-4 pt-safe text-white">
-              <div className="flex min-h-16 items-center justify-between">
-                <DialogPrimitive.Title className="text-xl font-semibold">Workspace menu</DialogPrimitive.Title>
-                <DialogPrimitive.Close asChild><button type="button" aria-label="Close workspace menu" className="grid size-11 place-items-center rounded-md text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><X className="size-6" aria-hidden="true"/></button></DialogPrimitive.Close>
+              <div className="flex min-h-14 items-center justify-between gap-3">
+                <DialogPrimitive.Title className="min-w-0 break-words text-xl font-semibold">Workspace menu</DialogPrimitive.Title>
+                <DialogPrimitive.Close asChild><button type="button" aria-label="Close workspace menu" className="grid size-11 shrink-0 place-items-center rounded-md text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><X className="size-6" aria-hidden="true"/></button></DialogPrimitive.Close>
               </div>
             </div>
             <DialogPrimitive.Description className="sr-only">Search or choose any page available to your workspace role.</DialogPrimitive.Description>
             <div className="shrink-0 space-y-2 border-b border-[#E4DEDD] px-4 py-3">
               <div className="flex min-h-12 items-center gap-2 rounded-lg border border-[#D7CCCF] bg-white px-3 focus-within:border-[#800020] focus-within:ring-1 focus-within:ring-[#800020]">
                 <Search className="size-5 shrink-0 text-[#65595d]" aria-hidden="true"/>
-                <input aria-label="Search navigation" type="search" value={moreSearch} onChange={e => { setMoreSearch(e.target.value); setMoreSection(""); }} placeholder="Find a page" className="min-h-11 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base !outline-none !ring-0 !shadow-none placeholder:text-[#65595d]"/>
-                {moreSearch && <button type="button" aria-label="Clear search" onClick={() => setMoreSearch("")} className="-mr-2 grid size-11 shrink-0 place-items-center text-[#65595d]"><X className="size-4" aria-hidden="true"/></button>}
+                <input aria-label="Filter menu" type="search" value={moreSearch} onChange={e => { setMoreSearch(e.target.value); setMoreSection(""); }} placeholder="Filter menu" className="min-h-11 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base !outline-none !ring-0 !shadow-none placeholder:text-[#65595d]"/>
+                {moreSearch && <button type="button" aria-label="Clear menu filter" onClick={() => setMoreSearch("")} className="-mr-2 grid size-11 shrink-0 place-items-center text-[#65595d]"><X className="size-4" aria-hidden="true"/></button>}
               </div>
               <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-[#65595d]">
                 <span>Section</span>
