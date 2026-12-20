@@ -53,7 +53,7 @@ fi
 
 # All browser suites target this loopback server. Checkouts simulate payments.
 failed=0
-for test in mobile-entry studio-header public-studio-entry compact-footer reliable-order-save-browser ready-to-wear-showcase; do
+for test in mobile-entry studio-header public-studio-entry compact-footer reliable-order-save-browser ready-to-wear-showcase academy-cards-browser; do
   printf '\n--- %s ---\n' "$test"
   if ! node "tests/$test.cjs"; then
     failed=$((failed+1))
@@ -65,4 +65,4 @@ if [[ "$failed" != 0 ]]; then
   tail -n 45 "$server_log" >&2
   exit 1
 fi
-printf '\nAll six browser suites passed.\n'
+printf '\nAll browser suites passed.\n'

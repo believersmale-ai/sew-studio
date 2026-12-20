@@ -1,12 +1,14 @@
 "use client";
 
+import { AcademyCard, AcademyCardGrid, AcademyCover } from "@/components/atelier/AcademyCards";
+
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPatch, apiPost, apiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/stores/auth";
 import type { TrainingProgram } from "@/lib/types";
 import type { CurriculumUnit } from "@/lib/academy/curriculum";
-import { CleanButton, CleanDialog, CleanEmpty, CleanError, CleanField, CleanListRow, CleanLoading, CleanSection } from "@/components/atelier/clean/WorkspaceUI";
+import { CleanButton, CleanDialog, CleanEmpty, CleanError, CleanField, CleanLoading, CleanSection } from "@/components/atelier/clean/WorkspaceUI";
 
 type Template={id:string;name:string;level:string;durationWeeks:number;description:string;units:CurriculumUnit[]};
 type Editor={templateId?:string;id?:string;revision?:number;unitIds:string[];name:string;level:string;weeks:string;description:string;units:CurriculumUnit[]};
@@ -60,7 +62,9 @@ export function StudioCurriculumTemplates(){
   const [selected,setSelected]=useState<Template|null>(null);
   return <CleanSection title="Suggested curriculum templates" className="mb-6">
     <p className="mb-2 text-sm text-stone-600">Copy a template, adapt it to your studio and assign your own trainees. The Academy suggestion stays unchanged.</p>
-    {q.isPending?<CleanLoading label="Loading templates…"/>:q.isError?<CleanError title="Could not load templates" retry={()=>void q.refetch()}/>:!q.data?.length?<CleanEmpty title="No suggested templates yet" description="Check back when the Academy publishes a template."/>:q.data.map(t=><CleanListRow key={t.id} title={t.name} subtitle={`${t.level} · ${t.durationWeeks} ${t.durationWeeks===1?"week":"weeks"} · ${t.units.length} ${t.units.length===1?"unit":"units"}`} trailing="Customize" onClick={()=>setSelected(t)}/>)}
+    {q.isPending?<CleanLoading label="Loading templates…"/>:q.isError?<CleanError title="Could not load templates" retry={()=>void q.refetch()}/>:!q.data?.length?<CleanEmpty title="No suggested templates yet" description="Check back when the Academy publishes a template."/>:<AcademyCardGrid>{q.data.map(t=><AcademyCard key={t.id} kind="template" title={t.name}
+      description={t.description} meta={[t.level, `${t.durationWeeks} ${t.durationWeeks===1?"week":"weeks"}`, `${t.units.length} ${t.units.length===1?"unit":"units"}`]}
+      action="Customize" onClick={()=>setSelected(t)}/>)}</AcademyCardGrid>}
     {selected&&<CurriculumTemplateEditor key={selected.id} editor={{templateId:selected.id,unitIds:[],name:selected.name,level:selected.level,weeks:String(selected.durationWeeks),description:selected.description,units:selected.units}} onClose={()=>setSelected(null)}/>}
   </CleanSection>;
 }
@@ -75,6 +79,6 @@ export function SuggestedTemplateOutlines(){
   const q=useQuery({queryKey:["academy-outlines",user?.id,user?.shopId,user?.role],queryFn:()=>apiGet<(Omit<Template,"units">&{kind:string;units:{title:string;outcomes:string}[]})[]>("/api/academy/curriculum-outlines")});
   const templates=q.data?.filter(t=>t.kind==="template")??[];
   return <CleanSection title="Suggested curriculum templates" className="mt-6">
-    {q.isPending?<CleanLoading label="Loading suggestions…"/>:q.isError?<CleanError retry={()=>void q.refetch()}/>:!templates.length?<CleanEmpty title="No suggested templates yet" description="Check back when the Academy publishes a suggestion."/>:templates.map(t=><details key={t.id} className="min-w-0 border-b border-[#E4DEDD] py-2"><summary className="min-h-11 cursor-pointer break-words py-2 font-semibold text-[#800020]">{t.name}</summary><div className="space-y-2 pb-3 text-sm"><p className="text-stone-600">{t.level} · {t.durationWeeks} {t.durationWeeks===1?"week":"weeks"}</p><p className="whitespace-pre-wrap break-words">{t.description}</p>{t.units.map((u,i)=><div key={i} className="border-t border-[#E4DEDD] pt-2"><h3 className="break-words font-semibold">{u.title}</h3><p className="whitespace-pre-wrap break-words">{u.outcomes}</p></div>)}<p className="text-stone-600">Your studio owner or trainer can customize this suggested curriculum.</p></div></details>)}
+    {q.isPending?<CleanLoading label="Loading suggestions…"/>:q.isError?<CleanError retry={()=>void q.refetch()}/>:!templates.length?<CleanEmpty title="No suggested templates yet" description="Check back when the Academy publishes a suggestion."/>:templates.map(t=><details key={t.id} className="my-3 min-w-0 overflow-hidden rounded-xl border border-[#E6D4D8] bg-white"><summary className="min-h-11 cursor-pointer break-words p-3 font-semibold text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{t.name}</summary><div className="space-y-2 px-3 pb-3 text-sm"><AcademyCover compact kind="template" topic={t.name}/><p className="text-stone-600">{t.level} · {t.durationWeeks} {t.durationWeeks===1?"week":"weeks"}</p><p className="whitespace-pre-wrap break-words">{t.description}</p>{t.units.map((u,i)=><div key={i} className="border-t border-[#E4DEDD] pt-2"><h3 className="break-words font-semibold">{u.title}</h3><p className="whitespace-pre-wrap break-words">{u.outcomes}</p></div>)}<p className="text-stone-600">Your studio owner or trainer can customize this suggested curriculum.</p></div></details>)}
   </CleanSection>;
 }
