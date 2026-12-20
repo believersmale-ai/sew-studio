@@ -1,5 +1,5 @@
 // Atelier domain formatting helpers
-import type { Settings } from "@/lib/types";
+import type { Order, Settings } from "@/lib/types";
 
 /** The studio's total monthly overhead: the itemised breakdown total when
  *  at least one line item is listed, otherwise the flat "overhead amount"
@@ -72,6 +72,43 @@ export function orderTrueCost(
   const labour = Number(order?.labourCost) || 0;
   const other = Number(order?.otherCost) || 0;
   return fabric + labour + other + orderOverheadMargin(order, settings);
+}
+
+/** A priced order is booked from confirmation onward, regardless of payment. */
+const BOOKED_ORDER_STATUSES = new Set<Order["status"]>([
+  "Confirmed", "Deposit Paid", "In Production", "Fitting", "Alterations",
+  "Ready", "Collected/Delivered", "Completed",
+]);
+export function isBookedPricedOrder(order: Pick<Order, "status" | "sellingPrice">) {
+  return BOOKED_ORDER_STATUSES.has(order.status) && Number.isFinite(Number(order.sellingPrice)) && Number(order.sellingPrice) > 0;
+}
+
+/** Management order margin, not statutory net income or cash flow.
+ * Zero-filled cost fields don't distinguish uncosted work from genuinely free
+ * production, so keep such orders in sales but out of the profit calculation.
+ */
+export function bookedOrderProfitSummary(
+  orders: readonly Order[],
+  settings: Settings | null | undefined,
+) {
+  const booked = orders.filter(isBookedPricedOrder);
+  let sales = 0, costedSales = 0, costs = 0, costedCount = 0;
+  for (const order of booked) {
+    const price = Number(order.sellingPrice);
+    sales += price;
+    const direct = (Number(order.fabricCost) || 0) + (Number(order.labourCost) || 0) + (Number(order.otherCost) || 0);
+    const cost = orderTrueCost(order, settings);
+    if (!(direct > 0 || Number(order.overheadAmountSnapshot) > 0) || !Number.isFinite(cost) || cost < 0) continue;
+    costedSales += price;
+    costs += cost;
+    costedCount++;
+  }
+  const missingCostCount = booked.length - costedCount;
+  return {
+    sales, costedSales, costs, bookedCount: booked.length, costedCount, missingCostCount,
+    profit: costedCount || !booked.length ? costedSales - costs : null,
+    averageMargin: costedCount ? (costedSales - costs) / costedCount : 0,
+  };
 }
 
 /** Studio default mark-up (% on top of True Cost) used to pre-fill pricing. */
