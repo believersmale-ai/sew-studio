@@ -62,9 +62,9 @@ async function atelier(name, {stock=3,published=true,archived=false,suspended=fa
         });
         await page.goto(base.href);
         const showcase=page.getByRole("region",{name:"Shop by atelier"});
-        const advertised=showcase.getByRole("link",{name:/Sample Atelier/});
+        const advertised=showcase.getByRole("link",{name:/Sample Atelier.*Shop collection/});
         assert.equal(await advertised.getAttribute("href"),`/ready-to-wear/${published.id}`);
-        await showcase.getByRole("link",{name:/Linen Studio/}).waitFor();
+        await showcase.getByRole("link",{name:/Linen Studio.*Shop collection/}).waitFor();
         for (const name of ["Draft Studio","Sold-out Studio","Archived Studio","Suspended Studio"]) {
           assert.equal(await showcase.getByText(name,{exact:true}).count(),0);
         }
@@ -73,11 +73,32 @@ async function atelier(name, {stock=3,published=true,archived=false,suspended=fa
           await showcase.locator("img").evaluateAll(async images=>Promise.all(images.map(image=>image.decode())));
           await showcase.screenshot({path:`${process.env.RTW_PREVIEW_DIR}/Sewsiness-Shop-by-Atelier.png`,animations:"disabled"});
         }
-        await advertised.click();
+        const homepageImage=showcase.getByRole("link",{name:"Order Burgundy evening dress from Sample Atelier"});
+        assert.equal(await homepageImage.getAttribute("href"),`/ready-to-wear/${published.id}?product=${published.productId}`);
+        await homepageImage.click();
+        const order=page.getByRole("dialog",{name:"Order ready to wear"});
+        await order.waitFor({state:"visible"});
+        await page.keyboard.press("Escape");
+        await order.waitFor({state:"hidden"});
+        assert.equal(captured.orders.length,0,"Opening a photo must never place an order");
+        await page.goto(new URL("/ready-to-wear",base).href);
+        const catalogueImage=page.getByRole("link",{name:"Order Burgundy evening dress from Sample Atelier"});
+        assert.equal(await catalogueImage.getAttribute("href"),`/ready-to-wear/${published.id}?product=${published.productId}`);
+        await catalogueImage.click();
+        await order.waitFor({state:"visible"});
+        await page.keyboard.press("Escape");
+        await order.waitFor({state:"hidden"});
+        await page.goto(new URL(`/ready-to-wear/${published.id}`,base).href);
         await page.getByRole("heading",{name:"Sample Atelier",exact:true}).waitFor();
         const card=page.getByRole("button",{name:"Order now",exact:true}).first();
+        const photo=page.getByRole("button",{name:"Order Burgundy evening dress",exact:true});
+        await photo.click();
+        await order.waitFor({state:"visible"});
+        await page.keyboard.press("Escape");
+        await order.waitFor({state:"hidden"});
+        assert.ok(await photo.evaluate(el=>el===document.activeElement),"Photo regains focus after closing order");
+        assert.equal(captured.orders.length,0);
         await card.click();
-        const order=page.getByRole("dialog",{name:"Order ready to wear"});
         await order.waitFor({state:"visible"});
         await page.keyboard.press("Escape");
         await order.waitFor({state:"hidden"});

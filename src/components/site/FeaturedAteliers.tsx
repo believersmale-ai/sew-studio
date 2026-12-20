@@ -22,16 +22,16 @@ export async function FeaturedAteliers() {
         <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           {ateliers.map(atelier => (
             <li key={atelier.id} className="min-w-0">
-              <Link href={`/ready-to-wear/${atelier.id}`} className="group grid items-center gap-x-3 overflow-hidden border border-[#E5D5CB] bg-white [grid-template-columns:minmax(90px,36%)_minmax(0,1fr)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] sm:block">
+              <div className="group grid items-center gap-x-3 overflow-hidden border border-[#E5D5CB] bg-white [grid-template-columns:minmax(90px,36%)_minmax(0,1fr)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] sm:block">
                 {atelier.preview
-                  ? <img src={atelier.preview} alt="" loading="lazy" className="aspect-[5/4] h-full w-full bg-[#F1E4DB] object-cover sm:aspect-[5/3] sm:h-auto" />
+                  ? <Link href={atelier.preview_product_id ? `/ready-to-wear/${atelier.id}?product=${atelier.preview_product_id}` : `/ready-to-wear/${atelier.id}`} aria-label={atelier.preview_product_id ? `Order ${atelier.preview_title || "featured garment"} from ${atelier.name}` : `Shop ${atelier.name}`} className="block self-stretch focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]"><img src={atelier.preview} alt="" loading="lazy" className="aspect-[5/4] h-full w-full bg-[#F1E4DB] object-cover sm:aspect-[5/3] sm:h-auto" /></Link>
                   : <span aria-hidden="true" className={`${heading} grid h-full min-h-24 place-items-center bg-[#3A1120] p-2 text-center text-lg text-[#EDD098] sm:aspect-[5/3] sm:h-auto sm:text-2xl`}>Ready to wear</span>}
-                <span className="block min-w-0 break-words py-2 pr-3 sm:p-4">
+                <Link href={`/ready-to-wear/${atelier.id}`} className="block min-w-0 break-words py-2 pr-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] sm:p-4">
                   <span className={`${heading} block text-xl font-semibold leading-tight text-[#35121D] sm:text-2xl`}>{atelier.name}</span>
                   <span className="mt-1 block text-xs text-[#6F565D]">{atelier.items} {atelier.items === 1 ? "piece" : "pieces"} available</span>
                   <span className="mt-1 inline-flex items-center gap-2 text-sm font-semibold text-[#800020] group-hover:underline">Shop collection <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></span>
-                </span>
-              </Link>
+                </Link>
+              </div>
             </li>
           ))}
         </ul>
