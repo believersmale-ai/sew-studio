@@ -11,6 +11,7 @@ import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { useAuth } from "@/stores/auth";
 import { getOrderCostDraft, removeOrderCostDraft, saveOrderCostDraft, type OrderCostDraft } from "@/lib/order-cost-draft";
+import { parseCostDraftWrite } from "@/lib/order-cost-draft-sync";
 import { ORDER_STATUSES, PRIORITY_LEVELS, todayISO, formatCurrency, formatDate, orderOverheadMargin, overheadRecoveryRatePercent, defaultMarkupPercent, suggestedPriceFor } from "@/lib/format";
 import type { Customer, MeasurementSet, Order, Settings, User } from "@/lib/types";
 
@@ -93,6 +94,12 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const [reviewRestore, setReviewRestore] = useState(false);
   const restoredLocalDraft = useRef(false);
   const hasCostDraftSettings = Boolean(settings);
+  type SyncedDraft = { revision: string; fields: OrderCostDraft & { currency: string } };
+  type SyncedView = { studioId: string; ownerId: string; draft: SyncedDraft | null };
+  const [checkedSync, setCheckedSync] = useState<SyncedView | null>(null);
+  const [syncMessage, setSyncMessage] = useState("");
+  const [syncBusy, setSyncBusy] = useState(false);
+  const shownSync = checkedSync?.studioId === studioId && checkedSync?.ownerId === userId ? checkedSync : null;
   useEffect(() => {
     restoredLocalDraft.current = false;
     setReviewRestore(false);
@@ -105,6 +112,53 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const costingDraftValues = (): OrderCostDraft => ({
     fabric: fabricCost, labour: labourCost, other: otherCost, markup: markupInput, manualPrice: priceEdited ? sellingPrice : null,
   });
+  const changeSync = async (intent: "check" | "save" | "remove") => {
+    if (!draftScope || !settings || syncBusy || (intent !== "check" && !shownSync)) return;
+    const scope = draftScope;
+    const stillSameOwner = () => {
+      const state = useAuth.getState();
+      return state.status === "authenticated" && state.user?.id === scope.userId && state.user.shopId === scope.studioId;
+    };
+    const revision = shownSync?.draft?.revision ?? null;
+    const fields = intent === "save" ? { ...costingDraftValues(), currency } : null;
+    if (intent !== "check" && !parseCostDraftWrite({ studioId: scope.studioId, revision, fields })) {
+      setSyncMessage("Check that the costing amounts are valid before syncing."); return;
+    }
+    if (fields && ![fields.fabric, fields.labour, fields.other, fields.markup, fields.manualPrice].some(x => x !== null && x !== "")) {
+      setSyncMessage("Enter at least one costing amount before syncing."); return;
+    }
+    setSyncBusy(true);
+    setSyncMessage(intent === "check" ? "Checking for a synced draft…" : "Updating synced draft…");
+    try {
+      const res = await fetch("/api/orders/cost-draft", intent === "check"
+        ? { cache: "no-store" }
+        : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ studioId: scope.studioId, revision, fields }) });
+      const data = await res.json();
+      if (!stillSameOwner()) return;
+      if (res.status === 409) {
+        setCheckedSync(null);
+        setSyncMessage("The saved draft or studio changed. Check the synced draft again. Your current costing is unchanged.");
+        return;
+      }
+      if (!res.ok || data.studioId !== scope.studioId) throw new Error("unavailable");
+      if (data.draft !== null && (typeof data.draft?.revision !== "string" || !data.draft.fields ||
+          !parseCostDraftWrite({ studioId: scope.studioId, revision: data.draft.revision, fields: data.draft.fields }))) throw new Error("invalid response");
+      setCheckedSync({ studioId: scope.studioId, ownerId: scope.userId, draft: data.draft });
+      setSyncMessage(intent === "save" ? "Costing synced. No order was sent."
+        : intent === "remove" ? "Synced costing removed." : data.draft ? "Synced costing ready to review." : "No synced costing draft yet.");
+    } catch {
+      if (stillSameOwner()) setSyncMessage("Could not confirm sync. Your current costing is unchanged. Check again when connected.");
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+  const useSyncedCosting = () => {
+    const fields = shownSync?.draft?.fields;
+    if (!fields || fields.currency !== currency) return;
+    setFabricCost(fields.fabric); setLabourCost(fields.labour); setOtherCost(fields.other);
+    setMarkupInput(fields.markup); setSellingPrice(fields.manualPrice ?? ""); setPriceEdited(fields.manualPrice !== null);
+    setSyncMessage("Synced costing applied. Review it before creating your order.");
+  };
   const keepCosting = () => {
     if (!draftScope) return;
     try {
@@ -464,7 +518,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
                 </p>
                 {draftScope && <section aria-label="Local costing draft" className="space-y-2 rounded-lg bg-[#faf2f4] p-3">
                   <p className="text-sm font-semibold text-[#512331]">Costing draft in this tab</p>
-                  <p className="text-xs leading-relaxed text-stone-700">Optional. Saves only costing numbers for up to 24 hours in this browser tab. No customer details, measurements or order are sent. It does not sync to another device or open Studio offline.</p>
+                  <p className="text-xs leading-relaxed text-stone-700">Optional. Saves only costing numbers for up to 24 hours in this browser tab. No customer details, measurements or order are sent. It does not open Studio offline. To move costing to another device after reconnecting, use the separate sync controls.</p>
                   {localDraft === "currency-changed" && <p className="text-sm text-[#512331]">Studio currency changed. The previous draft cannot be reused.</p>}
                   <div className="flex flex-wrap gap-2">
                     <PremiumButton type="button" variant="outline" size="sm" onClick={keepCosting}>
@@ -478,6 +532,26 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
                   </div>
                   <p role="status" aria-atomic="true" className="text-sm text-[#512331]">{draftMessage}</p>
                 </section>}
+                {draftScope && <details className="space-y-2 rounded-lg bg-[#faf2f4] p-3">
+                  <summary className="min-h-11 cursor-pointer pt-2 text-sm font-semibold text-[#512331]">Sync costing between devices</summary>
+                  <p className="text-xs leading-relaxed text-stone-700">After reconnecting, optionally keep one numeric draft for this studio under your account. Restore a local draft first if you want to sync it. No customer or order details are included.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <PremiumButton type="button" variant="outline" size="sm" disabled={syncBusy} onClick={() => void changeSync("check")}>Check synced costing</PremiumButton>
+                    {shownSync && <PremiumButton type="button" variant="outline" size="sm" disabled={syncBusy} onClick={() => void changeSync("save")}>{shownSync.draft ? "Replace synced costing with current values" : "Sync current costing"}</PremiumButton>}
+                  </div>
+                  {shownSync?.draft && <div className="space-y-2 rounded-md bg-white p-2">
+                    <p className="text-sm font-medium">Saved costing ({shownSync.draft.fields.currency})</p>
+                    <dl className="grid grid-cols-2 gap-1 text-xs">
+                      {([["Materials", "fabric"], ["Labour", "labour"], ["Other", "other"], ["Mark-up", "markup"], ["Manual price", "manualPrice"]] as const).map(([label, key]) => <div key={key} className="min-w-0 break-words"><dt>{label}</dt><dd>{shownSync.draft?.fields[key] || "Not set"}</dd></div>)}
+                    </dl>
+                    {shownSync.draft.fields.currency !== currency && <p className="text-xs">Studio currency changed. This draft cannot be applied.</p>}
+                    <div className="flex flex-wrap gap-2">
+                      <PremiumButton type="button" variant="outline" size="sm" disabled={syncBusy || shownSync.draft.fields.currency !== currency} onClick={useSyncedCosting}>Apply saved numbers to this form</PremiumButton>
+                      <PremiumButton type="button" variant="outline" size="sm" disabled={syncBusy} onClick={() => void changeSync("remove")}>Remove synced costing</PremiumButton>
+                    </div>
+                  </div>}
+                  <p role="status" aria-atomic="true" className="text-sm text-[#512331]">{syncMessage}</p>
+                </details>}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <Label>Materials / fabric ({currency})</Label>
