@@ -54,7 +54,15 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           return img?.complete && img.naturalWidth > 0 && decodeURIComponent(img.currentSrc).includes("/brand/sewsiness-wordmark.png");
         });
         if (mobile) {
-          assert.equal(await header.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 253, 251)");
+          assert.deepEqual(await header.evaluate(el => {
+            const style = getComputedStyle(el);
+            const mark = getComputedStyle(el.querySelector("[data-workspace-wordmark]"));
+            return [style.backgroundColor, style.borderBottomWidth, style.boxShadow, mark.borderRightWidth, mark.boxShadow];
+          }), ["rgb(255, 255, 255)", "0px", "none", "0px", "none"], "mobile masthead has no decorative rules");
+          const attention = page.getByRole("region", { name: "Studio priorities" });
+          await attention.waitFor();
+          assert.equal(await attention.evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
+          assert.equal(await attention.getByRole("button", { name: /Overdue orders/ }).evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
           if (process.env.STUDIO_TEST_DASHBOARD && width === 390) {
             await page.getByRole("button", { name: "New order", exact: true }).waitFor();
             await page.screenshot({ path: process.env.STUDIO_TEST_DASHBOARD });
@@ -120,6 +128,8 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           const menuTitle = menu.getByRole("heading", { name: "Workspace menu", exact: true });
           assert.equal(await menuTitle.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
           assert.equal(await close.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+          const titleRow = menuTitle.locator("..");
+          assert.ok((await titleRow.boundingBox()).height <= 52, "menu title uses a compact row at default text size");
           const closeBox = await close.boundingBox();
           assert.ok(closeBox.width >= 44 && closeBox.height >= 44, "close touch target stays usable");
           if (process.env.STUDIO_TEST_MENU && width === 390) {
@@ -138,6 +148,8 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           const money = page.locator("[data-dashboard-money-summary] > div");
           await money.first().waitFor();
           assert.equal(await money.count(), 4);
+          const moneyLayout = await money.first().evaluate(el => getComputedStyle(el.parentElement).gridTemplateColumns.split(" ").length);
+          assert.equal(moneyLayout, 2, "money shows two readable cards per phone row");
           assert.ok(await money.evaluateAll(rows => rows.every(el => getComputedStyle(el).borderBottomWidth === "0px")));
           const production = page.getByRole("heading", { name: "Production", exact: true }).locator("xpath=../..");
           const stage = production.getByRole("button", { name: /Sewing/ });

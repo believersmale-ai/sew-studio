@@ -627,13 +627,13 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/40 md:hidden"/>
           <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-0 z-[71] flex h-[min(100dvh,var(--mobile-visible-height,100dvh))] min-w-0 flex-col overflow-hidden bg-white font-sans text-[#30272a] outline-none md:hidden">
             <div data-workspace-menu-heading className="shrink-0 bg-[#800020] px-4 pt-safe text-white">
-              <div className="flex min-h-14 items-center justify-between gap-3">
+              <div className="flex min-h-12 items-center justify-between gap-3">
                 <DialogPrimitive.Title className="min-w-0 break-words text-xl font-semibold">Workspace menu</DialogPrimitive.Title>
                 <DialogPrimitive.Close asChild><button type="button" aria-label="Close workspace menu" className="grid size-11 shrink-0 place-items-center rounded-md text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><X className="size-6" aria-hidden="true"/></button></DialogPrimitive.Close>
               </div>
             </div>
             <DialogPrimitive.Description className="sr-only">Search or choose any page available to your workspace role.</DialogPrimitive.Description>
-            <div className="shrink-0 space-y-2 border-b border-[#E4DEDD] px-4 py-3">
+            <div data-workspace-menu-controls className="shrink-0 space-y-2 px-4 py-3">
               <div className="flex min-h-12 items-center gap-2 rounded-lg border border-[#D7CCCF] bg-white px-3 focus-within:border-[#800020] focus-within:ring-1 focus-within:ring-[#800020]">
                 <Search className="size-5 shrink-0 text-[#65595d]" aria-hidden="true"/>
                 <input aria-label="Filter menu" type="search" value={moreSearch} onChange={e => { setMoreSearch(e.target.value); setMoreSection(""); }} placeholder="Filter menu" className="min-h-11 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base !outline-none !ring-0 !shadow-none placeholder:text-[#65595d]"/>
@@ -648,7 +648,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
               </label>
             </div>
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-              {mobileSections.map(section => <section key={section.label} className="border-b border-[#E4DEDD] py-3 last:border-b-0">
+              {mobileSections.map(section => <section key={section.label} className="py-2.5">
                 <h3 className="mb-1 px-2 text-xs font-semibold text-[#65595d]">{section.label}</h3>
                 {section.items.map(item => {
                   const Icon = item.icon;
