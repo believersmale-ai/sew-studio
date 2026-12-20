@@ -49,31 +49,64 @@
   .studio-shell [data-atelier-surface] [data-atelier-soft-fold] { outline: 1px solid CanvasText; }
 }
 
-/* Home Money only. Production stage indicators retain their functional lines. */
-.studio-shell [data-dashboard-money-summary] {
+/* Home dashboard mockup: scoped only to the owner view, not the workspace or dock. */
+.studio-shell .atelier-home-dashboard {
+  background: radial-gradient(ellipse at top right, #f3e5e5 0%, transparent 48%), #faf5f0;
+  padding-inline: clamp(.75rem, 3.5vw, 2rem);
+}
+.studio-shell.clean-workspace main .atelier-home-dashboard [data-home-title] {
+  font-size: clamp(1.75rem, 6vw, 2.375rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-panel > h2,
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-panel > div:first-child > h2 {
+  font-size: clamp(1.05rem, 4.4vw, 1.25rem);
+}
+.studio-shell main .atelier-home-dashboard [data-dashboard-money-summary] {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
-  gap: .5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.studio-shell [data-dashboard-money-summary] > div {
+@media (max-width: 639px) {
+  .studio-shell.clean-workspace main .clean-screen.atelier-home-dashboard { padding-inline: clamp(.75rem, 3.5vw, 1rem) !important; }
+}
+.studio-shell .atelier-home-panel {
+  border: 1px solid #e8dade;
+  border-radius: 1.125rem;
+  background: #fffdfc;
+  padding: clamp(.75rem, 3.6vw, 1.15rem);
+}
+.studio-shell .atelier-home-money {
+  border-radius: 1.35rem;
+  background: radial-gradient(ellipse at 105% 0%, #93294e, transparent 68%), linear-gradient(145deg, #431225, #6d1233);
+  padding: clamp(.85rem, 3.8vw, 1.35rem);
+  box-shadow: 0 9px 22px #4312251f;
+}
+.studio-shell .atelier-home-tiles {
   display: grid;
-  align-content: start;
-  justify-content: stretch;
-  gap: .4rem;
-  border: 0;
-  border-radius: .875rem;
-  background: #faf6f7;
-  padding: .75rem .875rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem;
 }
-.studio-shell [data-dashboard-money-summary] > div > span:last-child {
-  color: #4a1228;
-  text-align: start;
-  font-size: clamp(1rem, 3vw, 1.35rem);
-  overflow-wrap: anywhere;
+@media (min-width: 360px) {
+  .studio-shell .atelier-home-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-.studio-shell [data-dashboard-money-summary] > div:nth-child(3) { background: #f7ead7; }
-@media (max-width: 767px) {
-  .studio-shell [data-dashboard-money-summary] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="primary"] {
+  border-color: #790e31;
+  background: #790e31;
+}
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="primary"]:hover { background: #650e2b; }
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="outline"] {
+  border-color: #e8dade;
+  background: #fbf6f7;
+  color: #790e31;
+}
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="outline"]:hover { background: #f5e8ed; }
+.studio-shell .atelier-home-action-icon { background: #790e3114; }
+.studio-shell.clean-workspace main .atelier-home-dashboard .atelier-home-action[data-clean-button="primary"] .atelier-home-action-icon { background: #ffffff25; }
+@media (forced-colors: active) {
+  .studio-shell .atelier-home-money,
+  .studio-shell .atelier-home-tile,
+  .studio-shell .atelier-home-panel { outline: 1px solid CanvasText; }
 }
 
 .studio-shell [data-dashboard-active-orders] {
