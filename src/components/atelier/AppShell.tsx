@@ -632,14 +632,15 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-[#24151a]/60 md:hidden"/>
           <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-[max(env(safe-area-inset-top),0.625rem)] z-[71] mx-auto flex h-[calc(min(100dvh,var(--mobile-visible-height,100dvh))_-_max(env(safe-area-inset-top),0.625rem))] w-full max-w-[36rem] min-w-0 flex-col overflow-hidden rounded-t-[22px] bg-[#fffdfc] font-sans text-[#30272a] shadow-xl outline-none md:hidden">
-            <div data-workspace-menu-heading className="shrink-0 border-b border-[#eadfe0] bg-[#fffaf7] px-5">
+            <div data-workspace-menu-heading className="relative isolate shrink-0 overflow-hidden bg-[#520c24] px-5">
+              <span data-menu-photo aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-[57%] bg-[linear-gradient(90deg,#520c24_0%,transparent_42%),url(/sewsiness-atelier-hero.webp)] bg-cover bg-[position:center,72%_68%]"/>
               <div className="flex min-h-[72px] items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-[.13em] text-[#75555f]" title={shopDisplayName || undefined}>{shopDisplayName || "Sewsiness Studio"}</p>
-                  <DialogPrimitive.Title className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-[#421526]">Workspace menu</DialogPrimitive.Title>
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[.13em] text-[#f6e2e8] max-w-[52vw]" title={shopDisplayName || undefined}>{shopDisplayName || "Sewsiness Studio"}</p>
+                  <DialogPrimitive.Title className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-white">Menu</DialogPrimitive.Title>
                 </div>
                 <DialogPrimitive.Close asChild>
-                  <button type="button" aria-label="Close workspace menu" className="grid size-11 shrink-0 place-items-center rounded-full border border-[#eadfe0] bg-[#fffdfc] text-[#680f2b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
+                  <button type="button" aria-label="Close workspace menu" className="grid size-11 shrink-0 place-items-center rounded-full border border-white/40 bg-[#441021] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
                     <X className="size-[19px]" strokeWidth={1.8} aria-hidden="true"/>
                   </button>
                 </DialogPrimitive.Close>
