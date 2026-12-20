@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     const reply = response.ok ? await response.json().catch(() => null) : null;
     if (reply?.ok === true) return json(true, "Google accepted the test email. Check your inbox or Spam to confirm receipt.");
     if (reply?.code === "pilot_only") return json(false, "The Google script does not allow this test address in pilot mode.", 502);
-    if (reply?.code === "sender_unverified") return json(false, "Google has not verified hello@sewsiness.com as a From address for this deployment.", 502);
+    if (reply?.code === "sender_unverified") return json(false, "The Apps Script project is not using a verified Sewsiness sender.", 502);
     if (reply?.code === "quota_exhausted") return json(false, "The Google sending account has no remaining daily email quota.", 502);
     if (reply?.code === "unauthorized") return json(false, "The saved secret does not match the Apps Script project.", 502);
   } catch {
