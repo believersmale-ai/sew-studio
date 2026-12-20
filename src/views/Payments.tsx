@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useQuery } from "@tanstack/react-query";
 import { CashMovementSummary } from "@/components/atelier/CashMovementSummary";
@@ -11,7 +11,6 @@ import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Order, Settings } from "@/lib/types";
-import { CleanValueRow } from "@/components/atelier/clean/WorkspaceUI";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { ResourceRegister } from "@/components/atelier/ResourceRegister";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -35,7 +34,22 @@ export default function Payments() {
   const { canSeeBusiness, isOwner } = useRole();
   const canSee = canSeeBusiness();
   const { data: orders, isLoading, isError, refetch } = useQuery<Order[]>({ queryKey: ["orders"], queryFn: () => apiGet<Order[]>("/api/orders"), enabled: canSee });
-  const { data: settings } = useQuery<Settings>({ queryKey: ["settings"], queryFn: () => apiGet<Settings>("/api/settings"), enabled: canSee });
+  const { data: settings, refetch: refetchSettings } = useQuery<Settings>({ queryKey: ["settings"], queryFn: () => apiGet<Settings>("/api/settings"), enabled: canSee });
+  const financeRefreshInFlight = useRef(false);
+  const [financeRefresh, setFinanceRefresh] = useState<"idle" | "pending" | "success" | "error">("idle");
+  const refreshFinance = async () => {
+    if (!canSee || financeRefreshInFlight.current) return;
+    financeRefreshInFlight.current = true;
+    setFinanceRefresh("pending");
+    try {
+      const results = await Promise.all([refetch({ cancelRefetch: false }), refetchSettings({ cancelRefetch: false })]);
+      setFinanceRefresh(results.some(result => result.isError) ? "error" : "success");
+    } catch {
+      setFinanceRefresh("error");
+    } finally {
+      financeRefreshInFlight.current = false;
+    }
+  };
   const [search,setSearch] = useState("");
   const [period,setPeriod] = useState("all");
   const [method,setMethod] = useState("all");
@@ -86,21 +100,42 @@ export default function Payments() {
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1180px] mx-auto w-full" data-atelier-surface="finance">
       <PageHeader title="Finance" />
-      <section aria-label="Payment overview" className="mb-5 payment-overview">
-        <CleanValueRow label="Received this month" value={isLoading||isError?"—":formatCurrency(month,currency)}/>
-        <CleanValueRow label="Received, all time" value={isLoading||isError?"—":formatCurrency(received,currency)}/>
-        <div className="payment-owed"><CleanValueRow label="Owed to you" value={isLoading||isError?"—":formatCurrency(outstanding,currency)}/></div>
-        {!isLoading&&!isError&&<p className="mt-2 text-sm text-stone-600">{owing.length} {owing.length===1?"order":"orders"} with a balance</p>}
+      <section aria-labelledby="finance-summary-title" className="mb-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="finance-summary-title" className="text-lg font-semibold text-[#351322]">Payment overview</h2>
+          <button type="button" aria-label="Refresh Finance" aria-disabled={financeRefresh === "pending"}
+            onClick={() => void refreshFinance()}
+            className="min-h-11 rounded-lg bg-[#f8eef1] px-3 text-sm font-semibold text-[#671735] focus-visible:outline-2 focus-visible:outline-offset-2">
+            {financeRefresh === "pending" ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
+        <dl data-finance-amounts className="grid grid-cols-2 gap-2 @min-[760px]:grid-cols-3">
+          {[
+            { label: "Received this month", amount: month },
+            { label: "Received, all time", amount: received },
+            { label: "Owed to you", amount: outstanding },
+          ].map(({ label, amount }) => <div key={label} className={`min-w-0 rounded-xl p-3 ${label === "Owed to you" ? "bg-[#f5e9d8]" : "bg-[#f8eef1]"}`}>
+            <dt className="text-xs text-[#5b414a]">{label}</dt>
+            <dd className="mt-1 break-words text-base font-semibold tabular-nums text-[#451225] sm:text-lg">{orders ? formatCurrency(amount, currency) : "—"}</dd>
+          </div>)}
+        </dl>
+        {orders && <p className="mt-2 text-sm text-stone-600">{owing.length} {owing.length===1?"order":"orders"} with a balance</p>}
+        <p data-finance-refresh-status role="status" aria-atomic="true" className="min-h-5 text-sm text-[#5b414a]">
+          {financeRefresh === "pending" ? "Refreshing Finance…"
+            : financeRefresh === "success" ? "Finance updated."
+            : financeRefresh === "error" ? (orders ? "Could not refresh Finance. Showing the last available figures." : "Could not refresh Finance. Try again.")
+            : ""}
+        </p>
       </section>
-      <div className="mb-5 payment-tools">
+      <div className="mb-5 payment-tools [&_[data-finance-trend-row]]:mt-1 [&_[data-finance-trend-row]]:bg-[#f8eef1] [&_[data-finance-trend-row]]:aria-pressed:bg-[#edd8e1]">
         <PaymentDisclosure title="Receipt trends">
           {!isLoading&&!isError&&settings&&<SectionCard className="mb-2">
         <div className="grid gap-5 @min-[760px]:grid-cols-2">
           <div><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Last six months</h3><button type="button" onClick={()=>{setReceiptMonth("all");setPeriod("all")}} className="inline-flex min-h-11 items-center text-sm text-[#580F2B] underline">All receipts</button></div>
-            <div>{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} onClick={()=>{setReceiptMonth(t.key);setPeriod("all")}} className={`flex min-h-11 w-full items-center justify-between gap-3 border-b text-left text-sm ${receiptMonth===t.key?"font-semibold text-[#800020]":"text-stone-700"}`}><span>{t.label}</span><span className="tabular-nums">{formatCurrency(t.amount,currency)}</span></button>)}</div>
+            <div>{trend.map(t=><button key={t.key} type="button" aria-pressed={receiptMonth===t.key} data-finance-trend-row onClick={()=>{setReceiptMonth(t.key);setPeriod("all")}} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-sm ${receiptMonth===t.key?"font-semibold text-[#800020]":"text-stone-700"}`}><span>{t.label}</span><span className="tabular-nums">{formatCurrency(t.amount,currency)}</span></button>)}</div>
             <p className="mt-3 text-sm font-medium" aria-live="polite">{receiptMonth==="all"?"Select a month to explore receipts":formatCurrency(trend.find(t=>t.key===receiptMonth)?.amount||0,currency)+" recorded in selected month"}</p>
           </div>
-          <div><h3 className="text-sm font-semibold">Largest outstanding balances</h3>{owing.length?owing.slice(0,3).map(r=><button key={r.order.id} type="button" onClick={()=>go("order",{id:r.order.id})} className="flex w-full items-center justify-between gap-3 border-b py-3 text-left text-sm"><span className="min-w-0 truncate">{r.order.customer?.name||r.order.garmentDesign}</span><span className="shrink-0 font-semibold text-[#800020]">{formatCurrency(r.balance,currency)}</span></button>):<p className="mt-2 text-sm text-stone-500">No outstanding balances recorded.</p>}</div>
+          <div><h3 className="text-sm font-semibold">Largest outstanding balances</h3>{owing.length?owing.slice(0,3).map(r=><button key={r.order.id} type="button" onClick={()=>go("order",{id:r.order.id})} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-3 text-left text-sm"><span className="min-w-0 truncate">{r.order.customer?.name||r.order.garmentDesign}</span><span className="shrink-0 font-semibold text-[#800020]">{formatCurrency(r.balance,currency)}</span></button>):<p className="mt-2 text-sm text-stone-500">No outstanding balances recorded.</p>}</div>
         </div>
         <p className="mt-3 text-xs text-stone-500">Receipts are not profit. Ready-to-wear sales and other income are excluded; historical currency changes cannot be reconstructed.</p>
       </SectionCard>}

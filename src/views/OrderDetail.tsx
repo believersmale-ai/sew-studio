@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -193,19 +193,37 @@ export default function OrderDetail() {
     return Math.max(0, Math.round((end - start) / (1000 * 60 * 60 * 24)));
   }, [order]);
 
-  // Status change mutation
+  // Keep the existing controls and endpoint, with immediate guarding across all stage controls.
+  type StageChange = string | { stageUpdate: { stage: string; state: "done" | "skipped" | "pending" } };
+  type StageControl = "invoice" | "journey" | "checklist";
+  const stageSaveInFlight = useRef(false);
   const statusMut = useMutation({
-    mutationFn: (change: string | { stageUpdate: { stage: string; state: "done" | "skipped" | "pending" } }) =>
-      apiPatch<Order>(`/api/orders/${selectedId}`, typeof change === "string" ? { status: change } : change),
-    onSuccess: (updated, change) => {
-      toast.success(
-        typeof change === "string" ? `Status updated to ${updated.status}` : `${change.stageUpdate.stage}: ${change.stageUpdate.state === "done" ? "completed" : change.stageUpdate.state === "skipped" ? "marked not needed" : "reopened"}`
-      );
-      qc.setQueryData(["order", selectedId], updated);
+    mutationFn: ({ orderId, change }: { orderId: string; change: StageChange; control: StageControl }) =>
+      apiPatch<Order>(`/api/orders/${orderId}`, typeof change === "string" ? { status: change } : change),
+    onSuccess: (updated, { orderId }) => {
+      qc.setQueryData(["order", orderId], updated);
       qc.invalidateQueries({ queryKey: ["orders"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onSettled: () => { stageSaveInFlight.current = false; },
   });
+  const saveStageChange = (change: StageChange, control: StageControl) => {
+    if (!selectedId || stageSaveInFlight.current || (typeof change === "string" && change === order?.status)) return;
+    stageSaveInFlight.current = true;
+    statusMut.mutate({ orderId: selectedId, change, control });
+  };
+  const stageFeedback = (control: StageControl) => {
+    const active = statusMut.variables?.orderId === selectedId && statusMut.variables?.control === control;
+    const change = active ? statusMut.variables?.change : undefined;
+    const saved = change === undefined ? "" : typeof change === "string"
+      ? `Status updated to ${statusMut.data?.status ?? change}.`
+      : `${change.stageUpdate.stage}: ${change.stageUpdate.state === "done" ? "completed" : change.stageUpdate.state === "skipped" ? "marked not needed" : "reopened"}.`;
+    const message = !active ? "" : statusMut.isPending ? "Saving stage…"
+      : statusMut.isError ? "Could not save the stage. Try again."
+      : statusMut.isSuccess ? saved : "";
+    return <div data-stage-feedback={control} className="min-w-0 text-sm" aria-atomic="true" role="status">
+      {message && <p className={cn("rounded-lg px-3 py-2", statusMut.isError ? "bg-red-50 text-red-800" : "bg-[#f8eef1] text-[#581731]")}>{message}</p>}
+    </div>;
+  };
 
   // Edit order details (owner)
   const editMut = useMutation({
@@ -592,10 +610,10 @@ export default function OrderDetail() {
           <>
             <Select
               value={order.status}
-              onValueChange={(v) => statusMut.mutate(v)}
+              onValueChange={(v) => saveStageChange(v, "invoice")}
               disabled={statusMut.isPending}
             >
-              <SelectTrigger className="flex-1 sm:flex-none sm:w-[180px] rounded-md h-9 text-sm bg-white">
+              <SelectTrigger aria-label="Change order status" className="flex-1 sm:flex-none sm:w-[180px] rounded-md h-9 text-sm bg-white">
                 <SelectValue placeholder="Change status" />
               </SelectTrigger>
               <SelectContent>
@@ -606,6 +624,7 @@ export default function OrderDetail() {
                 ))}
               </SelectContent>
             </Select>
+            {stageFeedback("invoice")}
             <PremiumButton variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="w-3.5 h-3.5" /> Print
             </PremiumButton>
@@ -777,10 +796,10 @@ export default function OrderDetail() {
             {canSeeMoney ? (
               <Select
                 value={order.status}
-                onValueChange={(v) => statusMut.mutate(v)}
+                onValueChange={(v) => saveStageChange(v, "journey")}
                 disabled={statusMut.isPending}
               >
-                <SelectTrigger className="w-full sm:w-[180px] rounded-md h-9 text-sm bg-white">
+                <SelectTrigger aria-label="Change order status" className="w-full sm:w-[180px] rounded-md h-9 text-sm bg-white">
                   <SelectValue placeholder="Change status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -798,6 +817,8 @@ export default function OrderDetail() {
         </div>
       </div>
 
+      {stageFeedback("journey")}
+      <div data-order-stage-surface>
       {/* Order Journey / Stepper */}
       <SectionCard
         title="Order journey"
@@ -817,9 +838,11 @@ export default function OrderDetail() {
         <ProductionStageTracker
           log={logOf(order)}
           disabled={statusMut.isPending}
-          onChange={(stage, state) => statusMut.mutate({ stageUpdate: { stage, state } })}
+          onChange={(stage, state) => saveStageChange({ stageUpdate: { stage, state } }, "checklist")}
         />
+        {stageFeedback("checklist")}
       </SectionCard>
+      </div>
 
       <div className="mb-4">
         <OrderDisclosure key={"quality-"+order.id} title="Quality inspections">

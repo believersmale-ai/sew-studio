@@ -519,7 +519,7 @@ export default function CustomerProfile() {
           </div>
         </div>
 
-        <dl data-keep-cols className={cn("grid divide-x divide-[#EEDFE3] border-t border-[#EEDFE3] bg-[#FDF9FA]", canSeeMoney ? "grid-cols-3 sm:grid-cols-4" : "grid-cols-3")}>
+        <dl data-customer-soft-summary data-keep-cols className={cn("grid gap-1 rounded-xl bg-[#F8EEF1]", canSeeMoney ? "grid-cols-3 sm:grid-cols-4" : "grid-cols-3")}>
           {stats.map((st) => (
             <div key={st.label} className={cn("min-w-0 px-3 py-2.5 sm:px-5", st.hideOnPhone && "hidden sm:block")}>
               <dd className="break-words text-sm font-semibold tabular-nums text-[#2F151B] sm:text-base">{st.value}</dd>
@@ -603,7 +603,7 @@ export default function CustomerProfile() {
               </button>;
             })}
           </div>
-          {owner && <details className="mt-4 border-y border-[#E4DEDD]" aria-label="Remote customer tools">
+          {owner && <details className="mt-4 rounded-lg bg-[#f8eef1] px-2" aria-label="Remote customer tools">
             <summary className="min-h-11 cursor-pointer py-3 font-semibold text-[#351322]">Remote customer tools</summary>
             <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>
             <RemoteClientPreferences key={customer.id} customerId={customer.id}/>
@@ -618,7 +618,7 @@ export default function CustomerProfile() {
           <section aria-label="Customer order summary" className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322] sm:p-5 clean-surface">
             <p className="text-sm font-medium text-[#580F2B]">{canSeeMoney?"Total booked value":"Total orders"}</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#EEDFE3] pt-3">
+            <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-[#f8eef1] p-2">
               {[{label:"All",value:orders.length,filter:"all"},{label:"Active",value:inProgress,filter:"active"},{label:"Completed",value:completedOrders,filter:"completed"}].map(item=><button key={item.filter} type="button" aria-pressed={orderFilter===item.filter} onClick={()=>setOrderFilter(item.filter)} className={cn("min-h-16 rounded-lg p-2 text-left",orderFilter===item.filter?"border-b-2 border-[#800020] text-[#800020]":"border-b border-[#E4DEDD] text-stone-700")}><span className="block text-xs text-stone-600">{item.label}</span><span className="block text-xl font-semibold tabular-nums">{item.value}</span></button>)}
             </div>
           </section>
