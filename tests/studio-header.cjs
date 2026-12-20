@@ -221,6 +221,8 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           assert.match(await outstanding.innerText(), /GHS/);
           assert.ok((await outstanding.boundingBox()).width > (await money.first().boundingBox()).width);
           assert.ok(await money.evaluateAll(rows => rows.every(el => getComputedStyle(el).borderBottomWidth === "0px")));
+          await moneyCard.getByText("Estimated profit is order value less estimated costs, not cash received.", { exact: true }).waitFor();
+          assert.equal(await moneyCard.getByRole("button", { name: /GHS/ }).count(), 4, "all dashboard figures link to Finance");
           const actions = page.getByRole("region", { name: "Quick actions", exact: true });
           const newOrder = actions.getByRole("button", { name: "New order", exact: true });
           assert.equal(await newOrder.getAttribute("data-clean-button"), "primary");
