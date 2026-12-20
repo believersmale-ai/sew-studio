@@ -7,8 +7,8 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.STUDIO_TEST_CHROMIUM || undefined });
   try {
-    for (const failures of [1, 2]) {
-      const page = await browser.newPage({ viewport: {width:1440,height:950}, reducedMotion:"reduce", serviceWorkers:"block" });
+    for (const [failures, width] of [[1,390],[2,768],[1,1440]]) {
+      const page = await browser.newPage({ viewport: {width,height:950}, reducedMotion:"reduce", serviceWorkers:"block" });
       try {
         page.setDefaultTimeout(12_000);
         const user={id:"owner",role:"madam",fullName:"Test Owner",shopId:"fixture",shop:{id:"fixture",name:"Example Studio",currency:"GHS",plan:"enterprise"}};
@@ -45,6 +45,37 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         await page.getByRole("option",{name:"Sample Customer"}).click();
         const garment=page.getByPlaceholder("Silhouette, fabric, colour, detailing…");
         await garment.fill("Test linen dress");
+        if (width !== 1440) {
+          const local = page.getByRole("region", { name: "Local costing draft" });
+          const materials = page.getByRole("spinbutton", { name: "Materials cost" });
+          const shopDrafts = () => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("sewsiness:order-cost-draft:v1:")).map(k => [k, JSON.parse(sessionStorage.getItem(k))]));
+          assert.equal((await shopDrafts()).length, 0, "draft not stored without opting in");
+          await materials.fill("42.75");
+          await page.context().setOffline(true);
+          await local.getByRole("button", {name:"Save costing draft", exact:true}).click();
+          await local.getByText("Costing saved in this tab. No order was sent.", { exact:true }).waitFor();
+          const saved = await shopDrafts();
+          assert.equal(saved.length, 1);
+          assert.deepEqual(Object.keys(saved[0][1]).sort(), ["currency","fabric","labour","manualPrice","markup","other","savedAt"]);
+          assert.equal(saved[0][1].fabric, "42.75");
+          assert.doesNotMatch(JSON.stringify(saved), /fixture-customer|Sample Customer|Test linen dress|requestId/i);
+          await materials.fill("84");
+          await local.getByRole("button", { name:"Restore costing draft", exact:true }).click();
+          assert.equal(await materials.inputValue(), "84", "restoring must not overwrite an edited cost without confirmation");
+          await local.getByRole("button", { name:"Keep current costing", exact:true }).click();
+          assert.equal(await materials.inputValue(), "84");
+          await local.getByRole("button", { name:"Restore costing draft", exact:true }).click();
+          await local.getByRole("button", { name:"Confirm replacement of current costing", exact:true }).focus();
+          await page.keyboard.press("Enter");
+          await local.getByText("Costing restored. Recheck the values before you create the order.", { exact:true }).waitFor();
+          assert.equal(await materials.inputValue(), "42.75");
+          assert.equal(await garment.inputValue(), "Test linen dress");
+          assert.equal(payloads.length, 0, "offline draft never submits an order");
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+          const tabletOrPhone = width === 390 ? "Phone" : "Tablet";
+          console.log(`${tabletOrPhone} ${width}px: local costing opt-in, privacy allowlist, explicit conflict review, restored figure, no submission passed offline.`);
+          await page.context().setOffline(false);
+        }
         await page.getByRole("button",{name:"Create order",exact:true}).evaluate(el=>{el.click();el.click();});
         if(failures===2){
           await page.getByRole("alert").filter({hasText:"The save hasn’t been confirmed."}).waitFor();
@@ -54,6 +85,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         }
         await page.getByText("Order was already saved. No duplicate was created.",{exact:true}).waitFor();
         assert.equal(payloads.length,failures+1);
+        if (width !== 1440) assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith("sewsiness:order-cost-draft:v1:")).length), 0, "confirmed save clears restored draft");
         assert.match(payloads[0].requestId,/^[a-f0-9-]{36}$/);
         assert.ok(payloads.every(x=>JSON.stringify(x)===JSON.stringify(payloads[0])), "every replay uses exactly the same identifier and payload");
         console.log(failures===1 ? "Lost response recovered automatically." : "After a longer outage, Retry save recovered without a manual order search.");

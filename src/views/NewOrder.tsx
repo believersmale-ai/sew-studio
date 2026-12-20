@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Pencil, TrendingUp, User as UserIcon, Shirt, CalendarDays, Wallet, Users, Ruler } from "lucide-react";
@@ -9,6 +9,8 @@ import { apiGet, apiPost } from "@/lib/api";
 import { orderSaveFeedback, shouldRetryOrderSave } from "@/lib/order-save-feedback";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
+import { useAuth } from "@/stores/auth";
+import { getOrderCostDraft, removeOrderCostDraft, saveOrderCostDraft, type OrderCostDraft } from "@/lib/order-cost-draft";
 import { ORDER_STATUSES, PRIORITY_LEVELS, todayISO, formatCurrency, formatDate, orderOverheadMargin, overheadRecoveryRatePercent, defaultMarkupPercent, suggestedPriceFor } from "@/lib/format";
 import type { Customer, MeasurementSet, Order, Settings, User } from "@/lib/types";
 
@@ -38,6 +40,9 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const qc = useQueryClient();
   const { canCreateOrders } = useRole();
   const canCreate = canCreateOrders();
+  const userId = useAuth(state => state.user?.id);
+  const studioId = useAuth(state => state.user?.shopId);
+  const signedIn = useAuth(state => state.status === "authenticated");
 
   const { data: customers, isLoading:loadingCustomers, isError:customerError, refetch:retryCustomers } = useQuery<Customer[]>({
     queryKey: ["customers"],
@@ -82,6 +87,73 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
     queryFn: () => apiGet<Settings>("/api/settings"),
   });
   const currency = settings?.currency || "GHS";
+  const draftScope = useMemo(() => canCreate && signedIn && userId && studioId ? { userId, studioId } : null, [canCreate, signedIn, userId, studioId]);
+  const [localDraft, setLocalDraft] = useState<ReturnType<typeof getOrderCostDraft>["status"]>("empty");
+  const [draftMessage, setDraftMessage] = useState("");
+  const [reviewRestore, setReviewRestore] = useState(false);
+  const restoredLocalDraft = useRef(false);
+  const hasCostDraftSettings = Boolean(settings);
+  useEffect(() => {
+    restoredLocalDraft.current = false;
+    setReviewRestore(false);
+    setDraftMessage("");
+    if (!draftScope || !hasCostDraftSettings) { setLocalDraft("empty"); return; }
+    try { setLocalDraft(getOrderCostDraft(window.sessionStorage, draftScope, currency).status); }
+    catch { setLocalDraft("unavailable"); }
+  }, [draftScope, currency, hasCostDraftSettings]);
+
+  const costingDraftValues = (): OrderCostDraft => ({
+    fabric: fabricCost, labour: labourCost, other: otherCost, markup: markupInput, manualPrice: priceEdited ? sellingPrice : null,
+  });
+  const keepCosting = () => {
+    if (!draftScope) return;
+    try {
+      const result = saveOrderCostDraft(window.sessionStorage, draftScope, currency, costingDraftValues());
+      if (result === "saved") {
+        setLocalDraft("available");
+        setReviewRestore(false);
+        setDraftMessage("Costing saved in this tab. No order was sent.");
+      } else if (result === "empty") setDraftMessage("Enter a cost or price before saving a draft.");
+      else if (result === "invalid") setDraftMessage("Draft amounts must be non-negative decimals, up to four decimal places.");
+      else setDraftMessage("This browser could not save a draft in this tab.");
+    } catch { setDraftMessage("This browser could not save a draft in this tab."); }
+  };
+  const restoreCosting = () => {
+    if (!draftScope) return;
+    try {
+      const result = getOrderCostDraft(window.sessionStorage, draftScope, currency);
+      setLocalDraft(result.status);
+      if (result.status !== "available") {
+        setReviewRestore(false);
+        setDraftMessage("This costing draft cannot be restored. Current entries were not changed.");
+        return;
+      }
+      const current = costingDraftValues();
+      if (!reviewRestore && Object.values(current).some(value => value !== null && value !== "")
+        && JSON.stringify(current) !== JSON.stringify(result.values)) {
+        setReviewRestore(true);
+        setDraftMessage("This will replace the current costing values only. Review them before continuing.");
+        return;
+      }
+      const { fabric, labour, other, markup, manualPrice } = result.values;
+      setFabricCost(fabric); setLabourCost(labour); setOtherCost(other); setMarkupInput(markup);
+      setSellingPrice(manualPrice ?? ""); setPriceEdited(manualPrice !== null);
+      restoredLocalDraft.current = true;
+      setReviewRestore(false);
+      setDraftMessage("Costing restored. Recheck the values before you create the order.");
+    } catch { setDraftMessage("This browser could not open the saved costing draft."); }
+  };
+  const forgetCosting = () => {
+    if (!draftScope) return;
+    try {
+      if (removeOrderCostDraft(window.sessionStorage, draftScope)) {
+        restoredLocalDraft.current = false;
+        setLocalDraft("empty"); setReviewRestore(false); setDraftMessage("Saved costing draft removed from this tab.");
+        return;
+      }
+    } catch { /* current form values are never removed */ }
+    setDraftMessage("This browser could not remove the saved costing draft.");
+  };
   // Standard method: overhead margin = % of the order's non-labour (fabric) cost.
   const markupPercent = markupInput !== null ? Math.max(0, Number(markupInput) || 0) : defaultMarkupPercent(settings);
   const overhead = useMemo(
@@ -168,6 +240,9 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
     },
     onSuccess: async (created) => {
       attempt.current = null;
+      if (draftScope && restoredLocalDraft.current) {
+        try { removeOrderCostDraft(window.sessionStorage, draftScope); } catch { /* never interrupt a confirmed order */ }
+      }
       toast.success(created.saveOutcome === "recovered" ? "Order was already saved. No duplicate was created." : "Order created");
       void qc.invalidateQueries({ queryKey: ["orders"] });
       if (onCreated) onCreated(created.id);
@@ -387,10 +462,26 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
                   Enter what this job really costs. We add your studio overhead and your mark-up to suggest a price.
                   You can change the final price whenever you like.
                 </p>
+                {draftScope && <section aria-label="Local costing draft" className="space-y-2 rounded-lg bg-[#faf2f4] p-3">
+                  <p className="text-sm font-semibold text-[#512331]">Costing draft in this tab</p>
+                  <p className="text-xs leading-relaxed text-stone-700">Optional. Saves only costing numbers for up to 24 hours in this browser tab. No customer details, measurements or order are sent. It does not sync to another device or open Studio offline.</p>
+                  {localDraft === "currency-changed" && <p className="text-sm text-[#512331]">Studio currency changed. The previous draft cannot be reused.</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <PremiumButton type="button" variant="outline" size="sm" onClick={keepCosting}>
+                      {localDraft === "available" || localDraft === "currency-changed" ? "Replace saved costing draft" : "Save costing draft"}
+                    </PremiumButton>
+                    {localDraft === "available" && <PremiumButton type="button" variant="outline" size="sm" onClick={restoreCosting}>
+                      {reviewRestore ? "Confirm replacement of current costing" : "Restore costing draft"}
+                    </PremiumButton>}
+                    {reviewRestore && <PremiumButton type="button" variant="outline" size="sm" onClick={()=>{setReviewRestore(false);setDraftMessage("Current costing kept.");}}>Keep current costing</PremiumButton>}
+                    {(localDraft === "available" || localDraft === "currency-changed") && <PremiumButton type="button" variant="outline" size="sm" onClick={forgetCosting}>Remove costing draft</PremiumButton>}
+                  </div>
+                  <p role="status" aria-atomic="true" className="text-sm text-[#512331]">{draftMessage}</p>
+                </section>}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <Label>Materials / fabric ({currency})</Label>
-                    <Input type="number" inputMode="decimal" min="0" value={fabricCost} onChange={(e) => setFabricCost(e.target.value)} placeholder="0" className="rounded-md mt-1.5 tabular-nums" />
+                    <Input type="number" aria-label="Materials cost" inputMode="decimal" min="0" value={fabricCost} onChange={(e) => setFabricCost(e.target.value)} placeholder="0" className="rounded-md mt-1.5 tabular-nums" />
                   </div>
                   <div>
                     <Label>Labour ({currency})</Label>
