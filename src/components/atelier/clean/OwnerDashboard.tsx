@@ -84,7 +84,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
       {s.urgentOrders.slice().sort((a,b)=>Date.parse(String(a.deliveryDate))-Date.parse(String(b.deliveryDate))).map(o=><div key={o.id} className="flex min-w-0 items-center gap-3 rounded-xl bg-[#FBF1DA] p-4"><div className="min-w-0 flex-1 text-sm"><p className="mb-1 font-semibold">{dueLabel(o.deliveryDate)}</p><p className="break-words">{orderTitle(o)}{o.customer?.name?" for "+o.customer.name:""}, {shortDate(o.deliveryDate)}. {o.status}.</p></div><CleanButton variant="link" className="shrink-0 px-0" onClick={()=>openOrder(o)}>Open</CleanButton></div>)}
     </section>}
     <section className="atelier-home-money" aria-labelledby="home-money-heading">
-      <h2 id="home-money-heading" className="text-sm font-semibold text-[#f8e8ee] sm:text-base">Money · Owed to you</h2>
+      <h2 id="home-money-heading" className="text-sm font-semibold sm:text-base">Money · Owed to you</h2>
       <p data-dashboard-outstanding className="mt-1 break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{money(s.outstanding)}</p>
       <dl data-dashboard-money-summary data-keep-cols className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
         {[
