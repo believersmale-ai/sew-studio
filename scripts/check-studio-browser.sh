@@ -17,6 +17,7 @@ if curl --silent --noproxy '*' --max-time 2 "$origin/api/health" >/dev/null; the
   exit 1
 fi
 npm run db:migrate
+COST_DRAFT_TEST_DB="$DATABASE_URL" node --test tests/order-cost-draft-sync-db.test.cjs
 server_log="$(mktemp)"
 ./node_modules/.bin/next start --hostname 127.0.0.1 --port "$port" > "$server_log" 2>&1 &
 server_pid=$!
