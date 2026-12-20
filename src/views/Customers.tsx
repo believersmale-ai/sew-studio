@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -93,6 +93,15 @@ const ALL_STYLES = "All Styles";
 
 export default function Customers() {
   const { go } = useNav();
+  const measuring = useNav((state) => state.params.measure === "1");
+  const [pageSize, setPageSize] = useState(3);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const syncPageSize = () => setPageSize(desktop.matches ? 12 : 3);
+    syncPageSize();
+    desktop.addEventListener("change", syncPageSize);
+    return () => desktop.removeEventListener("change", syncPageSize);
+  }, []);
   const { user } = useAuth();
   const { canSeeAllCustomers, canCreateOrders } = useRole();
   // Staff + trainees only see customers whose orders are assigned to them.
@@ -213,7 +222,7 @@ export default function Customers() {
     toast.success("Customer added");
   };
 
-  const paging=usePage(filtered,3,JSON.stringify([search,sourceFilter,typeFilter,segment,sort]));
+  const paging=usePage(filtered,pageSize,JSON.stringify([search,sourceFilter,typeFilter,segment,sort]));
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1200px] mx-auto w-full" data-atelier-surface="customers">
@@ -232,6 +241,8 @@ export default function Customers() {
           ) : undefined
         }
       />
+
+      {measuring && <p role="status" className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-sm font-medium text-[#580F2B]">Select the customer you want to take measurements for.</p>}
 
       {/* The form lives on the page (desktop) or in a pop-up (phone/tablet). It must never sit inside the button. */}
       {canCreate && <AddCustomerDialog open={addOpen} onOpenChange={setAddOpen} onCreated={handleCreated} existingCustomers={enriched} onOpenCustomer={(id)=>{setAddOpen(false);go("customer",{id});}} />}
@@ -370,7 +381,7 @@ export default function Customers() {
             {paging.items.map((c) => (
               <button
                 key={c.id}
-                onClick={() => go("customer", { id: c.id, params: useNav.getState().params.measure==="1"?{measure:"1"}:undefined })}
+                onClick={() => go("customer", { id: c.id, params: measuring ? {measure:"1"} : undefined })}
                 className="group w-full flex items-center gap-3 px-3 py-4 text-left sm:px-5 hover:bg-[#FCF8F9] transition-all focus:outline-none focus-visible:bg-[#FCF8F9]"
               >
                 <div
@@ -513,7 +524,7 @@ function AddCustomerDialog({
 
   return (
     <ResponsiveForm open={open} onOpenChange={handleOpenChange} title="Add customer" description="Only the name is required.">
-        <form onSubmit={handleSubmit} className="grid gap-4">
+        <form onSubmit={handleSubmit} className="grid min-w-0 gap-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-0">
           <div className="grid gap-2">
             <Label htmlFor="c-name" className="text-xs text-stone-600">
               Name <span className="text-[#800020]">*</span>

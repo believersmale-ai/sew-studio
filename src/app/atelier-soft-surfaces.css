@@ -143,3 +143,30 @@
     border-color: CanvasText;
   }
 }
+
+/* Keep native date/time controls within mobile forms, including portalled dialogs. */
+@media (max-width: 1023px) {
+  :is(.studio-shell, body:has(.studio-shell) [data-slot="dialog-content"]) input:is([type="date"], [type="time"], [type="datetime-local"]) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  :is(.studio-shell, body:has(.studio-shell) [data-slot="dialog-content"]) :is(label, div):has(> input:is([type="date"], [type="time"], [type="datetime-local"])) {
+    min-inline-size: 0;
+  }
+}
+@media (max-width: 767px) {
+  .studio-shell [data-workspace-nav-items] > button:not([data-active="true"]) > span:last-child {
+    color: #423239;
+    font-weight: 600;
+  }
+  .studio-shell .atelier-home-dashboard section:has([data-dashboard-active-orders]) {
+    background-color: #fffdfc;
+    border: 1px solid #e8dade;
+    border-radius: 1.125rem;
+    padding: .75rem 1rem;
+    color: #301522;
+  }
+}
