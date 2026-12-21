@@ -207,7 +207,7 @@ export default function Curriculum() {
       <AcademyOnlineCourses source="curriculum"/>
       {canManage&&<StudioCurriculumTemplates/>}
       <h2 className="mb-3 text-base font-semibold">Apprenticeship programmes</h2>
-      {role.isTrainer() ? <MaterialLibrary scope="studio"/> : role.isTrainee() ? <MaterialLibrary scope="apprentice"/> : null}
+      {role.isTrainer() && <MaterialLibrary scope="studio"/>}
       {canManage ? <ManagerView /> : role.isStaff() ? <AcademyProgrammeCatalogue /> : <><LearnerView /><AcademyProgrammeCatalogue excludeEnrolled /></>}
       {!canManage&&<SuggestedTemplateOutlines/>}
     </div>
@@ -268,7 +268,7 @@ function LearnerView() {
       <EmptyState
         icon={BookOpen}
         title="You're not enrolled in a programme yet"
-        description="Ask your trainer to enrol you. Once they do, your units, assignments and progress will appear here."
+        description="Ask your trainer to enrol you. After enrolment, your units, assignments and progress appear here, along with any materials shared for your programme."
       />
     );
   }
@@ -286,6 +286,7 @@ function LearnerView() {
   return (
     <div className="space-y-6">
       <CourseHeader program={program} progress={progress} me={me} weekNow={weekNow} />
+      <MaterialLibrary scope="apprentice" key={program.id}/>
 
       {/* Continue / next due */}
       {progress.totalUnits > 0 && (

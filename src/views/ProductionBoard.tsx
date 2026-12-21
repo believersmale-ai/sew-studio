@@ -67,6 +67,8 @@ type ColumnDef = {
 
 const FINISHED = ["Collected/Delivered", "Completed"];
 
+const BOARD_GRID = "grid min-w-0 grid-cols-1 items-start gap-3 @min-[440px]:grid-cols-[repeat(2,minmax(0,1fr))] @min-[790px]:grid-cols-[repeat(3,minmax(0,1fr))] @min-[1060px]:grid-cols-[repeat(4,minmax(0,1fr))] @min-[1320px]:grid-cols-[repeat(5,minmax(0,1fr))]";
+
 const BOARD_COLUMNS: ColumnDef[] = [
   {key:"waiting",title:BOARD_STAGE_LABELS.waiting},
   {key:"garment",title:BOARD_STAGE_LABELS.garment,stages:[...STAGE_GROUPS[0].stages,...STAGE_GROUPS[1].stages],dropStatus:"In Production"},
@@ -269,12 +271,14 @@ export default function ProductionBoard() {
         eyebrowIcon={LayoutGrid}
         title="Production board"
         subtitle={
-          canFilterByStaff
-            ? "Every order by stage — drag to move."
-            : "Your assigned orders by stage — drag to move."
+          layout === "quality"
+            ? "Review monthly inspections and rework."
+            : canFilterByStaff
+              ? "Every order by stage — drag to move."
+              : "Your assigned orders by stage — drag to move."
         }
         actions={
-          canFilterByStaff && layout!=="list" ? (
+          canFilterByStaff && layout === "board" ? (
             <div className="w-full md:w-56">
               <Select value={staffFilter} onValueChange={setStaffFilter}>
                 <SelectTrigger aria-label="Filter by staff member" className="rounded-xl min-h-12 w-full bg-white">
@@ -305,7 +309,9 @@ export default function ProductionBoard() {
           <label className="min-w-0 text-xs font-medium text-stone-600">Priority<select aria-label="Filter production priorities" value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-md border bg-white px-2 text-sm">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"waiting",label:"Waiting"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><option key={f.key} value={f.key}>{f.label} · {(orders||[]).filter(o=>columnKeyFor(o)!==null&&matchesPriority(o,f.key)&&(staffFilter==="all"||o.assignedStaffId===staffFilter)&&`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase())).length}</option>)}</select></label>
           <button type="button" onClick={()=>{setSearch("");setStaffFilter("all");setPriorityFilter("all")}} className="min-h-11 text-sm font-semibold text-[#800020] underline">Reset filters</button>
         </div>
-      </section>:<>
+      </section>:layout==="quality"?<div className="mb-3">
+        <div role="group" aria-label="Production layout" className="flex gap-2">{(["board","list",...(canFilterByStaff?["quality"] as const:[])] as const).map(v=><button key={v} type="button" aria-pressed={layout===v} onClick={()=>setLayout(v)} className={cn("rounded-lg min-h-11 px-4 py-2 text-sm capitalize",layout===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div>
+      </div>:<>
       <div className="mb-4 flex flex-wrap items-center gap-3"><input aria-label="Search production orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-12 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm"/><button type="button" onClick={()=>{setSearch("");setStaffFilter("all");setPriorityFilter("all")}} className="min-h-12 text-sm text-[#800020] underline">Reset filters</button></div>
       {!isLoading&&!ordersError&&<p role="status" className="mb-3 text-sm text-stone-600">{matchingCount} matching {matchingCount===1?"order":"orders"}</p>}
       {!isLoading&&!ordersError&&<section className="mb-4 rounded-xl border bg-white p-4 clean-surface" aria-label="Production priorities">
@@ -316,7 +322,7 @@ export default function ProductionBoard() {
         <label className="mt-2 flex items-center gap-2 text-xs font-medium">Priority<select aria-label="Filter production priorities" value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)} className="min-h-11 flex-1 rounded-md border bg-white px-2 text-sm">{[{key:"all",label:"All"},{key:"active",label:"Active"},{key:"waiting",label:"Waiting"},{key:"soon",label:"Due soon"},{key:"overdue",label:"Overdue"},{key:"unassigned",label:"Unassigned"},{key:"completed",label:"Completed"}].map(f=><option key={f.key} value={f.key}>{f.label} · {(orders||[]).filter(o=>columnKeyFor(o)!==null&&matchesPriority(o,f.key)&&(staffFilter==="all"||o.assignedStaffId===staffFilter)&&`${o.garmentDesign} ${o.customer?.name??""}`.toLowerCase().includes(search.trim().toLowerCase())).length}</option>)}</select></label>
       </section>}
       </>}
-      {tasksError&&<p className="mb-2 text-xs text-amber-800">Task details unavailable.</p>}
+      {layout !== "quality" && tasksError&&<p className="mb-2 text-xs text-amber-800">Task details unavailable.</p>}
       {/* Board */}
       {layout==="quality"&&canFilterByStaff?<QualityReport/>:ordersError ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 sm:p-6">
@@ -330,7 +336,7 @@ export default function ProductionBoard() {
           </div>
         </div>
       ) : isLoading ? (
-        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+        <div className={BOARD_GRID}>
           {BOARD_COLUMNS.map((col) => (
             <div
               key={col.key}
@@ -371,7 +377,7 @@ export default function ProductionBoard() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveId(null)}
         >
-          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 2xl:grid-cols-5">
+          <div className={BOARD_GRID} data-testid="production-board-grid">
             {columns.map(col=><Column key={col.key} col={col} total={col.cards.length} cards={col.cards} onOpen={id=>go("order",{id})} onMove={(id,value)=>{if(!statusMut.isPending)statusMut.mutate({id,move:moveFromValue(value)})}} isUpdating={statusMut.isPending}/>)}
           </div>
           <DragOverlay dropAnimation={null}>
@@ -606,7 +612,7 @@ function Card({
             className="size-12 shrink-0 rounded-md border border-[#EEDFE3] object-cover"
           />
         )}
-        <button type="button" disabled={overlay} onClick={onClick} className="min-w-0 flex-1 text-left text-sm font-semibold leading-snug text-[#2F151B] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
+        <button type="button" disabled={overlay} onClick={onClick} className="min-w-0 flex-1 wrap-anywhere text-left text-sm font-semibold leading-snug text-[#2F151B] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
           {order.garmentDesign}
         </button>
       </div>
@@ -664,7 +670,7 @@ function Card({
             value={columnKeyFor(order)??"garment"}
             disabled={isUpdating}
             onChange={(event) => {const col=BOARD_COLUMNS.find(c=>c.key===event.target.value);if(col&&(col.stages||col.dropStatus))onMove(order.id,col.stages?`stage:${col.stages[0]}`:`status:${col.dropStatus}`)}}
-            className="w-full min-h-10 rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-3 text-xs font-medium text-[#4B2630] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10 disabled:opacity-60"
+            className="w-full min-w-0 min-h-11 rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-3 text-xs font-medium text-[#4B2630] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10 disabled:opacity-60"
           >
             {BOARD_COLUMNS.filter(c=>c.stages||c.dropStatus).map(c=><option key={c.key} value={c.key}>{c.title}</option>)}
           </select>

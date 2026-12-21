@@ -23,7 +23,7 @@ export function AcademyOnlineCourses({ source }: { source: Source }) {
 
   return <CleanSection title="Academy online courses" className="mb-6"
     action={<CleanButton variant="outline" disabled={courses.isFetching} onClick={() => void courses.refetch()}>{courses.isFetching ? "Refreshing…" : "Refresh courses"}</CleanButton>}>
-    <p className="mb-2 text-sm leading-relaxed text-stone-600">Browse published courses from Sewsiness Academy. Open a course in your learning workspace.</p>
+    <p className="mb-2 text-sm leading-relaxed text-stone-600">Open a course in your learning workspace for its online lessons. Apprentice downloads are separate and appear under My learning resources when a trainer enrols you and your programme has files.</p>
     {courses.isPending ? <CleanLoading label="Loading Academy courses…"/>
       : courses.isError ? <CleanError title="Could not load Academy courses" retry={() => void courses.refetch()}/>
       : !courses.data?.length ? <CleanEmpty title="No online courses published yet" description="Check back after the Academy publishes a course."/>
