@@ -10,10 +10,9 @@ import {
   Mail,
   MapPin,
   Users,
-  Crown,
-  Heart,
-  Sparkles,
   ChevronRight,
+  ChevronDown,
+  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -50,7 +49,7 @@ import {
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { ResponsiveForm } from "@/components/atelier/ResponsiveForm";
 import { SectionCard } from "@/components/atelier/SectionCard";
-import { PremiumMetric } from "@/components/atelier/PremiumMetric";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import {
   EmptyState,
@@ -59,6 +58,56 @@ import {
 
 interface CustomerWithCount extends Customer {
   _orderCount?: number;
+}
+
+type CustomerFilters = { source: string; type: string; segment: string; sort: string };
+const DEFAULT_FILTERS: CustomerFilters = { source: "all", type: "all", segment: "all", sort: "name" };
+const SORT_LABELS: Record<string, string> = { name: "Name A–Z", recent: "Newest customers", orders: "Most orders" };
+
+function filterRoster(customers: CustomerWithCount[], search: string, filters: CustomerFilters) {
+  const q = search.trim().toLowerCase();
+  const digits = q.replace(/[^0-9]/g, "");
+  const phoneSearch = /^[+0-9()\s-]+$/.test(q) && digits.length >= 3;
+  const normalizePhone = (value: string) => value.replace(/[^0-9]/g, "").replace(/^233(?=\d{9}$)/, "0");
+  return customers.filter((c) => {
+    const matchesSearch = !q || (c.name || "").toLowerCase().includes(q) ||
+      (c.phone || "").toLowerCase().includes(q) ||
+      (phoneSearch && normalizePhone(c.phone || "").includes(normalizePhone(digits))) ||
+      (c.email || "").toLowerCase().includes(q) || (c.city || "").toLowerCase().includes(q) ||
+      (c.preferredStyles || "").toLowerCase().includes(q);
+    const matchesSource = filters.source === "all" || (c.entrySource || "Other") === filters.source;
+    const matchesType = filters.type === "all" || (c.customerType || "") === filters.type;
+    const n = c._orderCount;
+    const matchesSegment = filters.segment === "all" ||
+      (n !== undefined && (filters.segment === "repeat" ? n >= 2 : filters.segment === "first" ? n === 1 : n === 0));
+    return matchesSearch && matchesSource && matchesType && matchesSegment;
+  }).sort((a, b) => filters.sort === "orders" ? (b._orderCount ?? -1) - (a._orderCount ?? -1) :
+    filters.sort === "recent" ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() :
+    (a.name || "").localeCompare(b.name || ""));
+}
+
+function CustomerFilterFields({ value, onChange, labelled = false }: {
+  value: CustomerFilters;
+  onChange: (next: CustomerFilters) => void;
+  labelled?: boolean;
+}) {
+  const fields: { key: keyof CustomerFilters; title: string; label: string; options: readonly (readonly [string, string])[] }[] = [
+    { key: "source", title: "Entry source", label: "Filter by entry source", options: [["all", "All sources"], ...ENTRY_SOURCES.map(s => [s, s] as const)] },
+    { key: "type", title: "Customer type", label: "Filter by customer type", options: [["all", "All types"], ...CUSTOMER_TYPES.map(t => [t, t] as const)] },
+    { key: "segment", title: "Customer segment", label: "Customer order segment", options: [["all", "All customers"], ["repeat", "Repeat customers (2+ orders)"], ["first", "One order"], ["none", "No orders yet"]] },
+    { key: "sort", title: "Sort by", label: "Sort customers", options: Object.entries(SORT_LABELS) },
+  ] as const;
+  return <>{fields.map(({ key, title, label, options }) => (
+    <label key={key} className="relative block min-w-0">
+      {labelled && <span className="mb-1.5 block text-sm font-medium text-[#60454F]">{title}</span>}
+      <select aria-label={label} value={value[key]}
+        onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+        className="min-h-12 w-full min-w-0 appearance-none rounded-xl border border-[#EEDFE3] bg-white px-3 pr-9 text-sm text-[#2F151B] focus-visible:outline-2 focus-visible:outline-[#800020]">
+        {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+      </select>
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute bottom-4 right-3 size-4 text-stone-500" />
+    </label>
+  ))}</>;
 }
 
 const GENDERS = ["Female", "Male", "Other"];
@@ -101,11 +150,18 @@ export default function Customers() {
   const scopeToMine = !!user && !canSeeAllCustomers();
   const canCreate = canCreateOrders();
   const qc = useQueryClient();
-  const [segment,setSegment]=useState("all");
-  const [sort,setSort]=useState("name");
+  const [filters, setFilters] = useState<CustomerFilters>(DEFAULT_FILTERS);
+  const { source: sourceFilter, type: typeFilter, segment, sort } = filters;
   const [search, setSearch] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("all");
-  const [typeFilter, setTypeFilter] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [pendingFilters, setPendingFilters] = useState<CustomerFilters>(DEFAULT_FILTERS);
+  const [pendingResetSearch, setPendingResetSearch] = useState(false);
+  const activeFilterCount = Object.keys(DEFAULT_FILTERS).filter(key => filters[key as keyof CustomerFilters] !== DEFAULT_FILTERS[key as keyof CustomerFilters]).length;
+  const resetFilters = () => { setSearch(""); setFilters(DEFAULT_FILTERS); };
+  const changeFilterSheet = (open: boolean) => {
+    if (open) { setPendingFilters(filters); setPendingResetSearch(false); }
+    setFiltersOpen(open);
+  };
   // The first-steps card sends owners here with ?add so the form is already open.
   const [addOpen, setAddOpen] = useState(() => useNav.getState().params.add === "1");
 
@@ -158,28 +214,8 @@ export default function Customers() {
     [customers, orderCounts, myCustomerIds, scopeToMine, ordersLoading, ordersError]
   );
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const digits = q.replace(/[^0-9]/g, "");
-    const phoneSearch = /^[+0-9()\s-]+$/.test(q) && digits.length >= 3;
-    const normalizePhone = (value: string) => value.replace(/[^0-9]/g, "").replace(/^233(?=\d{9}$)/, "0");
-    return enriched.filter((c) => {
-      const matchesSearch =
-        !q ||
-        (c.name || "").toLowerCase().includes(q) ||
-        (c.phone || "").toLowerCase().includes(q) ||
-        (phoneSearch && normalizePhone(c.phone || "").includes(normalizePhone(digits))) ||
-        (c.email || "").toLowerCase().includes(q) || (c.city || "").toLowerCase().includes(q) || (c.preferredStyles || "").toLowerCase().includes(q);
-      const matchesSource =
-        sourceFilter === "all" || (c.entrySource || "Other") === sourceFilter;
-      const matchesType =
-        typeFilter === "all" || (c.customerType || "") === typeFilter;
-      const n=c._orderCount;
-      const matchesSegment=segment==="all"||(n!==undefined&&(segment==="repeat"?n>=2:segment==="first"?n===1:n===0));
-      return matchesSearch && matchesSource && matchesType && matchesSegment;
-    }).sort((a,b)=>sort==="orders"?(b._orderCount??-1)-(a._orderCount??-1):sort==="recent"?new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime():(a.name||"").localeCompare(b.name||""));
-  }, [enriched, search, sourceFilter, typeFilter, segment, sort]);
-
+  const filtered = useMemo(() => filterRoster(enriched, search, filters), [enriched, search, filters]);
+  const pendingCount = useMemo(() => filterRoster(enriched, pendingResetSearch ? "" : search, pendingFilters).length, [enriched, search, pendingFilters, pendingResetSearch]);
   const sourceBreakdown = useMemo(() => {
     const map = new Map<string, number>();
     for (const c of enriched) {
@@ -240,79 +276,49 @@ export default function Customers() {
       {/* The form lives on the page (desktop) or in a pop-up (phone/tablet). It must never sit inside the button. */}
       {canCreate && <AddCustomerDialog open={addOpen} onOpenChange={setAddOpen} onCreated={handleCreated} existingCustomers={enriched} onOpenCustomer={(id)=>{setAddOpen(false);go("customer",{id});}} />}
 
-      {!rosterLoading&&!rosterError&&enriched.length>0&&<p className="mb-4 pb-3 text-sm text-stone-600">{stats.vips} VIP{stats.vips===1?"":"s"} · {stats.newThisMonth} new this month</p>}
+      {!rosterLoading&&!rosterError&&enriched.length>0&&<p className="mb-4 mt-2 text-xs text-stone-600">{stats.vips} VIP{stats.vips===1?"":"s"} · {stats.newThisMonth} new this month{stats.repeat>0 && ` · ${stats.repeat} repeat`}</p>}
 
-      {/* Search + filter bar */}
-      <SectionCard bodyClassName="p-4" className="mb-6">
-        <div className="grid grid-cols-1 @min-[680px]:grid-cols-3 gap-3">
-          <div className="relative md:col-span-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
-            <Input
-              placeholder="Search customers"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 min-h-12 bg-white border-[#EEDFE3] rounded-md"
-              aria-label="Search customers"
-            />
+      {/* Keep the roster above secondary tools on narrow screens. */}
+      <div className="mb-3" data-customer-toolbar>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 pointer-events-none" />
+            <Input placeholder="Search customers" value={search} onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 min-h-12 bg-white border-[#EEDFE3] rounded-xl" aria-label="Search customers" />
           </div>
-          <Select value={sourceFilter} onValueChange={setSourceFilter}>
-            <SelectTrigger aria-label="Filter by entry source" className="w-full min-h-12 bg-white border-[#EEDFE3] rounded-md">
-              <SelectValue placeholder="Entry source" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All sources</SelectItem>
-              {ENTRY_SOURCES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger aria-label="Filter by customer type" className="w-full min-h-12 bg-white border-[#EEDFE3] rounded-md">
-              <SelectValue placeholder="Customer type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              {CUSTOMER_TYPES.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="shrink-0 @min-[680px]:hidden">
+            <Sheet open={filtersOpen} onOpenChange={changeFilterSheet}>
+              <SheetTrigger asChild>
+                <button type="button" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#EEDFE3] bg-white px-3 text-sm font-semibold text-[#800020] focus-visible:outline-2 focus-visible:outline-[#800020]">
+                  <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
+                  Filters{activeFilterCount>0 && <span className="rounded-full bg-[#800020] px-1.5 py-0.5 text-[10px] text-white">{activeFilterCount}</span>}
+                </button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="gap-3 rounded-t-2xl bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]" aria-describedby="customer-filter-description">
+                <div className="mx-auto h-1 w-10 rounded-full bg-[#E4D5DA]" aria-hidden="true" />
+                <SheetTitle className="pr-12 text-xl font-semibold text-[#2F151B]">Filters</SheetTitle>
+                <SheetDescription id="customer-filter-description" className="sr-only">Choose filters and sort order, then apply to the customers list.</SheetDescription>
+                <div className="grid gap-3"><CustomerFilterFields value={pendingFilters} onChange={setPendingFilters} labelled /></div>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button type="button" className="min-h-12 rounded-xl border border-[#EEDFE3] bg-white px-2 text-sm font-semibold text-[#800020]" onClick={() => {setPendingFilters(DEFAULT_FILTERS);setPendingResetSearch(true);}}>Reset filters</button>
+                  <button type="button" className="min-h-12 rounded-xl bg-[#800020] px-2 text-sm font-semibold text-white" onClick={() => {setFilters(pendingFilters);if(pendingResetSearch)setSearch("");setFiltersOpen(false);}}>
+                    {rosterLoading || rosterError ? "Apply filters" : `Show ${pendingCount} ${pendingCount===1?"customer":"customers"}`}
+                  </button>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
-        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3"><select aria-label="Customer order segment" className="min-h-12 rounded-xl border p-2 text-base" value={segment} onChange={e=>setSegment(e.target.value)}><option value="all">All customers</option><option value="repeat">Repeat customers (2+ orders)</option><option value="first">One order</option><option value="none">No orders yet</option></select><select aria-label="Sort customers" className="min-h-12 rounded-xl border p-2 text-base" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Name A–Z</option><option value="recent">Newest customers</option><option value="orders">Most orders</option></select></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span>{rosterLoading||rosterError?"—":`${filtered.length} of ${enriched.length} ${enriched.length===1?"customer":"customers"}`}{!rosterLoading&&!rosterError&&enriched.every(c=>c._orderCount!==undefined)&&` · ${stats.repeat} repeat ${stats.repeat===1?"customer":"customers"}`}</span><button type="button" className="min-h-12 font-medium underline text-[#800020]" onClick={()=>{setSearch("");setSourceFilter("all");setTypeFilter("all");setSegment("all");setSort("name");}}>Reset filters</button></div>
-      </SectionCard>
+        <div className="mt-3 hidden @min-[680px]:grid @min-[680px]:grid-cols-2 @min-[940px]:grid-cols-4 gap-2" data-customer-desktop-filters>
+          <CustomerFilterFields value={filters} onChange={setFilters} />
+        </div>
+        {(activeFilterCount>0||search) && <button type="button" className="mt-1 min-h-11 text-xs font-medium underline text-[#800020]" onClick={resetFilters}>Reset filters</button>}
+      </div>
       {!scopeToMine&&ordersError&&<p role="alert" className="mb-4 text-sm">Some order counts may be unavailable. <button className="underline" onClick={()=>void retryOrders()}>Retry</button></p>}
-      {/* Client sources breakdown */}
-      {!rosterLoading&&!rosterError&&sourceBreakdown.length > 0 && (
-        <SectionCard title="Customer sources" className="mb-4" bodyClassName="p-4">
-          <div className="flex flex-wrap gap-2">
-            {sourceBreakdown.map(([src, count]) => (
-              <button
-                key={src}
-                aria-pressed={sourceFilter === src}
-                onClick={() =>
-                  setSourceFilter((cur) => (cur === src ? "all" : src))
-                }
-                className={
-                  "rounded-xl border min-h-11 px-3 py-2 text-xs flex items-center gap-2 transition-all lift " +
-                  (sourceFilter === src
-                    ? "border-[#800020]/40 bg-[#800020]/5"
-                    : "border-[#EEDFE3] bg-white hover:border-[#800020]/30")
-                }
-              >
-                <span className="text-stone-500">{src}</span>
-                <span className="font-semibold text-[#2F151B] tabular-nums">
-                  {count}
-                </span>
-              </button>
-            ))}
-          </div>
-          <PageControls {...paging}/>
-        </SectionCard>
-      )}
+      {!rosterLoading&&!rosterError&&<div className="mb-3 mt-4 flex flex-wrap items-center justify-between gap-2" data-customer-list-heading>
+        <h2 className="text-base font-semibold text-[#2F151B]" aria-live="polite">{filtered.length===enriched.length ? `${enriched.length} ${enriched.length===1?"customer":"customers"}` : `${filtered.length} of ${enriched.length} ${enriched.length===1?"customer":"customers"}`}</h2>
+        <span className="text-xs text-stone-500">{SORT_LABELS[sort]}</span>
+      </div>}
 
       {/* Customer list */}
       {rosterLoading ? (
@@ -356,10 +362,7 @@ export default function Customers() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setSearch("");
-                    setSourceFilter("all");
-                    setTypeFilter("all");
-                    setSegment("all");
+                    resetFilters();
                   }}
                 >
                   Clear filters
@@ -369,13 +372,13 @@ export default function Customers() {
           />
         </SectionCard>
       ) : (
-        <SectionCard bodyClassName="p-0">
-          <div data-atelier-soft-rows>
+        <div className="min-w-0">
+          <div data-customer-list className="flex flex-col gap-2">
             {paging.items.map((c) => (
               <button
                 key={c.id}
                 onClick={() => go("customer", { id: c.id, params: measuring ? {measure:"1"} : undefined })}
-                className="group w-full flex items-center gap-3 px-3 py-4 text-left sm:px-5 hover:bg-[#FCF8F9] transition-all focus:outline-none focus-visible:bg-[#FCF8F9]"
+                className="group w-full min-w-0 flex items-center gap-2 rounded-xl border border-[#EEDFE3] bg-white px-3 py-3.5 text-left sm:gap-3 sm:px-5 hover:bg-[#FCF8F9] transition-colors focus-visible:outline-2 focus-visible:outline-[#800020] focus-visible:bg-[#FCF8F9]"
               >
                 <div
                   className="w-11 h-11 rounded-full bg-[#800020] flex items-center justify-center text-white font-sans font-semibold text-lg shrink-0 shadow-sm"
@@ -403,7 +406,8 @@ export default function Customers() {
                         <MapPin className="w-3 h-3" /> {c.city}
                       </span>
                     )}
-                    {!c.phone && !c.email && !c.city && (
+                    {c.entrySource && <span>{c.entrySource}</span>}
+                    {!c.phone && !c.email && !c.city && !c.entrySource && (
                       <span className="italic">No contact info</span>
                     )}
                   </div>
@@ -422,9 +426,28 @@ export default function Customers() {
               </button>
             ))}
           </div>
-        </SectionCard>
+          {paging.pages>1 && <div className="mt-2"><PageControls {...paging}/></div>}
+        </div>
       )}
-
+      {/* Source breakdown remains available without displacing customer records. */}
+      {!rosterLoading&&!rosterError&&sourceBreakdown.length>0 && (
+        <details className="group/customer-sources mt-6 border-t border-[#EEDFE3] pt-2" data-customer-sources>
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-[#2F151B] focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">
+            <span>Customer sources</span>
+            <span className="ml-auto text-xs font-normal text-stone-500">{sourceBreakdown.length===1 ? `${sourceBreakdown[0][0]} · ${sourceBreakdown[0][1]}` : `${sourceBreakdown.length} sources`}</span>
+            <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-stone-500 group-open/customer-sources:rotate-180" />
+          </summary>
+          <div className="flex flex-wrap gap-2 pb-2">
+            {sourceBreakdown.map(([src,count]) => (
+              <button key={src} type="button" aria-pressed={sourceFilter===src}
+                onClick={()=>setFilters(cur=>({...cur,source:cur.source===src?"all":src}))}
+                className={"min-h-11 rounded-xl border px-3 py-2 text-xs "+(sourceFilter===src?"border-[#800020] bg-[#FAF0F2] text-[#800020]":"border-[#EEDFE3] bg-white text-stone-600")}>
+                {src} <strong className="ml-1 tabular-nums">{count}</strong>
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
