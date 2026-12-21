@@ -2,18 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen } from "lucide-react";
 import type { ReactNode } from "react";
+import { academyCoverImage } from "@/lib/academy/resource-presentation";
 
 type CoverKind = "course" | "programme" | "template";
 
-function coverFor(kind: CoverKind, topic: string) {
-  if (/business|grow|marketing|leadership|management/i.test(topic)) return "/site/maker.webp";
-  if (/measurement|pattern|sewing|garment|fitting|fashion|textile/i.test(topic)) return "/site/seamstress.webp";
-  return kind === "programme" ? "/site/seamstress.webp" : "/site/thread.webp";
-}
-
-export function AcademyCover({ kind, topic, compact = false }: { kind: CoverKind; topic: string; compact?: boolean }) {
+export function AcademyCover({ kind, topic, category, compact = false }: { kind: CoverKind; topic: string; category?: string; compact?: boolean }) {
   return <div aria-hidden="true" className={`relative isolate overflow-hidden bg-[#580F2B] ${compact ? "h-32 rounded-lg sm:h-36" : "aspect-[16/7]"}`}>
-    <Image alt="" src={coverFor(kind, topic)} fill unoptimized sizes="(min-width: 1024px) 30vw, (min-width: 640px) 48vw, 100vw" className="object-cover"/>
+    <Image alt="" src={academyCoverImage(kind, topic, category)} fill unoptimized sizes="(min-width: 1024px) 30vw, (min-width: 640px) 48vw, 100vw" className="object-cover"/>
     <div className="absolute inset-0 bg-gradient-to-t from-[#340b20]/85 via-[#340b20]/25 to-transparent"/>
     <BookOpen className="absolute bottom-3 left-3 size-7 rounded-md bg-[#351525] p-1.5 text-[#f8dfa9]" aria-hidden="true"/>
   </div>;
@@ -41,7 +36,7 @@ export function AcademyCard({ kind, title, category, description, meta, action, 
   const details = meta.filter(Boolean).join(" · ");
   return <li data-academy-card className="min-w-0">
     <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#E6D4D8] bg-white">
-      <AcademyCover kind={kind} topic={category || title}/>
+      <AcademyCover kind={kind} topic={title} category={category ?? undefined}/>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <p className="break-words text-xs font-semibold text-[#760630]">{category || (kind === "course" ? "Online course" : kind === "template" ? "Suggested template" : "Programme outline")}</p>
         <h3 className="break-words text-base font-semibold text-[#301522]">{title}</h3>
