@@ -149,7 +149,7 @@ function validTransactional_(p) {
 
 function validDailyDigest_(p, parts) {
   if (parts.length !== 6 || p.title !== 'Sewsiness: Your studio needs attention today' ||
-      parts[0] !== 'Good morning,' || parts[1] !== 'Here is what needs your attention in Sewsiness today:' ||
+      ['Good morning,', 'Good afternoon,', 'Good evening,', 'Hello,'].indexOf(parts[0]) < 0 || parts[1] !== 'Here is what needs your attention in Sewsiness today:' ||
       parts[3] !== 'Open your Dashboard for details:' || parts[4] !== 'https://www.sewsiness.com/app' ||
       parts[5] !== 'Warm regards,\nOffice of the CEO, Sewsiness') return false;
   var labels = ['Overdue orders', 'Orders due within 7 days', "Today's fittings", 'Overdue tasks'];
