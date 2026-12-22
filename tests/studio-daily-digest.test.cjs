@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { Pool } = require("pg");
 const { randomUUID } = require("node:crypto");
 const db = process.env.DAILY_DIGEST_TEST_DB;
-const { digestDay, digestMessage, authorizeDigestSchedule, runStudioDigest, digestPreference } =
+const { localGreeting, digestDay, digestMessage, authorizeDigestSchedule, runStudioDigest, digestPreference } =
   require("../src/lib/studio-daily-digest.ts");
 const blank = { overdue_orders: 0, due_soon: 0, today_fittings: 0, overdue_tasks: 0 };
 
@@ -16,8 +16,15 @@ test("Accra window, separate bearer and minimum-data template", () => {
   assert.equal(authorizeDigestSchedule("s".repeat(32), "Bearer " + "x".repeat(32)), false);
   assert.equal(authorizeDigestSchedule("s", "Bearer s"), false);
   assert.equal(digestMessage(blank), null);
-  assert.equal(digestMessage({ ...blank, due_soon: 1 }).body,
+  assert.equal(digestMessage({ ...blank, due_soon: 1 }, "Ghana", new Date("2027-01-09T07:00:00Z")).body,
     "Good morning,\n\nHere is what needs your attention in Sewsiness today:\n\nOrders due within 7 days: 1\n\nOpen your Dashboard for details:\n\nhttps://www.sewsiness.com/app\n\nWarm regards,\nOffice of the CEO, Sewsiness");
+});
+
+test("recipient country determines local greeting, including DST and unknown or ambiguous countries", () => {
+  for (const [country, instant, expected] of [["Ghana","2026-12-22T07:00:00Z","Good morning,"],["Ghana","2026-12-22T15:05:00Z","Good afternoon,"],["Ghana","2026-12-22T18:00:00Z","Good evening,"],["Kenya","2026-12-22T15:05:00Z","Good evening,"],["Mozambique","2026-12-22T10:00:00Z","Good afternoon,"],["United Kingdom","2026-12-22T11:59:00Z","Good morning,"],["UK","2026-07-22T11:59:00Z","Good afternoon,"],["US","2026-12-22T17:00:00Z","Hello,"],[null,"2026-12-22T07:00:00Z","Hello,"],["not known","2026-12-22T07:00:00Z","Hello,"],["Ghana","2026-12-22T03:00:00Z","Hello,"]]) {
+    assert.equal(localGreeting(country,new Date(instant)),expected);
+    assert.ok(digestMessage({...blank,due_soon:1},country,new Date(instant)).body.startsWith(expected+"\n\n"));
+  }
 });
 
 test("owner opt-in, tenant-local counts, claim/rate limits and safe retries", { skip: !db }, async () => {
@@ -205,6 +212,11 @@ test("gateway accepts only the exact counts-only template in explicitly enabled 
   assert.equal(mockOutbox.length,0);
   assert.equal(post().code,"accepted");
   assert.equal(mockOutbox.length,1);
+  for (const greeting of ["Good morning,", "Good afternoon,", "Good evening,", "Hello,"]) {
+    assert.equal(post({body:content.body.replace(/^.*\n/,greeting+"\n")}).code,"accepted");
+  }
+  assert.equal(post({body:content.body.replace(/^.*\n/,"Unexpected link\n")}).code,"template_not_enabled");
+  assert.equal(mockOutbox.length,5);
   assert.equal(mockOutbox[0].name,"Sewsiness");
   assert.equal(mockOutbox[0].replyTo,"hello@sewsiness.com");
 });

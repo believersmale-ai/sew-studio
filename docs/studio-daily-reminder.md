@@ -13,3 +13,7 @@ Disabled by default. No owner is subscribed by a deployment. A signed-in owner c
 ## Delivery and recovery
 
 A per-studio/Ghana-day ledger claim is committed before sending; parallel workers cannot exceed the slot limit. Lost acknowledgments, network timeouts, parsing failures, and interrupted claims never retry automatically. Investigate unconfirmed or stale dispatching rows without unlocking or replaying them. The only retry is a documented pre-send quota rejection, at most three attempts ten minutes apart and inside the same window. An opt-out cannot recall a mail already in flight. The ledger keeps studio, day, state and attempt count, not recipients, message bodies, or secrets.
+
+## Recipient-local greetings
+
+The 7 am Ghana scheduler remains unchanged. Immediately before dispatch, resolve the owner profile country (then the registered studio country if unset) against IANA time zones and choose the greeting from recipient-local time. If country is unknown, time-zone data is unavailable, or a multi-zone country has conflicting greetings, use Hello. The mail provider accepts only four exact greetings in the existing count-only template. Deploy the provider update before setting SEWSINESS_RECIPIENT_LOCAL_GREETING_ENABLED=true; the app defaults to the previous greeting contract until that flag is enabled. Do not infer time zones from currency, email addresses or phone numbers. Other transactional messages already use neutral greetings.
