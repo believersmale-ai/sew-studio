@@ -1,0 +1,5 @@
+# Studio signup welcome
+- The existing sign-up endpoint records one notification atomically with the studio and owner. No existing studios are backfilled.
+- It shows in the original owner’s Notifications panel in that studio only; the two-ID server check is mandatory. Staff and other studios cannot see it. The durable text matches the email.
+- Email is off unless Railway `STUDIO_OWNER_WELCOME_EMAIL_ENABLED=true`. With Apps Script, verify the recovery configuration first, then separately deploy the maintained source and select `SEWSINESS_MODE=transactional` (not unrestricted `live`). First validate using a controlled test-only new studio and mailbox. No campaign or automatic follow-up is included.
+- The only email attempt goes to the newly registered login address, not the optional studio contact address. Provider accepted is not inbox delivery. If uncertain or rejected, the record remains viewable in Notifications; no auto-retry or retroactive send, since retries after an ambiguous timeout might duplicate the message.

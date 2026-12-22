@@ -6,6 +6,7 @@ import { findIdentityConflict, identityErrorMessage, isPlausiblePhone, MESSAGES 
 import { validateStudioContact, validateStudioDetails, validStudioPhone } from "@/lib/studio-registration";
 
 import { trialEndDate } from "@/lib/studio-trial";
+import { createStudioOwnerWelcome, deliverStudioOwnerWelcome } from "@/lib/studio-owner-welcome";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -128,6 +129,7 @@ export async function POST(req: Request) {
         if (registration?.details) {
           await client.query("insert into private.studio_registration_details(shop_id,details) values($1,$2::jsonb)",[shop.id,JSON.stringify(registration.details)]);
         }
+        await createStudioOwnerWelcome(client, shop.id, user.id, shop.name);
         return shop;
       },
     });
@@ -161,6 +163,13 @@ export async function POST(req: Request) {
       password,
     });
     if (signInError) throw signInError;
+
+    // The notification was committed with registration; mail transport cannot roll it back.
+    try {
+      await deliverStudioOwnerWelcome(shop.id, profile.id, emailNorm);
+    } catch {
+      console.error('[auth/register] studio welcome delivery unconfirmed');
+    }
 
     return NextResponse.json({
       user: {
