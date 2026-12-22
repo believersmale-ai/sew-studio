@@ -110,3 +110,37 @@ test("unconfirmed mail, expired challenge, changed email or newer password canno
     assert.equal(a.writes.length, 0);
   }
 });
+
+test("self-service callback uses the public HTTPS origin behind Railway", async () => {
+  const prior = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  let redeemed = [];
+  const cb = runModule("src/app/auth/callback/route.ts", {
+    "next/server": { NextResponse: { redirect: (url) => new Response(null, { status: 307, headers: { location: String(url) } }) } },
+    "@/lib/db/requestClient": { createRequestClient: async () => ({ auth: { exchangeCodeForSession: async (code) => { redeemed.push(code); return { error: code === "valid-fixture" ? null : new Error("expired") }; } } }) },
+  });
+  try {
+    const make = (next, code, headers = {}) => {
+      const url = new URL("https://localhost:8080/auth/callback");
+      url.searchParams.set("next", next);
+      if (code) url.searchParams.set("code", code);
+      return new Request(url, { headers });
+    };
+    let response = await cb.GET(make("/reset-password", "valid-fixture", { "x-forwarded-host": "www.sewsiness.com", "x-forwarded-proto": "https" }));
+    assert.equal(response.headers.get("location"), "https://www.sewsiness.com/reset-password");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    assert.deepEqual(redeemed, ["valid-fixture"]);
+    response = await cb.GET(make("/reset-password", "invalid-fixture", { host: "sewsiness.com" }));
+    assert.equal(response.headers.get("location"), "https://sewsiness.com/reset-password?error=invalid_link");
+    response = await cb.GET(make("/reset-password", null, { "x-forwarded-host": "untrusted.example.invalid" }));
+    assert.equal(response.headers.get("location"), "https://www.sewsiness.com/reset-password?error=invalid_link");
+    for (const target of ["//untrusted.example.invalid", "/\\untrusted.example.invalid", "https://untrusted.example.invalid"]) {
+      response = await cb.GET(make(target, "valid-fixture", { "x-forwarded-host": "untrusted.example.invalid" }));
+      assert.equal(response.headers.get("location"), "https://www.sewsiness.com/");
+    }
+  } finally {
+    if (prior === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prior;
+  }
+});
