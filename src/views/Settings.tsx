@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
+import { StudioDailyReminderSetting } from "@/components/atelier/StudioDailyReminderSetting";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -641,6 +642,7 @@ export default function Settings() {
             <div className="pb-1">
               <p className="text-sm text-stone-500 mt-1 max-w-xl">Capacity and outstanding-balance alerts used by the dashboard.</p>
             </div>
+        {tab === "operations" && <StudioDailyReminderSetting />}
         <SectionCard title="Alerts &amp; capacity">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4 p-1">
             <div className="grid gap-1.5">
