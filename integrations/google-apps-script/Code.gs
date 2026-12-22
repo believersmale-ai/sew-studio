@@ -18,6 +18,10 @@ function doPost(e) {
       typeof p.body !== 'string' || !p.body.trim() || p.body.length > 12000) return reply(false, 'bad_message');
 
   var mode = props.getProperty('SEWSINESS_MODE') || 'pilot';
+  if (p.type === 'daily_digest' &&
+      (mode !== 'transactional' || props.getProperty('SEWSINESS_DAILY_DIGEST_ENABLED') !== 'true')) {
+    return reply(false, 'digest_not_enabled');
+  }
   if (p.type === 'studio_owner_welcome' && mode === 'live') return reply(false, 'template_not_enabled');
   // Pilot blocks real customer delivery even if an application setting is changed by mistake.
   if (mode === 'pilot') {
@@ -85,6 +89,7 @@ function validTransactional_(p) {
   var parts = p.body.split('\n\n');
   var textLine = function(s, limit) { return typeof s === 'string' && s.length > 0 && s.length <= limit && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(s) && !/https?:\/\//i.test(s); };
   var host = 'https://www.sewsiness.com';
+  if (p.type === 'daily_digest') return validDailyDigest_(p, parts);
   if (p.type === 'studio_owner_welcome') {
     var name = p.title.slice('Welcome to Sewsiness, '.length, -1);
     return textLine(name,120) && p.title === 'Welcome to Sewsiness, ' + name + '!' &&
@@ -140,4 +145,21 @@ function validTransactional_(p) {
       parts[3] === 'See you there,\nThe Sewsiness team';
   }
   return false;
+}
+
+function validDailyDigest_(p, parts) {
+  if (parts.length !== 6 || p.title !== 'Sewsiness: Your studio needs attention today' ||
+      parts[0] !== 'Good morning,' || parts[1] !== 'Here is what needs your attention in Sewsiness today:' ||
+      parts[3] !== 'Open your Dashboard for details:' || parts[4] !== 'https://www.sewsiness.com/app' ||
+      parts[5] !== 'Warm regards,\nOffice of the CEO, Sewsiness') return false;
+  var labels = ['Overdue orders', 'Orders due within 7 days', "Today's fittings", 'Overdue tasks'];
+  var lines = parts[2].split('\n');
+  if (lines.length < 1 || lines.length > 4) return false;
+  var last = -1;
+  return lines.every(function(line) {
+    var index = labels.indexOf(line.slice(0, line.lastIndexOf(': ')));
+    if (index <= last || !/^[1-9][0-9]{0,9}$/.test(line.slice(line.lastIndexOf(': ') + 2))) return false;
+    last = index;
+    return true;
+  });
 }

@@ -188,3 +188,34 @@ jobs:
       - run: node --test tests/studio-idle-db.test.cjs
         env:
           STUDIO_IDLE_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/studio_idle_test
+
+
+  studio-daily-digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: sew_daily_digest_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d sew_daily_digest_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/sew_daily_digest_fixture
+      DAILY_DIGEST_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/sew_daily_digest_fixture
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/migrate.mjs
+      - run: node --experimental-strip-types --test tests/studio-daily-digest.test.cjs tests/apps-script-mail.test.cjs
