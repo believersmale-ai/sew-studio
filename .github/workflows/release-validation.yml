@@ -44,7 +44,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/academy-lms-navigation.test.cjs tests/academy-studio-auth.test.cjs tests/studio-idle.test.cjs
+      - run: node --test tests/academy-lms-navigation.test.cjs tests/academy-studio-auth.test.cjs tests/studio-idle.test.cjs tests/platform-studio-recovery.test.cjs
       - run: npx --no-install next typegen
       - run: npx --no-install tsc --noEmit --incremental false
       - run: npm run build

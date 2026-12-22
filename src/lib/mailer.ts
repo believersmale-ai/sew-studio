@@ -157,11 +157,11 @@ export async function sendEmailDetailed(m: MailInput): Promise<MailResult> {
   try {
     const base = await getAppBaseUrl();
     const result = await (provider === "resend" ? viaResend(m, config, base) : provider === "smtp" ? viaSmtp(m, config, base) : viaAppsScript(m, config, base));
-    if (!result.ok) console.error(`[mailer] ${result.provider} could not send a "${m.type}" email: ${result.error}`);
+    if (!result.ok) console.error(`[mailer] ${result.provider} could not send a "${m.type}" email${m.type === "platform_studio_recovery" ? "." : ": " + result.error}`);
     return result;
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
-    console.error(`[mailer] ${provider} could not send a "${m.type}" email: ${error}`);
+    console.error(`[mailer] ${provider} could not send a "${m.type}" email${m.type === "platform_studio_recovery" ? "." : ": " + error}`);
     return { ok: false, provider, error };
   }
 }
