@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
 import { BrandMark } from "@/components/atelier/BrandMark";
@@ -8,6 +8,16 @@ import { apiPost } from "@/lib/api";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
+  const assisted = searchParams.get("assisted") === "1";
+  const [recoveryCode, setRecoveryCode] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!assisted) return;
+    const code = new URLSearchParams(window.location.hash.slice(1)).get("code");
+    if (code) {
+      setRecoveryCode(code);
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    } else setRecoveryCode(current => current ?? null);
+  }, [assisted]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -17,13 +27,19 @@ function ResetPasswordForm() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (assisted && !recoveryCode) {
+      setError("Open the original reset link in your email.");
+      return;
+    }
     if (password !== confirmPassword) {
       setError("The passwords do not match.");
       return;
     }
     setLoading(true);
     try {
-      await apiPost("/api/auth/reset-password", { password });
+      if (assisted) await apiPost("/api/auth/assisted-password-reset", { password, code: recoveryCode });
+      else await apiPost("/api/auth/reset-password", { password });
+      setRecoveryCode(null);
       setComplete(true);
     } catch (err) {
       setError(err instanceof Error ? err.message.split("—").at(-1)?.trim() || "Could not reset password." : "Could not reset password.");
@@ -45,7 +61,7 @@ function ResetPasswordForm() {
       {complete ? (
         <div className="space-y-4">
           <p role="status" className="text-sm text-emerald-800">Your password has been updated.</p>
-          <a href="/" className="block rounded-md bg-[#800020] px-4 py-3 text-center text-sm font-medium text-white hover:bg-[#650019]">Continue to studio</a>
+          <a href="/" className="block rounded-md bg-[#800020] px-4 py-3 text-center text-sm font-medium text-white hover:bg-[#650019]">{assisted ? "Sign in to Studio" : "Continue to studio"}</a>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
@@ -56,8 +72,9 @@ function ResetPasswordForm() {
           </div>
           <label htmlFor="confirm-password" className="block text-[13px] font-medium text-[#2F151B]">Confirm password</label>
           <input id="confirm-password" type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="h-11 w-full rounded-md border border-[#EEDFE3] px-3 text-sm outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/15" />
+          {assisted && recoveryCode === null && <p role="alert" className="text-sm text-[#800020]">Open the original reset link in your email.</p>}
           {error && <p role="alert" className="rounded-md border border-[#800020]/20 bg-[#800020]/5 px-3.5 py-2.5 text-sm text-[#800020]">{error}</p>}
-          <button disabled={loading} className="h-11 w-full rounded-md bg-[#800020] text-sm font-medium text-white hover:bg-[#650019] disabled:opacity-60">
+          <button disabled={loading || (assisted && !recoveryCode)} className="h-11 w-full rounded-md bg-[#800020] text-sm font-medium text-white hover:bg-[#650019] disabled:opacity-60">
             {loading ? "Updating…" : "Update password"}
           </button>
         </form>
