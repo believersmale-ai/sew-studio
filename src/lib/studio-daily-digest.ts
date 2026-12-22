@@ -1,6 +1,946 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 
+// IANA zone.tab country-to-zone mapping. Multiple zones are retained;
+// use a time-specific greeting only when all possible local times agree.
+const countryZones: Record<string, string[]> = {
+ "AD": [
+  "Europe/Andorra"
+ ],
+ "AE": [
+  "Asia/Dubai"
+ ],
+ "AF": [
+  "Asia/Kabul"
+ ],
+ "AG": [
+  "America/Antigua"
+ ],
+ "AI": [
+  "America/Anguilla"
+ ],
+ "AL": [
+  "Europe/Tirane"
+ ],
+ "AM": [
+  "Asia/Yerevan"
+ ],
+ "AO": [
+  "Africa/Luanda"
+ ],
+ "AQ": [
+  "Antarctica/McMurdo",
+  "Antarctica/Casey",
+  "Antarctica/Davis",
+  "Antarctica/DumontDUrville",
+  "Antarctica/Mawson",
+  "Antarctica/Palmer",
+  "Antarctica/Rothera",
+  "Antarctica/Syowa",
+  "Antarctica/Troll",
+  "Antarctica/Vostok"
+ ],
+ "AR": [
+  "America/Argentina/Buenos_Aires",
+  "America/Argentina/Cordoba",
+  "America/Argentina/Salta",
+  "America/Argentina/Jujuy",
+  "America/Argentina/Tucuman",
+  "America/Argentina/Catamarca",
+  "America/Argentina/La_Rioja",
+  "America/Argentina/San_Juan",
+  "America/Argentina/Mendoza",
+  "America/Argentina/San_Luis",
+  "America/Argentina/Rio_Gallegos",
+  "America/Argentina/Ushuaia"
+ ],
+ "AS": [
+  "Pacific/Pago_Pago"
+ ],
+ "AT": [
+  "Europe/Vienna"
+ ],
+ "AU": [
+  "Australia/Lord_Howe",
+  "Antarctica/Macquarie",
+  "Australia/Hobart",
+  "Australia/Melbourne",
+  "Australia/Sydney",
+  "Australia/Broken_Hill",
+  "Australia/Brisbane",
+  "Australia/Lindeman",
+  "Australia/Adelaide",
+  "Australia/Darwin",
+  "Australia/Perth",
+  "Australia/Eucla"
+ ],
+ "AW": [
+  "America/Aruba"
+ ],
+ "AX": [
+  "Europe/Mariehamn"
+ ],
+ "AZ": [
+  "Asia/Baku"
+ ],
+ "BA": [
+  "Europe/Sarajevo"
+ ],
+ "BB": [
+  "America/Barbados"
+ ],
+ "BD": [
+  "Asia/Dhaka"
+ ],
+ "BE": [
+  "Europe/Brussels"
+ ],
+ "BF": [
+  "Africa/Ouagadougou"
+ ],
+ "BG": [
+  "Europe/Sofia"
+ ],
+ "BH": [
+  "Asia/Bahrain"
+ ],
+ "BI": [
+  "Africa/Bujumbura"
+ ],
+ "BJ": [
+  "Africa/Porto-Novo"
+ ],
+ "BL": [
+  "America/St_Barthelemy"
+ ],
+ "BM": [
+  "Atlantic/Bermuda"
+ ],
+ "BN": [
+  "Asia/Brunei"
+ ],
+ "BO": [
+  "America/La_Paz"
+ ],
+ "BQ": [
+  "America/Kralendijk"
+ ],
+ "BR": [
+  "America/Noronha",
+  "America/Belem",
+  "America/Fortaleza",
+  "America/Recife",
+  "America/Araguaina",
+  "America/Maceio",
+  "America/Bahia",
+  "America/Sao_Paulo",
+  "America/Campo_Grande",
+  "America/Cuiaba",
+  "America/Santarem",
+  "America/Porto_Velho",
+  "America/Boa_Vista",
+  "America/Manaus",
+  "America/Eirunepe",
+  "America/Rio_Branco"
+ ],
+ "BS": [
+  "America/Nassau"
+ ],
+ "BT": [
+  "Asia/Thimphu"
+ ],
+ "BW": [
+  "Africa/Gaborone"
+ ],
+ "BY": [
+  "Europe/Minsk"
+ ],
+ "BZ": [
+  "America/Belize"
+ ],
+ "CA": [
+  "America/St_Johns",
+  "America/Halifax",
+  "America/Glace_Bay",
+  "America/Moncton",
+  "America/Goose_Bay",
+  "America/Blanc-Sablon",
+  "America/Toronto",
+  "America/Iqaluit",
+  "America/Atikokan",
+  "America/Winnipeg",
+  "America/Resolute",
+  "America/Rankin_Inlet",
+  "America/Regina",
+  "America/Swift_Current",
+  "America/Edmonton",
+  "America/Cambridge_Bay",
+  "America/Inuvik",
+  "America/Vancouver",
+  "America/Creston",
+  "America/Dawson_Creek",
+  "America/Fort_Nelson",
+  "America/Whitehorse",
+  "America/Dawson"
+ ],
+ "CC": [
+  "Indian/Cocos"
+ ],
+ "CD": [
+  "Africa/Kinshasa",
+  "Africa/Lubumbashi"
+ ],
+ "CF": [
+  "Africa/Bangui"
+ ],
+ "CG": [
+  "Africa/Brazzaville"
+ ],
+ "CH": [
+  "Europe/Zurich"
+ ],
+ "CI": [
+  "Africa/Abidjan"
+ ],
+ "CK": [
+  "Pacific/Rarotonga"
+ ],
+ "CL": [
+  "America/Santiago",
+  "America/Coyhaique",
+  "America/Punta_Arenas",
+  "Pacific/Easter"
+ ],
+ "CM": [
+  "Africa/Douala"
+ ],
+ "CN": [
+  "Asia/Shanghai",
+  "Asia/Urumqi"
+ ],
+ "CO": [
+  "America/Bogota"
+ ],
+ "CR": [
+  "America/Costa_Rica"
+ ],
+ "CU": [
+  "America/Havana"
+ ],
+ "CV": [
+  "Atlantic/Cape_Verde"
+ ],
+ "CW": [
+  "America/Curacao"
+ ],
+ "CX": [
+  "Indian/Christmas"
+ ],
+ "CY": [
+  "Asia/Nicosia",
+  "Asia/Famagusta"
+ ],
+ "CZ": [
+  "Europe/Prague"
+ ],
+ "DE": [
+  "Europe/Berlin",
+  "Europe/Busingen"
+ ],
+ "DJ": [
+  "Africa/Djibouti"
+ ],
+ "DK": [
+  "Europe/Copenhagen"
+ ],
+ "DM": [
+  "America/Dominica"
+ ],
+ "DO": [
+  "America/Santo_Domingo"
+ ],
+ "DZ": [
+  "Africa/Algiers"
+ ],
+ "EC": [
+  "America/Guayaquil",
+  "Pacific/Galapagos"
+ ],
+ "EE": [
+  "Europe/Tallinn"
+ ],
+ "EG": [
+  "Africa/Cairo"
+ ],
+ "EH": [
+  "Africa/El_Aaiun"
+ ],
+ "ER": [
+  "Africa/Asmara"
+ ],
+ "ES": [
+  "Europe/Madrid",
+  "Africa/Ceuta",
+  "Atlantic/Canary"
+ ],
+ "ET": [
+  "Africa/Addis_Ababa"
+ ],
+ "FI": [
+  "Europe/Helsinki"
+ ],
+ "FJ": [
+  "Pacific/Fiji"
+ ],
+ "FK": [
+  "Atlantic/Stanley"
+ ],
+ "FM": [
+  "Pacific/Chuuk",
+  "Pacific/Pohnpei",
+  "Pacific/Kosrae"
+ ],
+ "FO": [
+  "Atlantic/Faroe"
+ ],
+ "FR": [
+  "Europe/Paris"
+ ],
+ "GA": [
+  "Africa/Libreville"
+ ],
+ "GB": [
+  "Europe/London"
+ ],
+ "GD": [
+  "America/Grenada"
+ ],
+ "GE": [
+  "Asia/Tbilisi"
+ ],
+ "GF": [
+  "America/Cayenne"
+ ],
+ "GG": [
+  "Europe/Guernsey"
+ ],
+ "GH": [
+  "Africa/Accra"
+ ],
+ "GI": [
+  "Europe/Gibraltar"
+ ],
+ "GL": [
+  "America/Nuuk",
+  "America/Danmarkshavn",
+  "America/Scoresbysund",
+  "America/Thule"
+ ],
+ "GM": [
+  "Africa/Banjul"
+ ],
+ "GN": [
+  "Africa/Conakry"
+ ],
+ "GP": [
+  "America/Guadeloupe"
+ ],
+ "GQ": [
+  "Africa/Malabo"
+ ],
+ "GR": [
+  "Europe/Athens"
+ ],
+ "GS": [
+  "Atlantic/South_Georgia"
+ ],
+ "GT": [
+  "America/Guatemala"
+ ],
+ "GU": [
+  "Pacific/Guam"
+ ],
+ "GW": [
+  "Africa/Bissau"
+ ],
+ "GY": [
+  "America/Guyana"
+ ],
+ "HK": [
+  "Asia/Hong_Kong"
+ ],
+ "HN": [
+  "America/Tegucigalpa"
+ ],
+ "HR": [
+  "Europe/Zagreb"
+ ],
+ "HT": [
+  "America/Port-au-Prince"
+ ],
+ "HU": [
+  "Europe/Budapest"
+ ],
+ "ID": [
+  "Asia/Jakarta",
+  "Asia/Pontianak",
+  "Asia/Makassar",
+  "Asia/Jayapura"
+ ],
+ "IE": [
+  "Europe/Dublin"
+ ],
+ "IL": [
+  "Asia/Jerusalem"
+ ],
+ "IM": [
+  "Europe/Isle_of_Man"
+ ],
+ "IN": [
+  "Asia/Kolkata"
+ ],
+ "IO": [
+  "Indian/Chagos"
+ ],
+ "IQ": [
+  "Asia/Baghdad"
+ ],
+ "IR": [
+  "Asia/Tehran"
+ ],
+ "IS": [
+  "Atlantic/Reykjavik"
+ ],
+ "IT": [
+  "Europe/Rome"
+ ],
+ "JE": [
+  "Europe/Jersey"
+ ],
+ "JM": [
+  "America/Jamaica"
+ ],
+ "JO": [
+  "Asia/Amman"
+ ],
+ "JP": [
+  "Asia/Tokyo"
+ ],
+ "KE": [
+  "Africa/Nairobi"
+ ],
+ "KG": [
+  "Asia/Bishkek"
+ ],
+ "KH": [
+  "Asia/Phnom_Penh"
+ ],
+ "KI": [
+  "Pacific/Tarawa",
+  "Pacific/Kanton",
+  "Pacific/Kiritimati"
+ ],
+ "KM": [
+  "Indian/Comoro"
+ ],
+ "KN": [
+  "America/St_Kitts"
+ ],
+ "KP": [
+  "Asia/Pyongyang"
+ ],
+ "KR": [
+  "Asia/Seoul"
+ ],
+ "KW": [
+  "Asia/Kuwait"
+ ],
+ "KY": [
+  "America/Cayman"
+ ],
+ "KZ": [
+  "Asia/Almaty",
+  "Asia/Qyzylorda",
+  "Asia/Qostanay",
+  "Asia/Aqtobe",
+  "Asia/Aqtau",
+  "Asia/Atyrau",
+  "Asia/Oral"
+ ],
+ "LA": [
+  "Asia/Vientiane"
+ ],
+ "LB": [
+  "Asia/Beirut"
+ ],
+ "LC": [
+  "America/St_Lucia"
+ ],
+ "LI": [
+  "Europe/Vaduz"
+ ],
+ "LK": [
+  "Asia/Colombo"
+ ],
+ "LR": [
+  "Africa/Monrovia"
+ ],
+ "LS": [
+  "Africa/Maseru"
+ ],
+ "LT": [
+  "Europe/Vilnius"
+ ],
+ "LU": [
+  "Europe/Luxembourg"
+ ],
+ "LV": [
+  "Europe/Riga"
+ ],
+ "LY": [
+  "Africa/Tripoli"
+ ],
+ "MA": [
+  "Africa/Casablanca"
+ ],
+ "MC": [
+  "Europe/Monaco"
+ ],
+ "MD": [
+  "Europe/Chisinau"
+ ],
+ "ME": [
+  "Europe/Podgorica"
+ ],
+ "MF": [
+  "America/Marigot"
+ ],
+ "MG": [
+  "Indian/Antananarivo"
+ ],
+ "MH": [
+  "Pacific/Majuro",
+  "Pacific/Kwajalein"
+ ],
+ "MK": [
+  "Europe/Skopje"
+ ],
+ "ML": [
+  "Africa/Bamako"
+ ],
+ "MM": [
+  "Asia/Yangon"
+ ],
+ "MN": [
+  "Asia/Ulaanbaatar",
+  "Asia/Hovd"
+ ],
+ "MO": [
+  "Asia/Macau"
+ ],
+ "MP": [
+  "Pacific/Saipan"
+ ],
+ "MQ": [
+  "America/Martinique"
+ ],
+ "MR": [
+  "Africa/Nouakchott"
+ ],
+ "MS": [
+  "America/Montserrat"
+ ],
+ "MT": [
+  "Europe/Malta"
+ ],
+ "MU": [
+  "Indian/Mauritius"
+ ],
+ "MV": [
+  "Indian/Maldives"
+ ],
+ "MW": [
+  "Africa/Blantyre"
+ ],
+ "MX": [
+  "America/Mexico_City",
+  "America/Cancun",
+  "America/Merida",
+  "America/Monterrey",
+  "America/Matamoros",
+  "America/Chihuahua",
+  "America/Ciudad_Juarez",
+  "America/Ojinaga",
+  "America/Mazatlan",
+  "America/Bahia_Banderas",
+  "America/Hermosillo",
+  "America/Tijuana"
+ ],
+ "MY": [
+  "Asia/Kuala_Lumpur",
+  "Asia/Kuching"
+ ],
+ "MZ": [
+  "Africa/Maputo"
+ ],
+ "NA": [
+  "Africa/Windhoek"
+ ],
+ "NC": [
+  "Pacific/Noumea"
+ ],
+ "NE": [
+  "Africa/Niamey"
+ ],
+ "NF": [
+  "Pacific/Norfolk"
+ ],
+ "NG": [
+  "Africa/Lagos"
+ ],
+ "NI": [
+  "America/Managua"
+ ],
+ "NL": [
+  "Europe/Amsterdam"
+ ],
+ "NO": [
+  "Europe/Oslo"
+ ],
+ "NP": [
+  "Asia/Kathmandu"
+ ],
+ "NR": [
+  "Pacific/Nauru"
+ ],
+ "NU": [
+  "Pacific/Niue"
+ ],
+ "NZ": [
+  "Pacific/Auckland",
+  "Pacific/Chatham"
+ ],
+ "OM": [
+  "Asia/Muscat"
+ ],
+ "PA": [
+  "America/Panama"
+ ],
+ "PE": [
+  "America/Lima"
+ ],
+ "PF": [
+  "Pacific/Tahiti",
+  "Pacific/Marquesas",
+  "Pacific/Gambier"
+ ],
+ "PG": [
+  "Pacific/Port_Moresby",
+  "Pacific/Bougainville"
+ ],
+ "PH": [
+  "Asia/Manila"
+ ],
+ "PK": [
+  "Asia/Karachi"
+ ],
+ "PL": [
+  "Europe/Warsaw"
+ ],
+ "PM": [
+  "America/Miquelon"
+ ],
+ "PN": [
+  "Pacific/Pitcairn"
+ ],
+ "PR": [
+  "America/Puerto_Rico"
+ ],
+ "PS": [
+  "Asia/Gaza",
+  "Asia/Hebron"
+ ],
+ "PT": [
+  "Europe/Lisbon",
+  "Atlantic/Madeira",
+  "Atlantic/Azores"
+ ],
+ "PW": [
+  "Pacific/Palau"
+ ],
+ "PY": [
+  "America/Asuncion"
+ ],
+ "QA": [
+  "Asia/Qatar"
+ ],
+ "RE": [
+  "Indian/Reunion"
+ ],
+ "RO": [
+  "Europe/Bucharest"
+ ],
+ "RS": [
+  "Europe/Belgrade"
+ ],
+ "RU": [
+  "Europe/Kaliningrad",
+  "Europe/Moscow",
+  "Europe/Kirov",
+  "Europe/Volgograd",
+  "Europe/Astrakhan",
+  "Europe/Saratov",
+  "Europe/Ulyanovsk",
+  "Europe/Samara",
+  "Asia/Yekaterinburg",
+  "Asia/Omsk",
+  "Asia/Novosibirsk",
+  "Asia/Barnaul",
+  "Asia/Tomsk",
+  "Asia/Novokuznetsk",
+  "Asia/Krasnoyarsk",
+  "Asia/Irkutsk",
+  "Asia/Chita",
+  "Asia/Yakutsk",
+  "Asia/Khandyga",
+  "Asia/Vladivostok",
+  "Asia/Ust-Nera",
+  "Asia/Magadan",
+  "Asia/Sakhalin",
+  "Asia/Srednekolymsk",
+  "Asia/Kamchatka",
+  "Asia/Anadyr"
+ ],
+ "UA": [
+  "Europe/Simferopol",
+  "Europe/Kyiv"
+ ],
+ "RW": [
+  "Africa/Kigali"
+ ],
+ "SA": [
+  "Asia/Riyadh"
+ ],
+ "SB": [
+  "Pacific/Guadalcanal"
+ ],
+ "SC": [
+  "Indian/Mahe"
+ ],
+ "SD": [
+  "Africa/Khartoum"
+ ],
+ "SE": [
+  "Europe/Stockholm"
+ ],
+ "SG": [
+  "Asia/Singapore"
+ ],
+ "SH": [
+  "Atlantic/St_Helena"
+ ],
+ "SI": [
+  "Europe/Ljubljana"
+ ],
+ "SJ": [
+  "Arctic/Longyearbyen"
+ ],
+ "SK": [
+  "Europe/Bratislava"
+ ],
+ "SL": [
+  "Africa/Freetown"
+ ],
+ "SM": [
+  "Europe/San_Marino"
+ ],
+ "SN": [
+  "Africa/Dakar"
+ ],
+ "SO": [
+  "Africa/Mogadishu"
+ ],
+ "SR": [
+  "America/Paramaribo"
+ ],
+ "SS": [
+  "Africa/Juba"
+ ],
+ "ST": [
+  "Africa/Sao_Tome"
+ ],
+ "SV": [
+  "America/El_Salvador"
+ ],
+ "SX": [
+  "America/Lower_Princes"
+ ],
+ "SY": [
+  "Asia/Damascus"
+ ],
+ "SZ": [
+  "Africa/Mbabane"
+ ],
+ "TC": [
+  "America/Grand_Turk"
+ ],
+ "TD": [
+  "Africa/Ndjamena"
+ ],
+ "TF": [
+  "Indian/Kerguelen"
+ ],
+ "TG": [
+  "Africa/Lome"
+ ],
+ "TH": [
+  "Asia/Bangkok"
+ ],
+ "TJ": [
+  "Asia/Dushanbe"
+ ],
+ "TK": [
+  "Pacific/Fakaofo"
+ ],
+ "TL": [
+  "Asia/Dili"
+ ],
+ "TM": [
+  "Asia/Ashgabat"
+ ],
+ "TN": [
+  "Africa/Tunis"
+ ],
+ "TO": [
+  "Pacific/Tongatapu"
+ ],
+ "TR": [
+  "Europe/Istanbul"
+ ],
+ "TT": [
+  "America/Port_of_Spain"
+ ],
+ "TV": [
+  "Pacific/Funafuti"
+ ],
+ "TW": [
+  "Asia/Taipei"
+ ],
+ "TZ": [
+  "Africa/Dar_es_Salaam"
+ ],
+ "UG": [
+  "Africa/Kampala"
+ ],
+ "UM": [
+  "Pacific/Midway",
+  "Pacific/Wake"
+ ],
+ "US": [
+  "America/New_York",
+  "America/Detroit",
+  "America/Kentucky/Louisville",
+  "America/Kentucky/Monticello",
+  "America/Indiana/Indianapolis",
+  "America/Indiana/Vincennes",
+  "America/Indiana/Winamac",
+  "America/Indiana/Marengo",
+  "America/Indiana/Petersburg",
+  "America/Indiana/Vevay",
+  "America/Chicago",
+  "America/Indiana/Tell_City",
+  "America/Indiana/Knox",
+  "America/Menominee",
+  "America/North_Dakota/Center",
+  "America/North_Dakota/New_Salem",
+  "America/North_Dakota/Beulah",
+  "America/Denver",
+  "America/Boise",
+  "America/Phoenix",
+  "America/Los_Angeles",
+  "America/Anchorage",
+  "America/Juneau",
+  "America/Sitka",
+  "America/Metlakatla",
+  "America/Yakutat",
+  "America/Nome",
+  "America/Adak",
+  "Pacific/Honolulu"
+ ],
+ "UY": [
+  "America/Montevideo"
+ ],
+ "UZ": [
+  "Asia/Samarkand",
+  "Asia/Tashkent"
+ ],
+ "VA": [
+  "Europe/Vatican"
+ ],
+ "VC": [
+  "America/St_Vincent"
+ ],
+ "VE": [
+  "America/Caracas"
+ ],
+ "VG": [
+  "America/Tortola"
+ ],
+ "VI": [
+  "America/St_Thomas"
+ ],
+ "VN": [
+  "Asia/Ho_Chi_Minh"
+ ],
+ "VU": [
+  "Pacific/Efate"
+ ],
+ "WF": [
+  "Pacific/Wallis"
+ ],
+ "WS": [
+  "Pacific/Apia"
+ ],
+ "YE": [
+  "Asia/Aden"
+ ],
+ "YT": [
+  "Indian/Mayotte"
+ ],
+ "ZA": [
+  "Africa/Johannesburg"
+ ],
+ "ZM": [
+  "Africa/Lusaka"
+ ],
+ "ZW": [
+  "Africa/Harare"
+ ]
+};
+const display = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
+const normalize = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const codes = new Map<string, string>();
+for (const code of Object.keys(countryZones)) {
+  codes.set(normalize(code), code);
+  const label = display.of(code);
+  if (label) codes.set(normalize(label), code);
+}
+for (const [name, code] of Object.entries({ "UK": "GB", "United States of America": "US", "USA": "US", "UAE": "AE", "Ivory Coast": "CI", "Cote d'Ivoire": "CI", "South Korea": "KR", "North Korea": "KP", "Tanzania": "TZ", "Russia": "RU", "Vietnam": "VN" })) codes.set(normalize(name), code);
+
+type Greeting = "Good morning," | "Good afternoon," | "Good evening," | "Hello,";
+export function localGreeting(country: string | null | undefined, now: Date): Greeting {
+  if (!country || !Number.isFinite(now.getTime())) return "Hello,";
+  const code = codes.get(normalize(country));
+  if (!code) return "Hello,";
+  try {
+    const greetings = new Set(countryZones[code].map(zone => {
+      const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(now));
+      return hour >= 5 && hour < 12 ? "Good morning," : hour >= 12 && hour < 18 ? "Good afternoon," : hour >= 18 ? "Good evening," : "Hello,";
+    }));
+    return greetings.size === 1 ? [...greetings][0] as Greeting : "Hello,";
+  } catch { return "Hello,"; }
+}
+
 export const DAILY_DIGEST_TYPE = "daily_digest";
 export const DAILY_DIGEST_URL = "https://www.sewsiness.com/app";
 export const DIGEST_MAILBOX = /^[^\s<>,;@]+@[^\s<>,;@]+\.[^\s<>,;@]+$/;
@@ -21,10 +961,10 @@ export function digestDay(now: Date): string | null {
 }
 
 type Totals = { overdue_orders: number; due_soon: number; today_fittings: number; overdue_tasks: number };
-type Candidate = Totals & { shop_id: string; email: string; owner_id: string };
+type Candidate = Totals & { shop_id: string; email: string; owner_id: string; recipient_country: string | null };
 type Script = { url: string; secret: string };
 type Result = "accepted" | "retryable" | "failed" | "unconfirmed";
-export function digestMessage(counts: Totals) {
+export function digestMessage(counts: Totals, country?: string | null, at = new Date(), legacyMorning = false) {
   const items = [
     [counts.overdue_orders, "Overdue orders"],
     [counts.due_soon, "Orders due within 7 days"],
@@ -36,7 +976,7 @@ export function digestMessage(counts: Totals) {
   return {
     title: "Sewsiness: Your studio needs attention today",
     body: [
-      "Good morning,", "Here is what needs your attention in Sewsiness today:",
+      legacyMorning ? "Good morning," : localGreeting(country, at), "Here is what needs your attention in Sewsiness today:",
       lines.join("\n"), "Open your Dashboard for details:", DAILY_DIGEST_URL,
       "Warm regards,\nOffice of the CEO, Sewsiness",
     ].join("\n\n"),
@@ -53,7 +993,7 @@ const ELIGIBLE = `
   where (a.banned_until is null or a.banned_until <= now())`;
 
 const FIND_NEXT = `
-  with eligible as (select p.shop_id,p.owner_id,p.consent_email as email ${ELIGIBLE}),
+  with eligible as (select p.shop_id,p.owner_id,p.consent_email as email, coalesce(nullif(trim(pr.country),''), (select nullif(trim(r.details->>'country'),'') from private.studio_registration_details r where r.shop_id=p.shop_id)) as recipient_country ${ELIGIBLE}),
   bounds as (select ($1::date::timestamp at time zone 'Africa/Accra') as day_start,
                     (($1::date+1)::timestamp at time zone 'Africa/Accra') as next_day,
                     (($1::date+8)::timestamp at time zone 'Africa/Accra') as due_end),
@@ -63,7 +1003,7 @@ const FIND_NEXT = `
            coalesce(bool_and(enabled) filter(where menu_key='tasks'),true) as tasks
       from public.system_menu_settings
   )
-  select e.shop_id,e.owner_id,e.email, od.overdue_orders,od.due_soon,ft.today_fittings,tk.overdue_tasks
+  select e.shop_id,e.owner_id,e.email,e.recipient_country, od.overdue_orders,od.due_soon,ft.today_fittings,tk.overdue_tasks
   from eligible e cross join bounds b cross join modules mo
   left join public.studio_daily_digest_deliveries d on d.shop_id=e.shop_id and d.digest_day=$1::date
   cross join lateral (
@@ -96,7 +1036,9 @@ export function appsScriptReady(script: Script): boolean {
 }
 
 async function deliver(candidate: Candidate, script: Script, fetchMail: typeof fetch): Promise<Result> {
-  const content = digestMessage(candidate);
+  // Preserve the prior provider contract until the new allowlist has deployed.
+  const content = digestMessage(candidate, candidate.recipient_country, new Date(),
+    process.env.SEWSINESS_RECIPIENT_LOCAL_GREETING_ENABLED !== "true");
   if (!content || candidate.email.length > 254 || !DIGEST_MAILBOX.test(candidate.email)) return "failed";
   try {
     const response = await fetchMail(script.url, {
