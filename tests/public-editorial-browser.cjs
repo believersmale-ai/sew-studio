@@ -25,7 +25,7 @@ assert.equal(origin.hostname, "127.0.0.1", "Use the disposable local test server
       await page.waitForFunction(() => document.querySelector("[data-studio-planner-screen] img")?.naturalWidth === 1440);
       await appImage.evaluate(img => img.decode());
       assert.equal(await appImage.evaluate(img => img.naturalWidth), 1440);
-      const [showBox,screenBox,refBox] = await Promise.all([showcase.boundingBox(),screen.boundingBox(),page.locator('[data-editorial-owner-photo="digital-planning"]').boundingBox()]);
+      const [showBox,screenBox,refBox] = await Promise.all([showcase.boundingBox(),screen.boundingBox(),page.locator('[data-editorial-owner-photo="digital-planning"]').locator('..').boundingBox()]);
       assert.ok(screenBox.width >= (width < 768 ? width - 80 : 290), "Actual planner remains prominent");
       assert.ok(screenBox.x >= showBox.x && screenBox.x+screenBox.width <= showBox.x+showBox.width+1, "Screenshot stays within showcase");
       const renderedImage = await appImage.boundingBox();
