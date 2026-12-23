@@ -42,12 +42,12 @@ function NavLink({ href, className, children }: { href: string; className: strin
 function SiteHeader({ content }: { content: WebsiteContent }) {
   const { site, nav, contact } = content;
   return (
-    <header className="sticky top-0 z-40 border-b border-[#eadde0] bg-white">
-      <div className="bg-[#35121D] text-white"><div className="mx-auto flex min-h-8 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1 text-xs sm:px-8"><span className="text-[#E6C58D]">{site.line}</span><div className="flex flex-wrap items-center gap-x-4">{contact.generalEmail && <a className="hidden hover:underline sm:inline" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}{contact.whatsappLink && <a className="hover:underline" href={contact.whatsappLink}>WhatsApp</a>}<a className="hover:underline" href="/#contact">Contact</a></div></div></div>
+    <header className="sticky top-0 z-40 border-b border-[#eadde0] bg-white shadow-[0_3px_16px_rgba(53,18,29,.05)]">
+      <div className="bg-[#35121D] text-white"><div className="mx-auto flex min-h-9 max-w-7xl items-center justify-between gap-x-2 px-3 py-1 text-[11px] sm:gap-x-4 sm:px-8 sm:text-xs"><span className="min-w-0 max-w-[64%] text-[#E6C58D] sm:max-w-none">{site.line}</span><div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 sm:gap-x-4">{contact.generalEmail && <a className="hidden hover:underline sm:inline" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}{contact.whatsappLink && <a className="hover:underline" href={contact.whatsappLink}>WhatsApp</a>}<a className="hover:underline" href="/#contact">Contact</a></div></div></div>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[72px] sm:gap-4 sm:px-8">
-        <Link href="/" aria-label={`${site.name} home`} className="shrink-0"><BrandLogo width={116} className="!w-[96px] sm:!w-[116px]" /></Link>
+        <Link href="/" aria-label={`${site.name} home`} className="shrink-0"><BrandLogo width={116} className="!w-[108px] sm:!w-[124px]" /></Link>
         <nav aria-label="Main navigation" className="hidden min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 xl:flex">
-          {[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"}].map((item) => <NavLink key={`${item.href}-${item.label}`} href={item.href} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#35121D] transition hover:text-[#800020]">{item.label}</NavLink>)}
+          {[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"}].map((item) => <NavLink key={`${item.href}-${item.label}`} href={item.href} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#35121D] underline-offset-8 transition hover:text-[#800020] hover:underline">{item.label}</NavLink>)}
         </nav>
         <MobileMenu items={[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track my order"}]} />
       </div>
@@ -121,7 +121,7 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
   const studioUrl = resolveStudioUrl(site);
   const hasContactDetails = Boolean(contact.generalEmail || contact.supportEmail || contact.community || (contact.whatsappLink && contact.whatsappDisplay));
   return (
-    <footer className="bg-[#260711] text-white">
+    <footer className="border-t-[3px] border-t-[#C79A45] bg-[#260711] text-white">
       <div className="px-4 pt-4 sm:hidden">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <Link href="/" aria-label={`${site.name} home`} className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-white px-1.5"><BrandLogo width={78} eager={false} /></Link>
@@ -160,10 +160,10 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
 /** Wraps a public page with the header and footer. Content comes from the admin-editable website settings. */
 export async function SiteShell({ children }: { children: ReactNode }) {
   const content = await loadWebsiteContent();
-  return <div className={`${serif.variable} ${sans.variable} min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><EditorialScroll /><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
+  return <div className={`${serif.variable} ${sans.variable} public-site-shell min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><EditorialScroll /><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
 }
 
 export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   const { site } = await loadWebsiteContent();
-  return <SiteShell><article className="mx-auto max-w-3xl px-5 py-16 sm:py-24"><p className={eyebrow}>{site.name} / Legal</p><h1 className={`${heading} mt-3 text-[clamp(2rem,5vw,3rem)] break-words font-semibold`}>{title}</h1><p className="mt-3 text-sm text-[#80666D]">Last updated {site.lastUpdated}</p><div className="mt-10 space-y-8 text-[.97rem] leading-8 text-[#5f4b50] [&_a]:font-semibold [&_a]:text-[rgb(128,0,32)] [&_a]:underline [&_h2]:font-[family-name:var(--font-serif)] [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-[rgb(128,0,32)] [&_h2+*]:mt-3 [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">{children}</div></article></SiteShell>;
+  return <SiteShell><article className="mx-auto max-w-3xl px-5 py-10 sm:py-20"><p className={eyebrow}>{site.name} / Legal</p><h1 className={`${heading} mt-3 text-[clamp(2rem,5vw,3rem)] break-words font-semibold`}>{title}</h1><p className="mt-3 text-sm text-[#80666D]">Last updated {site.lastUpdated}</p><div className="mt-10 space-y-8 text-[.97rem] leading-8 text-[#5f4b50] [&_a]:font-semibold [&_a]:text-[rgb(128,0,32)] [&_a]:underline [&_h2]:font-[family-name:var(--font-serif)] [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-[rgb(128,0,32)] [&_h2+*]:mt-3 [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">{children}</div></article></SiteShell>;
 }

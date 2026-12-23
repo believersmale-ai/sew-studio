@@ -19,7 +19,7 @@ export default async function StudioSystems(){
  <h1 id="studio-templates-title" className={heading+" text-4xl text-[#35121d] sm:text-6xl"}>Downloadable studio templates and guides</h1>
  <p className="mt-4 max-w-2xl text-[#6F565D]">Compare downloadable business templates and choose the collection that fits your studio. These are separate from your Sewsiness software subscription.</p>
  </div>
- <EditorialPhoto name="costing" className="aspect-[2/1] lg:aspect-[16/9]" />
+ <EditorialPhoto name="costing" className="aspect-[2/1] rounded-xl lg:aspect-[16/9]" />
  </div>
  <div className="mt-8 grid gap-4 lg:grid-cols-3">{packages.map(p=>{
  const saved=configured.find(x=>x.name===p.match || x.href===p.href);

@@ -15,7 +15,7 @@ export default async function OurStoryPage() {
   const { story, site } = await loadWebsiteContent();
   return (
     <SiteShell>
-      <section className="relative isolate overflow-hidden bg-[#35121D] px-5 py-12 text-white sm:py-20"><div className="mx-auto max-w-7xl"><Link href="/" className="text-sm font-semibold text-[#E6C58D]">Home / Our story</Link><h1 className="mt-4 font-serif text-4xl font-semibold sm:text-6xl">Our story</h1></div></section>
+      <section className="relative isolate overflow-hidden bg-[#35121D] px-5 py-9 text-white sm:py-20"><div className="mx-auto max-w-7xl"><Link href="/" className="text-sm font-semibold text-[#E6C58D]">Home / Our story</Link><h1 className="mt-4 font-serif text-4xl font-semibold sm:text-6xl">Our story</h1></div></section>
       <article className="mx-auto max-w-5xl px-5 py-8 sm:py-14">
         {story.image && (
           <img src={story.image} fetchPriority="high" alt={story.imageAlt} className="mb-6 aspect-[4/3] w-full rounded-xl object-cover sm:aspect-[16/10]" />

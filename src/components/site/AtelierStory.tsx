@@ -14,14 +14,14 @@ export function AtelierStory({ studioImage, studioImageAlt }: { studioImage: str
 
   return (
     <figure className="m-0">
-      <picture data-editorial-frame id="atelier-image" className="block aspect-[4/3] overflow-hidden bg-[#35121D] sm:aspect-[2/1] lg:aspect-[2.38/1]">
+      <picture data-editorial-frame id="atelier-image" className="block aspect-[4/3] overflow-hidden rounded-xl bg-[#35121D] sm:aspect-[2/1] lg:aspect-[5/4]">
         <source media="(max-width: 639px)" srcSet={frame.portrait} />
         <img src={frame.src} alt={frame.alt} fetchPriority={transition ? "auto" : "high"}
           className={`block size-full object-cover object-[52%_46%] ${transition % 2 === 1 ? motion.chapterOdd : transition ? motion.chapterEven : ""}`} />
       </picture>
-      <figcaption className="border-b border-[#CDBDB0] lg:flex lg:items-center lg:justify-between lg:gap-8">
-        <div aria-live="polite" className="border-b border-[#E9DFD5] py-2.5 text-sm italic text-[#604652] lg:border-b-0" id="atelier-caption">{frame.caption}</div>
-        <div role="group" aria-label="Atelier photo chapters" className="grid grid-cols-3 lg:flex lg:gap-7">
+      <figcaption className="border-b border-[#CDBDB0]">
+        <div aria-live="polite" className="border-b border-[#E9DFD5] py-2.5 text-sm italic text-[#604652]" id="atelier-caption">{frame.caption}</div>
+        <div role="group" aria-label="Atelier photo chapters" className="grid grid-cols-3">
           {frames.map(({ label }, i) => (
             <button key={label} type="button" aria-pressed={chapter === i} aria-controls="atelier-image atelier-caption"
               onClick={() => setFrame(current => current.chapter === i ? current : { chapter: i, transition: current.transition + 1 })}
