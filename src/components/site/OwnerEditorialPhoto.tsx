@@ -33,19 +33,42 @@ export function FabricDetails() {
 
 export function StudioWorkPhotos() {
   return (
-    <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-      <figure className="col-span-2 m-0 min-w-0 sm:col-span-1">
-        <OwnerEditorialPhoto name="atelier-tablet" className="aspect-[5/3] rounded-lg" />
-        <figcaption className="mt-2 text-xs font-medium text-[#6F565D]">Working in the studio.</figcaption>
+    <div className="mt-8 min-w-0">
+      <figure data-studio-planner-showcase className="m-0 grid min-w-0 gap-0 overflow-hidden rounded-lg border border-[#EADDE0] border-t-[3px] border-t-[#C79A45] bg-[#FCF8F6] lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:p-4">
+        <div className="min-w-0 p-4 sm:p-5">
+          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#800020]">Inside Sewsiness</p>
+          <h3 className="mt-2 font-[family-name:var(--font-serif)] text-3xl font-semibold leading-tight text-[#35121D] sm:text-4xl">Design before you sew.</h3>
+          <p className="mt-3 text-sm leading-relaxed text-[#6F565D] sm:text-base">Sketch your own garment, explore fabric and colour, and keep measurements separate from the drawing.</p>
+        </div>
+        <div data-studio-planner-screen className="relative mx-3 aspect-[1072/753] min-w-0 overflow-hidden rounded-md border border-[#EADDE0] bg-white lg:mx-0">
+          {/* Authentic app capture with fictional sample data. Clip navigation and
+              lower controls to focus on drawing and separate measurements. No
+              parallax here: the product screenshot must stay readable. */}
+          <img src="/site/design-planner-sample.png" width={1440} height={1010} loading="lazy" decoding="async"
+            alt="Actual Sewsiness Design Planner showing the front and back of a sample wrap dress, drawing tools and separate measurement fields"
+            className="absolute h-auto max-w-none"
+            style={{ width: "134.328358%", left: "-29.850746%", top: "-28.02125%" }} />
+        </div>
+        <figcaption className="px-3 pb-3 pt-2 text-xs leading-relaxed text-[#6F565D] lg:col-start-2 lg:px-1 lg:pb-0">Actual Sewsiness Design Planner · sample garment and measurements</figcaption>
       </figure>
-      <figure className="m-0 min-w-0">
-        <OwnerEditorialPhoto name="digital-planning" className="aspect-[5/3] rounded-lg" />
-        <figcaption className="mt-2 text-xs font-medium text-[#6F565D]">Illustrative digital garment planning — not a Sewsiness screen.</figcaption>
-      </figure>
-      <figure className="m-0 min-w-0">
-        <OwnerEditorialPhoto name="garment-review" className="aspect-[5/3] rounded-lg" />
-        <figcaption className="mt-2 text-xs font-medium text-[#6F565D]">Reviewing garments and plans.</figcaption>
-      </figure>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <figure className="m-0 min-w-0">
+          <OwnerEditorialPhoto name="atelier-tablet" className="aspect-[5/3] rounded-lg" />
+          <figcaption className="mt-2 text-xs font-semibold leading-snug text-[#6F565D] sm:text-sm">Manage work in the studio.</figcaption>
+        </figure>
+        <figure className="m-0 min-w-0">
+          <OwnerEditorialPhoto name="garment-review" className="aspect-[5/3] rounded-lg" />
+          <figcaption className="mt-2 text-xs font-semibold leading-snug text-[#6F565D] sm:text-sm">Review garments and plans.</figcaption>
+        </figure>
+        <figure className="col-span-2 m-0 grid min-w-0 grid-cols-[100px_minmax(0,1fr)] items-center gap-3 border-t border-[#EADDE0] pt-3 lg:col-span-1 lg:block lg:border-0 lg:pt-0">
+          <OwnerEditorialPhoto name="digital-planning" className="aspect-[5/3] rounded-md lg:rounded-lg" />
+          <figcaption className="min-w-0 text-xs leading-relaxed text-[#6F565D] lg:mt-2 sm:text-sm">
+            <strong className="block font-semibold text-[#35121D]">Digital design inspiration</strong>
+            Reference photograph, not a Sewsiness screen.
+          </figcaption>
+        </figure>
+      </div>
     </div>
   );
 }

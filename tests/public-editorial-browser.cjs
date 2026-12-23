@@ -18,6 +18,17 @@ assert.equal(origin.hostname, "127.0.0.1", "Use the disposable local test server
       assert.ok(await page.locator("[data-editorial-photo]").count() >= 5);
       assert.ok(await page.locator("[data-editorial-frame]").count() >= 11);
       assert.equal(await page.locator("[data-editorial-owner-photo]").count(), 5);
+      const showcase = page.locator("[data-studio-planner-showcase]");
+      const screen = page.locator("[data-studio-planner-screen]");
+      const appImage = screen.locator("img");
+      await screen.scrollIntoViewIfNeeded();
+      await appImage.evaluate(img => img.decode());
+      assert.equal(await appImage.evaluate(img => img.naturalWidth), 1440);
+      const [showBox,screenBox,refBox] = await Promise.all([showcase.boundingBox(),screen.boundingBox(),page.locator('[data-editorial-owner-photo="digital-planning"]').boundingBox()]);
+      assert.ok(screenBox.width >= (width < 768 ? width - 80 : 290), "Actual planner remains prominent");
+      assert.ok(screenBox.x >= showBox.x && screenBox.x+screenBox.width <= showBox.x+showBox.width+1, "Screenshot stays within showcase");
+      assert.ok(refBox.y > screenBox.y+screenBox.height, "Reference photo follows the actual planner");
+      assert.ok(await page.getByText("Reference photograph, not a Sewsiness screen.").isVisible());
       const photo = page.locator("[data-editorial-photo]").first().locator("..");
       const top = await photo.evaluate(el => el.getBoundingClientRect().top + scrollY);
       const h = await photo.evaluate(el => el.getBoundingClientRect().height);
