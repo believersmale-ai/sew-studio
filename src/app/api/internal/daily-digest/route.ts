@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       results[state] = (results[state] ?? 0) + 1;
       if (!["accepted", "failed", "unconfirmed", "suppressed"].includes(state)) break;
     }
+    console.info("[daily-digest] Scheduled result", JSON.stringify(results));
     return Response.json({ state: "processed", results }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     // Do not expose recipient addresses, shared credentials, SQL or provider data.
