@@ -27,7 +27,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const sections = course.lessons.reduce<Record<string, typeof course.lessons>>((a, l) => { (a[l.section] ||= []).push(l); return a; }, {});
   return (
     <SiteShell>
-      <section className="px-5 py-12 sm:px-8 sm:py-20">
+      <section className="px-5 py-9 sm:px-8 sm:py-20">
         <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
           <div>
             <p className="text-sm font-bold text-[#800020]">{course.level}{course.category ? ` · ${course.category}` : ""}</p>
@@ -43,10 +43,10 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
             </div>
             <p className="mt-4 text-xs text-[#6F565D]">Free. You sign in with your email, and there is no password.</p>
           </div>
-          <CourseCover course={course} className="aspect-[5/4] w-full rounded-[1.8rem]" />
+          <CourseCover course={course} className="aspect-[5/4] w-full rounded-xl" />
         </div>
       </section>
-      <section className="bg-white px-5 py-16 sm:px-8 sm:py-24">
+      <section className="bg-white px-5 py-10 sm:px-8 sm:py-24">
         <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1fr_1.1fr]">
           <div>
             <h2 className={`${heading} text-4xl font-semibold text-[#35121d]`}>About this course</h2>

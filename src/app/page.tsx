@@ -57,28 +57,26 @@ export default async function HomePage() {
   return (
     <SiteShell>
       {/* ───────── Atelier editorial ───────── */}
-      <section className="bg-[#FAF6EF] pb-6 pt-5 sm:pb-10 sm:pt-8">
-        <div className={wrap}>
-          <div data-editorial-intro className={`${motion.intro} mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-2 sm:mb-6`}>
-            <div>
-              <p className="mb-1 text-[11px] font-bold uppercase tracking-[.21em] text-[#800020]">Inside the atelier</p>
-              <h1 className={`${heading} text-[clamp(2.65rem,7.4vw,6.5rem)] font-semibold leading-[.95] text-[#35121D]`}>The work behind the stitch.</h1>
-            </div>
-            <p className="pb-0.5 text-[10px] font-semibold uppercase tracking-[.18em] text-[#6A444C] sm:text-xs">Design • Manage • Grow</p>
+      <section data-public-hero className="bg-[#FAF6EF] pb-7 pt-5 sm:pb-12 sm:pt-9">
+        <div className={`${wrap} grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-10`}>
+          <div data-editorial-intro className={`${motion.intro} min-w-0 lg:col-start-1 lg:row-start-1`}>
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[.21em] text-[#800020]">Inside the atelier</p>
+            <h1 className={`${heading} max-w-xl text-[clamp(2.55rem,5.5vw,5rem)] font-semibold leading-[.98] text-[#35121D]`}>The work behind the stitch.</h1>
+            <p className="mt-3 text-[10px] font-semibold uppercase tracking-[.18em] text-[#6A444C] sm:text-xs">Design • Manage • Grow</p>
           </div>
-          <AtelierStory studioImage={home.heroImage} studioImageAlt={home.heroImageAlt} />
-          <div className="grid gap-4 pt-5 sm:pt-8 lg:grid-cols-[1.1fr_.9fr] lg:gap-14">
-            <div>
-              <h2 className={`${heading} max-w-2xl break-words text-3xl font-semibold leading-tight text-[#35121D] sm:text-4xl`}>{home.heroHeadline}</h2>
-              <p className="mt-2 max-w-xl text-sm leading-7 text-[#624650] sm:text-base">{home.heroText}</p>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <a href={createStudio} className={`${pill} ${motion.action} bg-[#800020] text-white hover:bg-[#650019]`}>{home.heroPrimaryCta}<ArrowRight aria-hidden="true" className={`size-4 shrink-0 ${motion.arrow}`} /></a>
+              <a href="#products" className="inline-flex min-h-11 items-center py-2 text-sm font-semibold text-[#800020] underline underline-offset-4">{home.heroSecondaryCta}</a>
             </div>
-            <div className="self-center">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <a href={createStudio} className={`${pill} ${motion.action} rounded-none bg-[#800020] text-white hover:bg-[#650019]`}>{home.heroPrimaryCta}<ArrowRight aria-hidden="true" className={`size-4 shrink-0 ${motion.arrow}`} /></a>
-                <a href="#products" className="inline-flex min-h-11 items-center py-2 text-sm font-semibold text-[#800020] underline underline-offset-4">{home.heroSecondaryCta}</a>
-              </div>
-              {home.heroNote && <p className="mt-2 text-xs leading-5 text-[#624650]">{home.heroNote}</p>}
-            </div>
+            {home.heroNote && <p className="mt-2 text-xs leading-5 text-[#624650]">{home.heroNote}</p>}
+          </div>
+          <div data-public-hero-photo className="min-w-0 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+            <AtelierStory studioImage={home.heroImage} studioImageAlt={home.heroImageAlt} />
+          </div>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-3">
+            <h2 className={`${heading} max-w-2xl break-words text-3xl font-semibold leading-tight text-[#35121D] sm:text-4xl`}>{home.heroHeadline}</h2>
+            <p className="mt-2 max-w-xl text-sm leading-7 text-[#624650] sm:text-base">{home.heroText}</p>
           </div>
         </div>
       </section>
@@ -115,7 +113,7 @@ export default async function HomePage() {
         </div>
       </nav>
       {/* ───────── Who we are ───────── */}
-      <section id="who" className="scroll-mt-24 py-14 sm:py-20">
+      <section id="who" className="scroll-mt-24 py-9 sm:py-20">
         <div className={`${wrap} grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center`}>
           <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
             <img
@@ -165,7 +163,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────── The app ───────── */}
-      <section id="app" className="scroll-mt-24 bg-white py-14 sm:py-20">
+      <section id="app" className="scroll-mt-24 bg-white py-9 sm:py-20">
         <div className={wrap}>
           <div className="grid items-end gap-6 lg:grid-cols-[1.1fr_.9fr]">
             <div><p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#800020]">Studio management platform</p><h2 className={h2}>{home.appHeading}</h2></div>
@@ -249,7 +247,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────── Try it + free training ───────── */}
-      <section id="training" className="scroll-mt-24 py-14 sm:py-20">
+      <section id="training" className="scroll-mt-24 py-9 sm:py-20">
         <div className={`${wrap} grid gap-5 lg:grid-cols-2`}>
           <article className="relative overflow-hidden rounded-[2rem] bg-[#2b0813] p-8 text-white sm:p-12">
             <img src={home.tryImage} loading="lazy" alt="" aria-hidden="true" className="absolute inset-y-0 right-0 hidden h-full w-40 object-cover opacity-70 [mask-image:linear-gradient(90deg,transparent,#000_55%)] sm:block" />
@@ -306,7 +304,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────── Products ───────── */}
-      <section id="products" className="scroll-mt-24 bg-[#F5ECE8] py-14 sm:py-20">
+      <section id="products" className="scroll-mt-24 bg-[#F5ECE8] py-9 sm:py-20">
         <div className={wrap}>
           <div className="grid items-center gap-5 lg:grid-cols-[1.05fr_.95fr] lg:gap-10">
             <div>
@@ -352,7 +350,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────── Contact ───────── */}
-      <section id="contact" className="scroll-mt-24 py-14 sm:py-20">
+      <section id="contact" className="scroll-mt-24 py-9 sm:py-20">
         <div className={`${wrap} grid gap-6 lg:grid-cols-[.9fr_1.1fr]`}>
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#800020]">Contact and support</p><h2 className={h2}>{home.contactHeading}</h2>

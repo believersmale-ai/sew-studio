@@ -23,7 +23,7 @@ export default async function AcademyPage() {
   const replays = trainings.filter((s) => isPastSession(s) && s.hasReplay).reverse();
   return (
     <SiteShell>
-      <section className="site-dark-panel relative overflow-hidden bg-[#2b0712] px-5 py-10 text-white sm:px-8 sm:py-16">
+      <section className="site-dark-panel relative overflow-hidden bg-[#2b0712] px-5 py-8 text-white sm:px-8 sm:py-16">
         <img src="/sewsiness-atelier-hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[70%_30%] opacity-25" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,#2b0712_8%,rgba(43,7,18,.7)_60%,rgba(43,7,18,.35))]" />
         <div className="relative mx-auto max-w-7xl">
@@ -40,7 +40,7 @@ export default async function AcademyPage() {
       </section>
 
       <nav aria-label="Academy sections" className="border-b border-[#EADDE0] bg-white"><div className="mx-auto grid max-w-7xl grid-cols-2 gap-2 px-5 py-4 sm:grid-cols-4 sm:px-8">{[{href:"#courses",label:"Courses",Icon:BookOpen},{href:"#live",label:"Live classes",Icon:CalendarDays},{href:"#register-interest",label:"Training registration",Icon:Users},{href:"/academy/me",label:"My learning",Icon:Award}].map(({href,label,Icon})=><Link key={href} href={href} className="flex min-h-12 items-center gap-2 rounded-lg border border-[#EADDE0] px-3 py-2 text-sm font-semibold text-[#800020] hover:bg-[#FCF8F5]"><Icon className="size-5 shrink-0"/>{label}</Link>)}</div></nav>
-      <section id="courses" className="scroll-mt-32 px-5 py-12 sm:px-8 sm:py-20">
+      <section id="courses" className="scroll-mt-32 px-5 py-9 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-7xl">
           <h2 className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-5xl`}>Courses</h2>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F565D]">Start with the foundations, practise with the tools, then continue to the next level. Existing studio account holders can learn with their current account.</p>
@@ -69,14 +69,14 @@ export default async function AcademyPage() {
         </div>
       </section>
 
-      <section id="live" className="scroll-mt-32 bg-[#f5ece8] px-5 py-12 sm:px-8 sm:py-20">
+      <section id="live" className="scroll-mt-32 bg-[#f5ece8] px-5 py-9 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-7xl">
           <div className="grid gap-5 lg:grid-cols-[1.05fr_.95fr] lg:items-center lg:gap-10">
             <div>
               <h2 className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-5xl`}>Live classes</h2>
               <p className="mt-3 max-w-2xl text-sm leading-7 text-[#6F565D]">Join with your email, no app to install. Ask questions in the class chat and the host answers them.</p>
             </div>
-            <EditorialPhoto name="academy" className="aspect-[2/1] lg:aspect-[16/7]" />
+            <EditorialPhoto name="academy" className="aspect-[2/1] rounded-xl lg:aspect-[16/7]" />
           </div>
           <div className="mt-8"><TrainingSessions sessions={upcoming} emptyText={<>No live class is scheduled right now.{CONTACT.community && <> <a href={CONTACT.community} className="font-bold text-[#800020] underline">Join our WhatsApp community</a> to hear about the next one first.</>}</>} /></div>
           {replays.length > 0 && <><h3 className={`${heading} mt-16 text-3xl font-semibold text-[#35121d]`}>Watch a past class</h3><div className="mt-6"><TrainingSessions sessions={replays} /></div></>}
