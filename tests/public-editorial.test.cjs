@@ -87,3 +87,14 @@ test('all five additional owner photographs are retained as supplemental assets'
   assert.ok(home.includes('<FabricDetails />'));
   assert.ok(home.includes('<StockGauges />'));
 });
+
+test('authentic Design Planner showcase preserves the reference photo and uses a bounded local sample', () => {
+  const source = read('src/components/site/OwnerEditorialPhoto.tsx');
+  const image = fs.readFileSync(path.join(root,'public/site/design-planner-sample.png'));
+  assert.equal(image.subarray(1,4).toString(),'PNG');
+  assert.equal(image.readUInt32BE(16),1440);
+  assert.equal(image.readUInt32BE(20),1010);
+  assert.ok(image.length < 220000);
+  for (const label of ['data-studio-planner-showcase','data-studio-planner-screen','Actual Sewsiness Design Planner · sample garment and measurements','Design before you sew.','name="atelier-tablet"','name="garment-review"','name="digital-planning"','not a Sewsiness screen']) assert.ok(source.includes(label),label);
+  assert.ok(source.indexOf('data-studio-planner-screen') < source.indexOf('name="digital-planning"'));
+});
