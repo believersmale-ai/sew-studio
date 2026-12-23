@@ -65,6 +65,10 @@ assert.equal(origin.hostname, "127.0.0.1", "Use the disposable local test server
     }
     const reduced = await browser.newPage({ viewport: { width: 390, height: 740 }, reducedMotion: "reduce" });
     await reduced.goto(origin.href, { waitUntil: "load" });
+    // Next streams public page content after the load event on slower CI hosts.
+    // Wait for the actual heading to become visible before asserting static motion.
+    await reduced.locator("h1").waitFor({ state: "visible", timeout: 15_000 });
+    assert.ok(await reduced.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches));
     assert.equal(await reduced.locator("html").getAttribute("data-sew-editorial-scroll"), null);
     assert.equal(await reduced.locator("[data-editorial-frame] img").first().evaluate(el => getComputedStyle(el).transform), "none");
     assert.ok(await reduced.locator("h1").isVisible());
