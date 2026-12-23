@@ -10,7 +10,7 @@ assert.equal(base.hostname,"127.0.0.1");
  const browser=await chromium.launch({executablePath:process.env.STUDIO_TEST_CHROMIUM||undefined,args:["--no-sandbox"]});
  const picture=await sharp({create:{width:100,height:100,channels:3,background:"#be8d4c"}}).png().toBuffer();
  try{
-  for(const width of [390,1440]){
+  for(const width of [320,390,1440]){
    const studioId=randomUUID(),ownerId=randomUUID(),customerId=randomUUID(),originalSetId=randomUUID(),latestSetId=randomUUID();
    const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1,isMobile:width<768,hasTouch:width<768,reducedMotion:"reduce",serviceWorkers:"block"});
    page.setDefaultTimeout(15000);
@@ -46,7 +46,23 @@ assert.equal(base.hostname,"127.0.0.1");
    const nav=page.getByRole("navigation",{name:width<768?"Primary mobile navigation":"Primary",exact:true});
    await nav.getByRole("button",{name:"Orders",exact:true}).click();
    await page.getByRole("button",{name:"Design planner",exact:true}).click();
-   await page.getByRole("button",{name:"New design",exact:false}).first().click();
+   // Mobile globals override max-width utilities; filters must never overlap or collapse.
+   await page.getByRole("heading",{name:"No designs yet",exact:true}).waitFor();
+   const search=page.getByRole("searchbox",{name:"Search designs"}),filter=page.getByRole("combobox",{name:"Filter garment types"});
+   const [searchBox,filterBox]=await Promise.all([search.boundingBox(),filter.boundingBox()]);
+   assert.ok(searchBox.width>=140&&filterBox.width>=130,"Both filter controls remain readable");
+   assert.ok(searchBox.x+searchBox.width<=filterBox.x||searchBox.y+searchBox.height<=filterBox.y,"Filter controls must not overlap");
+   assert.ok(searchBox.x>=0&&filterBox.x+filterBox.width<=width+1,"Filter controls stay inside the viewport");
+   assert.equal(await page.getByRole("button",{name:"New design",exact:true}).count(),1,"One primary creation action");
+   if(process.env.DESIGN_MEASURE_PREVIEW_DIR)await page.screenshot({path:process.env.DESIGN_MEASURE_PREVIEW_DIR+"/Sewsiness-Design-List-"+width+".png"});
+   await search.fill("does not exist");
+   await page.getByRole("heading",{name:"No matching designs",exact:true}).waitFor();
+   await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+   await page.getByRole("heading",{name:"No designs yet",exact:true}).waitFor();
+   assert.equal(await search.inputValue(),"");
+   assert.equal(await filter.inputValue(),"all");
+   if(width===320){console.log("320px: nonoverlapping search and garment filters, one new design action passed");await page.close();continue;}
+   await page.getByRole("button",{name:"New design",exact:true}).click();
    await page.getByRole("textbox",{name:"Design name"}).fill("Independent sample dress");
    // Copy a specific original customer set before any order exists.
    await page.getByRole("button",{name:"Copy confirmed customer measurements",exact:true}).click();
