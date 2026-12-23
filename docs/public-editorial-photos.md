@@ -16,3 +16,7 @@ Sources reviewed on 2026-12-23 under the [Pexels License](https://www.pexels.com
 Each source was listed as a free photo. Images are WebP, maximum 960px on the long edge, loaded lazily below the hero, and include meaningful alternative text. Maintain the user's existing photographs and exact content and routing on future iterations.
 
 Follow-up: chapter and photo arrivals now use an IntersectionObserver (including browsers without CSS scroll timelines), native smooth anchor scrolling and a lightweight page progress indicator. Reduced-motion and no-JavaScript views remain readable. No photo or original chapter was replaced.
+
+Stronger motion: every editorial frame, including the original hero picture, uses a bounded, reversible scroll-linked zoom and vertical parallax. Headings enter later in the viewport with a more visible rise, while reduced-motion users retain the original static presentation. No photo, chapter, link or written information was removed.
+
+Additional owner-supplied photos (five, added 23 Dec): fabric-rolls, printed-textiles, digital-planning, atelier-tablet, and garment-review; optimized local WebP copies, lazy-loaded. The digital-planning screen is explicitly identified as an illustration rather than a Sewsiness interface. The six earlier stock photographs and all original/admin-configured photos are retained.

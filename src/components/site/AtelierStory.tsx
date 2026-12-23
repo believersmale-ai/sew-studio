@@ -14,7 +14,7 @@ export function AtelierStory({ studioImage, studioImageAlt }: { studioImage: str
 
   return (
     <figure className="m-0">
-      <picture id="atelier-image" className="block aspect-[4/3] overflow-hidden bg-[#35121D] sm:aspect-[2/1] lg:aspect-[2.38/1]">
+      <picture data-editorial-frame id="atelier-image" className="block aspect-[4/3] overflow-hidden bg-[#35121D] sm:aspect-[2/1] lg:aspect-[2.38/1]">
         <source media="(max-width: 639px)" srcSet={frame.portrait} />
         <img src={frame.src} alt={frame.alt} fetchPriority={transition ? "auto" : "high"}
           className={`block size-full object-cover object-[52%_46%] ${transition % 2 === 1 ? motion.chapterOdd : transition ? motion.chapterEven : ""}`} />
