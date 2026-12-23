@@ -127,3 +127,31 @@ test("email-link previews leave the OTP usable, but two simultaneous claims cann
  used=false;expired=false;attempts=5;
  assert.equal(await auth.verifyCode("learner@example.test",code),null);
 });
+
+
+test("Academy reports unconfirmed delivery without disabling the issued OTP",async()=>{
+ const origin="https://www.sewsiness.com";
+ const mail=[];
+ const pool={query:async sql=>sql.includes("insert into public.academy_learners")?{rows:[{id:"fixture",full_name:"Fixture"}]}:{rows:[],rowCount:1}};
+ let accepted=false;
+ const auth=load("src/lib/academy/auth.ts",{"next/headers":{},"@/lib/db/pool":{getPool:()=>pool},
+   "@/lib/mailer":{sendEmail:async m=>{mail.push(m);return accepted;}}, "@/lib/website-content.server":{getAppBaseUrl:async()=>origin},
+   "@/lib/db/session":{},"./studio-catalogue-access":{}});
+ const api=load("src/app/api/academy/auth/request/route.ts",{
+  "@/lib/academy/auth":auth,
+  "@/lib/academy/http":{clientIp:()=> "fixture",text:(v)=>typeof v==="string"?v:"",json:(v,status=200)=>Response.json(v,{status})},
+  "@/lib/public-trainings":{tooManyRequests:()=>false}
+ });
+ const request=()=>new Request(origin+"/api/academy/auth/request",{method:"POST",body:JSON.stringify({email:"fixture@example.invalid"})});
+ let r=await api.POST(request());assert.deepEqual(await r.json(),{ok:true,deliveryConfirmed:false});
+ assert.match(mail[0].body,/It works for 15 minutes/);assert.match(mail[0].body,/https:\/\/www\.sewsiness\.com\/api\/academy\/auth\/link/);
+ accepted=true;r=await api.POST(request());assert.deepEqual(await r.json(),{ok:true,deliveryConfirmed:true});
+ assert.equal(mail.length,2);
+});
+
+test("freelancer verification waits for an explicit user click",()=>{
+ const page=fs.readFileSync("src/app/freelancer/verify/VerifyClient.tsx","utf8");
+ assert.doesNotMatch(page,/useEffect/);
+ assert.match(page,/onClick=\{confirm\}/);
+ assert.match(page,/async function confirm\(\)/);
+});
