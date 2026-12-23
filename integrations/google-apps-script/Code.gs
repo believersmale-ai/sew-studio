@@ -148,10 +148,11 @@ function validTransactional_(p) {
 }
 
 function validDailyDigest_(p, parts) {
-  if (parts.length !== 6 || p.title !== 'Sewsiness: Your studio needs attention today' ||
+  var hasOptOut = parts.length === 7 && parts[5] === 'To stop daily reminder emails, open Studio Settings → Operations → Daily reminder email and turn it off.';
+  if ((!hasOptOut && parts.length !== 6) || p.title !== 'Sewsiness: Your studio needs attention today' ||
       ['Good morning,', 'Good afternoon,', 'Good evening,', 'Hello,'].indexOf(parts[0]) < 0 || parts[1] !== 'Here is what needs your attention in Sewsiness today:' ||
       parts[3] !== 'Open your Dashboard for details:' || parts[4] !== 'https://www.sewsiness.com/app' ||
-      parts[5] !== 'Warm regards,\nOffice of the CEO, Sewsiness') return false;
+      parts[hasOptOut ? 6 : 5] !== 'Warm regards,\nOffice of the CEO, Sewsiness') return false;
   var labels = ['Overdue orders', 'Orders due within 7 days', "Today's fittings", 'Overdue tasks'];
   var lines = parts[2].split('\n');
   if (lines.length < 1 || lines.length > 4) return false;

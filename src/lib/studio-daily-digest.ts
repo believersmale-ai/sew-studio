@@ -964,7 +964,7 @@ type Totals = { overdue_orders: number; due_soon: number; today_fittings: number
 type Candidate = Totals & { shop_id: string; email: string; owner_id: string; recipient_country: string | null };
 type Script = { url: string; secret: string };
 type Result = "accepted" | "retryable" | "failed" | "unconfirmed";
-export function digestMessage(counts: Totals, country?: string | null, at = new Date(), legacyMorning = false) {
+export function digestMessage(counts: Totals, country?: string | null, at = new Date(), legacyMorning = false, optOutFooter = false) {
   const items = [
     [counts.overdue_orders, "Overdue orders"],
     [counts.due_soon, "Orders due within 7 days"],
@@ -978,22 +978,31 @@ export function digestMessage(counts: Totals, country?: string | null, at = new 
     body: [
       legacyMorning ? "Good morning," : localGreeting(country, at), "Here is what needs your attention in Sewsiness today:",
       lines.join("\n"), "Open your Dashboard for details:", DAILY_DIGEST_URL,
+      ...(optOutFooter ? ["To stop daily reminder emails, open Studio Settings → Operations → Daily reminder email and turn it off."] : []),
       "Warm regards,\nOffice of the CEO, Sewsiness",
     ].join("\n\n"),
   };
 }
 
-// The eligible owner must still control the recorded login address and studio.
+// Explicit preferences stay bound to the original owner and login address.
+// Studios default on only for one unambiguous active owner.
 const ELIGIBLE = `
-  from public.studio_daily_digest_preferences p
-  join public.shops s on s.id=p.shop_id and s.suspended_at is null
-  join public.profiles pr on pr.id=p.owner_id and pr.shop_id=p.shop_id and pr.role='madam' and pr.is_active
-  join public.studio_memberships m on m.shop_id=p.shop_id and m.user_id=p.owner_id and m.role='madam' and m.status='active'
-  join auth.users a on a.id=p.owner_id and lower(trim(a.email))=p.consent_email and lower(trim(pr.email))=p.consent_email
-  where (a.banned_until is null or a.banned_until <= now())`;
+  from public.shops s
+  join public.profiles pr on pr.shop_id=s.id and pr.role='madam' and pr.is_active
+  join public.studio_memberships m on m.shop_id=s.id and m.user_id=pr.id and m.role='madam' and m.status='active'
+  join auth.users a on a.id=pr.id and lower(trim(a.email))=lower(trim(pr.email))
+  left join public.studio_daily_digest_preferences p on p.shop_id=s.id
+  left join public.studio_daily_digest_opt_outs optout on optout.shop_id=s.id
+  where s.suspended_at is null and (a.banned_until is null or a.banned_until <= now())
+    and optout.shop_id is null
+    and ((p.shop_id is not null and p.owner_id=pr.id and p.consent_email=lower(trim(a.email)))
+      or (p.shop_id is null and not exists (
+        select 1 from public.studio_memberships other
+        where other.shop_id=s.id and other.user_id<>pr.id and other.role='madam' and other.status='active'
+      )))`;
 
 const FIND_NEXT = `
-  with eligible as (select p.shop_id,p.owner_id,p.consent_email as email, coalesce(nullif(trim(pr.country),''), (select nullif(trim(r.details->>'country'),'') from private.studio_registration_details r where r.shop_id=p.shop_id)) as recipient_country ${ELIGIBLE}),
+  with eligible as (select s.id as shop_id,pr.id as owner_id,lower(trim(a.email)) as email, coalesce(nullif(trim(pr.country),''), (select nullif(trim(r.details->>'country'),'') from private.studio_registration_details r where r.shop_id=s.id)) as recipient_country ${ELIGIBLE}),
   bounds as (select ($1::date::timestamp at time zone 'Africa/Accra') as day_start,
                     (($1::date+1)::timestamp at time zone 'Africa/Accra') as next_day,
                     (($1::date+8)::timestamp at time zone 'Africa/Accra') as due_end),
@@ -1038,7 +1047,8 @@ export function appsScriptReady(script: Script): boolean {
 async function deliver(candidate: Candidate, script: Script, fetchMail: typeof fetch): Promise<Result> {
   // Preserve the prior provider contract until the new allowlist has deployed.
   const content = digestMessage(candidate, candidate.recipient_country, new Date(),
-    process.env.SEWSINESS_RECIPIENT_LOCAL_GREETING_ENABLED !== "true");
+    process.env.SEWSINESS_RECIPIENT_LOCAL_GREETING_ENABLED !== "true",
+    process.env.SEWSINESS_DAILY_DIGEST_OPTOUT_FOOTER_ENABLED === "true");
   if (!content || candidate.email.length > 254 || !DIGEST_MAILBOX.test(candidate.email)) return "failed";
   try {
     const response = await fetchMail(script.url, {
@@ -1103,7 +1113,7 @@ export async function runStudioDigest(pool: Pool, now: Date, script: Script, cap
   if (!candidate) return "no_work";
   // A different owner/address cannot inherit consent. Recheck right before sending.
   const { rowCount } = await pool.query(
-    "select 1 " + ELIGIBLE + " and p.shop_id=$1 and p.owner_id=$2 and p.consent_email=$3",
+    "select 1 " + ELIGIBLE + " and s.id=$1 and pr.id=$2 and lower(trim(a.email))=$3",
     [candidate.shop_id, candidate.owner_id, candidate.email],
   );
   const state = rowCount ? await deliver(candidate, script, fetchMail) : "suppressed";
@@ -1115,20 +1125,39 @@ export async function runStudioDigest(pool: Pool, now: Date, script: Script, cap
 }
 
 export async function digestPreference(pool: Pool, shop: string, owner: string, enabled?: boolean) {
-  if (enabled === false) {
-    await pool.query("delete from public.studio_daily_digest_preferences where shop_id=$1 and owner_id=$2", [shop, owner]);
-    return false;
+  if (enabled === undefined) {
+    const { rowCount } = await pool.query("select 1 " + ELIGIBLE + " and s.id=$1 and pr.id=$2", [shop, owner]);
+    return rowCount === 1;
   }
-  if (enabled === true) {
-    // Resolve address in the database; never accept a user-selected recipient.
-    const result = await pool.query(`
+  // Serialize preference writes for a studio and retain opt-outs even after a
+  // change of login address or owner. A rollback to the old code sees only
+  // positively enabled rows, never the private opt-out ledger.
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtextextended($1, 218917))", [shop]);
+    if (!enabled) {
+      const result = await client.query(`
+        insert into public.studio_daily_digest_opt_outs(shop_id,reason)
+        select s.id,'owner_off' from public.shops s
+        join public.profiles pr on pr.shop_id=s.id and pr.id=$2 and pr.role='madam' and pr.is_active
+        join public.studio_memberships m on m.shop_id=s.id and m.user_id=pr.id and m.role='madam' and m.status='active'
+        where s.id=$1
+        on conflict(shop_id) do update set reason='owner_off',disabled_at=now()
+        returning shop_id
+      `, [shop, owner]);
+      if (result.rowCount) await client.query("delete from public.studio_daily_digest_preferences where shop_id=$1", [shop]);
+      await client.query("commit");
+      return false;
+    }
+    const result = await client.query(`
       insert into public.studio_daily_digest_preferences(shop_id,owner_id,consent_email)
       select s.id,pr.id,lower(trim(a.email))
-      from public.shops s join public.profiles pr on pr.shop_id=s.id
+      from public.shops s join public.profiles pr on pr.shop_id=s.id and pr.id=$2
       join auth.users a on a.id=pr.id and lower(trim(a.email))=lower(trim(pr.email))
-      join public.studio_memberships m on m.shop_id=s.id and m.user_id=pr.id
-      where s.id=$1 and pr.id=$2 and s.suspended_at is null and pr.is_active and pr.role='madam'
-        and m.role='madam' and m.status='active' and (a.banned_until is null or a.banned_until <= now())
+      join public.studio_memberships m on m.shop_id=s.id and m.user_id=pr.id and m.role='madam' and m.status='active'
+      where s.id=$1 and s.suspended_at is null and pr.is_active and pr.role='madam'
+        and (a.banned_until is null or a.banned_until <= now())
         and length(a.email) <= 254 and a.email ~ $3
       on conflict(shop_id) do update set owner_id=excluded.owner_id,consent_email=excluded.consent_email,enabled_at=now()
       where studio_daily_digest_preferences.owner_id=excluded.owner_id
@@ -1140,8 +1169,13 @@ export async function digestPreference(pool: Pool, shop: string, owner: string, 
         )
       returning shop_id
     `, [shop, owner, DIGEST_MAILBOX.source.replaceAll("\\s", "[:space:]").replaceAll("\\.", "[.]")]);
+    if (result.rowCount) await client.query("delete from public.studio_daily_digest_opt_outs where shop_id=$1", [shop]);
+    await client.query("commit");
     return result.rowCount === 1;
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
   }
-  const { rowCount } = await pool.query("select 1 " + ELIGIBLE + " and p.shop_id=$1 and p.owner_id=$2", [shop, owner]);
-  return rowCount === 1;
 }

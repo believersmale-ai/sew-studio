@@ -39,9 +39,9 @@ export function StudioDailyReminderSetting() {
   return (
     <SectionCard title="Daily reminder email">
       <p className="max-w-xl text-sm text-stone-600">
-        Get one summary at 7 am Ghana time at your owner sign-in email, only when orders, fittings or tasks need your attention.
+        Daily operational alerts are on by default. Get one summary at 7 am Ghana time at your owner sign-in email, only when orders, fittings or tasks need attention. Turn this switch off anytime to stop reminder emails.
       </p>
-      <button type="button" role="switch" aria-checked={value.enabled}
+      <button type="button" role="switch" aria-checked={value.enabled} aria-label="Daily reminder email"
         disabled={change.isPending || (!value.available && !value.enabled)}
         onClick={() => change.mutate(!value.enabled)}
         className="mt-2 min-h-11 rounded-lg border border-[#800020] px-3 text-sm font-semibold text-[#800020] disabled:opacity-50"

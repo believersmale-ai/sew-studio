@@ -1,6 +1,6 @@
 # Studio daily reminder email
 
-Disabled by default. No owner is subscribed by a deployment. A signed-in owner can opt in or out from **Studio settings → Operations → Daily reminder email**. Consent applies to their current owner sign-in email only. Staff, removed users, suspended studios or addresses that have changed do not receive mail. The reminder carries counts, never customer names, order details, prices, or individual record links.
+Enabled by default for existing and new studios when there is one active eligible owner. Existing positive preferences are preserved. Historical opt-outs were deleted and cannot be reconstructed; the owner explicitly approved the default-on rollout for previously absent settings. A signed-in owner can turn reminders on or off from **Studio settings → Operations → Daily reminder email**. Explicit choices are recorded durably; opt-out persists across owner/email changes. Mail is sent only to a matching current owner sign-in address; ambiguous owner assignments never receive default reminders. Staff, removed users, suspended studios or addresses that have changed do not receive mail. The reminder carries counts, never customer names, order details, prices, or individual record links.
 
 ## Deployment order
 
@@ -17,3 +17,7 @@ A per-studio/Ghana-day ledger claim is committed before sending; parallel worker
 ## Recipient-local greetings
 
 The 7 am Ghana scheduler remains unchanged. Immediately before dispatch, resolve the owner profile country (then the registered studio country if unset) against IANA time zones and choose the greeting from recipient-local time. If country is unknown, time-zone data is unavailable, or a multi-zone country has conflicting greetings, use Hello. The mail provider accepts only four exact greetings in the existing count-only template. Deploy the provider update before setting SEWSINESS_RECIPIENT_LOCAL_GREETING_ENABLED=true; the app defaults to the previous greeting contract until that flag is enabled. Do not infer time zones from currency, email addresses or phone numbers. Other transactional messages already use neutral greetings.
+
+## Opt-out footer and rollout
+
+Owners can turn off daily alerts under Studio Settings → Operations → Daily reminder email. The Apps Script update accepts the old template plus an exact, fixed opt-out direction. Deploy the updated gateway and verify it with a synthetic owned inbox before setting SEWSINESS_DAILY_DIGEST_OPTOUT_FOOTER_ENABLED=true; until then the legacy template remains unchanged. Never automatically re-enable a recorded opt-out. The scheduler logs aggregate delivery states only, not customer or recipient details.

@@ -27,7 +27,7 @@ test("recipient country determines local greeting, including DST and unknown or 
   }
 });
 
-test("owner opt-in, tenant-local counts, claim/rate limits and safe retries", { skip: !db }, async () => {
+test("owner default-on and durable opt-out, tenant-local counts, claim/rate limits and safe retries", { skip: !db }, async () => {
   const url = new URL(db);
   assert.equal(url.hostname, "127.0.0.1");
   assert.equal(url.pathname, "/sew_daily_digest_fixture");
@@ -69,11 +69,28 @@ test("owner opt-in, tenant-local counts, claim/rate limits and safe retries", { 
     const a=await studio("a"), b=await studio("b"), quiet=await studio("quiet"), staff=await studio("staff","staff"),
       changed=await studio("changed"), disabled=await studio("disabled"), removed=await studio("removed"), optedOut=await studio("optedout");
     await records(a); await records(b,4); await records(changed); await records(disabled); await records(removed); await records(optedOut);
-    assert.equal(await digestPreference(pool,a.shop,a.owner),false);
+    assert.equal(await digestPreference(pool,a.shop,a.owner),true);
+    assert.equal(await digestPreference(pool,b.shop,b.owner),true);
+    assert.equal(await digestPreference(pool,staff.shop,staff.owner),false);
+    const defaultDisabled=await studio("default-disabled"); await records(defaultDisabled);
+    assert.equal(await digestPreference(pool,defaultDisabled.shop,defaultDisabled.owner),true);
+    await digestPreference(pool,defaultDisabled.shop,defaultDisabled.owner,false);
+    assert.equal(await digestPreference(pool,defaultDisabled.shop,defaultDisabled.owner),false);
+    assert.equal((await pool.query("select reason from public.studio_daily_digest_opt_outs where shop_id=$1",[defaultDisabled.shop])).rows[0].reason,"owner_off");
+    const legacy=await studio("legacy-off"); await records(legacy);
+    await pool.query("insert into public.studio_daily_digest_opt_outs(shop_id,reason) values($1,'legacy_off')",[legacy.shop]);
+    assert.equal(await digestPreference(pool,legacy.shop,legacy.owner),false);
     assert.equal(await digestPreference(pool,staff.shop,staff.owner,true),false);
     assert.equal(await digestPreference(pool,b.shop,a.owner,true),false);
-    for(const s of [a,b,quiet,changed,disabled,removed,optedOut])assert.equal(await digestPreference(pool,s.shop,s.owner,true),true);
+    for(const s of [b,quiet,changed,disabled,removed,optedOut])assert.equal(await digestPreference(pool,s.shop,s.owner,true),true);
     await digestPreference(pool,optedOut.shop,optedOut.owner,false);
+    assert.equal(await digestPreference(pool,optedOut.shop,optedOut.owner),false);
+    assert.equal((await pool.query("select reason from public.studio_daily_digest_opt_outs where shop_id=$1",[optedOut.shop])).rows[0].reason,"owner_off");
+    assert.equal(await digestPreference(pool,optedOut.shop,optedOut.owner,true),true);
+    assert.equal(await digestPreference(pool,optedOut.shop,optedOut.owner),true);
+    await digestPreference(pool,optedOut.shop,optedOut.owner,false);
+    await digestPreference(pool,a.shop,staff.owner,false);
+    assert.equal(await digestPreference(pool,a.shop,a.owner),true);
     await pool.query("update auth.users set email=$2 where id=$1",[changed.owner,"different@example.invalid"]);
     await pool.query("update public.shops set suspended_at=now() where id=$1",[disabled.shop]);
     await pool.query("update public.studio_memberships set status='removed',removed_at=now() where shop_id=$1 and user_id=$2",[removed.shop,removed.owner]);
@@ -81,6 +98,7 @@ test("owner opt-in, tenant-local counts, claim/rate limits and safe retries", { 
     try {
       await connection.query("set role authenticated");
       await assert.rejects(connection.query("select * from public.studio_daily_digest_preferences"),{code:"42501"});
+      await assert.rejects(connection.query("select * from public.studio_daily_digest_opt_outs"),{code:"42501"});
     } finally { await connection.query("reset role"); connection.release(); }
     assert.equal(await runStudioDigest(pool,minute(0),{...config,url:"https://elsewhere.invalid"},40,fake),"not_configured");
     const both = await Promise.all([runStudioDigest(pool,minute(0),config,40,fake),runStudioDigest(pool,minute(0),config,40,fake)]);
@@ -217,6 +235,10 @@ test("gateway accepts only the exact counts-only template in explicitly enabled 
   }
   assert.equal(post({body:content.body.replace(/^.*\n/,"Unexpected link\n")}).code,"template_not_enabled");
   assert.equal(mockOutbox.length,5);
+  const withFooter=digestMessage({overdue_orders:1,due_soon:0,today_fittings:2,overdue_tasks:0},"GH",new Date("2027-01-11T07:00:00Z"),false,true);
+  assert.equal(post({body:withFooter.body}).code,"accepted");
+  assert.match(mockOutbox[5].body,/Studio Settings → Operations → Daily reminder email/);
+  assert.equal(post({body:withFooter.body.replace("turn it off","click an unrelated link")}).code,"template_not_enabled");
   assert.equal(mockOutbox[0].name,"Sewsiness");
   assert.equal(mockOutbox[0].replyTo,"hello@sewsiness.com");
 });
