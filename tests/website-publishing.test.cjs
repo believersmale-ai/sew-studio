@@ -96,3 +96,21 @@ test("product publish persists to PostgreSQL, keeps unrelated content, and rolls
     await pool.end();
   }
 });
+
+test("Studio entry ignores unsafe local and unknown addresses without changing valid links", () => {
+  const { content } = fixture();
+  const original = process.env.SEW_APP_URL;
+  const site = { ...content.DEFAULT_WEBSITE_CONTENT.site };
+  try {
+    process.env.SEW_APP_URL = "https://localhost:8080";
+    assert.equal(content.resolveStudioUrl({ ...site, studioUrl: "http://localhost:3000/studio", appUrl: "https://localhost:8080" }), "/app");
+    assert.equal(content.resolveStudioUrl({ ...site, studioUrl: "//evil.invalid/path", appUrl: "https://evil.invalid" }), "/app");
+    assert.equal(content.resolveStudioUrl({ ...site, studioUrl: "/studio", appUrl: "" }), "/studio");
+    assert.equal(content.resolveStudioUrl({ ...site, studioUrl: "", appUrl: "https://www.sewsiness.com" }), "https://www.sewsiness.com/app");
+    process.env.SEW_APP_URL = "https://www.sewsiness.com";
+    assert.equal(content.resolveStudioUrl({ ...site, studioUrl: "/studio" }), "https://www.sewsiness.com/app");
+  } finally {
+    if (original === undefined) delete process.env.SEW_APP_URL;
+    else process.env.SEW_APP_URL = original;
+  }
+});

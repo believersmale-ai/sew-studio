@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { getSettings } from "@/lib/integration-settings";
-import { getAppBaseUrl } from "@/lib/website-content.server";
+import { SEWSINESS_PUBLIC_ORIGIN, mailLinksArePublic } from "@/lib/public-links";
 
 /**
  * Sends email for password resets and freelancer verification.
@@ -44,10 +44,8 @@ type EmailConfig = Record<(typeof EMAIL_KEYS)[number], string>;
 const emailConfig = (): Promise<EmailConfig> => getSettings(EMAIL_KEYS);
 
 /** A simple branded HTML version of the plain-text body. `base` is the public app address (for the logo). */
-export function renderHtml(subject: string, body: string, base = ""): string {
-  const logo = base
-    ? `<img src="${esc(base)}/brand/sewsiness-wordmark.png" alt="Sewsiness" width="150" style="display:block;margin:0 0 20px;height:auto" />`
-    : `<p style="margin:0 0 20px;font-size:20px;font-weight:700;color:#541625">Sewsiness</p>`;
+export function renderHtml(subject: string, body: string, _base = ""): string {
+  const logo = `<img src="${SEWSINESS_PUBLIC_ORIGIN}/brand/sewsiness-wordmark.png" alt="Sewsiness" width="150" style="display:block;margin:0 0 20px;height:auto" />`;
   const paragraphs = body
     .split(/\n{2,}/)
     .map((p) => p.trim())
@@ -58,7 +56,10 @@ export function renderHtml(subject: string, body: string, base = ""): string {
         const href = esc(m[1]);
         return `<p style="margin:22px 0"><a href="${href}" style="background:#541625;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;display:inline-block">Open the link</a></p><p style="margin:0;font-size:12px;color:#6F565D;word-break:break-all">${href}</p>`;
       }
-      return `<p style="margin:0 0 14px;line-height:1.6">${esc(p).replace(/\n/g, "<br>")}</p>`;
+      const linked = p.split(/(https?:\/\/[^\s<>"']+)/gi).map((part, index) =>
+        index % 2 ? `<a href="${esc(part)}" style="color:#541625;text-decoration:underline;word-break:break-all">${esc(part)}</a>` : esc(part).replace(/\n/g, "<br>")
+      ).join("");
+      return `<p style="margin:0 0 14px;line-height:1.6">${linked}</p>`;
     })
     .join("");
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#f7f3f4;font-family:Arial,Helvetica,sans-serif;color:#3F2027"><div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px"><title>${esc(subject)}</title>${logo}${paragraphs}</div></body></html>`;
@@ -146,6 +147,10 @@ async function viaAppsScript(m: MailInput, c: EmailConfig, base: string): Promis
 
 /** Sends one email and says what happened. Never throws and never logs the message body or any key. */
 export async function sendEmailDetailed(m: MailInput): Promise<MailResult> {
+  if (!mailLinksArePublic(m.type, m.body)) {
+    console.warn("[mailer] Refused an email with an invalid public link.");
+    return { ok: false, provider: "none", error: "Invalid public email link" };
+  }
   const config = await emailConfig();
   const provider = pickProvider(config);
   if (provider === "none") {
@@ -156,7 +161,7 @@ export async function sendEmailDetailed(m: MailInput): Promise<MailResult> {
   }
   const redactProviderError = m.type === "platform_studio_recovery" || m.type === "studio_owner_welcome";
   try {
-    const base = await getAppBaseUrl();
+    const base = SEWSINESS_PUBLIC_ORIGIN;
     const result = await (provider === "resend" ? viaResend(m, config, base) : provider === "smtp" ? viaSmtp(m, config, base) : viaAppsScript(m, config, base));
     if (!result.ok) console.error(`[mailer] ${result.provider} could not send a "${m.type}" email${redactProviderError ? "." : ": " + result.error}`);
     return result;
