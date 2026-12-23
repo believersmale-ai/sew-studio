@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { designMeasurementsSchema, blankDesignMeasurements } from "./design-measurements";
 
 export const DESIGN_WIDTH = 320;
 export const DESIGN_HEIGHT = 420;
@@ -31,7 +32,7 @@ export const designDocumentSchema = z.object({
  title:z.string().trim().min(1).max(100), garment:z.enum(GARMENTS), status:z.enum(DESIGN_STATUSES),
  neckline:z.string().max(50), sleeve:z.string().max(50), length:z.string().max(50), fabricNeeded:z.string().max(50), notes:z.string().max(2000),
  colour, tint:colour, tintStrength:z.number().finite().min(0).max(.7),
- front:face, back:face, fabric:image, reference:image
+ front:face, back:face, fabric:image, reference:image, measurements:designMeasurementsSchema.optional()
 }).strict().superRefine((v,ctx)=>{
  const items=[...v.front,...v.back];if(items.reduce((n,s)=>n+s.points.length,0)>12000)ctx.addIssue({code:"custom",message:"The sketch has too many points."});
  if(new Set(items.map(x=>x.id)).size!==items.length)ctx.addIssue({code:"custom",message:"Duplicate drawing element."});
@@ -39,7 +40,7 @@ export const designDocumentSchema = z.object({
 export type DesignDocument = z.infer<typeof designDocumentSchema>;
 export const blankDocument = ():DesignDocument => ({
  title:"Untitled design", garment:"Dress", status:"draft", neckline:"", sleeve:"",length:"",fabricNeeded:"",notes:"",
- colour:"#800020",tint:"#800020",tintStrength:0,front:[],back:[],fabric:null,reference:null
+ colour:"#800020",tint:"#800020",tintStrength:0,front:[],back:[],fabric:null,reference:null,measurements:blankDesignMeasurements()
 });
 export const elementFactory=(kind:DesignElement["kind"],points:DesignElement["points"],colourValue:string,width:number):DesignElement=>({
  id:crypto.randomUUID(),kind,points,template:null,stroke:colourValue,width,fill:"none",colour:colourValue,closed:kind==="ellipse"||kind==="rectangle",offset:[0,0],

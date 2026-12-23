@@ -1,6 +1,8 @@
 import { requireAccess } from "@/lib/role-access.guard";
 import { isInvitationOriginAllowed } from "@/lib/invitation-origin";
 import { uuid, DESIGN_STATUSES } from "@/lib/design-planner";
+import { copyConfirmedMeasurementSet } from "@/lib/design-measurements";
+import { serializeMeasurementSet } from "@/lib/db/serializers";
 import { parseDesignRequest } from "@/lib/design-planner.server";
 
 export const dynamic="force-dynamic";
@@ -20,6 +22,34 @@ export async function GET(req:Request){
  const {db,shopId,userId}=auth.ctx;
  const url=new URL(req.url),id=url.searchParams.get("id"),asset=url.searchParams.get("asset");
  try{
+  // The signed-in owner can select a saved customer measurement set even
+  // before any order is created; no training role can call this route.
+  const searchCustomers=url.searchParams.get("measurementCustomers");
+  const customerId=url.searchParams.get("measurementCustomer"),setId=url.searchParams.get("measurementSet");
+  if(searchCustomers!==null){
+   const q=searchCustomers.trim().slice(0,80);
+   const rows=await db.run("select id,name from public.customers where shop_id=$1 and name ilike $2 order by name,id limit 30",[shopId,"%"+q+"%"]);
+   return json({studioId:shopId,customers:rows});
+  }
+  if(customerId!==null){
+   if(!uuid.safeParse(customerId).success||setId!==null&&!uuid.safeParse(setId).success)return json({error:"Customer or measurement set not found."},404);
+   const customer=await db.run("select id,name from public.customers where shop_id=$1 and id=$2",[shopId,customerId]);
+   if(!customer[0])return json({error:"Customer not found."},404);
+   if(setId!==null){
+    const rows=await db.run("select m.* from public.measurement_sets m join public.customers c on c.id=m.customer_id and c.shop_id=m.shop_id where m.shop_id=$1 and m.customer_id=$2 and m.id=$3 and m.status='Confirmed'",[shopId,customerId,setId]);
+    if(!rows[0])return json({error:"Confirmed measurement set not found."},404);
+    return json({studioId:shopId,...copyConfirmedMeasurementSet(serializeMeasurementSet(rows[0])),dateTaken:rows[0].date_taken,setName:rows[0].set_name,customerApproval:rows[0].customer_approval});
+   }
+   const rows=await db.run(`select id,set_name as "setName",garment_type as "garmentType",date_taken as "dateTaken",customer_approval as "customerApproval" from public.measurement_sets where shop_id=$1 and customer_id=$2 and status='Confirmed' order by date_taken desc,id desc limit 100`,[shopId,customerId]);
+   return json({studioId:shopId,customer:customer[0],sets:rows});
+  }
+  const orderMeasurements=url.searchParams.get("orderMeasurements");
+  if(orderMeasurements){
+   if(!uuid.safeParse(orderMeasurements).success)return json({error:"Order not found."},404);
+   const rows=await db.run(`select m.* from public.orders o join public.measurement_sets m on m.customer_id=o.customer_id and m.shop_id=o.shop_id where o.id=$1 and o.shop_id=$2 and m.status='Confirmed' order by m.date_taken desc,m.id desc limit 1`,[orderMeasurements,shopId]);
+   if(!rows[0])return json({error:"No confirmed measurements are available for this order."},404);
+   return json({studioId:shopId,...copyConfirmedMeasurementSet(serializeMeasurementSet(rows[0])),dateTaken:rows[0].date_taken});
+  }
   if(id){
    if(!uuid.safeParse(id).success)return json({error:"Design not found."},404);
    if(asset){
