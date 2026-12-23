@@ -47,7 +47,7 @@ export function StudioWorkPhotos() {
           <img src="/site/design-planner-sample.png" width={1440} height={1010} loading="lazy" decoding="async"
             alt="Actual Sewsiness Design Planner showing the front and back of a sample wrap dress, drawing tools and separate measurement fields"
             className="absolute h-auto max-w-none"
-            style={{ width: "134.328358%", left: "-29.850746%", top: "-28.02125%" }} />
+            style={{ width: "134.328358%", maxWidth: "none", left: "-29.850746%", top: "-28.02125%" }} />
         </div>
         <figcaption className="px-3 pb-3 pt-2 text-xs leading-relaxed text-[#6F565D] lg:col-start-2 lg:px-1 lg:pb-0">Actual Sewsiness Design Planner · sample garment and measurements</figcaption>
       </figure>

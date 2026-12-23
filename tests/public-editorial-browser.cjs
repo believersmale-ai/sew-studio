@@ -22,11 +22,14 @@ assert.equal(origin.hostname, "127.0.0.1", "Use the disposable local test server
       const screen = page.locator("[data-studio-planner-screen]");
       const appImage = screen.locator("img");
       await screen.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => document.querySelector("[data-studio-planner-screen] img")?.naturalWidth === 1440);
       await appImage.evaluate(img => img.decode());
       assert.equal(await appImage.evaluate(img => img.naturalWidth), 1440);
       const [showBox,screenBox,refBox] = await Promise.all([showcase.boundingBox(),screen.boundingBox(),page.locator('[data-editorial-owner-photo="digital-planning"]').boundingBox()]);
       assert.ok(screenBox.width >= (width < 768 ? width - 80 : 290), "Actual planner remains prominent");
       assert.ok(screenBox.x >= showBox.x && screenBox.x+screenBox.width <= showBox.x+showBox.width+1, "Screenshot stays within showcase");
+      const renderedImage = await appImage.boundingBox();
+      assert.ok(renderedImage.x < screenBox.x && renderedImage.x + renderedImage.width >= screenBox.x + screenBox.width - 2, "Screenshot fills its crop despite global image rules");
       assert.ok(refBox.y > screenBox.y+screenBox.height, "Reference photo follows the actual planner");
       assert.ok(await page.getByText("Reference photograph, not a Sewsiness screen.").isVisible());
       const photo = page.locator("[data-editorial-photo]").first().locator("..");
