@@ -1,0 +1,11 @@
+# Studio design planner (first release)
+
+Open Orders → Design planner as an active studio owner with Orders access. Existing navigation and regular order forms are unchanged.
+
+- New private design draft: start blank or choose one of seven original 2D garment flats. Existing customer orders and completed portfolios are separate.
+- The two drawing faces retain editable geometry (freehand, curve, line, rectangle, ellipse), selection/movement, erasing, solid or fabric fill, closed freehand paths, stroke colour/width, undo/redo and zoom. On phones, switch front/back using the face buttons; drawing uses touch input, on other devices mouse/stylus.
+- Fabric upload: a locally resized JPEG swatch retains the actual colour and pattern. It is applied to closed garment shapes on both faces; the Fill tool can target a selected shape. Tint intensity is an optional display overlay; the saved normalised texture does not change when tint changes. Reference images are optional and separate. Illustrations are visual planning aids, not exact fabric-yield calculations, printable sewing patterns, or 3D simulations.
+- Save/update a private design; search/filter the library and copy a draft. The optional order link references an existing order in the same studio. It does not change that order, inventory, production, costs, sales, billing, or customer approval. 'Studio approved' is an internal design status only; customer design decisions stay in the order workflow.
+- The migration creates a new owner- and studio-scoped table. The API requires active owner membership and Orders access for every request, verifies the active studio and any linked order, uses optimistic revision matching to prevent stale overwrites, limits document size, validates bounded vector elements and JPEG images, and strips image metadata. No public image links or third-party URLs are accepted.
+- Locally: run the normal production build; `node --test tests/design-planner.test.cjs`; migrate a disposable loopback `rtw_showcase_fixture` PostgreSQL DB and set `DESIGN_PLANNER_TEST_DB` for `tests/design-planner-db.test.cjs`; use `STUDIO_TEST_URL` and the existing Studio Chromium test harness for `tests/design-planner-browser.cjs`.
+- Before wider release, verify real owner and tablet/phone stylus behavior using demo designs; do not use client records for testing.
