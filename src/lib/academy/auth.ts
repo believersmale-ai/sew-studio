@@ -125,11 +125,12 @@ export async function verifyCode(email: string, code: string): Promise<string | 
   if (!row || row.attempts >= 5) return null;
   const a = Buffer.from(sha(`${row.learner_id}:${code}`)), b = Buffer.from(row.code_hash);
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    await pool.query("update public.academy_auth_codes set attempts = attempts + 1 where id = $1", [row.id]);
+    await pool.query("update public.academy_auth_codes set attempts = attempts + 1 where id = $1 and used_at is null and expires_at > now() and attempts < 5", [row.id]);
     return null;
   }
-  await pool.query("update public.academy_auth_codes set used_at = now() where id = $1", [row.id]);
-  return row.learner_id;
+  const claimed = await pool.query(
+    "update public.academy_auth_codes set used_at = now() where id = $1 and used_at is null and expires_at > now() and attempts < 5 returning learner_id", [row.id]);
+  return claimed.rows[0]?.learner_id ?? null;
 }
 
 export async function verifyLinkToken(token: string): Promise<string | null> {

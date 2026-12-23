@@ -6,7 +6,7 @@ function load(path,deps={}){
 }
 const links=load("src/lib/public-links.ts");
 const origin="https://www.sewsiness.com";
-const response={NextResponse:{redirect:url=>new Response(null,{status:307,headers:{location:String(url)}}),json:v=>Response.json(v)}};
+const response={NextResponse:{redirect:(url,status=307)=>new Response(null,{status,headers:{location:String(url)}}),json:v=>Response.json(v)}};
 const req=(path,headers={})=>new Request("http://localhost:8080"+path,{headers});
 
 test("outbound public origin ignores localhost config, environment and forged proxy headers",async()=>{
@@ -52,15 +52,21 @@ test("Academy and certificate callbacks redirect only to a verified public host"
  const prior=process.env.NODE_ENV;process.env.NODE_ENV="production";let sessions=0;
  try{
   const api=load("src/app/api/academy/auth/link/route.ts",{"next/server":response,"@/lib/public-links":links,"@/lib/academy/auth":{
-   verifyLinkToken:async t=>t==="valid-fixture"?"learner":null,safeNext:v=>v??"/academy/me",startSession:async()=>{sessions++;}
+   verifyLinkToken:async t=>t==="A".repeat(43)?"learner":null,safeNext:v=>v??"/academy/me",startSession:async()=>{sessions++;}
   }});
   const headers={"x-forwarded-host":"attacker.invalid"};
-  let r=await api.GET(req("/api/academy/auth/link?t=valid-fixture&next=%2Facademy%2Fme",headers));
-  assert.equal(r.headers.get("location"),origin+"/academy/me");assert.equal(r.headers.get("referrer-policy"),"no-referrer");
+  const token="A".repeat(43);
+  let r=await api.GET(req("/api/academy/auth/link?t="+token+"&next=%2Facademy%2Fme",headers));
+  assert.equal(r.status,200);assert.equal(r.headers.get("referrer-policy"),"no-referrer");
   assert.equal(r.headers.get("cache-control"),"no-store");
+  assert.match(await r.text(),/Confirm your sign-in/);
+  assert.equal(sessions,0,"GET cannot start a session");
   r=await api.GET(req("/api/academy/auth/link?t=expired",headers));assert.equal(r.headers.get("location"),origin+"/academy/sign-in?expired=1");
-  r=await api.GET(req("/api/academy/auth/link?t=valid-fixture&next=%2F%2Fevil.invalid",headers));
-  assert.equal(r.headers.get("location"),origin+"/academy/me");assert.equal(sessions,2);
+  const post=(next,from=origin,site="same-origin")=>new Request("http://localhost:8080/api/academy/auth/link",{method:"POST",headers:{...headers,origin:from,"sec-fetch-site":site},body:new URLSearchParams({t:token,next})});
+  r=await api.POST(post("/academy/me","https://evil.invalid"));assert.equal(r.status,403);assert.equal(sessions,0);
+  r=await api.POST(post("/academy/me","null","cross-site"));assert.equal(r.status,403);assert.equal(sessions,0);
+  r=await api.POST(post("/academy/me","null"));assert.equal(r.status,303);assert.equal(r.headers.get("location"),origin+"/academy/me");
+  r=await api.POST(post("//evil.invalid"));assert.equal(r.headers.get("location"),origin+"/academy/me");assert.equal(sessions,2);
   const cert=load("src/app/academy/verify/go/route.ts",{"next/server":response,"@/lib/public-links":links});
   assert.equal(cert.GET(req("/academy/verify/go?code=SEW-ABCD-EFGH",headers)).headers.get("location"),origin+"/academy/verify/SEW-ABCD-EFGH");
  }finally{if(prior===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=prior;}
@@ -74,4 +80,50 @@ test("email rendering keeps inline links clickable and blocks invalid URLs befor
  assert.ok(output.includes('src="'+origin+'/brand/sewsiness-wordmark.png"'));
  assert.ok(!output.includes("localhost"));
  assert.equal((await mail.sendEmailDetailed({to:"fixture@example.invalid",subject:"Fixture",body:"http://localhost:8080/app",type:"password_reset"})).ok,false);
+});
+
+test("email-link previews leave the OTP usable, but two simultaneous claims cannot reuse it",async()=>{
+ const crypto=require("node:crypto");
+ const sha=v=>crypto.createHash("sha256").update(v).digest("hex");
+ const code="012345",token="B".repeat(43);
+ let used=false,attempts=0,expired=false,sessions=0,reads=0;
+ const row={id:"code-row",learner_id:"learner",code_hash:sha("learner:"+code)};
+ const query=async(sql,args)=>{
+  if(sql.includes("select c.id, c.learner_id")){reads++;return{rows:used||expired?[]:[{...row,attempts}]};}
+  if(sql.includes("set attempts = attempts + 1")){
+   assert.match(sql,/used_at is null and expires_at > now\(\) and attempts < 5/);
+   if(!used&&!expired&&attempts<5)attempts++;return{rows:[]};
+  }
+  if(sql.includes("set used_at = now()")){
+   assert.match(sql,/used_at is null/);assert.match(sql,/expires_at > now\(\)/);
+   if(used||expired||(!sql.includes("token_hash")&&attempts>=5))return{rows:[]};
+   if(sql.includes("token_hash")&&args[0]!==sha(token))return{rows:[]};
+   used=true;return{rows:[{learner_id:"learner"}]};
+  }
+  if(sql.includes("insert into public.academy_learner_sessions")){sessions++;return{rowCount:1};}
+  throw Error("Unexpected query "+sql);
+ };
+ const auth=load("src/lib/academy/auth.ts",{
+  "next/headers":{cookies:async()=>({set(){}})},
+  "@/lib/db/pool":{getPool:()=>({query})},
+  "@/lib/mailer":{},"@/lib/website-content.server":{},"@/lib/db/session":{},"./studio-catalogue-access":{}
+ });
+ const api=load("src/app/api/academy/auth/link/route.ts",{"next/server":response,"@/lib/public-links":links,"@/lib/academy/auth":auth});
+ const link=origin+"/api/academy/auth/link?t="+token;
+ const first=await api.GET(new Request(link));assert.equal(first.status,200);
+ await api.GET(new Request(link,{headers:{"user-agent":"mail-preview"}}));
+ assert.equal(used,false);assert.equal(reads,0);assert.equal(sessions,0);
+ assert.equal(await auth.verifyCode("learner@example.test","999999"),null);assert.equal(attempts,1);
+ const claimed=await Promise.all([auth.verifyCode("learner@example.test",code),auth.verifyCode("learner@example.test",code)]);
+ assert.deepEqual(claimed.sort((a,b)=>String(a).localeCompare(String(b))),["learner",null]);
+ const form=()=>new Request(link,{method:"POST",headers:{origin},body:new URLSearchParams({t:token,next:"/academy/me"})});
+ assert.equal((await api.POST(form())).headers.get("location"),origin+"/academy/sign-in?expired=1");
+ used=false;attempts=0;
+ assert.equal((await api.POST(form())).headers.get("location"),origin+"/academy/me");
+ assert.equal(sessions,1);assert.equal(await auth.verifyCode("learner@example.test",code),null);
+ used=false;expired=true;
+ assert.equal(await auth.verifyCode("learner@example.test",code),null);
+ assert.equal((await api.POST(form())).headers.get("location"),origin+"/academy/sign-in?expired=1");
+ used=false;expired=false;attempts=5;
+ assert.equal(await auth.verifyCode("learner@example.test",code),null);
 });
