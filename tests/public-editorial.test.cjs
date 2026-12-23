@@ -98,3 +98,14 @@ test('authentic Design Planner showcase preserves the reference photo and uses a
   for (const label of ['data-studio-planner-showcase','data-studio-planner-screen','Actual Sewsiness Design Planner · sample garment and measurements','Design before you sew.','name="atelier-tablet"','name="garment-review"','name="digital-planning"','not a Sewsiness screen']) assert.ok(source.includes(label),label);
   assert.ok(source.indexOf('data-studio-planner-screen') < source.indexOf('name="digital-planning"'));
 });
+
+test('public-site upgrade keeps the original editorial chapters, registration CTA and customer tools', () => {
+  const home=read('src/app/page.tsx');
+  assert.ok(home.indexOf('href={createStudio}') < home.indexOf('<AtelierStory studioImage'), 'Studio registration is visible before the hero photo on mobile');
+  for(const file of ['src/components/shop/ReadyToWearStore.tsx','src/components/shop/ReadyToWearTracking.tsx','src/components/shop/ReadyToWearPaymentResult.tsx','src/app/verify-certificate/page.tsx']){
+    const s=read(file);assert.ok(s.includes('<BrandLogo'));assert.ok(s.includes('aria-label="Sewsiness home"'));
+  }
+  assert.ok(read('src/components/shop/ReadyToWearTracking.tsx').includes('"/api/ready-to-wear/track"'));
+  assert.ok(read('src/components/shop/ReadyToWearPaymentResult.tsx').includes('"/api/ready-to-wear/payments/verify"'));
+  assert.ok(read('src/app/verify-certificate/page.tsx').includes('"/api/public/academy/certificates/verify?code="'));
+});
