@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import { SiteFragmentLanding } from "@/components/site/SiteFragmentLanding";
 import { MobileMenu } from "@/components/site/MobileMenu";
+import motion from "./editorial-motion.module.css";
 import { BrandLogo } from "@/components/atelier/BrandMark";
 import { loadWebsiteContent } from "@/lib/website-content.server";
 import { resolveStudioUrl, type WebsiteContent } from "@/lib/website-content";
@@ -49,6 +50,7 @@ function SiteHeader({ content }: { content: WebsiteContent }) {
         </nav>
         <MobileMenu items={[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track my order"}]} />
       </div>
+      <span aria-hidden="true" className={motion.progress} />
     </header>
   );
 }

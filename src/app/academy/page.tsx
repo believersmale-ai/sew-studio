@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Award, Clock3, PlayCircle, Users, BookOpen, CalendarDays, ArrowRight } from "lucide-react";
+import { EditorialPhoto } from "@/components/site/EditorialPhoto";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { TrainingInterest } from "@/components/site/TrainingInterest";
 import { TrainingSessions } from "@/components/site/TrainingSessions";
@@ -49,7 +50,7 @@ export default async function AcademyPage() {
             <div className="mt-6 divide-y divide-[#EADDE0] border-y border-[#EADDE0] sm:grid sm:grid-cols-2 sm:gap-4 sm:divide-y-0 sm:border-0 lg:grid-cols-3">
               {courses.map((c) => (
                 <Link key={c.id} href={`/academy/${c.slug}`} className="group flex min-w-0 items-start gap-3 py-4 transition hover:bg-white sm:block sm:overflow-hidden sm:rounded-xl sm:border sm:border-[#e6d6d8] sm:bg-white sm:py-0 sm:hover:shadow-md">
-                  <CourseCover course={c} className={c.coverMediaId?"aspect-[4/3] w-24 shrink-0 rounded-md sm:aspect-[5/3] sm:w-full sm:rounded-none":"hidden sm:block sm:aspect-[5/3] sm:w-full"}/>
+                  <CourseCover course={c} className="aspect-[4/3] w-24 shrink-0 rounded-md sm:aspect-[5/3] sm:w-full sm:rounded-none"/>
                   <div className="min-w-0 flex-1 sm:p-5">
                     <h3 className={`${heading} break-words text-2xl font-semibold leading-tight text-[#35121d] group-hover:text-[#800020] sm:text-3xl`}>{c.title}</h3>
                     {c.subtitle && <p className="mt-2 text-sm leading-6 text-[#6F565D]">{c.subtitle}</p>}
@@ -70,8 +71,13 @@ export default async function AcademyPage() {
 
       <section id="live" className="scroll-mt-32 bg-[#f5ece8] px-5 py-12 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-7xl">
-          <h2 className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-5xl`}>Live classes</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-[#6F565D]">Join with your email, no app to install. Ask questions in the class chat and the host answers them.</p>
+          <div className="grid gap-5 lg:grid-cols-[1.05fr_.95fr] lg:items-center lg:gap-10">
+            <div>
+              <h2 className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-5xl`}>Live classes</h2>
+              <p className="mt-3 max-w-2xl text-sm leading-7 text-[#6F565D]">Join with your email, no app to install. Ask questions in the class chat and the host answers them.</p>
+            </div>
+            <EditorialPhoto name="academy" className="aspect-[2/1] lg:aspect-[16/7]" />
+          </div>
           <div className="mt-8"><TrainingSessions sessions={upcoming} emptyText={<>No live class is scheduled right now.{CONTACT.community && <> <a href={CONTACT.community} className="font-bold text-[#800020] underline">Join our WhatsApp community</a> to hear about the next one first.</>}</>} /></div>
           {replays.length > 0 && <><h3 className={`${heading} mt-16 text-3xl font-semibold text-[#35121d]`}>Watch a past class</h3><div className="mt-6"><TrainingSessions sessions={replays} /></div></>}
         </div>
