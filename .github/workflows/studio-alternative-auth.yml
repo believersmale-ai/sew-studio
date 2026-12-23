@@ -1,0 +1,50 @@
+name: Studio alternative sign-in validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/alternative-auth/**'
+      - 'src/app/api/auth/**'
+      - 'src/components/atelier/AlternativeSignIn.tsx'
+      - 'src/lib/db/**'
+      - 'db/migrations/**'
+      - 'tests/studio-alternative-auth.test.cjs'
+      - 'package*.json'
+      - '.github/workflows/studio-alternative-auth.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-fixture-and-passkeys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: studio_alt_auth_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d studio_alt_auth_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install isolated Chromium test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/auth-browser" --no-save --no-package-lock playwright@1.57.0
+          "$RUNNER_TEMP/auth-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Validate alternate sign-in with local fixture only
+        env:
+          NODE_PATH: ${{ runner.temp }}/auth-browser/node_modules
+          STUDIO_ALT_AUTH_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/studio_alt_auth_test
+        run: node tests/studio-alternative-auth.test.cjs

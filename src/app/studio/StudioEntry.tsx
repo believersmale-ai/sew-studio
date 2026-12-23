@@ -11,6 +11,7 @@ import { setOnSessionExpired } from "@/lib/api";
 import { getStudioEntry } from "@/lib/studio-entry";
 import { useIdleLogout } from "@/hooks/useIdleLogout";
 import { Lock, Crown, Eye } from "lucide-react";
+import { toast } from "sonner";
 import { BrandMark } from "@/components/atelier/BrandMark";
 import { menuForView, MENU_DEFINITIONS } from "@/lib/menu-config";
 import { useMenuSettings } from "@/stores/menu-settings";
@@ -267,6 +268,21 @@ function AuthGate({ release }: { release: string | null }) {
   }, []);
   useEffect(() => {
     if (status === "authenticated") setIntroDismissed(true);
+  }, [status]);
+  useEffect(() => {
+    if (status === "loading") return;
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("signin");
+    if (!result || !["linked", "signed-in", "failed"].includes(result)) return;
+    url.searchParams.delete("signin");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    setIntroDismissed(true);
+    if (result === "linked" && status === "authenticated") {
+      useNav.getState().go("profile");
+      toast.success("Google connected.");
+    } else if (result === "failed") {
+      toast.error("Google sign-in could not be completed. Use your password or try again.");
+    }
   }, [status]);
   useIdleLogout(status === "authenticated");
 
