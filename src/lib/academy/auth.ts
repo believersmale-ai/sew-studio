@@ -103,10 +103,10 @@ export async function requestSignIn(email: string, name: string, next: string) {
     [learner.id, sha(`${learner.id}:${code}`), sha(token), String(CODE_MINUTES)]);
   const base = await getAppBaseUrl();
   const link = `${base}/api/academy/auth/link?t=${token}&next=${encodeURIComponent(safeNext(next))}`;
-  await sendEmail({
+  return await sendEmail({
     to: email, type: "academy-sign-in", subject: `Your Sewsiness Academy code: ${code}`,
     body: `Hello ${learner.full_name},\n\nYour sign-in code is ${code}. It works for ${CODE_MINUTES} minutes.\n\nOr open this link on the same device: ${link}\n\nIf you did not ask for this, you can ignore this email.\n\nThe Sewsiness team`,
-  }).catch(() => undefined);
+  }).catch(() => false);
 }
 
 /** Only same-site paths are allowed as a return address. */

@@ -11,11 +11,13 @@ export function SignInPanel({ next = "/academy/me", onSignedIn, intro, initialEm
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [deliveryConfirmed, setDeliveryConfirmed] = useState(true);
 
   async function post(url: string, body: object) {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+    return data;
   }
 
   async function sendCode(e: React.FormEvent<HTMLFormElement>) {
@@ -24,7 +26,8 @@ export function SignInPanel({ next = "/academy/me", onSignedIn, intro, initialEm
     setBusy(true); setError("");
     try {
       const mail = String(f.get("email") ?? "").trim().toLowerCase();
-      await post("/api/academy/auth/request", { email: mail, name: f.get("name"), next, website: f.get("website") });
+      const result = await post("/api/academy/auth/request", { email: mail, name: f.get("name"), next, website: f.get("website") });
+      setDeliveryConfirmed(result.deliveryConfirmed !== false);
       setEmail(mail); setStep("code");
     } catch (err) { setError(err instanceof Error ? err.message : "Something went wrong."); }
     finally { setBusy(false); }
@@ -60,8 +63,9 @@ export function SignInPanel({ next = "/academy/me", onSignedIn, intro, initialEm
         <form onSubmit={verify} className="space-y-4">
           <div>
             <h2 className="font-[family-name:var(--font-sans)] text-3xl font-semibold text-[#35121d]">Check your email</h2>
-            <p className="mt-2 text-sm leading-6 text-[#6F565D]">We sent a 6-digit code to <strong className="text-[#5b303c]">{email}</strong>. It works for 15 minutes or until used. Use the latest code if you requested another one. Check spam if it does not arrive.</p>
+            <p className="mt-2 text-sm leading-6 text-[#6F565D]">{deliveryConfirmed ? "We sent a 6-digit code to " : "We requested a 6-digit code for "}<strong className="text-[#5b303c]">{email}</strong>. It works for 15 minutes or until used. Use the latest code if you requested another one. Check spam if it does not arrive.</p>
           </div>
+          {!deliveryConfirmed && <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Email delivery could not be confirmed. If a code arrives, enter it below. Otherwise, try requesting another code.</p>}
           <label className="block text-sm font-semibold text-[#5b303c]">6-digit code
             <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus className={`${field} text-center text-2xl font-semibold tracking-[.5em]`} />
           </label>
