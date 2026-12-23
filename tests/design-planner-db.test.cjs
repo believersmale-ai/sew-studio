@@ -28,9 +28,9 @@ test("design drafts are owner and active-studio isolated, with no orders created
   const changed=await as(a)(update,[id,JSON.stringify({title:"New draft"}),saved.revision]);assert.equal(changed.length,1);
   assert.equal((await as(a)(update,[id,values[3],saved.revision])).length,0);
   // Exercise the real API SQL through authenticated database transactions.
-  const domain=load("src/lib/design-planner.ts"),logic=load("src/lib/design-planner.server.ts",{"server-only":{},"./design-planner":domain});
+  const measurements=load("src/lib/design-measurements.ts",{"./measurements":load("src/lib/measurements.ts")}),domain=load("src/lib/design-planner.ts",{"./design-measurements":measurements}),logic=load("src/lib/design-planner.server.ts",{"server-only":{},"./design-planner":domain});
   const api=load("src/app/api/design-plans/route.ts",{"@/lib/role-access.guard":{requireAccess:async()=>({ctx:{role:"madam",shopId:a.shop,userId:a.owner,db:{run:as(a)}}})},
-   "@/lib/invitation-origin":{isInvitationOriginAllowed:()=>true},"@/lib/design-planner":domain,"@/lib/design-planner.server":logic});
+   "@/lib/invitation-origin":{isInvitationOriginAllowed:()=>true},"@/lib/design-planner":domain,"@/lib/design-planner.server":logic,"@/lib/design-measurements":measurements,"@/lib/db/serializers":load("src/lib/db/serializers.ts")});
   const planId=randomUUID(),root="https://www.sewsiness.com/api/design-plans";
   const photo="data:image/jpeg;base64,"+(await sharp({create:{width:80,height:80,channels:3,background:"#800020"}}).jpeg().toBuffer()).toString("base64");
   const payload={studioId:a.shop,id:planId,revision:null,linkedOrderId:null,document:{...domain.blankDocument(),title:"API fixture",fabric:photo,front:[domain.outlineFactory("wrap","#800020",true)]}};
@@ -42,6 +42,26 @@ test("design drafts are owner and active-studio isolated, with no orders created
   result=await put({...payload,revision:first.revision,document:{...first.document,tint:"#e1c565",tintStrength:.35}});assert.equal(result.status,200);
   assert.equal((await result.json()).design.document.fabric,first.document.fabric,"saved pattern bytes stay unchanged when tint changes");
   assert.equal((await put({...payload,revision:first.revision})).status,409);
+  // Latest confirmed set is copied read-only from a linked order; a newer
+  // draft is ignored, and other studios are denied.
+  const customer=randomUUID(),order=randomUUID(),otherCustomer=randomUUID(),otherOrder=randomUUID();
+  await pool.query("insert into public.customers(id,shop_id,name) values($1,$2,'Fixture customer'),($3,$4,'Other fixture')",[customer,a.shop,otherCustomer,b.shop]);
+  await pool.query("insert into public.orders(id,shop_id,customer_id,garment_design,order_date) values($1,$2,$3,'Sample',now()),($4,$5,$6,'Other',now())",[order,a.shop,customer,otherOrder,b.shop,otherCustomer]);
+  await pool.query("insert into public.measurement_sets(shop_id,customer_id,unit,bust,waist,length,notes,status,date_taken) values($1,$2,'cm',91.4,71.1,110,'Private notes','Confirmed',now()-interval '1 day'),($1,$2,'cm',99,99,99,'Draft','Draft',now()),($3,$4,'cm',100,80,100,'Other','Confirmed',now())",[a.shop,customer,b.shop,otherCustomer]);
+  await pool.query("insert into public.measurement_sets(shop_id,customer_id,unit,bust,waist,length,status,date_taken,set_name) values($1,$2,'in',34,27,41,'Confirmed',now()-interval '5 days','Original fitting')",[a.shop,customer]);
+  const records=(await pool.query("select id,bust,waist,status from public.measurement_sets where customer_id=$1 order by date_taken,id",[customer])).rows;
+  result=await api.GET(new Request(root+"?orderMeasurements="+order));assert.equal(result.status,200);assert.deepEqual((await result.json()).bodyCm,{bust:91.4,waist:71.1});
+  assert.equal((await api.GET(new Request(root+"?orderMeasurements="+otherOrder))).status,404);
+  const search=await api.GET(new Request(root+"?measurementCustomers=Fixture"));
+  const candidates=(await search.json()).customers;assert.ok(candidates.some(c=>c.id===customer));assert.ok(!candidates.some(c=>c.id===otherCustomer));assert.deepEqual(Object.keys(candidates.find(c=>c.id===customer)).sort(),["id","name"]);
+  const selected=await api.GET(new Request(root+"?measurementCustomer="+customer));const selections=(await selected.json()).sets;assert.equal(selections.length,2);const older=selections.find(s=>s.setName==="Original fitting");assert.ok(older);
+  const original=await api.GET(new Request(root+"?measurementCustomer="+customer+"&measurementSet="+older.id));assert.equal(original.status,200);const copied=await original.json();assert.deepEqual(copied.bodyCm,{bust:86.4,waist:68.6});assert.deepEqual(copied.finishedCm,{length:104.1});
+  const draftId=records.find(r=>r.status==="Draft").id;assert.equal((await api.GET(new Request(root+"?measurementCustomer="+customer+"&measurementSet="+draftId))).status,404);
+  assert.equal((await api.GET(new Request(root+"?measurementCustomer="+otherCustomer))).status,404);
+  assert.equal((await api.GET(new Request(root+"?measurementCustomer="+otherCustomer+"&measurementSet="+older.id))).status,404);
+  assert.deepEqual((await pool.query("select id,bust,waist,status from public.measurement_sets where customer_id=$1 order by date_taken,id",[customer])).rows,records);
+  await pool.query("delete from public.orders where id in ($1,$2)",[order,otherOrder]);
+  await pool.query("delete from public.customers where id in ($1,$2)",[customer,otherCustomer]);
   await pool.query("update public.studio_memberships set status='removed',removed_at=now() where shop_id=$1 and user_id=$2",[a.shop,a.owner]);
   assert.equal((await as(a)(read,[id])).length,0);
   assert.equal((await pool.query("select count(*)::int as n from public.orders")).rows[0].n,prior);

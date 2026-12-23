@@ -1,6 +1,8 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript"),{randomUUID}=require("node:crypto");
 function load(path,deps={}){const js=ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;const mod={exports:{}};new Function("require","module","exports",js)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),mod,mod.exports);return mod.exports;}
-const lib=load("src/lib/design-planner.ts");
+const measurements=load("src/lib/design-measurements.ts",{"./measurements":load("src/lib/measurements.ts")});
+const lib=load("src/lib/design-planner.ts",{"./design-measurements":measurements});
+const serializers=load("src/lib/db/serializers.ts");
 const sharp=require("sharp");
 const server=load("src/lib/design-planner.server.ts",{"server-only":{},"./design-planner":lib});
 const origin="https://www.sewsiness.com";
@@ -40,7 +42,7 @@ test("owner routes reject wrong role, wrong studio and cross-studio order; all p
    return row?[row]:[];
   }}}}:{error:Response.json({}, {status:401})}},
   "@/lib/invitation-origin":{isInvitationOriginAllowed:r=>r.headers.get("origin")===origin},
-  "@/lib/design-planner":lib,"@/lib/design-planner.server":server
+  "@/lib/design-planner":lib,"@/lib/design-planner.server":server,"@/lib/design-measurements":measurements,"@/lib/db/serializers":serializers
  });
  auth=false;assert.equal((await route.GET(new Request(origin+"/api/design-plans"))).status,401);auth=true;
  role="staff";assert.equal((await route.PUT(req(write()))).status,403);role="madam";
@@ -53,4 +55,21 @@ test("owner routes reject wrong role, wrong studio and cross-studio order; all p
  assert.equal((await route.GET(new Request(origin+"/api/design-plans?id="+id))).status,200);
  for(const q of queries.filter(x=>x.sql.includes("studio_design_plans"))){assert.equal(q.args[0],shop);assert.equal(q.args[1],owner);}
  assert.equal(queries.filter(x=>/^(update|insert into) public.orders/.test(x.sql)).length,0);
+});
+
+test("measurement data is bounded, stored separately and optional for older drawings",()=>{
+ const v=doc(), old={...v};delete old.measurements;
+ assert.ok(lib.designDocumentSchema.safeParse(old).success);
+ const patch={unit:"in",bodyCm:{bust:91.4,waist:71.1},finishedCm:{length:108.5,sleeve:22.9}};
+ const parsed=lib.designDocumentSchema.parse({...v,measurements:patch});
+ assert.deepEqual(parsed.front,v.front);
+ assert.deepEqual(parsed.measurements,patch);
+ for(const bad of [{...patch,bodyCm:{customerName:90}},{...patch,bodyCm:{bust:-1}},{...patch,bodyCm:{bust:9000}},{...patch,finishedCm:{length:"123"}}, {...patch,unit:"kg"}])
+  assert.equal(lib.designDocumentSchema.safeParse({...v,measurements:bad}).success,false);
+ assert.deepEqual(measurements.copyConfirmedDimensions({unit:"in",bust:"36",waist:28,weight:55,length:40,notes:"private",email:"fixture@example.invalid"}),{bust:91.4,waist:71.1});
+});
+
+test("copies the original recorded body and requested finished dimensions without personal notes",()=>{
+ const row={unit:"in",bust:34,waist:28,hip:40,sleeve:23,length:42,dressLength:43,frontNeckDepth:5,weight:66,notes:"private",customerId:"private"};
+ assert.deepEqual(measurements.copyConfirmedMeasurementSet(row),{bodyCm:{bust:86.4,waist:71.1,hip:101.6,sleeve:58.4},finishedCm:{length:106.7,dressLength:109.2,frontNeckDepth:12.7}});
 });

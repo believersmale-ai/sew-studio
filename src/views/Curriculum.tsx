@@ -29,6 +29,8 @@ import { StudioCurriculumTemplates, EditStudioCurriculum, SuggestedTemplateOutli
 import { CleanButton } from "@/components/atelier/clean/WorkspaceUI";
 import { AcademyCover } from "@/components/atelier/AcademyCards";
 import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
+import dynamic from "next/dynamic";
+const DesignPlanner=dynamic(()=>import("@/components/atelier/design-planner/DesignPlanner"),{ssr:false,loading:()=> <p className="p-5 text-sm text-stone-600">Loading practice planner…</p>});
 import { LearningTabs } from "@/components/atelier/LearningTabs";
 import { EmptyState, SkeletonList } from "@/components/atelier/EmptyState";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
@@ -190,6 +192,10 @@ function QueryProblem({ what, onRetry }: { what: string; onRetry: () => void }) 
 export default function Curriculum() {
   const role = useRole();
   const canManage = role.isOwner() || role.isTrainer();
+  const user=useAuth(s=>s.user);
+  const [practice,setPractice]=useState(false);
+  const practiceRole=user?.role==="trainer"||user?.role==="trainee"?user.role:undefined;
+  if(practice&&practiceRole&&user?.shopId)return <DesignPlanner key={user.id+":"+user.shopId} studioId={user.shopId} ownerId={user.id} practiceRole={practiceRole} onBack={()=>setPractice(false)}/>;
 
   return (
     <div className="@container p-3 sm:p-5 max-w-[1100px] mx-auto w-full">
@@ -204,6 +210,10 @@ export default function Curriculum() {
         }
       />
       {!role.isStaff() && <LearningTabs current="curriculum" />}
+      {practiceRole&&<section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EADDE0] bg-white p-3">
+        <div><h2 className="font-semibold text-[#35121d]">Practice design planner</h2><p className="text-sm text-stone-600">{practiceRole==="trainer"?"Create learning exercises and review your apprentices’ submissions.":"Sketch garments, apply fabrics and practise with sample measurements."}</p></div>
+        <PremiumButton variant="outline" onClick={()=>setPractice(true)}>Open practice planner</PremiumButton>
+      </section>}
       <AcademyOnlineCourses source="curriculum"/>
       {canManage&&<StudioCurriculumTemplates/>}
       <h2 className="mb-3 text-base font-semibold">Apprenticeship programmes</h2>
