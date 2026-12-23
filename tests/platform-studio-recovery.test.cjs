@@ -111,13 +111,17 @@ test("unconfirmed mail, expired challenge, changed email or newer password canno
   }
 });
 
-test("self-service callback uses the public HTTPS origin behind Railway", async () => {
+test("self-service recovery requires explicit confirmation without scanner consumption", async () => {
   const prior = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
   let redeemed = [];
+  const valid = "A".repeat(43);
+  const links = runModule("src/lib/public-links.ts", {});
+  const confirmation = runModule("src/lib/email-confirmation.ts", {"@/lib/public-links":links});
   const cb = runModule("src/app/auth/callback/route.ts", {
-    "next/server": { NextResponse: { redirect: (url) => new Response(null, { status: 307, headers: { location: String(url) } }) } },
-    "@/lib/db/requestClient": { createRequestClient: async () => ({ auth: { exchangeCodeForSession: async (code) => { redeemed.push(code); return { error: code === "valid-fixture" ? null : new Error("expired") }; } } }) },
+    "next/server": { NextResponse: { redirect: (url,status=307) => new Response(null, { status, headers: { location: String(url) } }) } },
+    "@/lib/db/requestClient": { createRequestClient: async () => ({ auth: { exchangeCodeForSession: async (code) => { redeemed.push(code); return { error: code === valid && redeemed.length === 1 ? null : new Error("expired") }; } } }) },
+    "@/lib/public-links":links,"@/lib/email-confirmation":confirmation,
   });
   try {
     const make = (next, code, headers = {}) => {
@@ -126,19 +130,28 @@ test("self-service callback uses the public HTTPS origin behind Railway", async 
       if (code) url.searchParams.set("code", code);
       return new Request(url, { headers });
     };
-    let response = await cb.GET(make("/reset-password", "valid-fixture", { "x-forwarded-host": "www.sewsiness.com", "x-forwarded-proto": "https" }));
-    assert.equal(response.headers.get("location"), "https://www.sewsiness.com/reset-password");
+    let response = await cb.GET(make("/reset-password", valid, { "x-forwarded-host": "www.sewsiness.com" }));
+    assert.equal(response.status,200);
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(response.headers.get("referrer-policy"), "no-referrer");
-    assert.deepEqual(redeemed, ["valid-fixture"]);
+    assert.match(await response.text(),/Continue to reset password/);
+    response = await cb.GET(make("//untrusted.example.invalid", valid, { "x-forwarded-host": "www.sewsiness.com" }));
+    assert.equal(response.status,200);
+    assert.deepEqual(redeemed, [],"GET cannot use a credential");
     response = await cb.GET(make("/reset-password", "invalid-fixture", { host: "sewsiness.com" }));
     assert.equal(response.headers.get("location"), "https://sewsiness.com/reset-password?error=invalid_link");
     response = await cb.GET(make("/reset-password", null, { "x-forwarded-host": "untrusted.example.invalid" }));
     assert.equal(response.headers.get("location"), "https://www.sewsiness.com/reset-password?error=invalid_link");
-    for (const target of ["//untrusted.example.invalid", "/\\untrusted.example.invalid", "https://untrusted.example.invalid"]) {
-      response = await cb.GET(make(target, "valid-fixture", { "x-forwarded-host": "untrusted.example.invalid" }));
-      assert.equal(response.headers.get("location"), "https://www.sewsiness.com/");
-    }
+    const post = (origin,site) => new Request("https://localhost:8080/auth/callback",{method:"POST",headers:{origin,"sec-fetch-site":site,"x-forwarded-host":"www.sewsiness.com"},body:new URLSearchParams({code:valid,next:"https://untrusted.example.invalid"})});
+    assert.equal((await cb.POST(post("https://untrusted.example.invalid","cross-site"))).status,403);
+    assert.equal((await cb.POST(post("null","cross-site"))).status,403);
+    assert.deepEqual(redeemed,[]);
+    response=await cb.POST(post("null","same-origin"));
+    assert.equal(response.status,303);
+    assert.equal(response.headers.get("location"),"https://www.sewsiness.com/reset-password");
+    assert.deepEqual(redeemed,[valid]);
+    response=await cb.POST(post(origin,"same-origin"));
+    assert.equal(response.headers.get("location"),"https://www.sewsiness.com/reset-password?error=invalid_link");
   } finally {
     if (prior === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = prior;

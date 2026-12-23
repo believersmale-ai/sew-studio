@@ -1,46 +1,37 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createRequestClient } from "@/lib/db/requestClient";
+import { publicRedirect } from "@/lib/public-links";
+import { confirmationHeaders, confirmationPage, sameOriginConfirmation, validEmailToken } from "@/lib/email-confirmation";
 
-const publicHosts = new Set(["sewsiness.com", "www.sewsiness.com"]);
-
-function callbackOrigin(request: NextRequest, url: URL): string {
-  // Railway may expose an internal localhost:8080 request URL to Next.js.
-  // Accept only our known public hostnames, never arbitrary forwarded hosts.
-  for (const value of [request.headers.get("x-forwarded-host"), request.headers.get("host"), url.host]) {
-    const host = value?.split(",")[0].trim().toLowerCase();
-    if (host && publicHosts.has(host)) return "https://" + host;
-  }
-  if (process.env.NODE_ENV !== "production" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
-    return url.origin;
-  }
-  return "https://www.sewsiness.com";
-}
-
-function redirectTo(destination: URL) {
-  const response = NextResponse.redirect(destination);
-  response.headers.set("Cache-Control", "no-store");
-  response.headers.set("Referrer-Policy", "no-referrer");
+function redirectTo(request: Request, path: string, status: 303 | 307) {
+  const response = NextResponse.redirect(publicRedirect(request, path), status);
+  for (const [key, value] of Object.entries(confirmationHeaders)) response.headers.set(key, value);
   return response;
 }
 
+// The emailed link is a single-use credential. Link scanners or previews are
+// allowed to GET it, but only the recipient's explicit form submission redeems.
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
-  const origin = callbackOrigin(request, url);
-  const next = url.searchParams.get("next") || "/";
-  let destination = new URL("/", origin);
-  if (next.startsWith("/") && !next.startsWith("//")) {
-    try {
-      const candidate = new URL(next, origin);
-      if (candidate.origin === origin) destination = candidate;
-    } catch { /* use the same-origin home page */ }
-  }
-  const code = url.searchParams.get("code");
+  const code = url.searchParams.get("code") ?? "";
+  if (!validEmailToken(code)) return redirectTo(request, "/reset-password?error=invalid_link", 307);
+  return confirmationPage({
+    title: "Confirm password recovery",
+    description: "Continue only if you requested a password reset. You will choose your new password on the next screen.",
+    action: "/auth/callback",
+    fields: { code },
+    button: "Continue to reset password",
+    cancelPath: "/forgot-password",
+    cancelLabel: "Request a new reset link",
+  });
+}
 
-  if (code) {
-    const db = await createRequestClient();
-    const { error } = await db.auth.exchangeCodeForSession(code);
-    if (!error) return redirectTo(destination);
-  }
-
-  return redirectTo(new URL("/reset-password?error=invalid_link", origin));
+export async function POST(request: NextRequest) {
+  if (!sameOriginConfirmation(request)) return new Response("Open the recovery link from your email and try again.", { status: 403, headers: confirmationHeaders });
+  const data = await request.formData().catch(() => null);
+  const code = data?.get("code");
+  if (typeof code !== "string" || !validEmailToken(code)) return redirectTo(request, "/reset-password?error=invalid_link", 303);
+  const db = await createRequestClient();
+  const { error } = await db.auth.exchangeCodeForSession(code);
+  return redirectTo(request, error ? "/reset-password?error=invalid_link" : "/reset-password", 303);
 }
