@@ -53,7 +53,7 @@ fi
 
 # All browser suites target this loopback server. Checkouts simulate payments.
 failed=0
-for test in mobile-entry studio-header customer-roster-browser public-studio-entry compact-footer reliable-order-save-browser ready-to-wear-showcase academy-cards-browser; do
+for test in mobile-entry studio-header customer-roster-browser public-studio-entry compact-footer reliable-order-save-browser ready-to-wear-showcase academy-cards-browser public-editorial-browser; do
   printf '\n--- %s ---\n' "$test"
   if ! node "tests/$test.cjs"; then
     failed=$((failed+1))

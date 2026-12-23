@@ -54,8 +54,36 @@ test('scroll effects are progressively enhanced and motion-preference aware', ()
   assert.ok(css.includes('prefers-reduced-motion: no-preference'));
   assert.ok(css.includes('data-editorial-entered="true"'));
   assert.ok(css.includes('--editorial-scroll-progress'));
+  assert.ok(css.includes('--editorial-photo-shift'));
+  assert.ok(css.includes('--editorial-photo-scale'));
+  assert.ok(css.includes('44px'));
+  assert.ok(css.includes('1050ms'));
+  assert.ok(read('src/components/site/AtelierStory.tsx').includes('data-editorial-frame'));
+  assert.ok(read('src/components/site/EditorialPhoto.tsx').includes('data-editorial-frame'));
+  const scroll = read('src/components/site/EditorialScroll.tsx');
+  assert.ok(scroll.includes('passage * 2 - 1'));
+  assert.ok(scroll.includes('requestAnimationFrame(update)'));
+  assert.ok(scroll.includes('passive: true'));
+  assert.ok(scroll.includes('preference.matches'));
+  assert.ok(!scroll.includes('preventDefault'));
   assert.ok(read('src/components/site/EditorialScroll.tsx').includes('IntersectionObserver'));
   assert.ok(!/opacity:\s*0\s*[;}]/.test(css), 'content is not hidden');
   assert.ok(css.includes('pointer-events: none'));
   assert.ok(read('src/components/site/SiteShell.tsx').includes('aria-hidden="true" data-editorial-progress className={motion.progress}'));
+});
+
+
+test('all five additional owner photographs are retained as supplemental assets', () => {
+  const files = fs.readdirSync(path.join(root,'public/site/owner-editorial')).sort();
+  assert.deepEqual(files,['atelier-tablet.webp','digital-planning.webp','fabric-rolls.webp','garment-review.webp','printed-textiles.webp']);
+  const total=files.reduce((sum,name)=>sum+fs.statSync(path.join(root,'public/site/owner-editorial',name)).size,0);
+  assert.ok(total<250000);
+  const photos=read('src/components/site/OwnerEditorialPhoto.tsx');
+  for (const name of files.map(name=>name.replace('.webp',''))) assert.ok(photos.includes('name="'+name+'"'));
+  assert.ok(photos.includes('not a Sewsiness screen'));
+  assert.ok(photos.includes('loading="lazy"'));
+  const home=read('src/app/page.tsx');
+  assert.ok(home.includes('<StudioWorkPhotos />'));
+  assert.ok(home.includes('<FabricDetails />'));
+  assert.ok(home.includes('<StockGauges />'));
 });

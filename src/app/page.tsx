@@ -8,6 +8,7 @@ import {
 import { FeaturedAteliers } from "@/components/site/FeaturedAteliers";
 import { AtelierStory } from "@/components/site/AtelierStory";
 import { EditorialPhoto } from "@/components/site/EditorialPhoto";
+import { FabricDetails, StudioWorkPhotos } from "@/components/site/OwnerEditorialPhoto";
 import motion from "@/components/site/editorial-motion.module.css";
 import { ExampleQuote } from "@/components/site/ExampleQuote";
 import { SiteShell, heading } from "@/components/site/SiteShell";
@@ -171,6 +172,8 @@ export default async function HomePage() {
             <p className="max-w-md text-base leading-8 text-[#6F565D]">{home.appIntro}</p>
           </div>
 
+          <StudioWorkPhotos />
+
           {/* True cost and profitability — three connected outcomes */}
           <div className="mt-8 overflow-hidden border border-[#EADDE0] bg-[#FCF8F6]">
             <div className="grid lg:grid-cols-[1.05fr_.95fr]">
@@ -238,6 +241,7 @@ export default async function HomePage() {
             <article className="border border-[#EADDE0] p-5 sm:p-6 lg:col-span-2">
               <Package className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold text-[#35121d]">{inventory.name}</h3>
               <p className="mt-2 text-sm leading-7 text-[#6F565D]">{inventory.text}</p>
+              <FabricDetails />
               <StockGauges />
             </article>
           </div>

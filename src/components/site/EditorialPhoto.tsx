@@ -14,7 +14,7 @@ const EDITORIAL_PHOTOS = {
 export function EditorialPhoto({ name, className = "" }: { name: keyof typeof EDITORIAL_PHOTOS; className?: string }) {
   const photo = EDITORIAL_PHOTOS[name];
   return (
-    <div className={`relative overflow-hidden bg-[#EDE4D9] ${motion.photoFrame} ${className}`}>
+    <div data-editorial-frame className={`relative overflow-hidden bg-[#EDE4D9] ${motion.photoFrame} ${className}`}>
       <img
         data-editorial-photo={name}
         src={`/site/editorial/${name}.webp`}
