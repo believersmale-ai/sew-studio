@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EditorialPhoto } from "@/components/site/EditorialPhoto";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { loadWebsiteContent } from "@/lib/website-content.server";
 export const dynamic = "force-dynamic";
@@ -13,8 +14,13 @@ export default async function StudioSystems(){
  const configured=home.productGroups.flatMap(g=>g.products);
  return <SiteShell><section aria-labelledby="studio-templates-title" className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-16">
  <Link href="/#products" className="text-sm font-semibold text-[#800020]">← All products</Link>
- <h1 id="studio-templates-title" className={heading+" mt-5 text-4xl text-[#35121d] sm:text-6xl"}>Downloadable studio templates and guides</h1>
+ <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_.85fr] lg:items-center lg:gap-10">
+ <div>
+ <h1 id="studio-templates-title" className={heading+" text-4xl text-[#35121d] sm:text-6xl"}>Downloadable studio templates and guides</h1>
  <p className="mt-4 max-w-2xl text-[#6F565D]">Compare downloadable business templates and choose the collection that fits your studio. These are separate from your Sewsiness software subscription.</p>
+ </div>
+ <EditorialPhoto name="costing" className="aspect-[2/1] lg:aspect-[16/9]" />
+ </div>
  <div className="mt-8 grid gap-4 lg:grid-cols-3">{packages.map(p=>{
  const saved=configured.find(x=>x.name===p.match || x.href===p.href);
  const href=saved?.href && /^https:\/\/selar\.com\//i.test(saved.href) ? saved.href:p.href;
