@@ -6,6 +6,7 @@ import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useAuth } from "@/stores/auth";
 import { toast } from "sonner";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
+import { AlternativeSignIn } from "@/components/atelier/AlternativeSignIn";
 import { cn } from "@/lib/utils";
 import { StudioRegistrationFields } from "@/components/atelier/StudioRegistrationFields";
 import { firstInvalidRegistrationStep } from "@/lib/registration-steps";
@@ -220,6 +221,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
               {submitting ? "Signing in…" : "Sign in"}
             </PremiumButton>
           </form>
+          <AlternativeSignIn disabled={submitting}/>
 
           <div className="mt-4 border-t border-[#F3E7EA] pt-4 max-sm:border-0 max-sm:pt-0 max-sm:text-center sm:mt-8 sm:pt-6">
               <p className="text-[13px] leading-5 text-[#776267] max-sm:hidden sm:text-sm sm:leading-6">
