@@ -8,6 +8,7 @@ import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { blankDocument,outlineFactory,DESIGN_COLOURS,GARMENTS,DESIGN_STATUSES,STATUS_LABEL,TEMPLATE_KEYS,TEMPLATE_LABEL,designDocumentSchema,type DesignDocument,type DesignElement,type SavedDesign,type DesignSummary,type DesignWrite,type TemplateKey } from "@/lib/design-planner";
 import { SketchCanvas,type Tool,type Side } from "./SketchCanvas";
 import { DesignMeasurementPanel } from "./DesignMeasurementPanel";
+import { CustomerMeasurementPicker } from "./CustomerMeasurementPicker";
 import { blankDesignMeasurements } from "@/lib/design-measurements";
 import type { Order } from "@/lib/types";
 
@@ -44,7 +45,7 @@ export default function DesignPlanner({studioId,ownerId,onBack,practiceRole}:{st
  const practice=!!practiceRole,endpoint=practice?"/api/academy/practice-designs":"/api/design-plans";
  const qc=useQueryClient(),go=useNav(s=>s.go);
  const [draft,setDraft]=useState<Draft|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const [feedback,setFeedback]=useState(""),[copyBusy,setCopyBusy]=useState(false);
+ const [feedback,setFeedback]=useState(""),[showCustomerMeasurements,setShowCustomerMeasurements]=useState(false);
  const [search,setSearch]=useState(""),[status,setStatus]=useState("all"),[garment,setGarment]=useState("all"),[page,setPage]=useState(0);
  const [side,setSide]=useState<Side>("front"),[tool,setTool]=useState<Tool>("pen"),[selected,setSelected]=useState<{side:Side;id:string}|null>(null),[ink,setInk]=useState("#800020"),[width,setWidth]=useState(2),[fillType,setFillType]=useState<"solid"|"fabric">("solid");
  const [history,setHistory]=useState<Draft[]>([]),[redo,setRedo]=useState<Draft[]>([]),[showReference,setShowReference]=useState(false),[zoom,setZoom]=useState(100);
@@ -94,15 +95,13 @@ export default function DesignPlanner({studioId,ownerId,onBack,practiceRole}:{st
  function applyPatternToSelected(){if(!draft||!selected||!activeShape?.closed||!draft.document.fabric)return;editFace(selected.side,draft.document[selected.side].map(x=>x.id===selected.id?{...x,fill:"fabric"}:x));setFillType("fabric");}
  function closeSelected(){if(!draft||!selected||!activeShape||activeShape.kind!=="pen"||activeShape.closed)return;editFace(selected.side,draft.document[selected.side].map(x=>x.id===selected.id?{...x,closed:true,colour:ink,fill:fillType==="fabric"&&draft.document.fabric?"fabric":"solid"}:x));}
  function copyDraft(){if(!draft||busy||!writable)return;const copy={...draft.document,title:(draft.document.title+" (copy)").slice(0,100),status:"draft" as const,front:draft.document.front.map(s=>({...s,id:crypto.randomUUID()})),back:draft.document.back.map(s=>({...s,id:crypto.randomUUID()}))};openDraft({id:crypto.randomUUID(),revision:null,linkedOrderId:null,document:copy},false);}
- async function copyMeasurements(){
-  if(!draft||practice||!draft.linkedOrderId||busy||copyBusy)return;
+ function useCustomerMeasurements(result:{bodyCm:Record<string,number>;finishedCm:Record<string,number>;dateTaken:string}){
+  if(!draft||practice||busy||readOnly)return false;
   const v=draft.document.measurements??blankDesignMeasurements();
-  if(Object.keys(v.bodyCm).length&&!window.confirm("Replace the body measurements in this design draft with the customer's latest confirmed set? The customer's original is unchanged."))return;
-  setCopyBusy(true);setBusy(true);setMessage("");
-  try{const r=await apiGet<{studioId:string;bodyCm:Record<string,number>;dateTaken:string}>(endpoint+"?orderMeasurements="+encodeURIComponent(draft.linkedOrderId));
-   if(r.studioId!==studioId)throw Error("Studio changed.");
-   changeDoc({measurements:{...v,bodyCm:r.bodyCm}});setMessage("Confirmed body measurements copied into this draft. Customer record unchanged.");
-  }catch(e){setMessage(apiErrorMessage(e,"No confirmed measurements could be copied."));}finally{setCopyBusy(false);setBusy(false);}
+  if((Object.keys(v.bodyCm).length||Object.keys(v.finishedCm).length)&&!window.confirm("Replace body measurements and matching garment dimensions in this design draft? The original saved customer measurements will not change."))return false;
+  changeDoc({measurements:{...v,bodyCm:result.bodyCm,finishedCm:{...v.finishedCm,...result.finishedCm}}});
+  setMessage("Original confirmed measurements copied into your draft. Customer record unchanged.");
+  return true;
  }
  async function practiceAction(action:string){
   if(!draft?.revision||!practice||busy||dirty||!writable)return;
@@ -133,7 +132,7 @@ export default function DesignPlanner({studioId,ownerId,onBack,practiceRole}:{st
     <h1 className="break-words text-2xl font-semibold text-[#35121d] sm:text-3xl">{draft.document.title||"Untitled design"}</h1><p className="text-sm text-stone-600">{practice?draft.access==="submission"?("Apprentice: "+(draft.authorName??"Assigned apprentice")):draft.access==="exercise"?("Trainer: "+(draft.authorName??"Your trainer")):"Learning workspace · use sample designs and measurements.":"Draw from scratch or customise an outline."}</p></div>
     <div className="flex w-full flex-wrap gap-2 sm:w-auto">
       <PremiumButton type="button" variant="outline" className="lg:hidden" onClick={()=>document.getElementById("design-measurement-panel")?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})}>Measurements</PremiumButton>
-      {!readOnly&&<><PremiumButton variant="outline" disabled={busy} onClick={copyDraft}><Copy className="size-4"/> Copy</PremiumButton><PremiumButton disabled={busy||copyBusy} className="flex-1" onClick={()=>void save()}>{busy?"Working…":<><Check className="size-4"/> Save draft</>}</PremiumButton></>}
+      {!readOnly&&<><PremiumButton variant="outline" disabled={busy} onClick={copyDraft}><Copy className="size-4"/> Copy</PremiumButton><PremiumButton disabled={busy} className="flex-1" onClick={()=>void save()}>{busy?"Working…":<><Check className="size-4"/> Save draft</>}</PremiumButton></>}
       {practice&&writable&&draft.revision&&!dirty&&(!draft.access||draft.access==="own")&&practiceRole==="trainer"&&<PremiumButton disabled={busy} variant="outline" onClick={()=>void practiceAction(draft.state==="published"?"retract":"publish")}>{draft.state==="published"?"Return to draft":"Publish exercise"}</PremiumButton>}
       {practice&&writable&&draft.revision&&!dirty&&(!draft.access||draft.access==="own")&&practiceRole==="trainee"&&(!draft.state||["draft","changes"].includes(draft.state))&&<PremiumButton disabled={busy} variant="outline" onClick={()=>void practiceAction("submit")}>Submit to trainer</PremiumButton>}
       {practice&&draft.access==="exercise"&&writable&&<PremiumButton disabled={busy} onClick={()=>void startExercise()}>Start exercise</PremiumButton>}
@@ -173,7 +172,7 @@ export default function DesignPlanner({studioId,ownerId,onBack,practiceRole}:{st
      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eadde0] p-3"><span className="text-xs text-stone-600">Reference image is optional.</span><PremiumButton size="sm" variant="outline" disabled={busy} onClick={()=>refPicker.current?.click()}><Upload className="size-4"/> Upload reference</PremiumButton>{draft.document.reference&&<button disabled={busy} className="min-h-11 text-xs text-[#800020] underline" onClick={()=>changeDoc({reference:null})}>Remove reference</button>}</div>
      <input ref={fabricPicker} aria-label="Fabric picture file" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e=>void upload(e,"fabric")}/><input ref={refPicker} aria-label="Reference picture file" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e=>void upload(e,"reference")}/>
     </section>
-    <section className="self-start space-y-4 rounded-lg border border-[#EADDE0] bg-white p-4"><DesignMeasurementPanel value={draft.document.measurements} disabled={busy||copyBusy} onChange={measurements=>changeDoc({measurements})} onCopy={!practice&&draft.linkedOrderId?()=>void copyMeasurements():undefined} copyBusy={copyBusy} practice={practice}/><h2 className="font-semibold text-[#35121d]">Design details</h2><div className="grid gap-3">
+    <section className="self-start space-y-4 rounded-lg border border-[#EADDE0] bg-white p-4"><DesignMeasurementPanel value={draft.document.measurements} disabled={busy} onChange={measurements=>changeDoc({measurements})} onCopy={!practice?()=>setShowCustomerMeasurements(true):undefined} practice={practice}/><h2 className="font-semibold text-[#35121d]">Design details</h2><div className="grid gap-3">
      <label className={label}>Design name<input className={field} maxLength={100} value={draft.document.title} disabled={busy} onChange={e=>changeDoc({title:e.target.value})}/></label>
      <div className="grid gap-3 sm:grid-cols-2"><label className={label}>Garment type<select className={field} value={draft.document.garment} disabled={busy} onChange={e=>changeDoc({garment:e.target.value as DesignDocument["garment"]})}>{GARMENTS.map(g=><option key={g}>{g}</option>)}</select></label>{!practice&&<label className={label}>Studio design status<select className={field} disabled={busy} value={draft.document.status} onChange={e=>changeDoc({status:e.target.value as DesignDocument["status"]})}>{DESIGN_STATUSES.map(s=><option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></label>}</div>
      <div className="grid grid-cols-2 gap-3"><label className={label}>Neckline<input className={field} value={draft.document.neckline} maxLength={50} disabled={busy} onChange={e=>changeDoc({neckline:e.target.value})}/></label><label className={label}>Sleeves<input className={field} value={draft.document.sleeve} maxLength={50} disabled={busy} onChange={e=>changeDoc({sleeve:e.target.value})}/></label></div>
@@ -189,6 +188,7 @@ export default function DesignPlanner({studioId,ownerId,onBack,practiceRole}:{st
      </div>}
     </div></section>
    </div>}<p className="mt-3 text-xs text-stone-600">{practice?"Practice only. No customer, order, production or finance record is accessed.":"Private studio draft. Illustrations are not automatic sewing patterns or 3D fitting simulations."}</p>
+   {!practice&&<CustomerMeasurementPicker open={showCustomerMeasurements} onClose={()=>setShowCustomerMeasurements(false)} studioId={studioId} ownerId={ownerId} initialCustomer={orders.data?.find(order=>order.id===draft.linkedOrderId)?.customerId} onApply={useCustomerMeasurements}/>}
    </>:<><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold text-[#35121d] sm:text-3xl">{practice?"Practice design planner":"Design planner"}</h1><p className="mt-1 text-sm text-stone-600">{practiceRole==="trainer"?"Create exercises and review your assigned apprentices’ submitted designs.":practice?"Practise using sample fabric and measurements. Submit designs to your assigned trainer.":"Draw and organise designs before production."}</p></div><PremiumButton disabled={busy||!matching||!writable} className="w-full sm:w-auto" onClick={()=>openDraft(createDraft(),false)}><Plus className="size-4"/> {practiceRole==="trainer"?"New exercise":"New design"}</PremiumButton></div>
    {message&&<p role="alert" className="mb-3 text-sm text-[#800020]">{message}</p>}
    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#EADDE0] pb-3">

@@ -10,6 +10,8 @@ export const DESIGN_FINISHED_FIELDS = [
  {key:"hip",label:"Finished hip"},{key:"shoulder",label:"Finished shoulder"},
  {key:"inseam",label:"Inside leg length"},{key:"hem",label:"Hem circumference"},
  {key:"neckline",label:"Neckline depth"},{key:"skirt",label:"Skirt length"},
+ {key:"dressLength",label:"Dress length"},{key:"skirtLength",label:"Requested skirt length"},{key:"topLength",label:"Top length"},{key:"trouserLength",label:"Trouser length"},
+ {key:"frontNeckDepth",label:"Front neck depth"},{key:"backNeckDepth",label:"Back neck depth"},
 ] as const;
 const bodyKeys=new Set<string>(DESIGN_BODY_FIELDS.map(f=>f.key));
 const finishedKeys=new Set<string>(DESIGN_FINISHED_FIELDS.map(f=>f.key));
@@ -35,4 +37,18 @@ export function copyConfirmedDimensions(row:Record<string,unknown>):Record<strin
   if(cm!==null&&cm>0&&cm<=1000)result[f.key]=Math.round(cm*10)/10;
  }
  return result;
+}
+
+/** Preserve recorded tailoring lengths without conflating body and garment
+ * measurements. Weight is not a garment length and free-text/customer data
+ * are intentionally not imported. */
+export function copyConfirmedMeasurementSet(row:Record<string,unknown>){
+ const bodyCm=copyConfirmedDimensions(row),finishedCm:Record<string,number>={};
+ for(const key of ["length","dressLength","skirtLength","topLength","trouserLength","frontNeckDepth","backNeckDepth"]){
+  const v=row[key];if(typeof v!=="number"&&typeof v!=="string")continue;
+  const n=Number(v);if(!Number.isFinite(n)||n<=0)continue;
+  const cm=toCm(n,typeof row.unit==="string"?row.unit:"cm");
+  if(cm!==null&&cm>0&&cm<=1000)finishedCm[key]=Math.round(cm*10)/10;
+ }
+ return {bodyCm,finishedCm};
 }

@@ -68,3 +68,8 @@ test("measurement data is bounded, stored separately and optional for older draw
   assert.equal(lib.designDocumentSchema.safeParse({...v,measurements:bad}).success,false);
  assert.deepEqual(measurements.copyConfirmedDimensions({unit:"in",bust:"36",waist:28,weight:55,length:40,notes:"private",email:"fixture@example.invalid"}),{bust:91.4,waist:71.1});
 });
+
+test("copies the original recorded body and requested finished dimensions without personal notes",()=>{
+ const row={unit:"in",bust:34,waist:28,hip:40,sleeve:23,length:42,dressLength:43,frontNeckDepth:5,weight:66,notes:"private",customerId:"private"};
+ assert.deepEqual(measurements.copyConfirmedMeasurementSet(row),{bodyCm:{bust:86.4,waist:71.1,hip:101.6,sleeve:58.4},finishedCm:{length:106.7,dressLength:109.2,frontNeckDepth:12.7}});
+});

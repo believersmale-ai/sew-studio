@@ -6,11 +6,12 @@ editable front/back illustrations and an optional measurement panel:
   default; centimetres can be selected. The stored values stay in centimetres
   and unit switching never changes their physical length.
 - Common fields are shown first; expand for the remaining standard fields.
-- An owner may link an existing order and explicitly copy its customer's
-  latest **Confirmed** measurement set. Draft measurements are excluded.
-  Only allowed body dimensions are copied; no customer name, notes, contact
-  data or approval is transferred. The original measurement record is never
-  written, and finished garment dimensions remain separately entered.
+- An owner may choose a customer directly, even without an order, and copy a
+  specific saved **Confirmed** measurement set (or select a linked order and
+  its customer). Draft sets are excluded. Allowed body dimensions and recorded
+  finished garment dimensions are copied separately; no customer name, notes,
+  contact information or approval is stored in the draft. The original saved
+  measurement record is never written. Manual draft edits remain independent.
 - Older design documents without measurements continue to open.
 
 In an Academy-enabled studio, trainers and apprentices open **Curriculum →
