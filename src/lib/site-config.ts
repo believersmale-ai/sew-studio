@@ -7,9 +7,8 @@ export const SITE = {
   name: "Sewsiness",
   line: "The brand behind the business of sewing",
   /**
-   * Public address of the app, used in emails and sign-in links. Leave empty to
-   * use the address the site is being served from (always correct). A platform
-   * admin can set it in /admin/website without redeploying.
+   * Optional public website address for Studio entry. Transactional emails
+   * and certificate links always use the canonical public Sewsiness domain.
    */
   appUrl: "",
   /** Where "Create your studio account" buttons go. Empty = the /studio page on this site. */

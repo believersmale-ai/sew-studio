@@ -15,7 +15,7 @@ async function main() {
   const r = await sendEmailDetailed({
     to,
     subject: "Sewsiness test email",
-    body: "If you can read this, Sewsiness can send email.\n\nhttps://example.com/test-link",
+    body: "If you can read this, Sewsiness can send email.\n\nhttps://www.sewsiness.com/app",
     type: "test",
   });
   console.log(

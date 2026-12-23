@@ -14,3 +14,5 @@ Sources reviewed on 2026-12-23 under the [Pexels License](https://www.pexels.com
 | story.webp | Ron Lach | https://www.pexels.com/photo/young-african-american-fashion-designer-working-late-in-sewing-work-space-9849297/ |
 
 Each source was listed as a free photo. Images are WebP, maximum 960px on the long edge, loaded lazily below the hero, and include meaningful alternative text. Maintain the user's existing photographs and exact content and routing on future iterations.
+
+Follow-up: chapter and photo arrivals now use an IntersectionObserver (including browsers without CSS scroll timelines), native smooth anchor scrolling and a lightweight page progress indicator. Reduced-motion and no-JavaScript views remain readable. No photo or original chapter was replaced.

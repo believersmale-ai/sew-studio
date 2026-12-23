@@ -308,20 +308,25 @@ export function resolveWebsiteContent(stored: unknown): WebsiteContent {
   return resolved;
 }
 
-/** Where studio-entry buttons go: the admin's address, else /app on this site. */
+/** Where studio-entry buttons go: an approved public Sewsiness address or a local site path.
+ *  Never expose a proxy/loopback origin or arbitrary authentication destination. */
 export function resolveStudioUrl(site: WebsiteContent["site"]): string {
-  // Deployment configuration takes precedence over legacy editable links.
-  const configured = process.env.SEW_APP_URL;
-  if (configured) {
+  const allowed = new Set(["www.sewsiness.com", "sewsiness.com", "sew-studio-production-n.up.railway.app"]);
+  const website = "https://www.sewsiness.com";
+  const valid = (value: string) => {
+    if (!value || /\s/.test(value) || value.includes("\\") || !(value.startsWith("/") && !value.startsWith("//")) && !/^https:\/\//i.test(value)) return null;
     try {
-      const url = new URL(configured);
-      if (url.protocol === "https:" && !url.username && !url.password) {
-        return new URL("/app", url.origin).href;
-      }
-    } catch { /* Preserve the existing website configuration as fallback. */ }
-  }
-  if (site.studioUrl) return site.studioUrl;
-  return site.appUrl ? `${site.appUrl.replace(/\/+$/, "")}/app` : "/app";
+      const u = new URL(value, website);
+      return u.protocol === "https:" && allowed.has(u.hostname) && !u.port && !u.username && !u.password ? u : null;
+    } catch { return null; }
+  };
+  // Deployment configuration takes precedence over legacy editable links.
+  const envValue = process.env.SEW_APP_URL || "";
+  const configured = /^https:\/\//i.test(envValue) ? valid(envValue) : null;
+  if (configured) return new URL("/app", configured.origin).href;
+  if (site.studioUrl && !site.studioUrl.startsWith("//") && valid(site.studioUrl)) return site.studioUrl;
+  const app = valid(site.appUrl);
+  return app ? new URL("/app", app.origin).href : "/app";
 }
 
 export const websiteProductsSchema = websiteContentSchema.shape.home.pick({

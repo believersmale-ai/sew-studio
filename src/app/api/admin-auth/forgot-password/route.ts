@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomBytes, createHash } from "node:crypto";
 import { getPool } from "@/lib/db/pool";
+import { SEWSINESS_PUBLIC_ORIGIN } from "@/lib/public-links";
 import { sendEmail } from "@/lib/mailer";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +32,7 @@ export async function POST(request: Request) {
           "insert into private.admin_password_reset_tokens (admin_id, token_hash, expires_at) values ($1, $2, now() + interval '30 minutes')",
           [adminId, tokenHash],
         );
-        const origin = new URL(request.url).origin;
-        const url = `${origin}/admin/reset-password?token=${encodeURIComponent(token)}`;
+        const url = `${SEWSINESS_PUBLIC_ORIGIN}/admin/reset-password?token=${encodeURIComponent(token)}`;
         await sendEmail({
           to: email,
           subject: "Reset your Sewsiness administrator password",
