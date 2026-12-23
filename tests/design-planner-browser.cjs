@@ -1,0 +1,73 @@
+// Real Studio entry/navigation and vector editor, with synthetic API fixtures.
+// No browser request reaches a production host or creates an order.
+const assert=require("node:assert/strict");
+const {chromium}=require("playwright");
+const {randomUUID}=require("node:crypto");
+const sharp=require("sharp");
+const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3240");
+assert.equal(base.hostname,"127.0.0.1");
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.STUDIO_TEST_CHROMIUM||undefined,args:["--no-sandbox"]});
+ const picture=await sharp({create:{width:100,height:100,channels:3,background:"#be8d4c"}}).png().toBuffer();
+ try{
+  for(const width of [390,1440]){
+   const studioId=randomUUID(),ownerId=randomUUID();
+   const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1,isMobile:width<768,hasTouch:width<768,reducedMotion:"reduce",serviceWorkers:"block"});
+   page.setDefaultTimeout(15000);
+   const user={id:ownerId,role:"madam",fullName:"Fixture Owner",email:"fixture@example.invalid",shopId:studioId,shop:{id:studioId,name:"Example Atelier",currency:"GHS",plan:"enterprise"}};
+   const enabled={dashboard:true,orders:true,board:true,customers:true,payments:true};
+   const access=Object.fromEntries(Object.keys(enabled).map(k=>[k,{view:true,edit:true}]));
+   const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/settings":{studioName:"Example Atelier",currency:"GHS"},"/api/platform-settings":{},"/api/dashboard":{orders:[],payments:[],fittings:[],tasks:[],users:[],customers:[]},"/api/orders":[],"/api/tasks":[],"/api/plan":{plan:"enterprise"}};
+   let saved=null,writes=0,unexpected=0;
+   await page.route("**/*",async route=>{
+    const req=route.request(),url=new URL(req.url());if(url.origin!==base.origin)return route.abort();
+    if(url.pathname==="/api/design-plans"){
+     if(req.method()==="PUT"){const draft=JSON.parse(req.postData());assert.equal(draft.studioId,studioId);assert.equal(draft.linkedOrderId,null);assert.equal(draft.document.reference,null);assert.equal(draft.revision,saved?.revision??null);writes++;
+      saved={id:draft.id,revision:randomUUID(),linkedOrderId:draft.linkedOrderId,document:draft.document,updatedAt:new Date().toISOString()};return route.fulfill({json:{studioId,design:saved}});}
+     if(url.searchParams.get("asset")==="fabric")return route.fulfill({contentType:"image/jpeg",body:Buffer.from(saved.document.fabric.split(",")[1],"base64")});
+     if(url.searchParams.has("id"))return route.fulfill({json:{studioId,design:saved}});
+     const designs=saved?[{...saved,document:{...saved.document,fabric:undefined,reference:undefined},hasFabric:!!saved.document.fabric}]:[];
+     return route.fulfill({json:{studioId,designs,counts:saved?[{status:saved.document.status,count:1}]:[],hasMore:false}});
+    }
+    if(!["GET","HEAD"].includes(req.method())){if(!["/api/auth/studio-activity","/api/studio-release"].includes(url.pathname))unexpected++;return route.abort();}
+    if(url.pathname.startsWith("/api/"))return route.fulfill({json:fixtures[url.pathname]??[]});
+    return route.continue();
+   });
+   await page.goto(new URL("/app",base).href);
+   const nav=page.getByRole("navigation",{name:width<768?"Primary mobile navigation":"Primary",exact:true});
+   await nav.getByRole("button",{name:"Orders",exact:true}).click();
+   await page.getByRole("button",{name:"Design planner",exact:true}).click();
+   await page.getByRole("button",{name:"New design",exact:false}).first().click();
+   await page.getByRole("textbox",{name:"Design name"}).fill("Independent sample dress");
+   // Actual pointer drawing on a blank canvas without any upload or order.
+   const canvas=page.getByRole("img",{name:"front drawing canvas"});
+   await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();
+   await page.mouse.move(b.x+b.width*.2,b.y+b.height*.2);await page.mouse.down();
+   await page.mouse.move(b.x+b.width*.5,b.y+b.height*.38,{steps:8});await page.mouse.move(b.x+b.width*.6,b.y+b.height*.55,{steps:6});await page.mouse.up();
+   assert.ok(await canvas.locator("[data-sketch-element]").count()===1,"Independent freehand line");
+   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await canvas.locator("[data-sketch-element]").count(),0);
+   await page.getByRole("button",{name:"Redo",exact:true}).click();assert.equal(await canvas.locator("[data-sketch-element]").count(),1);
+   await page.getByRole("button",{name:"Rectangle",exact:true}).click();
+   await canvas.scrollIntoViewIfNeeded();const c=await canvas.boundingBox();
+   await page.mouse.move(c.x+c.width*.3,c.y+c.height*.25);await page.mouse.down();await page.mouse.move(c.x+c.width*.7,c.y+c.height*.65,{steps:6});await page.mouse.up();
+   assert.equal(await canvas.locator("[data-sketch-element]").count(),2);
+   await page.getByLabel("Fabric picture file").setInputFiles({name:"fabric.png",mimeType:"image/png",buffer:picture});
+   await page.getByText("Fabric pattern applied to closed garment shapes.").waitFor();
+   await page.getByRole("slider",{name:/Tint intensity/}).fill("35");
+   assert.ok(await canvas.locator("pattern image").count());
+   await page.getByRole("button",{name:"Save draft",exact:false}).click();
+   await page.getByText("Design saved.",{exact:true}).waitFor();
+   assert.equal(writes,1);assert.equal(saved.document.front[0].kind,"pen");assert.equal(saved.document.front[1].fill,"fabric");assert.equal(saved.document.tintStrength,.35);
+   assert.ok(saved.document.fabric.startsWith("data:image/jpeg;base64,"));
+   assert.equal(unexpected,0,"No order or finance mutation");
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await page.getByRole("button",{name:"Design planner",exact:true}).click();
+   await page.getByRole("button",{name:/Independent sample dress/}).click();
+   await page.getByRole("textbox",{name:"Design name"}).waitFor();
+   assert.equal(await page.getByRole("textbox",{name:"Design name"}).inputValue(),"Independent sample dress");
+   assert.equal(await canvas.locator("[data-sketch-element]").count(),2);
+   console.log(width+"px: blank drawing, undo/redo, fabric pattern, tint, save/reopen, isolated writes passed");
+   await page.close();
+  }
+ }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

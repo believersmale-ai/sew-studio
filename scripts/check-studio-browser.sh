@@ -18,6 +18,7 @@ if curl --silent --noproxy '*' --max-time 2 "$origin/api/health" >/dev/null; the
 fi
 npm run db:migrate
 COST_DRAFT_TEST_DB="$DATABASE_URL" node --test tests/order-cost-draft-sync-db.test.cjs
+DESIGN_PLANNER_TEST_DB="$DATABASE_URL" node --test tests/design-planner-db.test.cjs
 server_log="$(mktemp)"
 ./node_modules/.bin/next start --hostname 127.0.0.1 --port "$port" > "$server_log" 2>&1 &
 server_pid=$!
@@ -53,7 +54,7 @@ fi
 
 # All browser suites target this loopback server. Checkouts simulate payments.
 failed=0
-for test in mobile-entry studio-header customer-roster-browser public-studio-entry compact-footer reliable-order-save-browser ready-to-wear-showcase academy-cards-browser public-editorial-browser; do
+for test in mobile-entry studio-header customer-roster-browser public-studio-entry compact-footer reliable-order-save-browser ready-to-wear-showcase academy-cards-browser public-editorial-browser design-planner-browser; do
   printf '\n--- %s ---\n' "$test"
   if ! node "tests/$test.cjs"; then
     failed=$((failed+1))

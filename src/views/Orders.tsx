@@ -34,6 +34,7 @@ import { invoiceNumber } from "@/components/atelier/Invoice";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { ResponsiveForm } from "@/components/atelier/ResponsiveForm";
 import NewOrder from "@/views/NewOrder";
+import DesignPlanner from "@/components/atelier/design-planner/DesignPlanner";
 import { useFormMode } from "@/hooks/use-form-mode";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { PremiumMetric } from "@/components/atelier/PremiumMetric";
@@ -87,6 +88,16 @@ function late(o: Order) { return awaitingDelivery(o) && !!o.deliveryDate && isOv
 function dueSoon(o: Order) { if (!awaitingDelivery(o) || !o.deliveryDate || late(o)) return false; const end = new Date(); end.setHours(23,59,59,999); end.setDate(end.getDate()+7); return new Date(o.deliveryDate).getTime() <= end.getTime(); }
 
 export default function Orders() {
+  const user = useAuth(s=>s.user);
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const owner = user?.role === "madam";
+  // Re-key the child on membership/studio change; editable drafts and query
+  // state must never move across studio or account boundaries.
+  if (owner && plannerOpen && user?.shopId) return <DesignPlanner key={user.shopId+":"+user.id} studioId={user.shopId} ownerId={user.id} onBack={()=>setPlannerOpen(false)}/>;
+  return <OrderList onDesignPlanner={owner ? ()=>setPlannerOpen(true):undefined}/>;
+}
+
+function OrderList({onDesignPlanner}:{onDesignPlanner?:()=>void}) {
   const { go, params } = useNav();
   const { user } = useAuth();
   const {
@@ -202,6 +213,7 @@ export default function Orders() {
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full" data-atelier-surface="orders">
+      {onDesignPlanner&&<nav className="mb-4 flex gap-6 border-b border-[#EEDFE3]" aria-label="Orders sections"><span className="flex min-h-11 items-center border-b-2 border-[#800020] px-1 text-sm font-semibold text-[#800020]">Order list</span><button type="button" onClick={onDesignPlanner} className="min-h-11 px-1 text-sm text-stone-600">Design planner</button></nav>}
       <PageHeader
         eyebrow={scopeToMine ? "My work" : "Production"}
         eyebrowIcon={ShoppingBag}
