@@ -1,6 +1,8 @@
 import { requireAccess } from "@/lib/role-access.guard";
 import { isInvitationOriginAllowed } from "@/lib/invitation-origin";
 import { uuid, DESIGN_STATUSES } from "@/lib/design-planner";
+import { copyConfirmedDimensions } from "@/lib/design-measurements";
+import { serializeMeasurementSet } from "@/lib/db/serializers";
 import { parseDesignRequest } from "@/lib/design-planner.server";
 
 export const dynamic="force-dynamic";
@@ -20,6 +22,13 @@ export async function GET(req:Request){
  const {db,shopId,userId}=auth.ctx;
  const url=new URL(req.url),id=url.searchParams.get("id"),asset=url.searchParams.get("asset");
  try{
+  const orderMeasurements=url.searchParams.get("orderMeasurements");
+  if(orderMeasurements){
+   if(!uuid.safeParse(orderMeasurements).success)return json({error:"Order not found."},404);
+   const rows=await db.run(`select m.* from public.orders o join public.measurement_sets m on m.customer_id=o.customer_id and m.shop_id=o.shop_id where o.id=$1 and o.shop_id=$2 and m.status='Confirmed' order by m.date_taken desc,m.id desc limit 1`,[orderMeasurements,shopId]);
+   if(!rows[0])return json({error:"No confirmed measurements are available for this order."},404);
+   return json({studioId:shopId,bodyCm:copyConfirmedDimensions(serializeMeasurementSet(rows[0])),dateTaken:rows[0].date_taken});
+  }
   if(id){
    if(!uuid.safeParse(id).success)return json({error:"Design not found."},404);
    if(asset){
