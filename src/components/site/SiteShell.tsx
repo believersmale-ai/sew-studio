@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import { SiteFragmentLanding } from "@/components/site/SiteFragmentLanding";
+import { EditorialScroll } from "@/components/site/EditorialScroll";
 import { MobileMenu } from "@/components/site/MobileMenu";
 import motion from "./editorial-motion.module.css";
 import { BrandLogo } from "@/components/atelier/BrandMark";
@@ -50,7 +51,7 @@ function SiteHeader({ content }: { content: WebsiteContent }) {
         </nav>
         <MobileMenu items={[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track my order"}]} />
       </div>
-      <span aria-hidden="true" className={motion.progress} />
+      <span aria-hidden="true" data-editorial-progress className={motion.progress} />
     </header>
   );
 }
@@ -159,7 +160,7 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
 /** Wraps a public page with the header and footer. Content comes from the admin-editable website settings. */
 export async function SiteShell({ children }: { children: ReactNode }) {
   const content = await loadWebsiteContent();
-  return <div className={`${serif.variable} ${sans.variable} min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
+  return <div className={`${serif.variable} ${sans.variable} min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><EditorialScroll /><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
 }
 
 export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {

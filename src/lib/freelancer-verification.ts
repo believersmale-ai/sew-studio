@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { getPool } from "@/lib/db/pool";
+import { SEWSINESS_PUBLIC_ORIGIN } from "@/lib/public-links";
 import { sendEmail } from "@/lib/mailer";
 import { generateUrlToken } from "@/lib/security";
 
@@ -37,7 +38,7 @@ export async function sendFreelancerVerification(opts: {
     [sha256(token), opts.freelancerId, String(TTL_HOURS)]
   );
 
-  const link = `${opts.appUrl.replace(/\/$/, "")}/freelancer/verify?token=${token}`;
+  const link = `${SEWSINESS_PUBLIC_ORIGIN}/freelancer/verify?token=${token}`;
   const sent = await sendEmail({
     to: opts.email,
     subject: "Verify your Sewsiness freelancer account",

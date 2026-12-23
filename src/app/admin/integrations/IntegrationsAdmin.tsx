@@ -114,7 +114,7 @@ export function IntegrationsAdmin() {
           <p className="text-xs font-semibold text-[#85563A]">Platform</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Integrations and API keys</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">Change email, notification and AI settings without redeploying. A value saved here wins over the server setting; remove it to fall back. Keys are stored encrypted and are never shown again.</p>
-          {data && <p className="mt-2 text-sm text-slate-600">App address in use: <strong>{data.appUrl || "the address the site is opened from"}</strong>. Change it under <a className="font-medium text-[#800020] underline" href="/admin/website">Website content → Addresses and links</a>.</p>}
+          {data && <p className="mt-2 text-sm text-slate-600">Secure public address for emails and certificates: <strong>{data.appUrl}</strong>. Website navigation can be edited under <a className="font-medium text-[#800020] underline" href="/admin/website">Website content → Addresses and links</a>.</p>}
         </header>
 
         {data?.fallbackEncryptionKey && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">For stronger protection, add a <code className="rounded bg-amber-100 px-1">SETTINGS_ENCRYPTION_KEY</code> variable (any long random text) to the server. Until then keys are encrypted using the database address. Set it once and keep it: changing it later means keys must be entered again.</div>}

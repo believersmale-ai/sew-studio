@@ -52,9 +52,10 @@ test('supplemental photos are local WebP, bounded, lazy, and accessible', () => 
 test('scroll effects are progressively enhanced and motion-preference aware', () => {
   const css = read('src/components/site/editorial-motion.module.css');
   assert.ok(css.includes('prefers-reduced-motion: no-preference'));
-  assert.ok(css.includes('@supports (animation-timeline: view())'));
-  assert.ok(css.includes('animation-timeline: scroll(root block)'));
+  assert.ok(css.includes('data-editorial-entered="true"'));
+  assert.ok(css.includes('--editorial-scroll-progress'));
+  assert.ok(read('src/components/site/EditorialScroll.tsx').includes('IntersectionObserver'));
   assert.ok(!/opacity:\s*0\s*[;}]/.test(css), 'content is not hidden');
   assert.ok(css.includes('pointer-events: none'));
-  assert.ok(read('src/components/site/SiteShell.tsx').includes('aria-hidden="true" className={motion.progress}'));
+  assert.ok(read('src/components/site/SiteShell.tsx').includes('aria-hidden="true" data-editorial-progress className={motion.progress}'));
 });
