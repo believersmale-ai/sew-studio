@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { FeaturedAteliers } from "@/components/site/FeaturedAteliers";
 import { AtelierStory } from "@/components/site/AtelierStory";
+import { EditorialPhoto } from "@/components/site/EditorialPhoto";
 import motion from "@/components/site/editorial-motion.module.css";
 import { ExampleQuote } from "@/components/site/ExampleQuote";
 import { SiteShell, heading } from "@/components/site/SiteShell";
@@ -29,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const dynamic = "force-dynamic";
 
 const wrap = "mx-auto w-full min-w-0 max-w-7xl px-3 sm:px-6 lg:px-8";
-const h2 = `${heading} text-[clamp(1.75rem,4vw,3.4rem)] font-semibold leading-[1.12] text-[#35121d] break-words`;
+const h2 = `${heading} ${motion.beat} text-[clamp(1.75rem,4vw,3.4rem)] font-semibold leading-[1.12] text-[#35121d] break-words`;
 const pill = "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-center sm:min-h-14 sm:px-7 text-[15px] font-semibold transition-colors";
 
 const AUDIENCE_ICONS = [PenTool, Scissors, Gem, Shirt];
@@ -171,28 +172,33 @@ export default async function HomePage() {
           </div>
 
           {/* True cost and profitability — three connected outcomes */}
-          <div className="mt-8 rounded-xl border border-[#EADDE0] bg-[#FCF8F6] px-4 py-6 sm:px-8 sm:py-9">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#800020]">Costing · Pricing · Profit</p>
-            <h3 className={`${heading} mt-3 text-3xl font-semibold text-[#35121d] sm:text-4xl`}>From true cost to real profit.</h3>
-            <p className="mt-4 max-w-2xl text-base leading-8 text-[#6F565D]">Make every pricing decision with a clearer picture of what goes into your work and what comes back to your studio.</p>
-            <div className="mt-9 grid gap-4 md:grid-cols-3">
+          <div className="mt-8 overflow-hidden border border-[#EADDE0] bg-[#FCF8F6]">
+            <div className="grid lg:grid-cols-[1.05fr_.95fr]">
+              <div className="flex flex-col justify-center p-5 sm:p-8">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#800020]">Costing · Pricing · Profit</p>
+                <h3 className={`${heading} mt-3 text-3xl font-semibold text-[#35121d] sm:text-4xl`}>From true cost to real profit.</h3>
+                <p className="mt-4 max-w-2xl text-base leading-7 text-[#6F565D]">Make every pricing decision with a clearer picture of what goes into your work and what comes back to your studio.</p>
+              </div>
+              <EditorialPhoto name="costing" className="aspect-[2/1] min-h-36 lg:aspect-auto lg:min-h-64" />
+            </div>
+            <div className="grid gap-0 border-t border-[#EADDE0] md:grid-cols-3 md:divide-x md:divide-[#EADDE0]">
               {[
                 { number: "01", title: "Know your true cost", text: "Account for fabric, wastage, labour, accessories, production expenses and your share of studio overhead." },
                 { number: "02", title: "Price with confidence", text: "Build quotes around your actual costs and desired profit, with a warning when a proposed price falls below cost." },
                 { number: "03", title: "Know what you earned", text: "See the profit or loss on each completed order, not just what the customer paid." },
               ].map((item) => (
-                <article key={item.number} className="rounded-2xl border border-[#EADDE0] bg-white p-6">
+                <article key={item.number} className="border-b border-[#EADDE0] bg-white p-5 last:border-b-0 md:border-b-0 sm:p-6">
                   <span className="text-sm font-semibold text-[#A47B35]">{item.number}</span>
                   <h4 className={`${heading} mt-4 text-2xl font-semibold text-[#35121d]`}>{item.title}</h4>
                   <p className="mt-3 text-sm leading-7 text-[#6F565D]">{item.text}</p>
                 </article>
               ))}
             </div>
-            <p className={`${heading} mt-9 border-t border-[#EADDE0] pt-7 text-center text-2xl font-semibold text-[#800020] sm:text-3xl`}>Finish every order knowing whether you made money.</p>
+            <p className={`${heading} border-t border-[#EADDE0] px-5 py-5 text-center text-xl font-semibold text-[#800020] sm:text-2xl`}>Finish every order knowing whether you made money.</p>
           </div>
 
           <div className="mt-8 grid gap-4 lg:grid-cols-6">
-            <article className="flex flex-col rounded-[1.75rem] bg-[#F5ECE8] p-7 sm:p-9 lg:col-span-4">
+            <article className="flex flex-col border border-[#EADDE0] bg-[#F5ECE8] p-5 sm:p-8 lg:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className={`${heading} flex items-center gap-3 text-3xl font-semibold text-[#35121d] sm:text-4xl`}><Calculator className="size-7 shrink-0 text-[#800020]" aria-hidden="true"/>{costing.name}</h3>
                 <ExampleNote>Example job</ExampleNote>
@@ -202,19 +208,25 @@ export default async function HomePage() {
               <ExampleQuote />
             </article>
 
-            <article className="rounded-xl border border-[#EADDE0] border-t-4 border-t-[#800020] p-5 sm:p-7 lg:col-span-2">
-              <Users className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold leading-snug text-[#35121d]">{clients.name}</h3>
-              <p className="mt-2 text-sm leading-7 text-[#6F565D]">{clients.text}</p>
-              <StagePills />
+            <article className={`${motion.editorialCard} overflow-hidden border border-[#EADDE0] lg:col-span-2`}>
+              <EditorialPhoto name="fittings" className="aspect-[2/1] lg:aspect-[16/10]" />
+              <div className="p-5 sm:p-6">
+                <Users className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold leading-snug text-[#35121d]">{clients.name}</h3>
+                <p className="mt-2 text-sm leading-7 text-[#6F565D]">{clients.text}</p>
+                <StagePills />
+              </div>
             </article>
 
-            <article className="rounded-[1.75rem] border border-[#EADDE0] p-7 sm:p-8 lg:col-span-2">
-              <ClipboardList className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold text-[#35121d]">{accra.name}</h3>
-              <p className="mt-2 text-sm leading-7 text-[#6F565D]">{accra.text}</p>
-              <ShoppingTicks />
+            <article className={`${motion.editorialCard} overflow-hidden border border-[#EADDE0] lg:col-span-2`}>
+              <EditorialPhoto name="materials" className="aspect-[2/1] lg:aspect-[16/10]" />
+              <div className="p-5 sm:p-6">
+                <ClipboardList className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold text-[#35121d]">{accra.name}</h3>
+                <p className="mt-2 text-sm leading-7 text-[#6F565D]">{accra.text}</p>
+                <ShoppingTicks />
+              </div>
             </article>
 
-            <article className="rounded-[1.75rem] border border-[#EADDE0] p-7 sm:p-8 lg:col-span-2">
+            <article className="border border-[#EADDE0] p-5 sm:p-6 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-lg font-bold text-[#35121d]"><TrendingUp className="size-6 text-[#800020]" aria-hidden="true"/>{projection.name}</h3>
                 <ExampleNote>Example</ExampleNote>
@@ -223,7 +235,7 @@ export default async function HomePage() {
               <Sparkline />
             </article>
 
-            <article className="rounded-[1.75rem] border border-[#EADDE0] p-7 sm:p-8 lg:col-span-2">
+            <article className="border border-[#EADDE0] p-5 sm:p-6 lg:col-span-2">
               <Package className="mb-3 size-6 text-[#800020]" aria-hidden="true"/><h3 className="text-lg font-bold text-[#35121d]">{inventory.name}</h3>
               <p className="mt-2 text-sm leading-7 text-[#6F565D]">{inventory.text}</p>
               <StockGauges />
@@ -247,15 +259,17 @@ export default async function HomePage() {
             </a>
           </article>
 
-          <article className="relative overflow-hidden rounded-[2rem] border border-[#EADDE0] bg-white p-8 sm:p-12">
-            <RulerRule className="absolute inset-x-8 top-0 text-[#C79A45]/60 sm:inset-x-12" />
+          <article className={`${motion.editorialCard} relative overflow-hidden border border-[#EADDE0] bg-white`}>
+            <EditorialPhoto name="academy" className="aspect-[2/1] sm:aspect-[16/9]" />
+            <div className="relative p-6 sm:p-9">
+            <RulerRule className="absolute inset-x-6 top-0 text-[#C79A45]/60 sm:inset-x-9" />
             {home.academyBadge && <span className="inline-flex rounded-full bg-[#F7EDF0] px-3.5 py-1.5 text-xs font-bold text-[#800020]">{home.academyBadge}</span>}
             <h3 className={`${heading} mt-6 text-4xl font-semibold text-[#35121d] sm:text-5xl`}>{home.academyHeading}</h3>
             <p className="mt-4 max-w-sm text-[15px] leading-7 text-[#6F565D]">
               {home.academyText}
             </p>
             {courses===null?<p role="status" className="mt-4 text-sm text-[#6F565D]">The course list is temporarily unavailable. Visit the Academy to try again.</p>:courses.length > 0 && (
-              <ul className="mt-6 max-w-sm divide-y divide-dashed divide-[#C79A45]/60 border-y border-dashed border-[#C79A45]/60">
+              <ul className="mt-6 divide-y divide-dashed divide-[#C79A45]/60 border-y border-dashed border-[#C79A45]/60">
                 {courses.map((c) => <li key={c.id}><Link href={`/academy/${c.slug}`} className="flex min-h-11 min-w-0 items-center justify-between gap-3 py-3 text-sm font-semibold text-[#35121d] hover:text-[#800020]"><span className="min-w-0 break-words">{c.title}</span><span className="shrink-0 text-xs font-normal text-[#6F565D]">{c.lessonCount} {c.lessonCount===1?"lesson":"lessons"}</span></Link></li>)}
               </ul>
             )}
@@ -271,6 +285,7 @@ export default async function HomePage() {
             ) : (
               <a href="/academy#register-interest" className={`${pill} mt-8 border border-[#D9BDC4] text-[#800020] hover:bg-[#FBF3F5]`}>Register training interest <ArrowRight className="size-4" /></a>
             )}
+            </div>
           </article>
         </div>
 
@@ -289,9 +304,14 @@ export default async function HomePage() {
       {/* ───────── Products ───────── */}
       <section id="products" className="scroll-mt-24 bg-[#F5ECE8] py-14 sm:py-20">
         <div className={wrap}>
-          <h2 className={`${h2} max-w-2xl`}>{home.productsHeading}</h2>
-          {home.productsIntro && <p className="mt-4 text-base text-[#6F565D]">{home.productsIntro}</p>}
-          <Link href="/products/studio-systems" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#800020] px-5 py-3 text-sm font-semibold text-white">Compare studio systems <ArrowRight className="size-4" /></Link>
+          <div className="grid items-center gap-5 lg:grid-cols-[1.05fr_.95fr] lg:gap-10">
+            <div>
+              <h2 className={`${h2} max-w-2xl`}>{home.productsHeading}</h2>
+              {home.productsIntro && <p className="mt-4 text-base text-[#6F565D]">{home.productsIntro}</p>}
+              <Link href="/products/studio-systems" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#800020] px-5 py-3 text-sm font-semibold text-white">Compare studio systems <ArrowRight className="size-4" /></Link>
+            </div>
+            <EditorialPhoto name="resources" className="aspect-[2/1] lg:aspect-[16/7]" />
+          </div>
 
           <div className="mt-8 divide-y divide-[#EADDE0] border-t border-[#EADDE0]">
             {home.productGroups.map((g) => (
@@ -305,13 +325,13 @@ export default async function HomePage() {
                       <li key={p.name}>
                         <a
                           href={p.href} target="_blank" rel="noopener noreferrer"
-                          className={`group flex h-full min-h-[7.5rem] flex-col justify-between rounded-xl p-4 sm:min-h-[9rem] transition hover:-translate-y-1 ${free ? "bg-[#800020] text-white" : "border border-[#E3D3D3] bg-white text-[#35121d] hover:border-[#C98C96]"}`}
+                          className={`group flex h-full min-h-[6.75rem] flex-col justify-between rounded-lg p-4 sm:min-h-[7.5rem] transition-colors motion-safe:hover:-translate-y-1 motion-reduce:transition-none ${free ? "bg-[#800020] text-white" : "border border-[#E3D3D3] bg-white text-[#35121d] hover:border-[#C98C96]"}`}
                         >
                           <div className="flex items-start justify-between gap-3">
                             <span className={`grid size-10 place-items-center rounded-full ${free ? "bg-white/15" : "bg-[#F5ECE8] text-[#800020]"}`}><Icon className="size-[18px]" /></span>
                             <span className={`rounded-full px-3 py-1 text-xs font-bold ${free ? "bg-[#E8C995] text-[#421523]" : "bg-[#F7EDF0] text-[#800020]"}`}>{p.price}</span>
                           </div>
-                          <span className={`${heading} mt-6 flex items-end justify-between gap-3 text-[1.45rem] font-semibold leading-[1.1]`}>
+                          <span className={`${heading} mt-4 flex items-end justify-between gap-3 text-[1.35rem] font-semibold leading-[1.1]`}>
                             {p.name}
                             <ArrowUpRight className="size-4 shrink-0 opacity-60 transition group-hover:opacity-100" aria-hidden="true" />
                             <span className="sr-only">(opens in a new tab)</span>
