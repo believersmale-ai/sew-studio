@@ -60,7 +60,7 @@ export function SignInPanel({ next = "/academy/me", onSignedIn, intro, initialEm
         <form onSubmit={verify} className="space-y-4">
           <div>
             <h2 className="font-[family-name:var(--font-sans)] text-3xl font-semibold text-[#35121d]">Check your email</h2>
-            <p className="mt-2 text-sm leading-6 text-[#6F565D]">We sent a 6-digit code to <strong className="text-[#5b303c]">{email}</strong>. It works for 15 minutes. Check your spam folder if it does not arrive.</p>
+            <p className="mt-2 text-sm leading-6 text-[#6F565D]">We sent a 6-digit code to <strong className="text-[#5b303c]">{email}</strong>. It works for 15 minutes or until used. Use the latest code if you requested another one. Check spam if it does not arrive.</p>
           </div>
           <label className="block text-sm font-semibold text-[#5b303c]">6-digit code
             <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus className={`${field} text-center text-2xl font-semibold tracking-[.5em]`} />
@@ -69,7 +69,7 @@ export function SignInPanel({ next = "/academy/me", onSignedIn, intro, initialEm
           <button disabled={busy} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#800020] text-sm font-bold text-white transition hover:bg-[#650019] disabled:opacity-60">
             {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />} Continue
           </button>
-          <button type="button" onClick={() => { setStep("email"); setError(""); }} className="min-h-11 w-full text-center text-sm font-semibold text-[#800020] underline">Use a different email</button>
+          <button type="button" onClick={() => { setStep("email"); setError(""); }} className="min-h-11 w-full text-center text-sm font-semibold text-[#800020] underline">Request another code or change email</button>
         </form>
       )}
     </div>
