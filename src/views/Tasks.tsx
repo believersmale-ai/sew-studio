@@ -157,6 +157,8 @@ function LetterGradeBadge({ pct }: { pct: number }) {
 
 export default function Tasks() {
   const go = useNav((s) => s.go);
+  const entryAttention = useNav(s => s.params.attention === "1" ? s.selectedId : null);
+  const [attentionId, setAttentionId] = useState(entryAttention);
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isTrainee = useRole((s) => s.isTrainee);
@@ -186,6 +188,13 @@ export default function Tasks() {
   const [workType, setWorkType] = useState<"all"|"staff"|"trainee">("all");
   const [staffFilter, setStaffFilter] = useState<string>("All");
   const [priorityFilter, setPriorityFilter] = useState<string>("All Priority");
+  useEffect(() => {
+    setAttentionId(entryAttention);
+    if (entryAttention) {
+      setSearch(""); setDeadline("all"); setStaffFilter("All");
+      setWorkType("all"); setPriorityFilter("All Priority");
+    }
+  }, [entryAttention]);
 
   const { data: tasks = [], isLoading, isError, refetch } = useQuery<TaskWithRelations[]>({
     queryKey: ["tasks"],
@@ -256,6 +265,7 @@ export default function Tasks() {
 
   const filtered = useMemo(() => {
     return scopedTasks.filter((t) => {
+      if (attentionId && t.id !== attentionId) return false;
       if (staffFilter !== "All") {
         const assignee=t.manualStaffId?"manual:"+t.manualStaffId:t.staff?.id;
         if (staffFilter === "Unassigned" && assignee) return false;
@@ -269,7 +279,7 @@ export default function Tasks() {
       if(deadline==="missing" && (t.status==="Done"||t.dueDate))return false;
       return true;
     });
-  }, [scopedTasks, staffFilter, priorityFilter, search, deadline]);
+  }, [scopedTasks, staffFilter, priorityFilter, search, deadline, attentionId]);
 
   const grouped = useMemo(() => {
     const map: Record<ColumnStatus, TaskWithRelations[]> = {
@@ -398,8 +408,9 @@ export default function Tasks() {
   });
 
   const showFilters = !traineeMode && staffOptions.length > 0;
-  const filtersActive = search.trim() !== "" || deadline !== "all" || (showFilters && staffFilter !== "All") || (ownerMode && workType !== "all");
+  const filtersActive = !!attentionId || search.trim() !== "" || deadline !== "all" || (showFilters && staffFilter !== "All") || (ownerMode && workType !== "all");
   function resetFilters() {
+    setAttentionId(null);
     setSearch("");
     setDeadline("all");
     setStaffFilter("All");
@@ -439,6 +450,7 @@ export default function Tasks() {
         }
       />
 
+      {attentionId && <p role="status" className="mb-3 text-sm text-stone-600">Showing task from your daily alert. Clear filters to see all tasks.</p>}
       {ownerMode&&<div className="mb-4 flex flex-wrap gap-2" aria-label="Task type">{(["all","staff","trainee"] as const).map(kind=><button key={kind} type="button" aria-pressed={workType===kind} onClick={()=>{setWorkType(kind);setStaffFilter("All");}} className={cn("min-h-11 rounded-md border px-3 text-sm font-medium",workType===kind?"bg-[#800020] text-white border-[#800020]":"bg-white text-stone-700")}>{kind==="all"?"All work":kind==="staff"?"Staff work":"Trainee assignments"}</button>)}</div>}
       {ownerMode&&manualStaffError&&<p role="alert" className="mb-3 text-sm text-stone-600">Other-studio staff could not load. Refresh to assign them.</p>}
       <div className="mb-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search tasks" placeholder="Search task, notes or garment" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Task deadline" className="min-h-11 w-full rounded-md border bg-white px-3 text-base" value={deadline} onChange={e=>setDeadline(e.target.value)}><option value="all">All deadlines</option><option value="overdue">Overdue tasks</option><option value="missing">No deadline</option></select></div>

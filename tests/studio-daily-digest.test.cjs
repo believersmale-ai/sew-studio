@@ -131,6 +131,34 @@ test("owner default-on and durable opt-out, tenant-local counts, claim/rate limi
     for(let n=0;n<4;n++) assert.equal(await runStudioDigest(pool,minute(40),config,40,fake,4),"accepted");
     assert.equal(await runStudioDigest(pool,minute(44),config,40,fake,4),"rate_limited");
     assert.equal(await runStudioDigest(pool,minute(45),config,40,fake,4),"accepted");
+    // Opt into the new format only in this isolated synthetic run. All previous
+    // recipient eligibility, quota and retry checks exercised the legacy mode.
+    const oldFlag=process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED;
+    process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED="true";
+    try {
+      const detailed=await studio("detailed"), outside=await studio("outside");
+      await records(detailed,8); await records(outside);
+      await digestPreference(pool,outside.shop,outside.owner,false);
+      const ids=(await pool.query("select id from public.orders where shop_id=$1",[detailed.shop])).rows.map(x=>x.id);
+      const outsiders=(await pool.query("select id from public.orders where shop_id=$1",[outside.shop])).rows.map(x=>x.id);
+      assert.equal(await runStudioDigest(pool,minute(50),config,40,fake,4),"accepted");
+      const mail=seen.at(-1);
+      assert.equal(mail.recipient,detailed.email);
+      assert.match(mail.body,/Overdue orders: 8/);
+      assert.match(mail.body,/And 3 more in your Dashboard\./);
+      assert.equal((mail.body.match(/#attention=order:/g)||[]).length,7);
+      assert.equal((mail.body.match(/#attention=fitting:/g)||[]).length,2);
+      assert.equal((mail.body.match(/#attention=task:/g)||[]).length,1);
+      assert.match(mail.body,/14:00 GMT/);
+      assert.match(mail.body,/time not specified/);
+      assert.doesNotMatch(mail.body,/Sensitive|Completed task|Today task/);
+      for(const match of mail.body.matchAll(/#attention=(order|fitting|task):([a-f0-9-]+):([a-f0-9-]+)/g)){
+        assert.equal(match[2],detailed.shop);
+        if(match[1]==="order")assert.ok(ids.includes(match[3]));
+        assert.ok(!outsiders.includes(match[3]));
+      }
+      assert.equal(await runStudioDigest(pool,minute(55),config,40,fake,4),"no_work");
+    } finally { if(oldFlag===undefined) delete process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED; else process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED=oldFlag; }
   } finally {
     await pool.query("delete from public.orders where shop_id=any($1::uuid[])",[shops]);
     await pool.query("delete from public.shops where id=any($1::uuid[])",[shops]);
@@ -199,7 +227,7 @@ test("HTTP handlers keep feature default-off, enforce scheduler authentication a
   assert.deepEqual(await (await unavailable.PUT(change(false))).json(),{enabled:false,available:false});
 });
 
-test("gateway accepts only the exact counts-only template in explicitly enabled transactional mode", () => {
+test("gateway accepts exact scoped count and detailed templates in explicitly enabled transactional mode", () => {
   const fs = require("node:fs"), vm = require("node:vm");
   const source = fs.readFileSync("integrations/google-apps-script/Code.gs","utf8");
   const values = { SEWSINESS_SECRET:"m".repeat(32), SEWSINESS_MODE:"transactional" };
@@ -239,6 +267,26 @@ test("gateway accepts only the exact counts-only template in explicitly enabled 
   assert.equal(post({body:withFooter.body}).code,"accepted");
   assert.match(mockOutbox[5].body,/Studio Settings → Operations → Daily reminder email/);
   assert.equal(post({body:withFooter.body.replace("turn it off","click an unrelated link")}).code,"template_not_enabled");
+  const shopId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const id="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const info={shopId,items:[{kind:"overdue_orders",id,order_id:null,date:"2027-01-10",clock:"00:00",days:-1,total:1}]};
+  const detailed=digestMessage({...blank,overdue_orders:1},"GH",new Date("2027-01-11T07:00:00Z"),false,true,info);
+  assert.match(detailed.body,/Order #bbbbbbbb: overdue by 1 day/);
+  assert.equal(post({body:detailed.body}).code,"accepted");
+  assert.match(mockOutbox.at(-1).htmlBody,/sewsiness-wordmark.png/);
+  assert.match(mockOutbox.at(-1).htmlBody,/View record/);
+  for (const body of [
+    detailed.body.replace("Order #bbbbbbbb","Order #cccccccc"),
+    detailed.body.replace("#attention=order:","#attention=task:"),
+    detailed.body.replace("overdue by 1 day","customer Jane"),
+    detailed.body.replace("https://www.sewsiness.com/app#attention","https://outside.invalid/app#attention"),
+    detailed.body.replace("Overdue orders: 1","Overdue orders: 2"),
+    detailed.body.replace("due 2027-01-10","due 2027-01-10 <script>"),
+  ]) assert.equal(post({body}).code,"template_not_enabled");
+  const {parseAttentionLink}=require("../src/lib/digest-attention-link.ts");
+  assert.deepEqual(parseAttentionLink("#attention=order:"+shopId+":"+id),{kind:"order",shopId,id});
+  assert.equal(parseAttentionLink("#attention=order:"+shopId+":"+id+"?next=https://outside.invalid"),null);
+  assert.equal(parseAttentionLink("#attention=admin:"+shopId+":"+id),null);
   assert.equal(mockOutbox[0].name,"Sewsiness");
   assert.equal(mockOutbox[0].replyTo,"hello@sewsiness.com");
 });

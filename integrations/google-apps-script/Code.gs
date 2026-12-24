@@ -44,14 +44,17 @@ function doPost(e) {
     var from = props.getProperty('SEWSINESS_FROM') || 'sewsinessapp@gmail.com';
     if (from !== 'sewsinessapp@gmail.com' && from !== 'hello@sewsiness.com') return reply(false, 'sender_unverified');
     var current = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+    // Render only server-controlled HTML from the already-validated text.
+    // Never trust a request's htmlBody or image/markup input.
+    var html = brandedEmail_(p);
     if (current === from) {
-      MailApp.sendEmail({to: p.recipient, subject: p.title, body: p.body, name: 'Sewsiness', replyTo: 'hello@sewsiness.com'});
+      MailApp.sendEmail({to: p.recipient, subject: p.title, body: p.body, htmlBody: html, name: 'Sewsiness', replyTo: 'hello@sewsiness.com'});
     } else {
       // Gmail only accepts a verified Send mail as alias. Never fall back
       // to the deployment account or substitute a Reply-To header.
       var alias = GmailApp.getAliases().filter(function(v) { return v.toLowerCase() === from; })[0];
       if (!alias) return reply(false, 'sender_unverified');
-      GmailApp.sendEmail(p.recipient, p.title, p.body, { name: 'Sewsiness', from: alias, replyTo: 'hello@sewsiness.com' });
+      GmailApp.sendEmail(p.recipient, p.title, p.body, { htmlBody: html, name: 'Sewsiness', from: alias, replyTo: 'hello@sewsiness.com' });
     }
     return reply(true, 'accepted');
   } catch (_) {
@@ -155,12 +158,90 @@ function validDailyDigest_(p, parts) {
       parts[hasOptOut ? 6 : 5] !== 'Warm regards,\nOffice of the CEO, Sewsiness') return false;
   var labels = ['Overdue orders', 'Orders due within 7 days', "Today's fittings", 'Overdue tasks'];
   var lines = parts[2].split('\n');
-  if (lines.length < 1 || lines.length > 4) return false;
-  var last = -1;
-  return lines.every(function(line) {
-    var index = labels.indexOf(line.slice(0, line.lastIndexOf(': ')));
-    if (index <= last || !/^[1-9][0-9]{0,9}$/.test(line.slice(line.lastIndexOf(': ') + 2))) return false;
+  if (lines.length < 1 || lines.length > 28) return false;
+  // Older count-only clients remain valid. Detailed rows contain no free text
+  // and only same-site, identifier-only links. Never accept arbitrary URLs.
+  var patterns = [
+    /^- Order #([a-f0-9]{8}): overdue by [1-9][0-9]{0,8} days? \(due [0-9]{4}-[0-9]{2}-[0-9]{2}\)$/,
+    /^- Order #([a-f0-9]{8}): (?:due today|due tomorrow|due in [2-7] days) \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$/,
+    /^- Fitting #([a-f0-9]{8})(?: \(order #[a-f0-9]{8}\))?: [0-9]{4}-[0-9]{2}-[0-9]{2}(?: at (?:[01][0-9]|2[0-3]):[0-5][0-9] GMT|, time not specified \(GMT\))$/,
+    /^- Task #([a-f0-9]{8})(?: \(order #[a-f0-9]{8}\))?: overdue by [1-9][0-9]{0,8} days? \(due [0-9]{4}-[0-9]{2}-[0-9]{2}\)$/
+  ];
+  var link = /^https:\/\/www\.sewsiness\.com\/app#attention=(order|fitting|task):([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}):([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
+  var kinds = ['order', 'order', 'fitting', 'task'];
+  var last = -1, i = 0, shop = null, seen = {};
+  while (i < lines.length) {
+    var heading = lines[i++];
+    var cut = heading.lastIndexOf(': ');
+    var index = labels.indexOf(heading.slice(0, cut));
+    var count = heading.slice(cut + 2);
+    if (index <= last || !/^[1-9][0-9]{0,9}$/.test(count)) return false;
     last = index;
-    return true;
-  });
+    var n = 0;
+    while (i < lines.length && lines[i].indexOf('- ') === 0) {
+      var fields = lines[i++].split(' | ');
+      if (fields.length !== 2 || ++n > 5) return false;
+      var row = patterns[index].exec(fields[0]), target = link.exec(fields[1]);
+      if (!row || !target || target[1] !== kinds[index] || target[3].slice(0,8) !== row[1] ||
+          (shop && shop !== target[2]) || seen[target[1]+':'+target[3]]) return false;
+      shop = target[2]; seen[target[1]+':'+target[3]] = true;
+    }
+    if (n > 0) {
+      if (n !== Math.min(Number(count),5)) return false;
+      if (Number(count) > n && lines[i++] !== 'And '+(Number(count)-n)+' more in your Dashboard.') return false;
+    }
+  }
+  return true;
+}
+
+function escapeEmail_(value) {
+  return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function brandedEmail_(p) {
+  var host = 'https://www.sewsiness.com';
+  var label = {
+    password_reset:'Reset password', platform_studio_recovery:'Choose new password',
+    admin_password_reset:'Reset password', studio_owner_welcome:'Open your studio',
+    studio_invitation:'Open your studio', 'academy-sign-in':'Open learning portal',
+    freelancer_verification:'Verify account', 'training-registration':'Open training',
+    daily_digest:'Open Dashboard'
+  }[p.type] || 'Open secure link';
+  var linkSafe = function(u) {
+    return /^https:\/\/(?:www\.)?sewsiness\.com(?:\/[^\s<>"']*)?$/.test(u) ||
+      (p.type === 'training-registration' && /^https:\/\/(?:meet\.google\.com|(?:[a-z0-9-]+\.)?zoom\.us|(?:www\.)?youtube\.com|youtu\.be|teams\.microsoft\.com|chat\.whatsapp\.com)(?:\/[^\s<>"']*)?$/.test(u));
+  };
+  var button = function(url,text) {
+    return '<a href="'+escapeEmail_(url)+'" style="display:inline-block;background:#800020;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:13px 20px;border-radius:6px;line-height:20px">'+escapeEmail_(text)+'</a>';
+  };
+  var lineHtml = function(line) {
+    if (p.type === 'daily_digest') {
+      if (/^(Overdue orders|Orders due within 7 days|Today's fittings|Overdue tasks): [1-9][0-9]*$/.test(line)) {
+        return '<div style="margin:17px 0 7px;border-top:1px solid #eadde0;padding-top:12px;font-weight:700;color:#800020">'+escapeEmail_(line)+'</div>';
+      }
+      var row = /^(.*?) \| (https:\/\/[^\s]+)$/.exec(line);
+      if (row && linkSafe(row[2])) {
+        return '<div style="margin:0 0 9px;padding:10px 12px;background:#faf6f3;border-left:3px solid #be9348;line-height:1.55">'+escapeEmail_(row[1].replace(/^- /,''))+'<br><a href="'+escapeEmail_(row[2])+'" style="color:#800020;font-weight:700;text-decoration:underline">View record</a></div>';
+      }
+    }
+    if (linkSafe(line)) return '<div style="margin:12px 0 16px">'+button(line,label)+'</div>';
+    var academyLink = /^Or open this link on the same device: (https:\/\/[^\s]+)$/.exec(line);
+    if (p.type === 'academy-sign-in' && academyLink && linkSafe(academyLink[1])) return '<div style="margin:12px 0 16px"><p>Or open this link on the same device:</p>'+button(academyLink[1],label)+'</div>';
+    if (/^Your sign-in code is [0-9]{6}\. It works for 15 minutes\.$/.test(line)) {
+      var code = /[0-9]{6}/.exec(line)[0];
+      return '<div style="padding:14px;background:#faf6f3;border:1px solid #e4d3ae;text-align:center;color:#391019"><strong style="font-size:28px;letter-spacing:5px">'+code+'</strong><br><span style="font-size:13px">Your sign-in code works for 15 minutes.</span></div>';
+    }
+    return line.split(/(https:\/\/[^\s<>"']+)/g).map(function(piece,i) {
+      return i%2 && linkSafe(piece) ? '<a href="'+escapeEmail_(piece)+'" style="color:#800020;word-break:break-all;text-decoration:underline">'+escapeEmail_(piece)+'</a>' : escapeEmail_(piece);
+    }).join('');
+  };
+  var content = p.body.split('\n\n').filter(function(part,index) { return index !== 0 || part !== p.title; }).map(function(part) {
+    var detailBlock = p.type === 'daily_digest' && /^(Overdue orders|Orders due within 7 days|Today's fittings|Overdue tasks): [1-9]/.test(part);
+    return '<div style="margin:0 0 14px;line-height:1.65;font-size:15px;color:#3f2027">'+part.split('\n').map(lineHtml).join(detailBlock ? '' : '<br>')+'</div>';
+  }).join('');
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeEmail_(p.title)+'</title></head>'+
+    '<body style="margin:0;background:#f5f0ed;padding:20px 8px;color:#3f2027;font-family:Arial,Helvetica,sans-serif">'+
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e8dce0;border-radius:10px;overflow:hidden"><tr><td style="height:6px;background:#800020"></td></tr>'+
+    '<tr><td align="center" style="padding:22px 14px 14px;border-bottom:2px solid #be9348"><img src="'+host+'/brand/sewsiness-wordmark.png" alt="Sewsiness — Fashion Atelier Management" width="200" style="display:block;width:200px;max-width:100%;height:auto;margin:auto"><div style="margin-top:8px;color:#800020;font-size:11px;font-weight:700;letter-spacing:2px">DESIGN · MANAGE · GROW</div></td></tr>'+
+    '<tr><td style="padding:24px 22px"><h1 style="font-family:Georgia,Times,serif;margin:0 0 18px;font-size:25px;font-weight:700;line-height:1.25;color:#391019">'+escapeEmail_(p.title)+'</h1>'+content+'</td></tr>'+
+    '<tr><td style="background:#391019;color:#fff;text-align:center;padding:17px 15px;font-size:12px;line-height:1.6"><strong style="color:#e6c58d">Sewsiness | Fashion Atelier Management</strong><br><a href="'+host+'/" style="color:#fff;text-decoration:underline">sewsiness.com</a><br>Official Sewsiness communication</td></tr></table></body></html>';
 }
