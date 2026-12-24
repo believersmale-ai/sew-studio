@@ -962,7 +962,7 @@ export function digestDay(now: Date): string | null {
 
 type Totals = { overdue_orders: number; due_soon: number; today_fittings: number; overdue_tasks: number };
 type DigestKind = "overdue_orders" | "due_soon" | "today_fittings" | "overdue_tasks";
-type DigestDetail = { kind: DigestKind; id: string; order_id: string | null; date: string; clock: string; days: number; total: number };
+export type DigestDetail = { kind: DigestKind; id: string; order_id: string | null; date: string; clock: string; days: number; total: number };
 type DigestIdentity = { ownerName: string | null; studioName: string | null };
 type Candidate = Totals & { details?: DigestDetail[]; identity?: DigestIdentity; shop_id: string; email: string; owner_id: string; recipient_country: string | null };
 type Script = { url: string; secret: string };
@@ -999,7 +999,7 @@ function detailLine(item: DigestDetail, shopId: string): string | null {
 
 // Only short, single-line display labels from the authenticated owner's studio.
 // Reject control characters, HTML, embedded URLs, email addresses and unsupported punctuation.
-function identityLabel(value: string | null | undefined, limit: number): string | null {
+export function identityLabel(value: string | null | undefined, limit: number): string | null {
   if (typeof value !== "string") return null;
   const label = value.trim();
   return label.length > 0 && label.length <= limit &&
@@ -1098,7 +1098,7 @@ const FIND_NEXT = `
   order by d.shop_id is not null, e.shop_id limit 1`;
 
 // No customer, garment, staff, task title, notes or prices are selected.
-const FIND_DETAILS = `
+export const FIND_DETAILS = `
   with bounds as (select ($1::date::timestamp at time zone 'Africa/Accra') as day_start,
                     (($1::date+1)::timestamp at time zone 'Africa/Accra') as next_day,
                     (($1::date+8)::timestamp at time zone 'Africa/Accra') as due_end),
