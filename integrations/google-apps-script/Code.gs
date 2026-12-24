@@ -206,29 +206,39 @@ function brandedEmail_(p) {
     freelancer_verification:'Verify account', 'training-registration':'Open training',
     daily_digest:'Open Dashboard'
   }[p.type] || 'Open secure link';
+  var section = ({
+    password_reset:'ACCOUNT SECURITY', platform_studio_recovery:'ACCOUNT SECURITY',
+    admin_password_reset:'ACCOUNT SECURITY', studio_owner_welcome:'STUDIO ACCOUNT',
+    studio_invitation:'STUDIO TEAM', 'academy-sign-in':'ACADEMY',
+    'training-registration':'ACADEMY', freelancer_verification:'FREELANCER ACCOUNT',
+    'customer-verification':'CUSTOMER ACCOUNT', 'customer-studio-invitation':'CUSTOMER ACCOUNT',
+    daily_digest:'STUDIO OPERATIONS'
+  })[p.type] || 'OFFICIAL EMAIL';
+  var heading = p.type === 'daily_digest' ? 'Your studio needs attention today' :
+    p.type === 'academy-sign-in' ? 'Your Academy sign-in code' : p.title;
   var linkSafe = function(u) {
     return /^https:\/\/(?:www\.)?sewsiness\.com(?:\/[^\s<>"']*)?$/.test(u) ||
       (p.type === 'training-registration' && /^https:\/\/(?:meet\.google\.com|(?:[a-z0-9-]+\.)?zoom\.us|(?:www\.)?youtube\.com|youtu\.be|teams\.microsoft\.com|chat\.whatsapp\.com)(?:\/[^\s<>"']*)?$/.test(u));
   };
   var button = function(url,text) {
-    return '<a href="'+escapeEmail_(url)+'" style="display:inline-block;background:#800020;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:13px 20px;border-radius:6px;line-height:20px">'+escapeEmail_(text)+'</a>';
+    return '<a href="'+escapeEmail_(url)+'" style="display:inline-block;background:#800020;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:12px 18px;border-radius:5px;line-height:20px">'+escapeEmail_(text)+'</a>';
   };
   var lineHtml = function(line) {
     if (p.type === 'daily_digest') {
       if (/^(Overdue orders|Orders due within 7 days|Today's fittings|Overdue tasks): [1-9][0-9]*$/.test(line)) {
-        return '<div style="margin:17px 0 7px;border-top:1px solid #eadde0;padding-top:12px;font-weight:700;color:#800020">'+escapeEmail_(line)+'</div>';
+        return '<div style="margin:12px 0 2px;border-top:1px solid #e9e0df;padding-top:9px;font-size:13px;font-weight:700;color:#800020">'+escapeEmail_(line)+'</div>';
       }
       var row = /^(.*?) \| (https:\/\/[^\s]+)$/.exec(line);
       if (row && linkSafe(row[2])) {
-        return '<div style="margin:0 0 9px;padding:10px 12px;background:#faf6f3;border-left:3px solid #be9348;line-height:1.55">'+escapeEmail_(row[1].replace(/^- /,''))+'<br><a href="'+escapeEmail_(row[2])+'" style="color:#800020;font-weight:700;text-decoration:underline">View record</a></div>';
+        return '<div style="margin:0;padding:7px 0 9px;line-height:1.45;font-size:14px;color:#402a2e">'+escapeEmail_(row[1].replace(/^- /,''))+'<br><a href="'+escapeEmail_(row[2])+'" style="color:#800020;font-size:13px;font-weight:700;text-decoration:underline">View record</a></div>';
       }
     }
-    if (linkSafe(line)) return '<div style="margin:12px 0 16px">'+button(line,label)+'</div>';
+    if (linkSafe(line)) return '<div style="margin:8px 0 12px">'+button(line,label)+'</div>';
     var academyLink = /^Or open this link on the same device: (https:\/\/[^\s]+)$/.exec(line);
-    if (p.type === 'academy-sign-in' && academyLink && linkSafe(academyLink[1])) return '<div style="margin:12px 0 16px"><p>Or open this link on the same device:</p>'+button(academyLink[1],label)+'</div>';
+    if (p.type === 'academy-sign-in' && academyLink && linkSafe(academyLink[1])) return '<div style="margin:8px 0 12px"><p>Or open this link on the same device:</p>'+button(academyLink[1],label)+'</div>';
     if (/^Your sign-in code is [0-9]{6}\. It works for 15 minutes\.$/.test(line)) {
       var code = /[0-9]{6}/.exec(line)[0];
-      return '<div style="padding:14px;background:#faf6f3;border:1px solid #e4d3ae;text-align:center;color:#391019"><strong style="font-size:28px;letter-spacing:5px">'+code+'</strong><br><span style="font-size:13px">Your sign-in code works for 15 minutes.</span></div>';
+      return '<div style="padding:12px 15px;background:#faf7f3;border-left:3px solid #bf974d;text-align:left;color:#391019"><strong style="font-size:28px;letter-spacing:4px">'+code+'</strong><br><span style="font-size:13px">Your sign-in code works for 15 minutes.</span></div>';
     }
     return line.split(/(https:\/\/[^\s<>"']+)/g).map(function(piece,i) {
       return i%2 && linkSafe(piece) ? '<a href="'+escapeEmail_(piece)+'" style="color:#800020;word-break:break-all;text-decoration:underline">'+escapeEmail_(piece)+'</a>' : escapeEmail_(piece);
@@ -236,12 +246,12 @@ function brandedEmail_(p) {
   };
   var content = p.body.split('\n\n').filter(function(part,index) { return index !== 0 || part !== p.title; }).map(function(part) {
     var detailBlock = p.type === 'daily_digest' && /^(Overdue orders|Orders due within 7 days|Today's fittings|Overdue tasks): [1-9]/.test(part);
-    return '<div style="margin:0 0 14px;line-height:1.65;font-size:15px;color:#3f2027">'+part.split('\n').map(lineHtml).join(detailBlock ? '' : '<br>')+'</div>';
+    return '<div style="margin:0 0 11px;line-height:1.55;font-size:15px;color:#3f2027">'+part.split('\n').map(lineHtml).join(detailBlock ? '' : '<br>')+'</div>';
   }).join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeEmail_(p.title)+'</title></head>'+
-    '<body style="margin:0;background:#f5f0ed;padding:20px 8px;color:#3f2027;font-family:Arial,Helvetica,sans-serif">'+
-    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e8dce0;border-radius:10px;overflow:hidden"><tr><td style="height:6px;background:#800020"></td></tr>'+
-    '<tr><td align="center" style="padding:22px 14px 14px;border-bottom:2px solid #be9348"><img src="'+host+'/brand/sewsiness-wordmark.png" alt="Sewsiness — Fashion Atelier Management" width="200" style="display:block;width:200px;max-width:100%;height:auto;margin:auto"><div style="margin-top:8px;color:#800020;font-size:11px;font-weight:700;letter-spacing:2px">DESIGN · MANAGE · GROW</div></td></tr>'+
-    '<tr><td style="padding:24px 22px"><h1 style="font-family:Georgia,Times,serif;margin:0 0 18px;font-size:25px;font-weight:700;line-height:1.25;color:#391019">'+escapeEmail_(p.title)+'</h1>'+content+'</td></tr>'+
-    '<tr><td style="background:#391019;color:#fff;text-align:center;padding:17px 15px;font-size:12px;line-height:1.6"><strong style="color:#e6c58d">Sewsiness | Fashion Atelier Management</strong><br><a href="'+host+'/" style="color:#fff;text-decoration:underline">sewsiness.com</a><br>Official Sewsiness communication</td></tr></table></body></html>';
+    '<body style="margin:0;background:#f6f3f1;padding:12px 6px;color:#3f2027;font-family:Arial,Helvetica,sans-serif">'+
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:540px;margin:0 auto;background:#fff;border:1px solid #e8dce0;border-radius:5px;overflow:hidden"><tr><td style="height:3px;background:#bd9650"></td></tr>'+
+    '<tr><td style="padding:12px 20px;border-bottom:1px solid #e9e0df"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="vertical-align:middle;width:125px"><img src="'+host+'/brand/sewsiness-wordmark.png" alt="Sewsiness" width="122" style="display:block;width:122px;max-width:100%;height:auto"></td><td align="right" style="vertical-align:middle;color:#800020;font-size:10px;font-weight:700;letter-spacing:1px;padding-left:8px">'+section+'</td></tr></table></td></tr>'+
+    '<tr><td style="padding:19px 20px 8px"><h1 style="font-family:Georgia,Times,serif;margin:0 0 13px;font-size:23px;font-weight:700;line-height:1.25;color:#391019">'+escapeEmail_(heading)+'</h1>'+content+'</td></tr>'+
+    '<tr><td style="border-top:1px solid #e9e0df;padding:12px 20px;color:#765d63;font-size:11px;line-height:1.55"><strong style="color:#800020">Sewsiness</strong> · Design · Manage · Grow<br>Official communication · <a href="'+host+'/" style="color:#800020;text-decoration:underline">sewsiness.com</a></td></tr></table></body></html>';
 }
