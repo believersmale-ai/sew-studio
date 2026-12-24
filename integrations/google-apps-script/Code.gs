@@ -150,10 +150,20 @@ function validTransactional_(p) {
   return false;
 }
 
+// Validate the optional display names independently, preserving legacy emails.
+function validDigestIdentity_(label, limit) {
+  return typeof label === 'string' && label.length > 0 && label.length <= limit && label === label.trim() &&
+    /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .,'’&()_-]*$/u.test(label) &&
+    !/\b(?:www\.|[a-z0-9-]+\.[a-z]{2,}\b)/i.test(label);
+}
 function validDailyDigest_(p, parts) {
+  var greeting = /^(Good morning|Good afternoon|Good evening|Hello),(?: (.+),)?$/.exec(parts[0] || '');
+  var intro = 'Here is what needs your attention in Sewsiness today:';
+  var studio = /^Studio: (.+)\nHere is what needs your attention in Sewsiness today:$/.exec(parts[1] || '');
+  if (!greeting || (greeting[2] && !validDigestIdentity_(greeting[2],80)) ||
+      (parts[1] !== intro && (!studio || !validDigestIdentity_(studio[1],120)))) return false;
   var hasOptOut = parts.length === 7 && parts[5] === 'To stop daily reminder emails, open Studio Settings → Operations → Daily reminder email and turn it off.';
   if ((!hasOptOut && parts.length !== 6) || p.title !== 'Sewsiness: Your studio needs attention today' ||
-      ['Good morning,', 'Good afternoon,', 'Good evening,', 'Hello,'].indexOf(parts[0]) < 0 || parts[1] !== 'Here is what needs your attention in Sewsiness today:' ||
       parts[3] !== 'Open your Dashboard for details:' || parts[4] !== 'https://www.sewsiness.com/app' ||
       parts[hasOptOut ? 6 : 5] !== 'Warm regards,\nOffice of the CEO, Sewsiness') return false;
   var labels = ['Overdue orders', 'Orders due within 7 days', "Today's fittings", 'Overdue tasks'];

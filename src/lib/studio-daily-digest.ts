@@ -963,7 +963,8 @@ export function digestDay(now: Date): string | null {
 type Totals = { overdue_orders: number; due_soon: number; today_fittings: number; overdue_tasks: number };
 type DigestKind = "overdue_orders" | "due_soon" | "today_fittings" | "overdue_tasks";
 type DigestDetail = { kind: DigestKind; id: string; order_id: string | null; date: string; clock: string; days: number; total: number };
-type Candidate = Totals & { details?: DigestDetail[]; shop_id: string; email: string; owner_id: string; recipient_country: string | null };
+type DigestIdentity = { ownerName: string | null; studioName: string | null };
+type Candidate = Totals & { details?: DigestDetail[]; identity?: DigestIdentity; shop_id: string; email: string; owner_id: string; recipient_country: string | null };
 type Script = { url: string; secret: string };
 type Result = "accepted" | "retryable" | "failed" | "unconfirmed";
 const DETAIL_LIMIT = 5;
@@ -996,8 +997,18 @@ function detailLine(item: DigestDetail, shopId: string): string | null {
   return "- " + line + " | " + DAILY_DIGEST_URL + "#attention=" + kind + ":" + shopId + ":" + item.id;
 }
 
+// Only short, single-line display labels from the authenticated owner's studio.
+// Reject control characters, HTML, embedded URLs, email addresses and unsupported punctuation.
+function identityLabel(value: string | null | undefined, limit: number): string | null {
+  if (typeof value !== "string") return null;
+  const label = value.trim();
+  return label.length > 0 && label.length <= limit &&
+    /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .,'’&()_-]*$/u.test(label) &&
+    !/\b(?:www\.|[a-z0-9-]+\.[a-z]{2,}\b)/i.test(label) ? label : null;
+}
+
 export function digestMessage(counts: Totals, country?: string | null, at = new Date(), legacyMorning = false, optOutFooter = false,
-  detail?: { shopId: string; items: DigestDetail[] }) {
+  detail?: { shopId: string; items: DigestDetail[] }, identity?: DigestIdentity) {
   const items: ReadonlyArray<readonly [DigestKind, string]> = [
     ["overdue_orders", "Overdue orders"],
     ["due_soon", "Orders due within 7 days"],
@@ -1015,10 +1026,14 @@ export function digestMessage(counts: Totals, country?: string | null, at = new 
     return [heading, ...rows, ...(more > 0 ? ["And " + more + " more in your Dashboard."] : [])].join("\n");
   });
   if (!lines.length) return null;
+  const greeting = legacyMorning ? "Good morning," : localGreeting(country, at);
+  const owner = identityLabel(identity?.ownerName, 80);
+  const studio = identityLabel(identity?.studioName, 120);
   return {
     title: "Sewsiness: Your studio needs attention today",
     body: [
-      legacyMorning ? "Good morning," : localGreeting(country, at), "Here is what needs your attention in Sewsiness today:",
+      owner ? greeting + " " + owner + "," : greeting,
+      (studio ? "Studio: " + studio + "\n" : "") + "Here is what needs your attention in Sewsiness today:",
       lines.join("\n"), "Open your Dashboard for details:", DAILY_DIGEST_URL,
       ...(optOutFooter ? ["To stop daily reminder emails, open Studio Settings → Operations → Daily reminder email and turn it off."] : []),
       "Warm regards,\nOffice of the CEO, Sewsiness",
@@ -1131,7 +1146,8 @@ async function deliver(candidate: Candidate, script: Script, fetchMail: typeof f
   const content = digestMessage(candidate, candidate.recipient_country, new Date(),
     process.env.SEWSINESS_RECIPIENT_LOCAL_GREETING_ENABLED !== "true",
     process.env.SEWSINESS_DAILY_DIGEST_OPTOUT_FOOTER_ENABLED === "true",
-    candidate.details ? { shopId: candidate.shop_id, items: candidate.details } : undefined);
+    candidate.details ? { shopId: candidate.shop_id, items: candidate.details } : undefined,
+    candidate.identity);
   if (!content || candidate.email.length > 254 || !DIGEST_MAILBOX.test(candidate.email)) return "failed";
   try {
     const response = await fetchMail(script.url, {
@@ -1202,11 +1218,14 @@ export async function runStudioDigest(pool: Pool, now: Date, script: Script, cap
   }
   if (!candidate) return "no_work";
   // A different owner/address cannot inherit consent. Recheck right before sending.
-  const { rowCount } = await pool.query(
-    "select 1 " + ELIGIBLE + " and s.id=$1 and pr.id=$2 and lower(trim(a.email))=$3",
+  const personalize = process.env.SEWSINESS_DAILY_DIGEST_PERSONALIZED_ENABLED === "true";
+  const { rowCount, rows: identities } = await pool.query<DigestIdentity>(
+    (personalize ? 'select pr.full_name as "ownerName", s.name as "studioName" ' : "select 1 ") +
+    ELIGIBLE + " and s.id=$1 and pr.id=$2 and lower(trim(a.email))=$3",
     [candidate.shop_id, candidate.owner_id, candidate.email],
   );
-  const state = rowCount ? await deliver(candidate, script, fetchMail) : "suppressed";
+  if (personalize && rowCount === 1) candidate.identity = identities[0];
+  const state = rowCount === 1 ? await deliver(candidate, script, fetchMail) : "suppressed";
   await pool.query(
     "update public.studio_daily_digest_deliveries set state=$3 where shop_id=$1 and digest_day=$2::date and state='dispatching'",
     [candidate.shop_id, day, state],
