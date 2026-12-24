@@ -27,6 +27,22 @@ test("recipient country determines local greeting, including DST and unknown or 
   }
 });
 
+
+test("personalized daily reminder uses real display names, local greeting and safe fallbacks", () => {
+  const at = new Date("2026-12-22T15:05:00Z");
+  const counts = {...blank, due_soon: 1};
+  let mail = digestMessage(counts,"Kenya",at,false,true,undefined,{ownerName:"Ési O’Neill",studioName:"Esma Closet & Co."});
+  assert.match(mail.body,/^Good evening, Ési O’Neill,\n\nStudio: Esma Closet & Co\.\nHere is what needs your attention/);
+  mail = digestMessage(counts,null,at,false,false,undefined,{ownerName:"Bad\nName",studioName:"https://outside.invalid"});
+  assert.match(mail.body,/^Hello,\n\nHere is what needs your attention/);
+  for(const unsafe of ["<img src=x>","john@example.com","evil.example","A\u202eB","X".repeat(121)]) {
+    const body=digestMessage(counts,"Ghana",at,false,false,undefined,{ownerName:unsafe,studioName:unsafe}).body;
+    assert.ok(!body.includes(unsafe));
+    assert.ok(body.startsWith("Good afternoon,\n\nHere"));
+  }
+  assert.equal(digestMessage(blank,"Ghana",at,false,false,undefined,{ownerName:"A",studioName:"B"}),null);
+});
+
 test("owner default-on and durable opt-out, tenant-local counts, claim/rate limits and safe retries", { skip: !db }, async () => {
   const url = new URL(db);
   assert.equal(url.hostname, "127.0.0.1");
@@ -134,9 +150,15 @@ test("owner default-on and durable opt-out, tenant-local counts, claim/rate limi
     // Opt into the new format only in this isolated synthetic run. All previous
     // recipient eligibility, quota and retry checks exercised the legacy mode.
     const oldFlag=process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED;
+    const oldPersonalize=process.env.SEWSINESS_DAILY_DIGEST_PERSONALIZED_ENABLED;
     process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED="true";
+    process.env.SEWSINESS_DAILY_DIGEST_PERSONALIZED_ENABLED="true";
     try {
       const detailed=await studio("detailed"), outside=await studio("outside");
+      await pool.query("update public.profiles set full_name=$2 where id=$1",[detailed.owner,"Synthetic Owner"]);
+      await pool.query("update public.shops set name=$2 where id=$1",[detailed.shop,"Synthetic Studio"]);
+      await pool.query("update public.profiles set full_name=$2 where id=$1",[outside.owner,"Other Owner"]);
+      await pool.query("update public.shops set name=$2 where id=$1",[outside.shop,"Other Studio"]);
       await records(detailed,8); await records(outside);
       await digestPreference(pool,outside.shop,outside.owner,false);
       const ids=(await pool.query("select id from public.orders where shop_id=$1",[detailed.shop])).rows.map(x=>x.id);
@@ -144,6 +166,8 @@ test("owner default-on and durable opt-out, tenant-local counts, claim/rate limi
       assert.equal(await runStudioDigest(pool,minute(50),config,40,fake,4),"accepted");
       const mail=seen.at(-1);
       assert.equal(mail.recipient,detailed.email);
+      assert.match(mail.body,/^(Good morning|Good afternoon|Good evening|Hello), Synthetic Owner,\n\nStudio: Synthetic Studio\n/);
+      assert.doesNotMatch(mail.body,/Other Owner|Other Studio/);
       assert.match(mail.body,/Overdue orders: 8/);
       assert.match(mail.body,/And 3 more in your Dashboard\./);
       assert.equal((mail.body.match(/#attention=order:/g)||[]).length,7);
@@ -158,7 +182,8 @@ test("owner default-on and durable opt-out, tenant-local counts, claim/rate limi
         assert.ok(!outsiders.includes(match[3]));
       }
       assert.equal(await runStudioDigest(pool,minute(55),config,40,fake,4),"no_work");
-    } finally { if(oldFlag===undefined) delete process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED; else process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED=oldFlag; }
+    } finally { if(oldFlag===undefined) delete process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED; else process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED=oldFlag;
+      if(oldPersonalize===undefined) delete process.env.SEWSINESS_DAILY_DIGEST_PERSONALIZED_ENABLED; else process.env.SEWSINESS_DAILY_DIGEST_PERSONALIZED_ENABLED=oldPersonalize; }
   } finally {
     await pool.query("delete from public.orders where shop_id=any($1::uuid[])",[shops]);
     await pool.query("delete from public.shops where id=any($1::uuid[])",[shops]);
@@ -282,6 +307,18 @@ test("gateway accepts exact scoped count and detailed templates in explicitly en
     detailed.body.replace("https://www.sewsiness.com/app#attention","https://outside.invalid/app#attention"),
     detailed.body.replace("Overdue orders: 1","Overdue orders: 2"),
     detailed.body.replace("due 2027-01-10","due 2027-01-10 <script>"),
+  ]) assert.equal(post({body}).code,"template_not_enabled");
+  const named=digestMessage({...blank,overdue_orders:1},"GH",new Date("2027-01-11T07:00:00Z"),false,true,info,{ownerName:"Ama O’Neil",studioName:"Example & Studio"});
+  assert.equal(post({body:named.body}).code,"accepted");
+  assert.match(mockOutbox.at(-1).htmlBody,/Good morning, Ama O’Neil,/);
+  assert.match(mockOutbox.at(-1).htmlBody,/Studio: Example &amp; Studio/);
+  for(const body of [
+    named.body.replace("Ama O’Neil","<script>alert(1)</script>"),
+    named.body.replace("Ama O’Neil","person@example.com"),
+    named.body.replace("Ama O’Neil","A\nB"),
+    named.body.replace("Example & Studio","https://outside.invalid"),
+    named.body.replace("Example & Studio","outside.invalid"),
+    named.body.replace("Example & Studio","X".repeat(121)),
   ]) assert.equal(post({body}).code,"template_not_enabled");
   const {parseAttentionLink}=require("../src/lib/digest-attention-link.ts");
   assert.deepEqual(parseAttentionLink("#attention=order:"+shopId+":"+id),{kind:"order",shopId,id});
