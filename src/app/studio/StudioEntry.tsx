@@ -9,6 +9,7 @@ import { useAuth } from "@/stores/auth";
 import { useNav } from "@/stores/nav";
 import { setOnSessionExpired } from "@/lib/api";
 import { getStudioEntry } from "@/lib/studio-entry";
+import { parseAttentionLink } from "@/lib/digest-attention-link";
 import { useIdleLogout } from "@/hooks/useIdleLogout";
 import { Lock, Crown, Eye } from "lucide-react";
 import { toast } from "sonner";
@@ -260,7 +261,7 @@ function StudioIntro({ onContinue }: { onContinue: () => void }) {
 }
 
 function AuthGate({ release }: { release: string | null }) {
-  const { status, hydrate } = useAuth();
+  const { status, hydrate, user } = useAuth();
   const [introDismissed, setIntroDismissed] = useState(false);
   const [entry, setEntry] = useState<ReturnType<typeof getStudioEntry> | null>(null);
   useEffect(() => {
@@ -284,6 +285,25 @@ function AuthGate({ release }: { release: string | null }) {
       toast.error("Google sign-in could not be completed. Use your password or try again.");
     }
   }, [status]);
+  // Resolve email fragments only after authentication, and never change
+  // studios or grant permissions. Existing API and view guards remain in force.
+  useEffect(() => {
+    if (status !== "authenticated" || !user) return;
+    const openAttention = () => {
+      const target = parseAttentionLink(window.location.hash);
+      if (!target) return;
+      if (user.role !== "madam" || user.shopId !== target.shopId) {
+        toast.info("Switch to the studio that received this alert, then reopen the link.");
+        return;
+      }
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      useNav.getState().go(target.kind === "order" ? "order" : target.kind === "fitting" ? "fittings" : "tasks",
+        { id: target.id, params: { attention: "1" } });
+    };
+    openAttention();
+    window.addEventListener("hashchange", openAttention);
+    return () => window.removeEventListener("hashchange", openAttention);
+  }, [status, user]);
   useIdleLogout(status === "authenticated");
 
   useEffect(() => {
