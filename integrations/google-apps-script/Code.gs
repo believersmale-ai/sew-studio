@@ -223,6 +223,11 @@ function brandedEmail_(p) {
   var button = function(url,text) {
     return '<a href="'+escapeEmail_(url)+'" style="display:inline-block;background:#800020;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:12px 18px;border-radius:5px;line-height:20px">'+escapeEmail_(text)+'</a>';
   };
+  var selectableCode = function(code, shortCode) {
+    return '<code style="display:inline-block;font-family:Consolas,Monaco,monospace;font-weight:700;user-select:all;-webkit-user-select:all;'+
+      (shortCode?'font-size:28px;letter-spacing:3px':'font-size:15px;word-break:break-all;overflow-wrap:anywhere')+
+      ';color:#391019">'+escapeEmail_(code)+'</code><br><span style="font-size:12px;color:#765d63">Select the code to copy it (press and hold on mobile).</span>';
+  };
   var lineHtml = function(line) {
     if (p.type === 'daily_digest') {
       if (/^(Overdue orders|Orders due within 7 days|Today's fittings|Overdue tasks): [1-9][0-9]*$/.test(line)) {
@@ -238,7 +243,10 @@ function brandedEmail_(p) {
     if (p.type === 'academy-sign-in' && academyLink && linkSafe(academyLink[1])) return '<div style="margin:8px 0 12px"><p>Or open this link on the same device:</p>'+button(academyLink[1],label)+'</div>';
     if (/^Your sign-in code is [0-9]{6}\. It works for 15 minutes\.$/.test(line)) {
       var code = /[0-9]{6}/.exec(line)[0];
-      return '<div style="padding:12px 15px;background:#faf7f3;border-left:3px solid #bf974d;text-align:left;color:#391019"><strong style="font-size:28px;letter-spacing:4px">'+code+'</strong><br><span style="font-size:13px">Your sign-in code works for 15 minutes.</span></div>';
+      return '<div style="padding:12px 15px;background:#faf7f3;border-left:3px solid #bf974d;text-align:left;color:#391019">'+selectableCode(code,true)+'<br><span style="font-size:13px">Your sign-in code works for 15 minutes.</span></div>';
+    }
+    if ((p.type === 'customer-verification' || p.type === 'customer-studio-invitation') && /^[A-Za-z0-9_-]{43}$/.test(line)) {
+      return '<div style="padding:10px 12px;background:#faf7f3;border-left:3px solid #bf974d">'+selectableCode(line,false)+'</div>';
     }
     return line.split(/(https:\/\/[^\s<>"']+)/g).map(function(piece,i) {
       return i%2 && linkSafe(piece) ? '<a href="'+escapeEmail_(piece)+'" style="color:#800020;word-break:break-all;text-decoration:underline">'+escapeEmail_(piece)+'</a>' : escapeEmail_(piece);
