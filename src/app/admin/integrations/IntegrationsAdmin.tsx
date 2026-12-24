@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, MessageCircle, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { api, apiErrorMessage, apiGet } from "@/lib/api";
 
 type Source = "admin" | "environment" | "default" | "none";
@@ -116,6 +116,12 @@ export function IntegrationsAdmin() {
           <p className="mt-2 max-w-2xl text-sm text-slate-500">Change email, notification and AI settings without redeploying. A value saved here wins over the server setting; remove it to fall back. Keys are stored encrypted and are never shown again.</p>
           {data && <p className="mt-2 text-sm text-slate-600">Secure public address for emails and certificates: <strong>{data.appUrl}</strong>. Website navigation can be edited under <a className="font-medium text-[#800020] underline" href="/admin/website">Website content → Addresses and links</a>.</p>}
         </header>
+
+        {data && <section className={card}>
+          <h2 className="flex items-center gap-2 text-lg font-semibold"><MessageCircle className="size-5 text-[#800020]" aria-hidden="true" /> WhatsApp connection</h2>
+          <p className="mt-1 text-sm text-slate-500">Connect the official business number through iZap. Existing email alerts remain independent.</p>
+          <a className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#800020] px-4 py-2 text-sm font-medium text-white hover:bg-[#650019]" href="/admin/integrations/whatsapp">Open WhatsApp setup</a>
+        </section>}
 
         {data?.fallbackEncryptionKey && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">For stronger protection, add a <code className="rounded bg-amber-100 px-1">SETTINGS_ENCRYPTION_KEY</code> variable (any long random text) to the server. Until then keys are encrypted using the database address. Set it once and keep it: changing it later means keys must be entered again.</div>}
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle className="mr-2 inline size-4" />{error}</div>}

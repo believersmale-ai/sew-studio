@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Globe, KeyRound, LayoutGrid, Megaphone, ShieldCheck, SlidersHorizontal, UsersRound, X, Search, ChevronRight } from "lucide-react";
+import { BookOpen, Globe, KeyRound, LayoutGrid, Megaphone, MessageCircle, ShieldCheck, SlidersHorizontal, UsersRound, X, Search, ChevronRight } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { adminHasArea, type AdminArea } from "@/lib/admin-access";
 
@@ -11,6 +11,7 @@ const LINKS: LinkDef[] = [
   { href: "/admin", label: "Platform overview", hint: "Studios, subscriptions and capacity", icon: LayoutGrid, area: "studios" },
   { href: "/admin/website", label: "Website content", hint: "Text, pictures and links", icon: Globe, area: "website" },
   { href: "/admin/integrations", label: "Integrations & keys", hint: "Email, notifications, AI", icon: KeyRound, area: "integrations" },
+  { href: "/admin/integrations/whatsapp", label: "WhatsApp connection", hint: "Connect the official business number", icon: MessageCircle, area: "integrations" },
   { href: "/admin/roles", label: "Role access", hint: "Who sees and changes what", icon: ShieldCheck, area: "roles" },
   { href: "/admin/experience", label: "Experience & releases", hint: "Pages on/off, updates", icon: SlidersHorizontal, area: "experience" },
   { href: "/admin/academy", label: "Academy", hint: "Courses and live classes", icon: BookOpen, area: "academy" },
@@ -51,7 +52,7 @@ export function AdminQuickLinks() {
 
   const visible=links.filter(l=>(l.label+" "+l.hint).toLowerCase().includes(query.trim().toLowerCase()));
   const current=links.filter(l=>pathname===l.href|| (l.href!=="/admin"&&pathname?.startsWith(l.href+"/"))).sort((a,b)=>b.href.length-a.href.length)[0];
-  const groups=[{label:"Workspace",paths:["/admin"]},{label:"Content & learning",paths:["/admin/website","/admin/academy","/admin/academy/staff","/admin/academy/assessments/moderation","/admin/trainings/interest","/admin/trainings"]},{label:"System & security",paths:["/admin/integrations","/admin/roles","/admin/experience","/admin/team"]}];
+  const groups=[{label:"Workspace",paths:["/admin"]},{label:"Content & learning",paths:["/admin/website","/admin/academy","/admin/academy/staff","/admin/academy/assessments/moderation","/admin/trainings/interest","/admin/trainings"]},{label:"System & security",paths:["/admin/integrations","/admin/integrations/whatsapp","/admin/roles","/admin/experience","/admin/team"]}];
   return (
     <div ref={box} className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[60]">
       {open && (
