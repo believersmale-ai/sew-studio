@@ -29,6 +29,9 @@ test('pilot sends one fixed-scope test and rejects non-test, invalid and quota-l
   assert.equal(post({}).code,'accepted');
   assert.equal(messages.length,1);
   assert.equal(messages[0].name,'Sewsiness');
+  assert.match(messages[0].htmlBody,/https:\/\/www.sewsiness.com\/brand\/sewsiness-wordmark.png/);
+  assert.match(messages[0].htmlBody,/Synthetic test/);
+  assert.doesNotMatch(messages[0].htmlBody,/<script>/);
   assert.equal(messages[0].replyTo,"hello@sewsiness.com");
   values.SEWSINESS_FROM="hello@sewsiness.com";
   effective="owner@example.invalid";

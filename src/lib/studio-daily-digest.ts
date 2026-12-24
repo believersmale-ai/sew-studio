@@ -961,17 +961,59 @@ export function digestDay(now: Date): string | null {
 }
 
 type Totals = { overdue_orders: number; due_soon: number; today_fittings: number; overdue_tasks: number };
-type Candidate = Totals & { shop_id: string; email: string; owner_id: string; recipient_country: string | null };
+type DigestKind = "overdue_orders" | "due_soon" | "today_fittings" | "overdue_tasks";
+type DigestDetail = { kind: DigestKind; id: string; order_id: string | null; date: string; clock: string; days: number; total: number };
+type Candidate = Totals & { details?: DigestDetail[]; shop_id: string; email: string; owner_id: string; recipient_country: string | null };
 type Script = { url: string; secret: string };
 type Result = "accepted" | "retryable" | "failed" | "unconfirmed";
-export function digestMessage(counts: Totals, country?: string | null, at = new Date(), legacyMorning = false, optOutFooter = false) {
-  const items = [
-    [counts.overdue_orders, "Overdue orders"],
-    [counts.due_soon, "Orders due within 7 days"],
-    [counts.today_fittings, "Today's fittings"],
-    [counts.overdue_tasks, "Overdue tasks"],
-  ] as const;
-  const lines = items.filter(([count]) => count > 0).map(([count, label]) => label + ": " + count);
+const DETAIL_LIMIT = 5;
+const detailUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const detailDate = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const detailClock = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+function detailLine(item: DigestDetail, shopId: string): string | null {
+  if (!detailUuid.test(item.id) || !detailUuid.test(shopId) || !detailDate.test(item.date) ||
+      !Number.isSafeInteger(item.days)) return null;
+  const ref = item.id.slice(0, 8);
+  const orderRef = item.order_id && detailUuid.test(item.order_id) ? " (order #" + item.order_id.slice(0, 8) + ")" : "";
+  const duration = (n: number) => n + (n === 1 ? " day" : " days");
+  let line: string, kind: "order" | "fitting" | "task";
+  switch (item.kind) {
+    case "overdue_orders":
+      if (item.days >= 0) return null;
+      kind = "order"; line = "Order #" + ref + ": overdue by " + duration(-item.days) + " (due " + item.date + ")"; break;
+    case "due_soon":
+      if (item.days < 0 || item.days > 7) return null;
+      kind = "order"; line = "Order #" + ref + ": " + (item.days === 0 ? "due today" : item.days === 1 ? "due tomorrow" : "due in " + duration(item.days)) + " (" + item.date + ")"; break;
+    case "today_fittings":
+      if (!detailClock.test(item.clock) || item.days !== 0) return null;
+      kind = "fitting"; line = "Fitting #" + ref + orderRef + ": " + item.date + (item.clock === "00:00" ? ", time not specified (GMT)" : " at " + item.clock + " GMT"); break;
+    case "overdue_tasks":
+      if (item.days >= 0) return null;
+      kind = "task"; line = "Task #" + ref + orderRef + ": overdue by " + duration(-item.days) + " (due " + item.date + ")"; break;
+    default: return null;
+  }
+  return "- " + line + " | " + DAILY_DIGEST_URL + "#attention=" + kind + ":" + shopId + ":" + item.id;
+}
+
+export function digestMessage(counts: Totals, country?: string | null, at = new Date(), legacyMorning = false, optOutFooter = false,
+  detail?: { shopId: string; items: DigestDetail[] }) {
+  const items: ReadonlyArray<readonly [DigestKind, string]> = [
+    ["overdue_orders", "Overdue orders"],
+    ["due_soon", "Orders due within 7 days"],
+    ["today_fittings", "Today's fittings"],
+    ["overdue_tasks", "Overdue tasks"],
+  ];
+  const lines = items.filter(([key]) => counts[key] > 0).map(([key, label]) => {
+    const heading = label + ": " + counts[key];
+    if (!detail) return heading;
+    const records = detail.items.filter(item => item.kind === key).slice(0, DETAIL_LIMIT);
+    const rows = records.map(record => detailLine(record, detail.shopId));
+    // Invalid/unexpected source data must not widen the provider's template.
+    if (rows.length !== Math.min(counts[key], DETAIL_LIMIT) || rows.some(row => !row)) return heading;
+    const more = counts[key] - rows.length;
+    return [heading, ...rows, ...(more > 0 ? ["And " + more + " more in your Dashboard."] : [])].join("\n");
+  });
   if (!lines.length) return null;
   return {
     title: "Sewsiness: Your studio needs attention today",
@@ -1040,6 +1082,46 @@ const FIND_NEXT = `
     and od.overdue_orders+od.due_soon+ft.today_fittings+tk.overdue_tasks > 0
   order by d.shop_id is not null, e.shop_id limit 1`;
 
+// No customer, garment, staff, task title, notes or prices are selected.
+const FIND_DETAILS = `
+  with bounds as (select ($1::date::timestamp at time zone 'Africa/Accra') as day_start,
+                    (($1::date+1)::timestamp at time zone 'Africa/Accra') as next_day,
+                    (($1::date+8)::timestamp at time zone 'Africa/Accra') as due_end),
+  modules as (
+    select coalesce(bool_and(enabled) filter(where menu_key='orders'),true) as orders,
+           coalesce(bool_and(enabled) filter(where menu_key='fittings'),true) as fittings,
+           coalesce(bool_and(enabled) filter(where menu_key='tasks'),true) as tasks
+      from public.system_menu_settings
+  ),
+  items as (
+    select case when o.delivery_date < b.day_start then 'overdue_orders' else 'due_soon' end as kind,
+           o.id, null::uuid as order_id, o.delivery_date as moment
+      from public.orders o cross join bounds b cross join modules mo
+     where mo.orders and o.shop_id=$3 and o.delivery_date < b.due_end
+       and o.status not in ('Completed','Collected/Delivered','Cancelled','Canceled')
+       and coalesce(o.production_stage,'') <> 'Collected/Delivered'
+    union all
+    select 'today_fittings', f.id, o.id, f.date
+      from public.fittings f join public.orders o on o.id=f.order_id cross join bounds b cross join modules mo
+     where mo.fittings and o.shop_id=$3 and f.status='Scheduled'
+       and f.date >= b.day_start and f.date < b.next_day
+       and (f.date=b.day_start or f.date > $2::timestamptz)
+       and o.status not in ('Completed','Collected/Delivered','Cancelled','Canceled')
+       and coalesce(o.production_stage,'') <> 'Collected/Delivered'
+    union all
+    select 'overdue_tasks', t.id, o.id, t.due_date
+      from public.tasks t left join public.orders o on o.id=t.order_id and o.shop_id=t.shop_id
+        cross join bounds b cross join modules mo
+     where mo.tasks and t.shop_id=$3 and t.due_date < b.day_start and t.status <> 'Done'
+  ), ranked as (
+    select *, row_number() over(partition by kind order by moment,id) as rn,
+      count(*) over(partition by kind)::int as total from items
+  )
+  select kind,id,order_id,to_char(moment at time zone 'Africa/Accra','YYYY-MM-DD') as date,
+    to_char(moment at time zone 'Africa/Accra','HH24:MI') as clock,
+    (moment at time zone 'Africa/Accra')::date-$1::date as days,total
+  from ranked where rn <= ${DETAIL_LIMIT} order by kind,rn`;
+
 export function appsScriptReady(script: Script): boolean {
   return EXEC_URL.test(script.url) && script.secret.length >= 32;
 }
@@ -1048,7 +1130,8 @@ async function deliver(candidate: Candidate, script: Script, fetchMail: typeof f
   // Preserve the prior provider contract until the new allowlist has deployed.
   const content = digestMessage(candidate, candidate.recipient_country, new Date(),
     process.env.SEWSINESS_RECIPIENT_LOCAL_GREETING_ENABLED !== "true",
-    process.env.SEWSINESS_DAILY_DIGEST_OPTOUT_FOOTER_ENABLED === "true");
+    process.env.SEWSINESS_DAILY_DIGEST_OPTOUT_FOOTER_ENABLED === "true",
+    candidate.details ? { shopId: candidate.shop_id, items: candidate.details } : undefined);
   if (!content || candidate.email.length > 254 || !DIGEST_MAILBOX.test(candidate.email)) return "failed";
   try {
     const response = await fetchMail(script.url, {
@@ -1095,6 +1178,13 @@ export async function runStudioDigest(pool: Pool, now: Date, script: Script, cap
     if (usage[0].attempted >= limit || usage[0].recent >= Math.min(Math.max(batchRate, 1), 4)) { await connection.query("commit"); return "rate_limited"; }
     const result = await connection.query<Candidate>(FIND_NEXT, [day, now]);
     candidate = result.rows[0];
+    if (candidate && process.env.SEWSINESS_DAILY_DIGEST_DETAILS_ENABLED === "true") {
+      const { rows } = await connection.query<DigestDetail>(FIND_DETAILS, [day, now, candidate.shop_id]);
+      candidate.details = rows;
+      for (const key of ["overdue_orders", "due_soon", "today_fittings", "overdue_tasks"] as const)
+        candidate[key] = rows.find(row => row.kind === key)?.total ?? 0;
+      if (!rows.length) candidate = undefined;
+    }
     if (candidate) {
       await connection.query(`
         insert into public.studio_daily_digest_deliveries(shop_id,digest_day,state,attempts,attempted_at)

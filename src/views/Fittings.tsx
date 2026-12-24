@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -73,9 +73,15 @@ function initialsOf(name: string) {
 
 export default function Fittings() {
   const go = useNav((s) => s.go);
+  const entryAttention = useNav(s => s.params.attention === "1" ? s.selectedId : null);
+  const [attentionId, setAttentionId] = useState(entryAttention);
   const [search,setSearch]=useState("");
   const [limit,setLimit]=useState(15);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
+  useEffect(() => {
+    setAttentionId(entryAttention);
+    if (entryAttention) { setSearch(""); setStatusFilter("All"); setLimit(15); }
+  }, [entryAttention]);
   const qc = useQueryClient();
   const owner = useRole((s) => s.isOwner)();
   const [toDelete, setToDelete] = useState<FittingWithOrder | null>(null);
@@ -100,8 +106,8 @@ export default function Fittings() {
   const fittings = data?.fittings ?? [];
 
   const filtered = useMemo(() => {
-    return fittings.filter(f=>(statusFilter==="All"||fittingScheduleStatus(f)===statusFilter)&&`${f.order?.customer?.name??""} ${f.order?.garmentDesign??""}`.toLowerCase().includes(search.trim().toLowerCase()));
-  }, [fittings, statusFilter, search]);
+    return fittings.filter(f=>(!attentionId || f.id === attentionId) && (statusFilter==="All"||fittingScheduleStatus(f)===statusFilter)&&`${f.order?.customer?.name??""} ${f.order?.garmentDesign??""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  }, [fittings, statusFilter, search, attentionId]);
   const overdue=filtered.filter(f=>fittingScheduleStatus(f)==="Overdue").sort(compareFittingsByDate);
 
   const upcoming = useMemo(
@@ -137,8 +143,9 @@ export default function Fittings() {
     return { scheduled, completedThisMonth, alterationsNeeded };
   }, [fittings]);
 
-  const filtersActive = search.trim() !== "" || statusFilter !== "All";
+  const filtersActive = !!attentionId || search.trim() !== "" || statusFilter !== "All";
   function resetFilters() {
+    setAttentionId(null);
     setSearch("");
     setStatusFilter("All");
     setLimit(15);
@@ -148,6 +155,7 @@ export default function Fittings() {
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1100px] mx-auto w-full">
       <PageHeader eyebrow="Atelier calendar" eyebrowIcon={CalendarClock} title="Fittings" />
 
+      {attentionId && <p role="status" className="mb-3 text-sm text-stone-600">Showing fitting from your daily alert. Clear filters to see all fittings.</p>}
       <div className="mb-4 space-y-2">
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
           <input aria-label="Search fittings" className="min-h-12 w-full min-w-0 rounded-md border bg-white px-3 text-base" placeholder="Search customer or garment" value={search} onChange={e => { setSearch(e.target.value); setLimit(15); }} />
