@@ -26,6 +26,8 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.equal(await page.locator("#atelier-image img").evaluate(el => getComputedStyle(el).animationName), "none", "initial hero photograph does not animate");
         const header = page.getByRole("banner");
         const signIn = /sign in|enter your studio/i;
+        await header.waitFor({state:"visible"});
+        if(width >= 1280) await header.getByRole("link", { name: signIn }).waitFor({state:"visible"});
         assert.equal(await header.getByRole("link", { name: signIn }).count(), width >= 1280 ? 1 : 0);
         if (width < 1280) {
           await header.getByRole("button", { name: "Open menu" }).click();
