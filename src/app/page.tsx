@@ -5,7 +5,8 @@ import {
   ArrowRight, ArrowUpRight, BookOpen, ClipboardList, Gem, Layers, LayoutTemplate,
   MessageCircle, Package, PenTool, Ruler, Scissors, Shirt, Store, Users, Target, Eye, Calculator, TrendingUp,
 } from "lucide-react";
-import { FeaturedAteliers } from "@/components/site/FeaturedAteliers";
+import { FeaturedAteliers, ShopGatewayPhoto } from "@/components/site/FeaturedAteliers";
+import { HomeDisclosure } from "@/components/site/HomeDisclosure";
 import { AtelierStory } from "@/components/site/AtelierStory";
 import { EditorialPhoto } from "@/components/site/EditorialPhoto";
 import { FabricDetails, StudioWorkPhotos } from "@/components/site/OwnerEditorialPhoto";
@@ -55,65 +56,97 @@ export default async function HomePage() {
   const [costing, clients, accra, projection, inventory] = home.features;
 
   return (
-    <SiteShell>
-      {/* ───────── Atelier editorial ───────── */}
-      <section data-public-hero className="bg-[#FAF6EF] pb-7 pt-5 sm:pb-12 sm:pt-9">
-        <div className={`${wrap} grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-10`}>
-          <div data-editorial-intro className={`${motion.intro} min-w-0 lg:col-start-1 lg:row-start-1`}>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[.21em] text-[#800020]">Inside the atelier</p>
-            <h1 className={`${heading} max-w-xl text-[clamp(2.55rem,5.5vw,5rem)] font-semibold leading-[.98] text-[#35121D]`}>The work behind the stitch.</h1>
-            <p className="mt-3 text-[10px] font-semibold uppercase tracking-[.18em] text-[#6A444C] sm:text-xs">Design • Manage • Grow</p>
-          </div>
-          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <a href={createStudio} className={`${pill} ${motion.action} bg-[#800020] text-white hover:bg-[#650019]`}>{home.heroPrimaryCta}<ArrowRight aria-hidden="true" className={`size-4 shrink-0 ${motion.arrow}`} /></a>
-              <a href="#products" className="inline-flex min-h-11 items-center py-2 text-sm font-semibold text-[#800020] underline underline-offset-4">{home.heroSecondaryCta}</a>
+    <SiteShell editorialHome>
+      {/* Lead with one action and a single existing atelier image sequence. */}
+      <section data-public-hero className="bg-[#FAF6EF] pb-5 pt-5 sm:pb-8 sm:pt-7">
+        <div className={`${wrap} grid min-w-0 gap-6 lg:grid-cols-[minmax(0,.88fr)_minmax(0,1.12fr)] lg:items-center lg:gap-10`}>
+          <div data-editorial-intro className={`${motion.intro} min-w-0`}>
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-[.21em] text-[#800020]">Design • Manage • Grow</p>
+            <h1 className={`${heading} max-w-xl text-[clamp(2.55rem,5.1vw,4.8rem)] font-semibold leading-[1.02] text-[#35121D]`}>The work behind the stitch.</h1>
+            <p className="mt-5 max-w-xl text-[15px] leading-7 text-[#624650] sm:text-lg sm:leading-8">{home.heroText}</p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <a href={createStudio} className={`${pill} ${motion.action} !rounded-[3px] bg-[#800020] text-white hover:bg-[#650019]`}>{home.heroPrimaryCta}<ArrowRight aria-hidden="true" className={`size-4 shrink-0 ${motion.arrow}`} /></a>
+              <a href="#explore" className={`${pill} !rounded-[3px] border border-[#C79A45]/60 text-[#35121D] hover:bg-[#F5ECE8]`}>Explore Sewsiness</a>
             </div>
-            {home.heroNote && <p className="mt-2 text-xs leading-5 text-[#624650]">{home.heroNote}</p>}
+            {home.heroNote && <p className="mt-3 text-xs leading-5 text-[#624650]">{home.heroNote}</p>}
           </div>
-          <div data-public-hero-photo className="min-w-0 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <div data-public-hero-photo className="min-w-0">
             <AtelierStory studioImage={home.heroImage} studioImageAlt={home.heroImageAlt} />
           </div>
-          <div className="min-w-0 lg:col-start-1 lg:row-start-3">
-            <h2 className={`${heading} max-w-2xl break-words text-3xl font-semibold leading-tight text-[#35121D] sm:text-4xl`}>{home.heroHeadline}</h2>
-            <p className="mt-2 max-w-xl text-sm leading-7 text-[#624650] sm:text-base">{home.heroText}</p>
-          </div>
         </div>
       </section>
-      <nav aria-label="Shop shortcuts" className="border-b border-[#E7D8CE] bg-white">
-        <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-6`}>
-          <Link href="/ready-to-wear" className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#800020] hover:underline">Shop ready-to-wear dresses <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></Link>
-          <Link href="/ready-to-wear/track" className="inline-flex min-h-12 items-center text-sm font-semibold text-[#624650] hover:underline">Track my order</Link>
+
+      <div className={`${wrap} border-b border-[#E7D8CE] py-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-bold text-[#35121D]">{home.heroHeadline}</h2>
+          <p className="text-xs text-[#624650]">{home.promises.map(({title}) => title).join(" · ")}</p>
         </div>
-      </nav>
+      </div>
 
-      <Suspense fallback={null}><FeaturedAteliers /></Suspense>
-
-      {/* ───────── Three promises ───────── */}
-      <section className="bg-[#F5ECE8]">
-        <div className={`${wrap} grid divide-y divide-dashed divide-[#C79A45]/60 py-6 md:grid-cols-3 md:divide-x md:divide-y-0 md:py-14`}>
-          {home.promises.map(({ title, text }) => (
-            <div key={title} className="py-6 md:px-8 md:py-0 md:first:pl-0 md:last:pr-0">
-              <p className={`${heading} text-4xl font-semibold text-[#35121d] sm:text-[2.6rem]`}>{title}</p>
-              <p className="mt-2 max-w-xs text-sm leading-7 text-[#6F565D]">{text}</p>
+      <section id="explore" className="scroll-mt-32 bg-[#FAF6EF] py-7 sm:py-12">
+        <div className={wrap}>
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#800020]">Find your next step</p>
+              <h2 className={`${heading} mt-2 text-[clamp(1.8rem,3vw,2.8rem)] font-semibold leading-tight text-[#35121D]`}>One brand. Four ways to grow.</h2>
             </div>
-          ))}
+            <p className="max-w-xs text-sm leading-6 text-[#624650]">Choose what brings you here today.</p>
+          </div>
+          <nav aria-label="Explore Sewsiness" className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-5 lg:grid-cols-4">
+            {[
+              {href:"/#app",label:"Studio management",eyebrow:"01 · Operate",description:"Orders, design, costing, production and finances.",photo:<div className="aspect-[16/9] overflow-hidden bg-[#F5ECE8]"><img src="/site/design-planner-sample.png" alt="Actual Sewsiness Design Planner" loading="lazy" decoding="async" className="size-full object-cover object-top" /></div>},
+              {href:"/academy",label:"Free Academy",eyebrow:"02 · Learn",description:"Build practical business skills at your own pace.",photo:<EditorialPhoto name="academy" className="aspect-[16/9]" />},
+              {href:"/ready-to-wear",label:"Ready to wear",eyebrow:"03 · Shop",description:"Discover garments and shop by atelier.",photo:<Suspense fallback={<div className="aspect-[16/9] bg-[#EDE4D9]" />}><ShopGatewayPhoto /></Suspense>},
+              {href:"/#products",label:"Business resources",eyebrow:"04 · Build",description:"Guides, measurement sheets and practical templates.",photo:<EditorialPhoto name="resources" className="aspect-[16/9]" />},
+            ].map(({href,label,eyebrow,description,photo}) => (
+              <a key={href} href={href} className={`${motion.action} group block min-w-0 border-t border-[#C79A45]/60 pt-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#800020]`}>
+                {photo}
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[.12em] text-[#800020]">{eyebrow}</span>
+                  <ArrowUpRight aria-hidden="true" className={`size-4 shrink-0 text-[#800020] ${motion.arrow}`} />
+                </div>
+                <h3 className={`${heading} mt-1 break-words text-[clamp(1.2rem,2vw,1.65rem)] font-semibold leading-tight text-[#35121D] group-hover:underline group-hover:underline-offset-4`}>{label}</h3>
+                <p className="mt-1 text-xs leading-5 text-[#624650] sm:text-sm sm:leading-6">{description}</p>
+              </a>
+            ))}
+          </nav>
         </div>
       </section>
 
-      <nav aria-label="Explore Sewsiness" className="border-y border-[#E7D8CE] bg-white">
-        <div className={`${wrap} grid grid-cols-2 lg:grid-cols-4`}>
-          {[{href:"/#app",label:"Studio management"},{href:"/academy",label:"Sewsiness Academy"},{href:"/ready-to-wear",label:"Ready to wear"},{href:"/#products",label:"Business resources"}].map(({href,label}, index) => (
-            <Link key={href} href={href} className={`${motion.action} group flex min-h-16 items-center gap-2 border-b border-[#E7D8CE] py-3 pr-2 text-sm font-semibold text-[#35121d] hover:text-[#800020] [&:nth-child(n+3)]:border-b-0 sm:gap-3 lg:border-b-0 lg:py-5`}>
-              <span aria-hidden="true" className="text-[10px] tracking-widest text-[#805025]">0{index + 1}</span>
-              <span className="group-hover:underline group-hover:underline-offset-4">{label}</span>
-              <ArrowRight aria-hidden="true" className={`size-4 shrink-0 text-[#800020] ${motion.arrow}`} />
-            </Link>
-          ))}
+      <section className={`${wrap} pb-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-[#C79A45] bg-[#F5ECE8] p-4 sm:p-6">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#800020]">Our story</p><h2 className={`${heading} mt-1 text-2xl font-semibold text-[#35121D]`}>Craft meets business.</h2><p className="mt-1 text-sm text-[#624650]">{home.whoBadge}</p></div>
+          <Link href="/our-story" className={`${pill} !rounded-[3px] border border-[#C79A45]/60 text-[#35121D]`}>Read our story <ArrowRight aria-hidden="true" className="size-4" /></Link>
         </div>
-      </nav>
+        <nav aria-label="Customer support shortcuts" className="mt-2 grid gap-x-6 sm:grid-cols-2">{[
+          {href:"/academy/me",label:"My learning",description:"Access your courses."},
+          {href:"/academy/verify",label:"Verify certificate",description:"Check a certificate securely."},
+          {href:"/ready-to-wear/track",label:"Track an order",description:"Access the status of your purchase."},
+          {href:"/#contact",label:"Contact and support",description:"Get in touch or join our community."},
+          {href:"/products/studio-systems",label:"Compare studio systems",description:"Find the tools that fit your business."},
+          {href:"/our-story",label:"Our story",description:"Learn about the brand."},
+        ].map(item=><a key={item.href} href={item.href} className="flex min-h-12 min-w-0 items-center justify-between gap-3 border-b border-[#E7D8CE] py-3 text-sm font-semibold text-[#35121D] hover:text-[#800020] focus-visible:outline-2 focus-visible:outline-[#800020]"><span><span className="block">{item.label}</span><span className="mt-1 block text-xs font-normal text-[#624650]">{item.description}</span></span><ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-[#800020]"/></a>)}</nav>
+      </section>
+
+      <div className={`${wrap} pb-2 pt-3`}><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#800020]">Explore in detail</p></div>
+
+      <HomeDisclosure id="shop" title="Shop by atelier" description="Discover featured garments and explore studio collections.">
+        <nav aria-label="Shop shortcuts" className="border-b border-[#E7D8CE] bg-white">
+          <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-6`}>
+            <Link href="/ready-to-wear" className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#800020] hover:underline">Shop ready-to-wear dresses <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></Link>
+            <Link href="/ready-to-wear/track" className="inline-flex min-h-12 items-center text-sm font-semibold text-[#624650] hover:underline">Track my order</Link>
+          </div>
+        </nav>
+        <Suspense fallback={null}><FeaturedAteliers /></Suspense>
+      </HomeDisclosure>
+
       {/* ───────── Who we are ───────── */}
-      <section id="who" className="scroll-mt-24 py-9 sm:py-20">
+      <HomeDisclosure id="who" title={home.whoHeading} description="Our story, mission, vision and the community behind the brand.">
+        <div className="py-9 sm:py-20">
+        <div className={`${wrap} mb-8 grid divide-y divide-dashed divide-[#C79A45]/60 md:grid-cols-3 md:divide-x md:divide-y-0`}>
+          {home.promises.map(({title,text}) => <div key={title} className="py-4 md:px-5 md:first:pl-0"><p className={`${heading} text-2xl font-semibold text-[#35121D]`}>{title}</p><p className="mt-2 max-w-xs text-sm leading-6 text-[#624650]">{text}</p></div>)}
+        </div>
+
         <div className={`${wrap} grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center`}>
           <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
             <img
@@ -160,10 +193,13 @@ export default async function HomePage() {
             <p className="mt-5 text-base leading-8 text-[#6F565D]">{home.vision}</p>
           </article>
         </div>
-      </section>
+
+        </div>
+      </HomeDisclosure>
 
       {/* ───────── The app ───────── */}
-      <section id="app" className="scroll-mt-24 bg-white py-9 sm:py-20">
+      <HomeDisclosure id="app" title={home.appHeading} description="Learn how the platform works, from a quote to a completed order.">
+        <div className="bg-white py-9 sm:py-20">
         <div className={wrap}>
           <div className="grid items-end gap-6 lg:grid-cols-[1.1fr_.9fr]">
             <div><p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#800020]">Studio management platform</p><h2 className={h2}>{home.appHeading}</h2></div>
@@ -244,10 +280,13 @@ export default async function HomePage() {
             </article>
           </div>
         </div>
-      </section>
+
+        </div>
+      </HomeDisclosure>
 
       {/* ───────── Try it + free training ───────── */}
-      <section id="training" className="scroll-mt-24 py-9 sm:py-20">
+      <HomeDisclosure id="training" title={"Studio trial and free training"} description="Explore academy courses, training interest and your studio trial.">
+        <div className="py-9 sm:py-20">
         <div className={`${wrap} grid gap-5 lg:grid-cols-2`}>
           <article className="relative overflow-hidden rounded-[2rem] bg-[#2b0813] p-8 text-white sm:p-12">
             <img src={home.tryImage} loading="lazy" alt="" aria-hidden="true" className="absolute inset-y-0 right-0 hidden h-full w-40 object-cover opacity-70 [mask-image:linear-gradient(90deg,transparent,#000_55%)] sm:block" />
@@ -301,14 +340,18 @@ export default async function HomePage() {
             <TrainingSessions sessions={upcoming} />
           </div>
         )}
-      </section>
+
+        </div>
+      </HomeDisclosure>
 
       {/* ───────── Products ───────── */}
-      <section id="products" className="scroll-mt-24 bg-[#F5ECE8] py-9 sm:py-20">
+      <HomeDisclosure id="products" title={home.productsHeading} description="Browse the original guides, workbooks, templates and prices.">
+        <div className="bg-[#F5ECE8] py-9 sm:py-20">
         <div className={wrap}>
           <div className="grid items-center gap-5 lg:grid-cols-[1.05fr_.95fr] lg:gap-10">
             <div>
               <h2 className={`${h2} max-w-2xl`}>{home.productsHeading}</h2>
+              <a href="/#products" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#800020] underline">{home.heroSecondaryCta}</a>
               {home.productsIntro && <p className="mt-4 text-base text-[#6F565D]">{home.productsIntro}</p>}
               <Link href="/products/studio-systems" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#800020] px-5 py-3 text-sm font-semibold text-white">Compare studio systems <ArrowRight className="size-4" /></Link>
             </div>
@@ -347,10 +390,13 @@ export default async function HomePage() {
             ))}
           </div>
         </div>
-      </section>
+
+        </div>
+      </HomeDisclosure>
 
       {/* ───────── Contact ───────── */}
-      <section id="contact" className="scroll-mt-24 py-9 sm:py-20">
+      <HomeDisclosure id="contact" title={"Contact and support"} description="Get in touch, find help and join the community.">
+        <div className="py-9 sm:py-20">
         <div className={`${wrap} grid gap-6 lg:grid-cols-[.9fr_1.1fr]`}>
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#800020]">Contact and support</p><h2 className={h2}>{home.contactHeading}</h2>
@@ -383,11 +429,13 @@ export default async function HomePage() {
             ))}
           </dl>
         </div>
-      </section>
 
-      <nav aria-label="Customer support shortcuts" className={`${wrap} mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4`}>{[{href:"/academy/me",label:"My learning"},{href:"/academy/verify",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track an order"},{href:"/our-story",label:"Our story"}].map(item=><Link key={item.href} href={item.href} className="flex min-h-12 items-center justify-between gap-2 rounded-lg border border-[#EADDE0] bg-white px-3 py-2 text-sm font-semibold text-[#800020]">{item.label}<ArrowRight className="size-4 shrink-0"/></Link>)}</nav>
+        </div>
+      </HomeDisclosure>
+
       {/* ───────── Closing ───────── */}
-      <section className={`${wrap} pb-12 sm:pb-20`}>
+      <HomeDisclosure id="get-started" title={home.closingHeading} description={home.closingCta}>
+        <div className={`${wrap} pb-6 pt-5`}>
         <div className="relative overflow-hidden rounded-[2rem] bg-[#800020] px-7 py-16 text-white sm:px-14 sm:py-20">
           <img src={home.closingImage} loading="lazy" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-luminosity" />
           <RulerRule className="absolute inset-x-8 bottom-0 text-white/35" />
@@ -398,7 +446,8 @@ export default async function HomePage() {
             </a>
           </div>
         </div>
-      </section>
+      </div>
+      </HomeDisclosure>
     </SiteShell>
   );
 }
