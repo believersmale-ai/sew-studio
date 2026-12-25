@@ -109,3 +109,22 @@ test('public-site upgrade keeps the original editorial chapters, registration CT
   assert.ok(read('src/components/shop/ReadyToWearPaymentResult.tsx').includes('"/api/ready-to-wear/payments/verify"'));
   assert.ok(read('src/app/verify-certificate/page.tsx').includes('"/api/public/academy/certificates/verify?code="'));
 });
+
+test("homepage gateway retains existing sections, source values and exact deep links",()=>{
+  const home=read('src/app/page.tsx');
+  for(const id of ['shop','who','app','training','products','contact','get-started'])assert.ok(home.includes('<HomeDisclosure id="'+id+'"'),id);
+  for(const field of ['heroHeadline','heroText','heroPrimaryCta','heroSecondaryCta','heroNote','heroImage','heroImageAlt','promises','whoHeading','whoParagraphs','whoBadge','whoImage','whoImageAlt','audience','missionTitle','mission','visionTitle','vision','appHeading','appIntro','features','tryBadge','tryHeading','tryText','tryCta','tryImage','academyBadge','academyHeading','academyText','academyCta','productsHeading','productsIntro','productGroups','contactHeading','contactText','contactWhatsappCta','contactCommunityCta','closingHeading','closingCta','closingImage'])assert.ok(home.includes('home.'+field),field);
+  for(const route of ['/#app','/academy','/ready-to-wear','/#products','/#contact','/academy/me','/academy/verify','/ready-to-wear/track','/our-story','/products/studio-systems'])assert.ok(home.includes('"'+route+'"'),route);
+  const disclosure=read('src/components/site/HomeDisclosure.tsx');
+  assert.ok(disclosure.includes('<details data-home-disclosure'));
+  assert.ok(disclosure.includes('<summary'));
+  assert.ok(disclosure.includes('{children}'));
+  const fragments=read('src/components/site/SiteFragmentLanding.tsx');
+  assert.ok(fragments.includes('disclosure.open = true'));
+  assert.ok(fragments.includes('hashchange'));
+  assert.ok(!fragments.includes('preventDefault'));
+  const ateliers=read('src/components/site/FeaturedAteliers.tsx');
+  assert.ok(ateliers.includes('listPublicAteliers(3, "recent")'));
+  assert.ok(ateliers.includes('preview_product_id'));
+  assert.ok(ateliers.includes('ShopGatewayPhoto'));
+});
