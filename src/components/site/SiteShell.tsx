@@ -11,6 +11,7 @@ import { BrandLogo } from "@/components/atelier/BrandMark";
 import { loadWebsiteContent } from "@/lib/website-content.server";
 import { resolveStudioUrl, type WebsiteContent } from "@/lib/website-content";
 import { isExternalHref, resolveSiteNavHref } from "@/lib/site-navigation";
+import { studioRegistrationHref } from "@/lib/studio-entry";
 
 const serif = localFont({
   src: [
@@ -39,17 +40,32 @@ function NavLink({ href, className, children }: { href: string; className: strin
     : href.includes("#") ? <a href={href} className={className}>{children}</a> : <Link href={href} className={className}>{children}</Link>;
 }
 
-function SiteHeader({ content }: { content: WebsiteContent }) {
+function SiteHeader({ content, editorialHome = false }: { content: WebsiteContent; editorialHome?: boolean }) {
   const { site, nav, contact } = content;
+  // Only the approved homepage header is compacted. Retain every configured
+  // item in the mobile navigation and the desktop More disclosure.
+  const items = [...nav.items.filter(item => item.href !== "/ready-to-wear" && item.href !== "/verify-certificate"), {href:"/ready-to-wear",label:"Ready to Wear"}, {href:"/verify-certificate",label:"Verify certificate"}];
+  const primaryHrefs = ["/#app", "/academy", "/ready-to-wear", "/#products", "/our-story"];
+  const primary = primaryHrefs.flatMap(href => items.filter(item => resolveSiteNavHref(item.href) === href));
+  const other = items.filter(item => !primaryHrefs.includes(resolveSiteNavHref(item.href)));
+  const studioUrl = resolveStudioUrl(site);
+  const mainNavClass = "inline-flex min-h-11 items-center text-[13px] font-semibold text-[#35121D] underline-offset-8 transition hover:text-[#800020] hover:underline focus-visible:outline-[#800020]";
   return (
-    <header className="sticky top-0 z-40 border-b border-[#eadde0] bg-white shadow-[0_3px_16px_rgba(53,18,29,.05)]">
+    <header className={`sticky top-0 z-40 border-b border-[#eadde0] ${editorialHome ? "bg-[#FAF6EF]" : "bg-white"} shadow-[0_3px_16px_rgba(53,18,29,.05)]`}>
       <div className="bg-[#35121D] text-white"><div className="mx-auto flex min-h-9 max-w-7xl items-center justify-between gap-x-2 px-3 py-1 text-[11px] sm:gap-x-4 sm:px-8 sm:text-xs"><span className="min-w-0 max-w-[64%] text-[#E6C58D] sm:max-w-none">{site.line}</span><div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 sm:gap-x-4">{contact.generalEmail && <a className="hidden hover:underline sm:inline" href={`mailto:${contact.generalEmail}`}>{contact.generalEmail}</a>}{contact.whatsappLink && <a className="hover:underline" href={contact.whatsappLink}>WhatsApp</a>}<a className="hover:underline" href="/#contact">Contact</a></div></div></div>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[72px] sm:gap-4 sm:px-8">
         <Link href="/" aria-label={`${site.name} home`} className="shrink-0"><BrandLogo width={116} className="!w-[108px] sm:!w-[124px]" /></Link>
         <nav aria-label="Main navigation" className="hidden min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 xl:flex">
-          {[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"}].map((item) => <NavLink key={`${item.href}-${item.label}`} href={item.href} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#35121D] underline-offset-8 transition hover:text-[#800020] hover:underline">{item.label}</NavLink>)}
+          {(editorialHome ? primary : items).map(item => <NavLink key={`${item.href}-${item.label}`} href={item.href} className={mainNavClass}>{item.label}</NavLink>)}
+          {editorialHome && other.length > 0 && <details className="group relative"><summary className={`${mainNavClass} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>More ▾</summary><div className="absolute right-0 top-full min-w-40 border border-[#E7D8CE] bg-[#FAF6EF] p-2 shadow-lg">{other.map(item => <NavLink key={`${item.href}-${item.label}`} href={item.href} className={`${mainNavClass} !flex px-3`}>{item.label}</NavLink>)}</div></details>}
         </nav>
-        <MobileMenu items={[...nav.items.filter((item)=>item.href!=="/ready-to-wear"&&item.href!=="/verify-certificate"),{href:"/ready-to-wear",label:"Ready to Wear"},{href:"/verify-certificate",label:"Verify certificate"},{href:"/ready-to-wear/track",label:"Track my order"}]} />
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {editorialHome && <>
+            <a href={studioUrl} className="hidden min-h-11 items-center text-sm font-semibold text-[#35121D] hover:underline xl:inline-flex">{nav.enterLabelShort}</a>
+            <a href={studioRegistrationHref(studioUrl)} className="inline-flex min-h-11 items-center rounded-[3px] bg-[#800020] px-3 text-xs font-bold text-white hover:bg-[#650019] sm:px-4 sm:text-sm">Start free</a>
+          </>}
+          <MobileMenu items={[...items,{href:"/ready-to-wear/track",label:"Track my order"},...(editorialHome ? [{href:studioUrl,label:nav.enterLabelShort}] : [])]} />
+        </div>
       </div>
       <span aria-hidden="true" data-editorial-progress className={motion.progress} />
     </header>
@@ -158,9 +174,9 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
 }
 
 /** Wraps a public page with the header and footer. Content comes from the admin-editable website settings. */
-export async function SiteShell({ children }: { children: ReactNode }) {
+export async function SiteShell({ children, editorialHome = false }: { children: ReactNode; editorialHome?: boolean }) {
   const content = await loadWebsiteContent();
-  return <div className={`${serif.variable} ${sans.variable} public-site-shell min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><EditorialScroll /><SiteHeader content={content} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
+  return <div className={`${serif.variable} ${sans.variable} public-site-shell min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><EditorialScroll /><SiteHeader content={content} editorialHome={editorialHome} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
 }
 
 export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
