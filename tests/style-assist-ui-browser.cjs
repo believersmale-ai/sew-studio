@@ -115,7 +115,7 @@ try{
    const consent=page.getByLabel(/I have permission to send the non-identifying garment description/);
    if(savedText){await page.getByText(/Your saved Cloudflare permission covers/).waitFor();assert.ok(await generate.isEnabled());if(savedDesign)assert.equal(await consent.count(),0);else await consent.check();}
    else{assert.equal(await generate.isEnabled(),false);await consent.check();assert.ok(await generate.isEnabled());}
-   if(width===1440){revoked=true;await generate.click();await page.getByRole("alert").filter({hasText:/privacy choice changed/}).waitFor();assert.equal(aiRequests,0);revoked=false;}
+   if(width===1440){revoked=true;await generate.click();await page.getByRole("alert").filter({hasText:/privacy choice changed/}).waitFor();assert.equal(aiRequests,0);revoked=false;await page.reload();await page.getByRole("button",{name:"Style assist",exact:true}).click();await page.getByRole("combobox",{name:"Choose a customer"}).click();await page.getByRole("option",{name:/Sample customer/}).click();await page.getByRole("button",{name:audienceLabel,exact:true}).click();await page.getByLabel(/Garment Type/).fill(garment);await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");await page.getByText(/Your saved Cloudflare permission covers concepts and sketches/).waitFor();}
    await generate.click();
    await page.getByRole("alert").filter({hasText:"Your brief is still here."}).waitFor();
    assert.equal(await page.getByRole("textbox",{name:/Garment Type/}).inputValue(),garment);
