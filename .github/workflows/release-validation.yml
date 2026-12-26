@@ -247,3 +247,31 @@ jobs:
       - run: node --test tests/subscription-transition-db.test.cjs
         env:
           SUBSCRIPTION_TRANSITION_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/subscription_transition_test
+
+  style-assist-allowance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: style_assist_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d style_assist_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/style-assist.test.cjs
+        env:
+          STYLE_ASSIST_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/style_assist_fixture

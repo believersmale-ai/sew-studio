@@ -11,7 +11,7 @@ interface SettingView {
   value: string; effective: string; source: Source; secretSet: boolean; secretHint: string; unreadable: boolean;
 }
 interface Loaded { settings: SettingView[]; appUrl: string; fallbackEncryptionKey: boolean; adminEmail: string }
-type Target = "email" | "apps-script" | "anthropic" | "openai";
+type Target = "email" | "apps-script" | "anthropic" | "openai" | "cloudflare";
 
 const input = "mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none transition focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10";
 const card = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7";
@@ -21,7 +21,7 @@ const GROUPS: { id: SettingView["group"]; title: string; intro: string; tests: {
   { id: "email", title: "Email delivery", intro: "Password resets, Academy sign-in codes, freelancer verification and training sign-ups are sent with this. Resend is tried first, then SMTP, then the Apps Script.", tests: [{ target: "email", label: "Send test email" }] },
   { id: "notifications", title: "Customer notifications", intro: "Order updates to customers (WhatsApp, SMS, email) go through your Google Apps Script web app.", tests: [{ target: "apps-script", label: "Send test notification" }] },
   { id: "payments", title: "Ready-to-Wear payments", intro: "Configure Paystack later. Checkout remains disabled until you enable it and provide a valid secret key. Configure the webhook in Paystack before accepting live payments.", tests: [] },
-  { id: "ai", title: "AI features", intro: "Style Assist concepts, concept sketches and Trend Insights.", tests: [{ target: "anthropic", label: "Check Anthropic key" }, { target: "openai", label: "Check OpenAI key" }] },
+  { id: "ai", title: "AI features", intro: "Cloudflare Workers AI Free is the default provider, off until a dedicated Free account is verified and enabled. No paid providers run without separate server approval. No account upgrade or AI Gateway paid credits. Trial studios receive up to four sketch attempts for their whole trial; paid-plan allowances start at zero. The free local style guide does not use a provider. A key check verifies model access only; it does not spend generation credits or guarantee funded billing. Existing legacy model overrides may need to be replaced with the supported IDs.", tests: [{ target: "cloudflare", label: "Check Cloudflare key" }, { target: "anthropic", label: "Check Anthropic key" }, { target: "openai", label: "Check OpenAI key" }] },
 ];
 
 const SOURCE_LABEL: Record<Source, string> = { admin: "Set here", environment: "From server settings", default: "Default", none: "Not set" };
