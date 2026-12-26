@@ -11,7 +11,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 /**
  * Creates a one-time verification link and emails it. Older unused links are
  * invalidated. Returns whether the email channel confirmed delivery; when no
- * email channel is configured (local dev) the link is printed to the server log.
+ * email channel is configured the delivery failure is reported without logging credentials or links.
  */
 export async function sendFreelancerVerification(opts: {
   freelancerId: string;
@@ -47,7 +47,6 @@ export async function sendFreelancerVerification(opts: {
   });
   if (!sent) {
     console.warn("[freelancer-verification] No email channel configured or delivery failed.");
-    if (process.env.NODE_ENV !== "production") console.warn(`[freelancer-verification] DEV link for ${opts.email}: ${link}`);
   }
   return { sent };
 }
