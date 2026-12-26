@@ -314,7 +314,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   });
 
   // local UI state
-  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;conversationEnabled?:boolean}>({
+  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;conversationEnabled?:boolean;sharedDailyCapacityLimited?:boolean}>({
     queryKey:["style-assist-status",customerId,user?.id,user?.shopId],queryFn:()=>apiGet("/api/style-assist/status"),retry:false,staleTime:0,enabled:!!user,gcTime:0,
   });
   const [consent,setConsent]=useState(false);
@@ -1080,7 +1080,7 @@ function DesignRequestForm({
   generating: boolean;
   consent: boolean;
   onConsent: (value:boolean)=>void;
-  usage?: {period:string;imagePeriod:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number};
+  usage?: {period:string;imagePeriod:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;sharedDailyCapacityLimited?:boolean};
   usageLoading:boolean;
   generationError:string;
 }) {
@@ -1207,7 +1207,7 @@ function DesignRequestForm({
 
       <div className="space-y-3 mt-4 pt-3 border-t border-[#EEDFE3]">
         <div className="rounded-lg bg-[#FCF8F4] border border-[#ECDFD3] p-3">
-          <h3 className="text-sm font-semibold text-[#30161E]">AI allowance</h3>
+          <h3 className="text-sm font-semibold text-[#30161E]">AI allowance</h3>{usage?.sharedDailyCapacityLimited&&<p className="text-xs text-stone-600">Shared free capacity is limited today. A daily capacity rejection does not use a trial request.</p>}
           {usage ? <div className="grid grid-cols-2 gap-2 mt-2" role="status" aria-live="polite">
             <div className="min-w-0 rounded-md border border-[#ECDFD3] bg-white p-2"><p className="flex items-center gap-1 text-xs text-stone-700"><FileText aria-hidden="true" className="size-3 shrink-0"/> Concepts</p><p className="text-xl leading-tight text-[#800020] font-semibold tabular-nums">{usage.textRemaining}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.period}</p></div>
             <div className="min-w-0 rounded-md border border-[#ECDFD3] bg-white p-2"><p className="flex items-center gap-1 text-xs text-stone-700"><ImageIcon aria-hidden="true" className="size-3 shrink-0"/> Sketches</p><p className="text-xl leading-tight text-[#800020] font-semibold tabular-nums">{usage.imageRemaining}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.imagePeriod}</p></div>
