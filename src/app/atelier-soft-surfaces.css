@@ -331,3 +331,43 @@
   .studio-shell .atelier-home-dashboard [aria-labelledby="home-quick-heading"] { padding: .5rem .625rem; }
   .studio-shell .atelier-home-dashboard .atelier-home-action { min-height: 44px; }
 }
+
+/* Quiet dashboard copy. Full financial definitions remain in the accessible
+   details dialog, and extra urgent orders stay in a native disclosure. */
+.studio-shell .atelier-home-urgent { background:#fbf1da; border-radius:.8rem; padding:.3rem .55rem; }
+.studio-shell .atelier-home-urgent-row { display:flex; align-items:center; gap:.4rem; padding:.3rem .15rem; min-height:44px; font-size:.85rem; line-height:1.25; }
+.studio-shell .atelier-home-urgent-badge { flex:0 1 auto; max-width:40%; border-radius:.45rem; padding:.25rem .4rem; font-size:.72rem; text-align:center; background:#f0d8ad; color:#63300c; font-weight:700; overflow-wrap:anywhere; }
+.studio-shell .atelier-home-urgent-more { border-top:1px solid #e6cda0; }
+.studio-shell .atelier-home-money-heading { display:flex; align-items:center; justify-content:space-between; gap:.25rem; }
+.studio-shell .atelier-home-info { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1rem; color:#f8e8ee; min-width:44px; min-height:44px; flex-shrink:0; border-radius:.5rem; }
+.studio-shell .atelier-home-info:focus-visible,.studio-shell .atelier-home-cost-warning:focus-visible { outline:2px solid #f2d49a; outline-offset:2px; }
+.studio-shell main .atelier-home-dashboard [data-dashboard-money-summary][data-metric-count="2"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.studio-shell .atelier-home-money .atelier-home-finance-link { flex:0 0 auto; min-width:44px; font-size:.75rem; }
+.studio-shell .atelier-home-cost-warning { display:block; }
+.studio-shell .atelier-home-money .atelier-home-money-metric { min-height:44px; gap:.2rem; }
+@media (max-width:767px) {
+ .studio-shell .atelier-home-dashboard .atelier-home-money { padding:.55rem .75rem; }
+ .studio-shell .atelier-home-dashboard .atelier-home-money-heading > h2 { font-size:.82rem; line-height:1.25; min-width:0; }
+ .studio-shell .atelier-home-dashboard .atelier-home-money-metric > dd { font-size:.82rem; }
+}
+
+.studio-shell.clean-workspace main .atelier-home-money .atelier-home-money-heading > h2 { color:#f8e8ee; margin:0; }
+.studio-shell .atelier-home-dashboard [aria-label="Studio priorities"] .atelier-home-tile { display:flex; align-items:center; min-height:44px; padding:.3rem .5rem; gap:.45rem; }
+.studio-shell .atelier-home-dashboard [aria-label="Studio priorities"] .atelier-home-tile > span:first-child { font-size:1rem; line-height:1.1; flex:none; }
+.studio-shell .atelier-home-dashboard [aria-label="Studio priorities"] .atelier-home-tile > span:last-child { margin:0; line-height:1.2; }
+@media (max-width:767px) {
+ .studio-shell .atelier-home-dashboard [aria-label="Studio priorities"] .atelier-home-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .studio-shell .atelier-home-dashboard .atelier-home-money .atelier-home-profit-row { margin-top:-.25rem; }
+ .studio-shell .atelier-home-dashboard .atelier-home-money .atelier-home-money-metric { min-height:44px; }
+}
+
+/* The approved studio assistant remains available above Home. Keep only its
+   closed strip compact on mobile Home; its open controls and other views are
+   unchanged, and the toggle retains the full 44px touch target. */
+@media (max-width:767px) {
+ .studio-shell[data-ui-clean-dashboard="true"] main section[aria-label="Studio voice navigation"]:has(> button[aria-expanded="false"]) {
+   margin: .35rem clamp(.75rem,3.5vw,1rem) 0;
+   padding: 0 .65rem;
+   border-radius: .75rem;
+ }
+}
