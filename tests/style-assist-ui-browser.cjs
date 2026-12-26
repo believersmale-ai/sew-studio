@@ -36,7 +36,7 @@ try{
      const req=route.request(),url=new URL(req.url());
      if(url.origin!==base.origin)return route.abort();
      if(req.method()==="POST" && url.pathname==="/api/style-assist/generate"){
-       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.request.garmentType,garment);assert.equal(data.request.garmentAudience,audience);
+       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.request.garmentType,garment);assert.equal(data.request.garmentAudience,audience);assert.equal(data.request.fabricAvailable,"Cotton");
        if(data.mode==="ai"){
          assert.equal(data.consent,true);
          if(rejectFirstAI){rejectFirstAI=false;return route.fulfill({status:503,json:{error:"The AI service could not respond. Try again later."}});}
@@ -81,7 +81,7 @@ try{
    await category.click();assert.equal(await category.getAttribute("aria-pressed"),"true");
    assert.match(await page.locator("#sa-garment").getAttribute("placeholder"),audience==="menswear"?/Kaftan/:/Kaba and slit/);
    await page.getByLabel(/Garment Type/).fill(garment);
-   await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");
+   await page.getByLabel("Occasion",{exact:true}).fill("Wedding guest");
    const root=process.env.STYLE_CAPTURE_DIR;
    await page.evaluate(()=>document.fonts.ready);
    // Strip the Next.js local-dev indicator only, not application UI.
@@ -92,7 +92,23 @@ try{
    await page.getByText("36 in",{exact:true}).waitFor();
    await summary.focus();await page.keyboard.press("Enter");
    assert.equal(await page.getByText("36 in",{exact:true}).isVisible(),false);
+   const more=page.getByText("More garment details",{exact:true});
+   const extra=page.getByLabel("Fabric Available",{exact:true});
+   assert.equal(await extra.isVisible(),false,"optional detail starts collapsed");
+   await more.focus();await page.keyboard.press("Enter");
+   await extra.waitFor();
+   await extra.fill("Cotton");
    for(const label of ["Garment Type","Occasion","Desired Look","Season","Budget (GHS)","Fabric Available","Colour Preference","Designer Direction"]){const field=page.getByLabel(label,{exact:label!=="Garment Type"});assert.ok(await field.isVisible(),label);const b=await field.boundingBox();assert.ok(b.height>=44&&b.width>=44,label+" target size");}
+   await more.focus();await page.keyboard.press("Enter");assert.equal(await extra.isVisible(),false);
+   await more.click();assert.equal(await extra.inputValue(),"Cotton");await more.click();
+   const limits=page.getByText("Allowance details",{exact:true});
+   const rules=page.getByText(/Shared daily limits apply/);
+   assert.equal(await rules.isVisible(),false);
+   await limits.click();assert.ok(await rules.isVisible());await limits.click();
+   const privacy=page.getByText("AI providers and data use",{exact:true});
+   const providers=page.getByText(/Concepts: cloudflare. Sketches: cloudflare/);
+   assert.equal(await providers.isVisible(),false);await privacy.click();assert.ok(await providers.isVisible());await privacy.click();
+   assert.ok(await page.getByText(/No names, contact details, sensitive notes or measurements/).isVisible());
    assert.equal(await page.getByRole("list",{name:"Style Assist workflow"}).getByRole("listitem").count(),3);
    assert.ok(await page.getByText("Remaining · trial month 1 of 3",{exact:true}).isVisible());
    assert.ok(await page.getByText("Remaining · entire trial",{exact:true}).isVisible());
@@ -103,7 +119,7 @@ try{
      await page.getByRole("heading",{name:"AI allowance",exact:true}).scrollIntoViewIfNeeded();
      await page.screenshot({path:root+"/"+width+"-allowance.png",fullPage:false});
    }
-   const metrics=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,heading:document.querySelector("h1")?.textContent,garmentY:document.querySelector("#sa-garment").getBoundingClientRect().top}));
+   const metrics=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,heading:document.querySelector("h1")?.textContent,garmentY:document.querySelector("#sa-garment").getBoundingClientRect().top,height:document.documentElement.scrollHeight,visibleWordCount:document.querySelector("main").innerText.trim().split(/\s+/).length}));
    assert.ok(metrics.width<=width+1);
    const generate=page.getByRole("button",{name:"Generate AI concepts"});
    assert.equal(await generate.isEnabled(),false);
@@ -116,6 +132,9 @@ try{
    await page.getByText(conceptName,{exact:true}).waitFor();
    await page.getByRole("button",{name:"Visualize concept",exact:true}).scrollIntoViewIfNeeded();
    if(root)await page.screenshot({path:root+"/"+width+"-result.png",fullPage:false});
+   const designDetails=page.getByText("Design & fit details",{exact:true});
+   const fit=page.getByText("Confirm ease separately.",{exact:true});
+   assert.equal(await fit.isVisible(),false);await designDetails.click();assert.ok(await fit.isVisible());await designDetails.click();
    const result=page.getByRole("button",{name:"Visualize concept",exact:true});
    await result.waitFor();assert.ok(await result.isEnabled());
    for(const label of ["Approve","Reject","Convert to Order"]){await page.getByRole("button",{name:label,exact:true}).waitFor();}
