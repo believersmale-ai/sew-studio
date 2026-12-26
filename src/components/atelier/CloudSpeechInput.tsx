@@ -33,7 +33,7 @@ export function CloudSpeechInput({onText,onBusy,disabled}:{onText:(text:string)=
   if(disabled||!supported||!status?.available||!consent||phaseRef.current!=="idle"||document.hidden)return;
   const id=++epoch.current;setError("");setState("starting");
   let context:AudioContext;
-  try{context=new AudioContext();}catch{setState("idle");setError("Microphone capture is unavailable. Type instead.");return;}
+  try{context=new AudioContext();void context.resume().catch(()=>{});}catch{setState("idle");setError("Microphone capture is unavailable. Type instead.");return;}
   const c:Capture={context,count:0};capture.current=c;
   // Invoke browser permission from user gesture. If it resolves after cancel,
   // stop the returned stream without recording anything.
@@ -67,7 +67,14 @@ export function CloudSpeechInput({onText,onBusy,disabled}:{onText:(text:string)=
   try{
    const r=await fetch(endpoint,{method:"POST",body:new Blob([new Uint8Array(bytes)],{type:"audio/wav"}),headers:{"Content-Type":"audio/wav","X-Sewsiness-Audio-Consent":"yes"},cache:"no-store",signal:ctrl.signal});
    const data=await r.json();if(id!==epoch.current||!mounted.current||document.hidden)return;
-   if(!r.ok||typeof data.text!=="string"||!data.text.trim()){setError(r.status===429?"Today's shared free voice capacity is used. Type instead.":"Voice transcription could not complete. Type or try again manually. The attempt may count.");if(r.status===429)setStatus(s=>s?{...s,available:false}:s);return;}
+   if(!r.ok||typeof data.text!=="string"||!data.text.trim()){
+     if(r.status===429){
+       const recent=data.error==="Your studio has a recent voice request. Wait a moment or type instead.";
+       setError(recent?"A recent voice request is still cooling down. Wait and try manually, or type.":"Today's shared free voice capacity is used. Type instead.");
+       if(!recent)setStatus(s=>s?{...s,available:false}:s);
+     }else setError("Voice transcription could not complete. Type or try again manually. The attempt may count.");
+     return;
+   }
    callbacks.current.onText(data.text.slice(0,400)); // draft only; never send implicitly
   }catch{if(mounted.current&&id===epoch.current)setError("Voice request could not complete. No automatic retry was made. Type instead.");}
   finally{clearTimeout(timeout);bytes.fill(0);if(request.current===ctrl)request.current=null;if(mounted.current&&id===epoch.current){setConsent(false);setState("idle");}}

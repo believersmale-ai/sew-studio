@@ -44,6 +44,11 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
    await consent.check();await record.click();await stop.waitFor();await page.evaluate(()=>window.dispatchEvent(new Event("blur")));await record.waitFor();assert.equal(await record.isEnabled(),false);assert.equal(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))),true);assert.equal(clips,1);
    // Permission denial is a graceful typed fallback, no cloud request.
    await page.evaluate(()=>window.__deny=true);await consent.check();await record.click();await cloud.getByText(/Could not access or capture/).waitFor();assert.equal(clips,1);await page.evaluate(()=>window.__deny=false);
+   if(width===390){
+    await consent.check();await record.click();await stop.waitFor();await transcribe.waitFor({timeout:16000});
+    assert.equal(clips,1);assert.equal(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))),true);
+    await cloud.getByRole("button",{name:"Discard recording"}).click();await record.waitFor();
+   }
    // Cancel/end discards short capture with no upload.
    await consent.check();await record.click();await stop.waitFor();await page.waitForTimeout(700);await stop.click();await transcribe.waitFor();await nav.getByRole("button",{name:"End session"}).click();assert.equal(clips,1);assert.equal(await cloud.count(),0);
    await nav.getByRole("button",{name:/Ask Sewsiness/}).click();
@@ -56,6 +61,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    // No microphone API means typed fallback (still no attempts).
    cap=false;await page.reload();await nav.waitFor();await nav.getByRole("button",{name:/Ask Sewsiness/}).click();await nav.getByRole("button",{name:"Start voice session"}).click();await nav.getByText(/Today's free voice capacity is unavailable/).waitFor();assert.equal(clips,2);
+   if(width===390){cap=true;await page.addInitScript(()=>{window.AudioWorkletNode=undefined;});await page.reload();await nav.waitFor();await nav.getByRole("button",{name:/Ask Sewsiness/}).click();await nav.getByRole("button",{name:"Start voice session"}).click();await nav.getByText(/Microphone capture is not supported here/).waitFor();assert.equal(await page.evaluate(()=>window.__micRequests),0);}
    console.log(width+"px: real browser fake-device AudioWorklet PCM, consent, explicit transcribe, editable separate draft, blur/deny/end stop microphone, cap fallback, no actual external request");
   }finally{await context.close();}
  }
