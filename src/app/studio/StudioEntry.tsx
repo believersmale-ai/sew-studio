@@ -21,6 +21,7 @@ import { getPlanEntitlements, requiredPlanForFeature, PLANS } from "@/lib/plans"
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 
 // Load only the shell required by the verified session state.
+const StudioVoiceNavigation = dynamic(() => import("@/components/atelier/StudioVoiceNavigation").then(m => m.StudioVoiceNavigation), {ssr:false});
 const AppShell = dynamic(() => import("@/components/atelier/AppShell").then((m) => m.AppShell), { ssr: false, loading: FullScreenLoader });
 const PlatformLogin = dynamic(() => import("@/components/atelier/PlatformLogin").then((m) => m.PlatformLogin), { ssr: false, loading: FullScreenLoader });
 
@@ -326,7 +327,7 @@ function AuthGate({ release }: { release: string | null }) {
   if (status === "unauthenticated") return entry.showIntro && !introDismissed
     ? <StudioIntro onContinue={() => setIntroDismissed(true)} />
     : <PlatformLogin initialMode={entry.mode} />;
-  return <AppShell release={release}><CurrentView /></AppShell>;
+  return <AppShell release={release}>{process.env.NEXT_PUBLIC_STUDIO_VOICE_NAV_ENABLED === "true" && <StudioVoiceNavigation />}<CurrentView /></AppShell>;
 }
 
 export default function StudioEntry({ release }: { release: string | null }) {
