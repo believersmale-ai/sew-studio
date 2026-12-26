@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getTenant } from "@/lib/db/session";
 import ZAI from "@/lib/ai-client";
+import { styleConfiguration } from "@/lib/style-assist-provider";
+import { reserveStyleAttempt,stylePlan,styleError } from "@/lib/style-assist.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -50,9 +52,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if(ctx.role!=="madam") return NextResponse.json({error:"Owner access required"},{status:403});
+    const plan=await stylePlan(ctx);
+    const config=await styleConfiguration();
+    if(config.provider!=="anthropic" || !config.textReady) return NextResponse.json({error:"The separate Anthropic Trend Insights connection is not enabled."},{status:503});
     const body = (await req.json().catch(() => ({}))) as SummaryBody;
-
-    const userPrompt = buildUserPrompt(body || {});
+    if(body.consent!==true) return NextResponse.json({error:"Confirm permission to send the aggregate summary to the AI provider."},{status:400});
+    const summary:SummaryBody={};
+    for(const key of ["orderCount","totalSales","outstanding","paymentsThisMonth","upcomingFittings"] as const){
+      const n=body[key]; if(typeof n==="number" && Number.isFinite(n) && Math.abs(n)<=1e12) summary[key]=n;
+    }
+    const userPrompt = buildUserPrompt(summary);
+    await reserveStyleAttempt(ctx,plan,config,"text");
 
     const zai = await ZAI.create();
     const completion = await zai.chat.completions.create({
@@ -74,8 +85,6 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: "AI returned invalid JSON",
-          raw,
-          detail: err instanceof Error ? err.message : String(err),
         },
         { status: 502 },
       );
@@ -87,13 +96,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ suggestions });
   } catch (err) {
-    console.error("[insights/trends] error:", err);
-    return NextResponse.json(
-      {
-        error: "Failed to generate insights",
-        detail: err instanceof Error ? err.message : String(err),
-      },
-      { status: 500 },
-    );
+    return styleError(err);
   }
 }
