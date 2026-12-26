@@ -19,6 +19,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
+import { AssistantMemoryPanel } from "@/components/atelier/AssistantMemoryPanel";
 import { AlternativeSignInSettings } from "@/components/atelier/AlternativeSignIn";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { ImageUpload } from "@/components/atelier/ImageUpload";
@@ -416,6 +417,7 @@ export default function UserProfile() {
                 <AlternativeSignInSettings/>
               </SectionCard>
             )}
+            {isSelf && <AssistantMemoryPanel/>}
             {isSelf && <PremiumButton variant="outline" onClick={() => logout()} className="w-full"><LogOut className="size-4" /> Sign out</PremiumButton>}
           </div>
         </>
