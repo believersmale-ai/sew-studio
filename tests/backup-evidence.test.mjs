@@ -40,7 +40,7 @@ function mockRun(failure){
         assert.equal(args.at(-1),TARGET);if(failure==="restore")throw Error("secret raw process output");
         return Buffer.alloc(0);
       }
-      if(args.includes("rm"))return Buffer.alloc(0);
+      if(args.includes("rm")){if(failure==="cleanup")throw Error("raw error");return Buffer.alloc(0);}
       throw Error("Unexpected command");
     }
     if(command==="age-keygen"){if(args[0]==="-o"){fs.writeFileSync(args[1],"synthetic fake key");tempPaths.push(args[1]);return Buffer.alloc(0);}return Buffer.from("age1synthetic");}
@@ -65,4 +65,10 @@ test("restore failure skips verification, cleans up, and exposes only stage evid
   const stub=mockRun("restore"),result=await runSyntheticRestore({env:{SEWSINESS_SYNTHETIC_RESTORE:"1"},run:stub.run});
   assert.equal(result.result,"failed");assert.equal(result.failedStage,"restore");assert.equal(result.stages.assertions,"not-run");assert.equal(result.stages.cleanup,"passed");assert.doesNotMatch(JSON.stringify(result),/secret raw process output/);
   assert.ok(stub.tempPaths.every(p=>!fs.existsSync(p)));
+});
+
+test("container cleanup failure does not leave temporary files and evidence fails honestly",async()=>{
+  const stub=mockRun("cleanup"),result=await runSyntheticRestore({env:{SEWSINESS_SYNTHETIC_RESTORE:"1"},run:stub.run});
+  assert.equal(result.result,"failed");assert.equal(result.failedStage,"cleanup");assert.equal(result.stages.restore,"passed");assert.equal(result.stages.cleanup,"failed");
+  assert.ok(stub.tempPaths.every(p=>!fs.existsSync(p)));assert.doesNotMatch(JSON.stringify(result),/raw error/);
 });

@@ -57,7 +57,8 @@ export async function runSyntheticRestore({env=process.env,argv=[],run=safeComma
     mark("guard");validateSyntheticEnvironment(env,argv);dir=fs.mkdtempSync(path.join(os.tmpdir(),"sewsiness-synthetic-restore-"));fs.chmodSync(dir,0o700);
     container="sewsiness-synthetic-restore-"+randomUUID();pass();
     mark("container");
-    docker(["run","--detach","--rm","--network","none","--name",container,"--label","sewsiness.scope=synthetic-restore","-e","POSTGRES_HOST_AUTH_METHOD=trust","postgres:18"]);created=true;
+    created=true;
+    docker(["run","--detach","--rm","--network","none","--name",container,"--label","sewsiness.scope=synthetic-restore","-e","POSTGRES_HOST_AUTH_METHOD=trust","postgres:18"]);
     let ready=false;
     for(let i=0;i<30;i++){
       try{docker(["exec",container,"pg_isready","-h","127.0.0.1","-U","postgres","-d","postgres"]);ready=true;break;}catch{await new Promise(r=>setTimeout(r,1000));}
@@ -97,8 +98,13 @@ export async function runSyntheticRestore({env=process.env,argv=[],run=safeComma
   }catch{
     m.stages[stage]="failed";m.failedStage=stage;
   }finally{
-    try{if(created)docker(["rm","-f",container]);if(dir)fs.rmSync(dir,{recursive:true,force:true});m.stages.cleanup="passed";}
-    catch{m.stages.cleanup="failed";m.failedStage="cleanup";m.result="failed";}
+    // Try both disposals independently, even when one fails. The exact random
+    // name is never user input; a partially started fixture also gets cleanup.
+    let cleanupFailed=false;
+    try{if(created)docker(["rm","-f",container]);}catch{cleanupFailed=true;}
+    try{if(dir)fs.rmSync(dir,{recursive:true,force:true});}catch{cleanupFailed=true;}
+    m.stages.cleanup=cleanupFailed?"failed":"passed";
+    if(cleanupFailed){m.failedStage??="cleanup";m.result="failed";}
     // No dump, paths, URI, data, logs, checksum/key or raw command result in evidence.
     m.completedAt=new Date().toISOString();evidence(m);
   }
