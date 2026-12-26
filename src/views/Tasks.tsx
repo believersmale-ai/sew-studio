@@ -53,6 +53,7 @@ import { isOverdue, PRIORITY_LEVELS, shortDate, todayISO } from "@/lib/format";
 import type { Order, Task, User } from "@/lib/types";
 import type { ManualStaff } from "@/lib/manual-staff";
 import { useNav } from "@/stores/nav";
+import { validAssistantDay } from "@/lib/studio-assistant-dialogue";
 import { useAuth } from "@/stores/auth";
 import { useRole } from "@/stores/role";
 import { cn } from "@/lib/utils";
@@ -177,7 +178,15 @@ export default function Tasks() {
   // Trainees are read-only (status set by mentor). Everyone else can move tasks.
   const canChangeStatus = !traineeMode;
 
+  const assistantParams = useNav(s => s.params);
+  const assistantNew = ownerMode && assistantParams.assistantNewTask === "1";
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [assistantPrefill,setAssistantPrefill]=useState<{title:string;dueDate:string}|undefined>();
+  useEffect(()=>{
+    if(!assistantNew)return;
+    setAssistantPrefill({title:assistantParams.assistantTaskTitle==="Fitting"?"Fitting":"",dueDate:validAssistantDay(assistantParams.assistantTaskDueDate)});
+    setDialogOpen(true);
+  },[assistantNew,assistantParams]);
   const [gradeDialogTask, setGradeDialogTask] = useState<TaskWithRelations | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<TaskWithRelations | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<TaskWithRelations | null>(null);
@@ -335,7 +344,7 @@ export default function Tasks() {
       toast.success("Task created");
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      setDialogOpen(false);
+      setDialogOpen(false);setAssistantPrefill(undefined);
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -442,7 +451,7 @@ export default function Tasks() {
         subtitle={subtitle}
         actions={
           canCreate ? (
-            <PremiumButton onClick={() => setDialogOpen(true)} size="md">
+            <PremiumButton onClick={() => {setAssistantPrefill(undefined);setDialogOpen(true);}} size="md">
               <Plus className="w-4 h-4" />
               New task
             </PremiumButton>
@@ -714,7 +723,8 @@ export default function Tasks() {
       {canCreate && (
         <NewTaskDialog
           open={dialogOpen}
-          onOpenChange={setDialogOpen}
+          onOpenChange={(v)=>{setDialogOpen(v);if(!v)setAssistantPrefill(undefined);}}
+          initialDraft={assistantPrefill}
           orders={orders}
           members={assignableMembers}
           manualStaff={ownerMode?manualStaff:[]}
@@ -1009,7 +1019,9 @@ function NewTaskDialog({
   onSubmit,
   submitting,
   task,
+  initialDraft,
 }: {
+  initialDraft?:{title:string;dueDate:string};
   open: boolean;
   onOpenChange: (v: boolean) => void;
   orders: Order[];
@@ -1037,6 +1049,7 @@ function NewTaskDialog({
     setNotes("");
   };
 
+  useEffect(()=>{if(open && initialDraft && !task){setTitle(initialDraft.title);setDueDate(initialDraft.dueDate);}},[open,initialDraft,task]);
   useEffect(() => {
     if (!task) return;
     setTitle(task.title);
