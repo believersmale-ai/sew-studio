@@ -32,7 +32,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
     return route.fulfill({json:fixtures[url.pathname]??[]});
    });
    await page.goto(new URL("/app",base).href);
-   const nav=page.getByRole("region",{name:"Studio voice navigation"});await nav.waitFor();await nav.getByRole("button",{name:/Ask Sewsiness/}).click();await nav.getByRole("button",{name:"Start voice session"}).click();
+   const launcher=page.getByRole("button",{name:"Ask Sewsiness",exact:true});const nav=page.getByRole("dialog",{name:"Ask Sewsiness"});const open=async()=>{await launcher.waitFor();await launcher.click();await nav.waitFor();};await open();await nav.getByRole("button",{name:"Start voice session"}).click();
    const cloud=nav.getByRole("region",{name:"Optional cloud microphone"});await cloud.waitFor();
    const consent=cloud.getByLabel(/I consent to send this short/),record=cloud.getByRole("button",{name:"Record voice"}),stop=cloud.getByRole("button",{name:"Stop recording"}),transcribe=cloud.getByRole("button",{name:"Transcribe clip"});
    assert.equal(await record.isEnabled(),false);assert.equal(await page.evaluate(()=>window.__micRequests),0);
@@ -49,9 +49,15 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
     assert.equal(clips,1);assert.equal(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))),true);
     await cloud.getByRole("button",{name:"Discard recording"}).click();await record.waitFor();
    }
+   // Closing the floating drawer discards a recording and revokes consent.
+   await consent.check();await record.click();await stop.waitFor();
+   assert.equal(await nav.getByRole("textbox",{name:"Review your command"}).isEnabled(),false);
+   await nav.getByRole("button",{name:"Close assistant"}).click();await nav.waitFor({state:"hidden"});
+   await page.waitForFunction(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended")));
+   assert.equal(clips,1);await open();await nav.getByRole("button",{name:"Start voice session"}).click();await cloud.waitFor();assert.equal(await consent.isChecked(),false);assert.equal(await record.isEnabled(),false);
    // Cancel/end discards short capture with no upload.
    await consent.check();await record.click();await stop.waitFor();await page.waitForTimeout(700);await stop.click();await transcribe.waitFor();await nav.getByRole("button",{name:"End session"}).click();assert.equal(clips,1);assert.equal(await cloud.count(),0);
-   await nav.getByRole("button",{name:/Ask Sewsiness/}).click();
+   await nav.getByRole("button",{name:"Close assistant"}).click();await nav.waitFor({state:"hidden"});
    if(width<768)await page.getByRole("button",{name:"Workspace menu",exact:true}).click();
    await page.getByRole("button",{name:"Style assist",exact:true}).click();await page.getByRole("combobox",{name:"Choose a customer"}).click();await page.getByRole("option",{name:/Example customer/}).click();
    const stylistPanel=page.getByRole("region",{name:"Talk to the stylist"});await stylistPanel.getByRole("button",{name:/Talk to your stylist/}).click();await stylistPanel.getByRole("button",{name:"Start voice session"}).click();const fallback=stylistPanel.getByRole("region",{name:"Optional cloud microphone"});await fallback.waitFor();
@@ -60,9 +66,9 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
    await stylistPanel.getByRole("button",{name:"End session"}).click();assert.equal(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))),true);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    // No microphone API means typed fallback (still no attempts).
-   cap=false;await page.reload();await nav.waitFor();await nav.getByRole("button",{name:/Ask Sewsiness/}).click();await nav.getByRole("button",{name:"Start voice session"}).click();await nav.getByText(/Today's free voice capacity is unavailable/).waitFor();assert.equal(clips,2);
-   if(width===390){cap=true;await page.addInitScript(()=>{window.AudioWorkletNode=undefined;});await page.reload();await nav.waitFor();await nav.getByRole("button",{name:/Ask Sewsiness/}).click();await nav.getByRole("button",{name:"Start voice session"}).click();await nav.getByText(/Microphone capture is not supported here/).waitFor();assert.equal(await page.evaluate(()=>window.__micRequests),0);}
-   console.log(width+"px: real browser fake-device AudioWorklet PCM, consent, explicit transcribe, editable separate draft, blur/deny/end stop microphone, cap fallback, no actual external request");
+   cap=false;await page.reload();await open();await nav.getByRole("button",{name:"Start voice session"}).click();await nav.getByText(/Today's free voice capacity is unavailable/).waitFor();assert.equal(clips,2);
+   if(width===390){cap=true;await page.addInitScript(()=>{window.AudioWorkletNode=undefined;});await page.reload();await open();await nav.getByRole("button",{name:"Start voice session"}).click();await nav.getByText(/Microphone capture is not supported here/).waitFor();assert.equal(await page.evaluate(()=>window.__micRequests),0);}
+   console.log(width+"px: real browser fake-device AudioWorklet PCM, consent, explicit transcribe, editable separate draft, blur/deny/end/close stop microphone, cap fallback, no actual external request");
   }finally{await context.close();}
  }
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
