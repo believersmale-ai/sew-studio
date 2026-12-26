@@ -34,7 +34,7 @@ CREATE TRIGGER compliance_audit_no_changes BEFORE UPDATE OR DELETE OR TRUNCATE O
 CREATE FUNCTION private.copy_compliance_security_event() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
- IF NEW.entity IN ('admin_team','integration_settings','role_access','platform_settings','menu_settings','platform_release','studio','studio_account')
+ IF NEW.entity IN ('admin_team','admin_security','integration_settings','role_access','platform_settings','menu_settings','platform_release','studio','studio_account')
     AND NEW.action ~ '^[a-z0-9_.-]{1,64}$'
  THEN INSERT INTO private.compliance_audit(actor_id,category,action,record_ref,source_event)
       VALUES(NEW.admin_id,'security-admin',NEW.action,NEW.entity,NEW.id);
