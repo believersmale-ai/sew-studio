@@ -13,9 +13,9 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const academyEnabled = "coalesce(s.academy_enabled, exists(select 1 from public.profiles p where p.shop_id=s.id and p.role in ('trainer','trainee') and p.is_active=true))";
-type Studio = { id: string; name: string; plan: string; trial_ends_at: string | null; subscription_ends_at: string | null; academy_paid_until: string | null; academy_enabled: boolean; suspended_at: string | null };
-const canTrain = (s: Studio | undefined) => !!s && !s.suspended_at && s.academy_enabled && getPlanEntitlements(s.plan, s.trial_ends_at, new Date(), s.academy_paid_until, s.subscription_ends_at).canWrite("curriculum");
-const studioColumns = `s.id,s.name,s.plan,s.trial_ends_at,s.subscription_ends_at,s.academy_paid_until,s.suspended_at,${academyEnabled} as academy_enabled`;
+type Studio = { id: string; name: string; plan: string; trial_ends_at: string | null; academy_paid_until: string | null; academy_enabled: boolean; suspended_at: string | null };
+const canTrain = (s: Studio | undefined) => !!s && !s.suspended_at && s.academy_enabled && getPlanEntitlements(s.plan, s.trial_ends_at, new Date(), s.academy_paid_until).canWrite("curriculum");
+const studioColumns = `s.id,s.name,s.plan,s.trial_ends_at,s.academy_paid_until,s.suspended_at,${academyEnabled} as academy_enabled`;
 
 // Main administrators only; trainers use ordinary studio identities, not system_admins.
 export async function GET(req: Request) {

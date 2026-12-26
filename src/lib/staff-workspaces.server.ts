@@ -7,7 +7,7 @@ import type { StaffWorkspaceResponse, WorkStatus, WorkspaceAccess } from "./staf
 export async function listStaffWorkspaces(accountId:string, access:WorkspaceAccess, summaryOnly=false): Promise<StaffWorkspaceResponse> {
   const pool=getPool();
   const {rows:studios}=await pool.query(
-    `select s.id,s.name,s.plan,s.trial_ends_at::text,s.subscription_ends_at,r.role
+    `select s.id,s.name,s.plan,s.trial_ends_at::text,r.role
        from private.manual_staff_roster r
        join public.shops s on s.id=r.shop_id
        where r.account_id=$1 and r.removed_at is null and s.suspended_at is null
@@ -16,7 +16,7 @@ export async function listStaffWorkspaces(accountId:string, access:WorkspaceAcce
   const visible=studios.flatMap(s=>{
     if(s.role!=="staff"&&s.role!=="trainer")return [];
     const role=s.role as "staff"|"trainer";
-    return access[role].view ? [{id:String(s.id),name:String(s.name),role,canEdit:access[role].edit&&getPlanEntitlements(s.plan,s.trial_ends_at,new Date(),null,s.subscription_ends_at).canWrite("tasks")}] : [];
+    return access[role].view ? [{id:String(s.id),name:String(s.name),role,canEdit:access[role].edit&&getPlanEntitlements(s.plan,s.trial_ends_at).canWrite("tasks")}] : [];
   });
   if(summaryOnly || !visible.length) return {studios:visible,tasks:[]};
   const {rows}=await pool.query(
@@ -41,7 +41,7 @@ export async function updateStaffWorkspaceTask(accountId:string, taskId:string, 
     // Lock the assignment link and task so removal/reassignment is ordered
     // against this status update, not merely checked earlier in the request.
     const {rows}=await client.query(
-      `select t.id,t.shop_id,r.id as roster_id,r.role,s.plan,s.trial_ends_at::text,s.subscription_ends_at
+      `select t.id,t.shop_id,r.id as roster_id,r.role,s.plan,s.trial_ends_at::text
        from private.manual_staff_roster r
        join public.tasks t on t.manual_staff_id=r.id and t.shop_id=r.shop_id
        join public.shops s on s.id=r.shop_id
@@ -51,7 +51,7 @@ export async function updateStaffWorkspaceTask(accountId:string, taskId:string, 
     const row=rows[0];
     if(!row){await client.query("rollback");return "not_found";}
     if((row.role!=="staff"&&row.role!=="trainer")||!access[row.role as "staff"|"trainer"].view){await client.query("rollback");return "not_found";}
-    if(!access[row.role as "staff"|"trainer"].edit||!getPlanEntitlements(row.plan,row.trial_ends_at,new Date(),null,row.subscription_ends_at).canWrite("tasks")){
+    if(!access[row.role as "staff"|"trainer"].edit||!getPlanEntitlements(row.plan,row.trial_ends_at).canWrite("tasks")){
       await client.query("rollback");return "view_only";
     }
     await client.query(

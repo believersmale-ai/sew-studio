@@ -21,11 +21,11 @@ export async function POST(request: Request) {
     const [permission,settings,shops] = await Promise.all([
       effectiveAccess(identity.role,"customers"),
       getPool().query("select enabled from public.system_menu_settings where menu_key=$1",["customers"]),
-      getPool().query("select plan,trial_ends_at,subscription_ends_at from public.shops where id=$1 and suspended_at is null",[identity.shopId]),
+      getPool().query("select plan,trial_ends_at from public.shops where id=$1 and suspended_at is null",[identity.shopId]),
     ]);
     if (!permission.view || !permission.edit || settings.rows.some(row=>row.enabled===false)) return reply({error:"Forbidden"},403);
     const shop=shops.rows[0];
-    if (!shop || !getPlanEntitlements(shop.plan,shop.trial_ends_at,new Date(),null,shop.subscription_ends_at).canWrite("customers")) return reply({error:"Studio is view-only",code:"PLAN_VIEW_ONLY"},403);
+    if (!shop || !getPlanEntitlements(shop.plan,shop.trial_ends_at).canWrite("customers")) return reply({error:"Studio is view-only",code:"PLAN_VIEW_ONLY"},403);
     const input=await readNativeJson(request);
     if (!input.ok) return reply({error:"Invalid request"},input.status);
     const {id,name}=input.body;

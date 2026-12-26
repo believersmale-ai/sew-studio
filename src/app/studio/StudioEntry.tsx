@@ -17,7 +17,7 @@ import { BrandMark } from "@/components/atelier/BrandMark";
 import { menuForView, MENU_DEFINITIONS } from "@/lib/menu-config";
 import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
-import { getPlanEntitlements, requiredPlanForFeature, PLANS } from "@/lib/plans";
+import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 
 // Load only the shell required by the verified session state.
@@ -121,16 +121,16 @@ function ViewOnlyBanner({ menuKey }: { menuKey: ReturnType<typeof menuForView> }
   const user = useAuth((state) => state.user);
   const academyPaidUntil = useMenuSettings(s => s.academyPaidUntil);
   if (!menuKey || !user?.shop) return null;
-  const access = getPlanEntitlements(user.shop.plan, user.shop.trial_ends_at, new Date(), academyPaidUntil, user.shop.subscription_ends_at);
+  const access = getPlanEntitlements(user.shop.plan, user.shop.trial_ends_at, new Date(), academyPaidUntil);
   if (access.canWrite(menuKey)) return null;
-  const plan = PLANS[requiredPlanForFeature(menuKey)].name;
+  const plan = requiredPlanForFeature(menuKey) === "pro" ? "Pro" : "Enterprise";
   return (
     <div role="status" className="border-b border-[#E6D4D8] bg-[#FBF1F3] px-4 py-3 md:px-8">
       <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#650019]">
         <Eye className="size-4 shrink-0" />
         <p className="min-w-0 flex-1">
-          {access.readOnly
-            ? "Your trial or subscription has ended, so this studio is view-only. Everything you entered is kept."
+          {access.trialExpired
+            ? "Your trial has ended, so this studio is view-only. Everything you entered is kept."
             : `This tool is on the ${plan} plan. You can view what you entered; new entries are paused.`}
         </p>
         <ExportButtons compact />

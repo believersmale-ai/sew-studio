@@ -1,5 +1,7 @@
 # Draft: Sewsiness subscription transition
 
+**Paused pending owner/CEO approval.** Legacy Trial, Pro and Enterprise access and plan controls remain the active policy; the additive transition database schema is retained only for data preservation. None of the proposed prices, Starter access, payment-linked expiry or renewal behavior is active.
+
 Pricing for owner review only, not configured billing: Starter GHS 49 monthly / 490 yearly (five persons total including owner); Pro GHS 119 / 1190 (ten total); Enterprise GHS 249 / 2490 (unlimited, fair use). No prices are written to the billing tables.
 
 - Trial retains every existing feature and its original three-calendar-month expiry. A pending upgrade can be requested before expiry; activation cannot shorten trial coverage.
