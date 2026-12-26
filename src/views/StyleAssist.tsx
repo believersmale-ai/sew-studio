@@ -22,6 +22,7 @@ import {
   FileText,
 } from "lucide-react";
 
+import { StylistConversation } from "@/components/atelier/StylistConversation";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { EmptyState, SkeletonCard } from "@/components/atelier/EmptyState";
@@ -42,6 +43,7 @@ import {
 
 import { api, apiGet, apiPost, apiPatch, apiErrorMessage } from "@/lib/api";
 import { useNav } from "@/stores/nav";
+import { useAuth } from "@/stores/auth";
 import type {
   Customer,
   Order,
@@ -304,6 +306,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
 
 function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   const { go } = useNav();
+  const user = useAuth(s=>s.user);
 
   const { data, isLoading, isError, refetch } = useQuery<CustomerDetail>({
     queryKey: ["customer", customerId],
@@ -311,8 +314,8 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   });
 
   // local UI state
-  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number}>({
-    queryKey:["style-assist-status",customerId],queryFn:()=>apiGet("/api/style-assist/status"),retry:false,staleTime:0,
+  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;conversationEnabled?:boolean}>({
+    queryKey:["style-assist-status",customerId,user?.id,user?.shopId],queryFn:()=>apiGet("/api/style-assist/status"),retry:false,staleTime:0,enabled:!!user,gcTime:0,
   });
   const [consent,setConsent]=useState(false);
   const [source,setSource]=useState<"guide"|"ai"|null>(null);
@@ -627,6 +630,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         </aside>
 
         <div className="min-w-0 space-y-4">
+          {usage.data?.conversationEnabled===true&&<StylistConversation customerId={customerId} briefGarmentAudience={request.garmentAudience} onUsageChanged={()=>{void usage.refetch();}} />}
           <DesignRequestForm
             value={request}
             onChange={setRequest}

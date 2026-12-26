@@ -25,7 +25,7 @@ try{
    const keys=["dashboard","orders","payments","customers","board","fittings","tasks","team","settings","costing","quote","style-assist","messages","projection","assets","contacts","asset-register","accra-runs","community","curriculum","webinars","progress","portfolio","certificate"];
    const enabled=Object.fromEntries(keys.map(k=>[k,true]));
    const access=Object.fromEntries(keys.map(k=>[k,{view:true,edit:true}]));
-   const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
+   const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{conversationEnabled:false,plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
    let rejectFirstAI=true, mockedWrites=0, mockedPatches=0, unexpectedWrites=0, savedConcepts=[];
    const detail=fixtures["/api/customers/fixture-customer"];
    const garmentPath=audience==="menswear"?
@@ -35,6 +35,7 @@ try{
    await page.route("**/*",async route=>{
      const req=route.request(),url=new URL(req.url());
      if(url.origin!==base.origin)return route.abort();
+     assert.ok(!["/api/style-assist/conversation","/api/auth/assistant-preferences"].includes(url.pathname),"Disabled conversation does not mount or query preferences");
      if(req.method()==="POST" && url.pathname==="/api/style-assist/generate"){
        const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.request.garmentType,garment);assert.equal(data.request.garmentAudience,audience);
        if(data.mode==="ai"){
@@ -74,6 +75,7 @@ try{
    await page.getByRole("button",{name:"Style assist",exact:true}).click();
    await page.getByRole("combobox",{name:"Choose a customer"}).click();
    await page.getByRole("option",{name:/Sample customer/}).click();
+   assert.equal(await page.getByRole("region",{name:"Talk to the stylist"}).count(),0);
    const any=page.getByRole("button",{name:"Any",exact:true}),unisex=page.getByRole("button",{name:"Unisex",exact:true});
    assert.equal(await any.getAttribute("aria-pressed"),"true");
    await unisex.click();assert.equal(await unisex.getAttribute("aria-pressed"),"true");assert.match(await page.locator("#sa-garment").getAttribute("placeholder"),/Shirt/);
