@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getTenant } from "@/lib/db/session";
 import { getPool } from "@/lib/db/pool";
-import { normalizePlan } from "@/lib/plans";
+import { normalizePlan, getPlanEntitlements } from "@/lib/plans";
 
-const PLAN_RANK = { trial: 0, pro: 1, enterprise: 2 } as const;
+const PLAN_RANK = { trial: 0, starter: 1, pro: 2, enterprise: 3 } as const;
 
 export async function POST(request: Request) {
   const tenant = await getTenant();
@@ -13,18 +13,20 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
-  if (!body || (body.plan !== "pro" && body.plan !== "enterprise")) {
-    return NextResponse.json({ error: "Choose the Pro or Enterprise plan." }, { status: 400 });
+  if (!body || (body.plan !== "starter" && body.plan !== "pro" && body.plan !== "enterprise")) {
+    return NextResponse.json({ error: "Choose Starter, Pro or Enterprise." }, { status: 400 });
   }
 
   try {
     const { rows: shopRows } = await getPool().query(
-      "select plan from public.shops where id = $1",
+      "select plan, trial_ends_at, subscription_ends_at from public.shops where id = $1",
       [tenant.shopId]
     );
     const currentPlan = normalizePlan(shopRows[0]?.plan);
-    if (PLAN_RANK[body.plan] <= PLAN_RANK[currentPlan]) {
-      return NextResponse.json({ error: "You can only request an upgrade to a higher plan." }, { status: 400 });
+    if (!shopRows[0]) return NextResponse.json({error:"Studio not found."},{status:404});
+    const access=getPlanEntitlements(currentPlan,shopRows[0].trial_ends_at,new Date(),null,shopRows[0].subscription_ends_at);
+    if (PLAN_RANK[body.plan] < PLAN_RANK[currentPlan] || (body.plan === currentPlan && !access.subscriptionExpired)) {
+      return NextResponse.json({ error: "You can request a higher plan or renew expired paid coverage." }, { status: 400 });
     }
 
     const { rows } = await getPool().query(

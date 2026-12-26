@@ -31,6 +31,8 @@ interface PlanRequest {
 interface PlanData {
   plan: PlanKey;
   trialExpired: boolean;
+  subscriptionExpired: boolean;
+  subscriptionEndsAt: string | null;
   trialEndsAt: string | null;
   trialStartedAt: string;
   daysRemaining: number | null;
@@ -72,7 +74,7 @@ export function PlanSettingsPanel() {
     );
   }
 
-  const currentIndex = (["trial", "pro", "enterprise"] as const).indexOf(data.plan);
+  const currentIndex = (["trial", "starter", "pro", "enterprise"] as const).indexOf(data.plan);
   const request = data.latestRequest;
 
   return (
@@ -81,7 +83,7 @@ export function PlanSettingsPanel() {
         <p className="text-xs font-semibold text-[#8E3232]">Studio plan</p>
         <h2 className="mt-1 font-sans text-xl font-semibold text-[#2F151B]">Try everything, then choose your plan</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-stone-500">
-          New studios get a {TRIAL_ADJECTIVE} trial that includes every Pro and Enterprise feature so you can see the whole app. When it ends, choose Pro or Enterprise to carry on. Send a request and our team will follow up to activate it.
+          New studios get a {TRIAL_ADJECTIVE} trial that includes every Pro and Enterprise feature so you can see the whole app. When it ends, choose Starter, Pro or Enterprise to carry on. Send a request and our team will follow up to activate it.
         </p>
       </div>
 
@@ -97,16 +99,16 @@ export function PlanSettingsPanel() {
               <p className="mt-1 text-sm text-stone-500">
                 {data.plan === "trial"
                   ? data.trialExpired
-                    ? "Your trial has ended. Your studio is view-only: all your data is kept and you can still export it. Choose Pro or Enterprise to add new entries again."
+                    ? "Your trial has ended. Your studio is view-only: all your data is kept and you can still export it. Choose Starter, Pro or Enterprise to add new entries again."
                     : `${data.daysRemaining} ${data.daysRemaining === 1 ? "day" : "days"} left in your current trial, with every Pro and Enterprise feature included.`
-                  : PLANS[data.plan].summary}
+                  : data.subscriptionExpired ? "Your subscription has ended. Your data and exports remain available. Request renewal to resume changes." : PLANS[data.plan].summary}
               </p>
             </div>
           </div>
           <div className="rounded-lg bg-stone-50 px-4 py-3 text-sm sm:min-w-48">
             <div className="mb-1 flex items-center gap-2 text-stone-500">
               <UsersRound className="size-4" />
-              Studio members
+              Studio members (including owner)
             </div>
             <p className="font-semibold text-[#2F151B]">
               {data.memberCount}
@@ -116,12 +118,13 @@ export function PlanSettingsPanel() {
             </p>
           </div>
         </div>
+        {data.subscriptionEndsAt && <p className="px-5 pb-3 text-xs text-stone-500">Paid coverage ends {new Date(data.subscriptionEndsAt).toLocaleDateString(undefined, {dateStyle:"long"})} (exclusive).</p>}
         {data.plan === "trial" && data.trialEndsAt && (
           <div className="flex items-center gap-2 border-t border-stone-100 bg-stone-50/70 px-5 py-3 text-xs text-stone-500">
             <Clock3 className="size-4 shrink-0" />
             Your trial started {new Date(data.trialStartedAt).toLocaleDateString(undefined, { dateStyle: "long" })} and ends{" "}
             {new Date(data.trialEndsAt).toLocaleDateString(undefined, { dateStyle: "long" })}.
-            These dates reflect any trial extensions. After your trial ends, choose Pro or Enterprise to carry on. Until you do, your data stays available to view but changes are paused.
+            These dates reflect any trial extensions. After your trial ends, choose Starter, Pro or Enterprise to carry on. Until you do, your data stays available to view but changes are paused.
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 px-5 py-3">
@@ -160,7 +163,7 @@ export function PlanSettingsPanel() {
         {(Object.values(PLANS) as (typeof PLANS)[PlanKey][]).map((plan, index) => {
           const isCurrent = plan.key === data.plan;
           const requested = request?.status === "pending" && request.requestedPlan === plan.key;
-          const isUpgrade = index > currentIndex;
+          const isUpgrade = index > currentIndex || (isCurrent && data.subscriptionExpired);
           return (
             <SectionCard
               key={plan.key}
@@ -216,7 +219,7 @@ export function PlanSettingsPanel() {
                 {requestingPlan === plan.key
                   ? "Sending request…"
                   : isCurrent
-                    ? "Current plan"
+                    ? data.subscriptionExpired ? `Request ${plan.name} renewal` : "Current plan"
                     : requested
                       ? "Request pending"
                       : isUpgrade
