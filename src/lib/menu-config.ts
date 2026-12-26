@@ -95,6 +95,19 @@ const API_MENU_PREFIXES: readonly [string, MenuKey][] = [
   ["/api/settings", "settings"],
 ];
 
+/** Additional write classification for routes not exposed in the menu itself. */
+export function additionalWriteMenu(pathname: string): MenuKey | undefined {
+  const mappings: readonly [string, MenuKey][] = [
+    ["/api/quotes", "quote"], ["/api/design-plans", "orders"],
+    ["/api/financial-house", "payments"], ["/api/inventory", "assets"],
+    ["/api/market-run-suppliers", "accra-runs"], ["/api/resource-register", "asset-register"],
+    ["/api/uploads", "orders"], ["/api/studio-invitations", "team"],
+    ["/api/studio-sops", "settings"], ["/api/studio-handbook", "settings"],
+    ["/api/freelance-job-posts", "team"],
+  ];
+  return mappings.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix + "/"))?.[1];
+}
+
 export function menuForApiPath(pathname: string): MenuKey | undefined {
   if (/^\/api\/customers\/[^/]+\/send-message(?:\/|$)/.test(pathname)) {
     return "messages";

@@ -1,3 +1,4 @@
+import {getPlanEntitlements} from "@/lib/plans";
 import { enforceShopRateLimit } from "@/lib/ready-to-wear-rate-limit";
 import { paymentConfiguration } from "@/lib/ready-to-wear-paystack";
 import { getPool } from "@/lib/db/pool";
@@ -22,6 +23,13 @@ export async function POST(req:Request,{params}:Ctx){
  const client=await getPool().connect();
  try{
   await client.query("BEGIN");
+  const shop=await client.query("select plan,trial_ends_at,subscription_ends_at from public.shops where id=$1 and suspended_at is null for share",[shopId]);
+  const row=shop.rows[0];
+  const access=row&&getPlanEntitlements(row.plan,row.trial_ends_at,new Date(),null,row.subscription_ends_at);
+  if(!access||access.readOnly||access.plan==="starter"){
+    await client.query("ROLLBACK");
+    return Response.json({error:"This studio is not accepting new ready-to-wear orders. Contact the studio."},{status:409});
+  }
   const {rows}=await client.query("select v.id,v.stock,p.unit_cost,case when p.sale_price is not null and now()>=p.sale_start and now()<p.sale_end then p.sale_price else p.price end as price from public.rtw_variants v join public.rtw_products p on p.id=v.product_id where p.shop_id=$1 and p.published=true and p.archived_at is null and exists(select 1 from public.shops s where s.id=p.shop_id and s.suspended_at is null) and p.id=$2 and v.id=$3 for update of v,p",[shopId,productId,variantId]);
   if(!rows.length||rows[0].stock<quantity){await client.query("ROLLBACK");return Response.json({error:"This size or colour is out of stock"},{status:409})}
   const unitMinor=Math.round(Number(rows[0].price)*100),totalMinor=unitMinor*quantity;
