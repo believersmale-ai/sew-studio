@@ -202,11 +202,11 @@ export async function POST(req: Request) {
     // failure after commit (for example, when the session cookie cannot be set).
     if (createdShopId) {
       const { error: shopCleanupError } = await admin.from("shops").delete().eq("id", createdShopId);
-      if (shopCleanupError) console.error("[auth/register] shop cleanup failed", shopCleanupError);
+      if (shopCleanupError) console.warn("[auth/register] shop cleanup failed");
     }
     if (createdAuthUserId) {
       const { error: authCleanupError } = await admin.auth.admin.deleteUser(createdAuthUserId);
-      if (authCleanupError) console.error("[auth/register] auth cleanup failed", authCleanupError);
+      if (authCleanupError) console.warn("[auth/register] auth cleanup failed");
     }
     const friendly = identityErrorMessage(error);
     if (friendly) return NextResponse.json({ error: friendly }, { status: 409 });

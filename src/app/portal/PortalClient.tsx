@@ -21,7 +21,7 @@ import {
   Scissors as ScissorsIcon,
   Wallet,
 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { isPortalToken,PORTAL_FILE,portalLink } from "@/lib/customer-portal-token";
 import { StatusBadge } from "@/components/atelier/StatusBadge";
 import { StatusStepper } from "@/components/atelier/StatusStepper";
 import { PageHeader, SectionCard } from "@/components/atelier/_portal";
@@ -41,8 +41,8 @@ interface ShopPolicies {
 }
 
 interface PortalData {
-  customer: { id: string; name: string; phone?: string | null; email?: string | null };
-  shop: { id: string; name: string; currency: string; policies?: ShopPolicies | null };
+  customer: { id: string; name: string };
+  shop: { id: string; name: string; currency: string; policies?: ShopPolicies | null; contactPhone?:string|null; contactEmail?:string|null };
   orders: Order[];
 }
 interface PortalNotification {
@@ -102,46 +102,77 @@ const DIRECTION_META: Record<string, { label: string; class: string }> = {
   manual: { label: "Manual", class: "bg-[#800020]/8 text-[#800020] border-[#800020]/20" },
 };
 
+function readPresentedToken(url:URL):string|null {
+  const hashToken=new URLSearchParams(url.hash.slice(1)).get("token");
+  const legacy=url.searchParams.get("token");
+  const credential=hashToken??legacy;
+  return isPortalToken(credential)?credential:null;
+}
+
+function PortalDesignImage({src,token}:{src:string;token:string}){
+  const protectedFile=PORTAL_FILE.test(src);
+  const [image,setImage]=useState<string|null>(null);
+  useEffect(()=>{
+    if(!protectedFile)return;
+    let alive=true,objectUrl:string|null=null;
+    const controller=new AbortController();
+    setImage(null);
+    fetch(src,{headers:{Authorization:`Bearer ${token}`},cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal})
+     .then(async res=>{
+       if(!res.ok || !/^image\/(?:png|jpeg|webp|gif)$/i.test(res.headers.get("content-type")??""))throw Error();
+       const blob=await res.blob();if(!alive)return;
+       objectUrl=URL.createObjectURL(blob);setImage(objectUrl);
+     }).catch(()=>{});
+    return()=>{alive=false;controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[src,token,protectedFile]);
+  const resolved=protectedFile?image:src;
+  return resolved?<img src={resolved} referrerPolicy="no-referrer" alt="" className="w-14 h-14 rounded-lg object-cover shrink-0"/>:
+    <div className="w-14 h-14 rounded-lg bg-[#FCF8F9] border border-[#EEDFE3] flex items-center justify-center shrink-0"><Scissors className="w-5 h-5 text-stone-400"/></div>;
+}
+
 export function PortalClient() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  const [token,setToken]=useState<string|null>(null);
   const [data, setData] = useState<PortalData | null>(null);
   const [notifications, setNotifications] = useState<PortalNotification[]>([]);
-  const [loading, setLoading] = useState(!!token);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [tokenInput, setTokenInput] = useState("");
 
+  useEffect(()=>{
+    const read=()=>{
+      const credential=readPresentedToken(new URL(window.location.href));
+      // Keep old valid query links working, immediately removing their query
+      // credential before the first API request. New links are fragment only.
+      if(credential)window.history.replaceState(null,"",portalLink(credential));
+      setToken(credential);setLoading(Boolean(credential));
+    };
+    read();
+    window.addEventListener("popstate",read);window.addEventListener("hashchange",read);
+    return()=>{window.removeEventListener("popstate",read);window.removeEventListener("hashchange",read);};
+  },[]);
+
   useEffect(() => {
     if (!token) return;
-    let cancelled = false;
+    const controller=new AbortController();
+    let cancelled=false,readTimer:ReturnType<typeof setTimeout>|undefined;
+    const options={headers:{Authorization:`Bearer ${token}`},cache:"no-store" as const,referrerPolicy:"no-referrer" as const,signal:controller.signal};
+    setLoading(true);setData(null);setNotifications([]);setError("");
     Promise.all([
-      fetch(`/api/portal/${token}`).then((r) => r.json()),
-      fetch(`/api/portal/${token}/notifications`).then((r) => r.json()),
-    ])
-      .then(([d, n]) => {
-        if (cancelled) return;
-        if (d.error) {
-          setError(d.error);
-          setData(null);
-        } else {
-          setData(d);
-          setError("");
-          if (d.orders?.length) setExpandedOrder(d.orders[0].id);
-        }
-        setNotifications(Array.isArray(n) ? n : []);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-        // Mark notifications as read after a short delay.
-        setTimeout(() => {
-          fetch(`/api/portal/${token}/notifications`, { method: "PATCH" }).catch(() => {});
-        }, 1500);
-      });
-    return () => {
-      cancelled = true;
-    };
+      fetch("/api/portal/access",options).then(r=>r.json()),
+      fetch("/api/portal/access/notifications",options).then(r=>r.json()),
+    ]).then(([d,n])=>{
+      if(cancelled)return;
+      if(d.error){setError(d.error);return;}
+      setData(d);
+      if(d.orders?.length)setExpandedOrder(d.orders[0].id);
+      setNotifications(Array.isArray(n)?n:[]);
+      if(Array.isArray(n))readTimer=setTimeout(()=>{
+        fetch("/api/portal/access/notifications",{...options,method:"PATCH"}).catch(()=>{});
+      },1500);
+    }).catch(()=>{if(!cancelled)setError("Tracking is temporarily unavailable. Please try again.");})
+      .finally(()=>{if(!cancelled)setLoading(false);});
+    return()=>{cancelled=true;controller.abort();if(readTimer)clearTimeout(readTimer);};
   }, [token]);
 
   const unreadCount = useMemo(
@@ -182,9 +213,17 @@ export function PortalClient() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (tokenInput.trim()) {
-                  router.push(`/portal?token=${encodeURIComponent(tokenInput.trim())}`);
+                const entered=tokenInput.trim();
+                let credential=isPortalToken(entered)?entered:null;
+                if(!credential){
+                  try{
+                    const url=new URL(entered,window.location.origin);
+                    if(url.origin===window.location.origin && url.pathname==="/portal")credential=readPresentedToken(url);
+                  }catch{}
                 }
+                if(!credential){setError("Enter the tracking link or code shared by your studio.");return;}
+                window.history.replaceState(null,"",portalLink(credential));
+                setError("");setLoading(true);setToken(credential);setTokenInput("");
               }}
               className="space-y-4"
             >
@@ -193,9 +232,10 @@ export function PortalClient() {
                 required
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="e.g. a1b2c3d4e5f6..."
+                placeholder="Paste link or tracking code" autoComplete="off" spellCheck={false}
                 className="w-full h-12 bg-white border border-[#EEDFE3] rounded-xl px-4 text-sm text-[#2F151B] placeholder-stone-400 focus:outline-none focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/8 transition-all elevate-sm"
               />
+              {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
               <button
                 type="submit"
                 className="w-full inline-flex items-center justify-center gap-2 h-12 px-5 bg-[#800020] text-white text-sm font-medium rounded-xl hover:bg-[#650019] transition-all elevate-burgundy hover:translate-y-[-1px] group"
@@ -352,7 +392,7 @@ export function PortalClient() {
                       className="w-full flex items-center gap-4 p-4 hover:bg-[#FCF8F9] transition text-left"
                     >
                       {order.designImage ? (
-                        <img src={order.designImage} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" />
+                        <PortalDesignImage src={order.designImage} token={token!} />
                       ) : (
                         <div className="w-14 h-14 rounded-lg bg-[#FCF8F9] border border-[#EEDFE3] flex items-center justify-center shrink-0">
                           <Scissors className="w-5 h-5 text-stone-400" />
@@ -395,7 +435,7 @@ export function PortalClient() {
                             <div className="space-y-1.5">
                               {order.payments.map((p) => (
                                 <div key={p.id} className="flex items-center justify-between text-xs">
-                                  <span className="text-stone-600">{formatDate(p.date)}{p.method ? ` · ${p.method}` : ""}{p.note ? ` · ${p.note}` : ""}</span>
+                                  <span className="text-stone-600">{formatDate(p.date)}{p.method ? ` · ${p.method}` : ""}</span>
                                   <span className="text-[#2F151B] font-medium tabular-nums">{formatCurrency(p.amount)}</span>
                                 </div>
                               ))}
@@ -429,19 +469,19 @@ export function PortalClient() {
         {/* Contact studio */}
         <SectionCard title="Need help?">
           <div className="flex flex-wrap gap-3">
-            {data.customer.phone && (
-              <a href={`tel:${data.customer.phone}`} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#EEDFE3] bg-white text-sm text-[#2F151B] hover:border-[#800020]/30 transition elevate-sm">
+            {data.shop.contactPhone && (
+              <a href={`tel:${data.shop.contactPhone.replace(/[^+0-9]/g,"")}`} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#EEDFE3] bg-white text-sm text-[#2F151B] hover:border-[#800020]/30 transition elevate-sm">
                 <Phone className="w-4 h-4 text-[#800020]" /> Call the studio
               </a>
             )}
-            {data.customer.email && (
-              <a href="mailto:studio" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#EEDFE3] bg-white text-sm text-[#2F151B] hover:border-[#800020]/30 transition elevate-sm">
+            {data.shop.contactEmail && (
+              <a href={`mailto:${encodeURIComponent(data.shop.contactEmail)}`} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#EEDFE3] bg-white text-sm text-[#2F151B] hover:border-[#800020]/30 transition elevate-sm">
                 <Mail className="w-4 h-4 text-[#800020]" /> Email us
               </a>
             )}
           </div>
           <p className="text-xs text-stone-400 mt-3">
-            Save this page — it's your personal order tracker. Bookmark it to check back anytime.
+            Keep this private link somewhere safe. Anyone with it can view your order tracker; do not share it publicly.
           </p>
         </SectionCard>
 
