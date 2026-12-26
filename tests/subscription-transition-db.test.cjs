@@ -1,8 +1,8 @@
 // A disposable, explicitly named localhost database only. Exercises the real
-// request/approval routes, additive migration and concurrent payment activation.
+// legacy request/approval routes, preserved additive migration and dormant Starter.
 const test=require("node:test"), assert=require("node:assert/strict"), {randomUUID}=require("node:crypto");
 const fs=require("node:fs"),path=require("node:path"), ts=require("typescript"), {Pool}=require("pg");
-test("verified manual subscription transitions are tenant isolated, race-safe and preserve trial dates",async()=>{
+test("restored legacy plan routes preserve ledger rows and trial dates and refuse Starter",async()=>{
  const db=process.env.SUBSCRIPTION_TRANSITION_TEST_DB;
  assert.ok(db,"Supply the dedicated isolated database URL");
  const url=new URL(db);assert.equal(url.hostname,"127.0.0.1");assert.equal(url.pathname,"/subscription_transition_test");
@@ -40,29 +40,37 @@ test("verified manual subscription transitions are tenant isolated, race-safe an
   const saved=()=>pool.query("select plan,trial_started_at,trial_ends_at,subscription_ends_at,subscription_payment_id from public.shops where id=$1",[a.shopId]).then(r=>r.rows[0]);
   const before=await saved();
   const review=(id,shop=a.shopId)=>admin.PATCH(req("PATCH",{reviewUpgrade:"approve",requestId:id}),{params:Promise.resolve({id:shop})});
-  const createRequest=()=>upgrade.POST(req("POST",{plan:"starter"}));
-  actor={...a,role:"staff"};assert.equal((await createRequest()).status,403);
-  actor=a;const created=await createRequest();assert.equal(created.status,201);const request=(await created.json()).id;
-  assert.equal((await createRequest()).status,409);
-  assert.equal((await review(request,b.shopId)).status,409);
-  assert.equal((await review(request)).status,409); // no verified payment
+  const createRequest=p=>upgrade.POST(req("POST",{plan:p}));
+  actor={...a,role:"staff"};assert.equal((await createRequest("pro")).status,403);
+  actor=a;assert.equal((await createRequest("starter")).status,400);
   const today=new Date().toISOString().slice(0,10),future=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
-  const paymentBody={shopId:b.shopId,plan:"starter",amountMinor:4900,reference:randomUUID(),paidAt:today,periodStart:today,periodEnd:future};
-  assert.equal((await payment.POST(req("POST",paymentBody))).status,201);
-  assert.equal((await review(request)).status,409); // payment belongs to another shop
-  paymentBody.shopId=a.shopId;paymentBody.reference=randomUUID();
-  assert.equal((await payment.POST(req("POST",paymentBody))).status,201);
-  assert.equal((await payment.POST(req("POST",paymentBody))).status,409); // duplicate reference
+  const paymentBody={shopId:a.shopId,plan:"starter",amountMinor:4900,reference:randomUUID(),paidAt:today,periodStart:today,periodEnd:future};
+  assert.equal((await payment.POST(req("POST",paymentBody))).status,400);
+  // If any transition row was recorded before correction, it must remain in
+  // its table and may not be activated by the legacy review endpoint.
+  const historical=(await pool.query("insert into public.shop_plan_requests(shop_id,requested_by,requested_plan) values($1,$2,'starter') returning id",[b.shopId,b.userId])).rows[0].id;
+  assert.equal((await review(historical,b.shopId)).status,409);
+  assert.equal((await pool.query("select status from public.shop_plan_requests where id=$1",[historical])).rows[0].status,"pending");
+  // A super-admin may explicitly decline a dormant request without deleting it.
+  assert.equal((await admin.PATCH(req("PATCH",{reviewUpgrade:"decline",requestId:historical}),{params:Promise.resolve({id:b.shopId})})).status,200);
+  assert.equal((await pool.query("select status from public.shop_plan_requests where id=$1",[historical])).rows[0].status,"declined");
+  const historicalPayment=(await pool.query("insert into private.subscription_payments(shop_id,plan,amount_minor,currency,reference,paid_at,period_start,period_end,recorded_by) values($1,'starter',4900,'GHS',$2,now(),$3::date,$4::date,$5) returning id",[b.shopId,randomUUID(),today,future,adminId])).rows[0].id;
+  const created=await createRequest("pro");assert.equal(created.status,201);const request=(await created.json()).id;
+  assert.equal((await createRequest("pro")).status,409);
+  assert.equal((await review(request,b.shopId)).status,409);
   systemAdmin={...systemAdmin,isSuper:false};assert.equal((await review(request)).status,403);
   systemAdmin={...systemAdmin,isSuper:true};
   const responses=await Promise.all([review(request),review(request)]);
-  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
-  const active=await saved();assert.equal(active.plan,"starter");assert.ok(active.subscription_payment_id);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]); // legacy manual assignment
+  const active=await saved();assert.equal(active.plan,"pro");assert.equal(active.subscription_payment_id,null);
   assert.deepEqual(active.trial_started_at,before.trial_started_at);assert.deepEqual(active.trial_ends_at,before.trial_ends_at);
-  const details=await plan.GET();assert.equal(details.status,200);const data=await details.json();
-  assert.equal(data.memberCount,1);assert.equal(data.maxMembers,5);assert.equal(data.readOnly,false);
   await pool.query("update public.shops set subscription_ends_at=now()-interval '1 second' where id=$1",[a.shopId]);
-  const expired=await (await plan.GET()).json();assert.equal(expired.readOnly,true);assert.deepEqual(expired.features,[]);assert.ok(expired.viewableFeatures.includes("orders"));
-  assert.equal((await createRequest()).status,201); // owner can renew after expiry
+  const details=await plan.GET();assert.equal(details.status,200);const data=await details.json();
+  assert.equal(data.memberCount,1);assert.equal(data.maxMembers,10);assert.equal(data.trialExpired,false);
+  assert.ok(data.features.includes("orders"));assert.ok(data.features.includes("style-assist"));
+  assert.deepEqual(data.plans.map(p=>p.key),["trial","pro","enterprise"]);
+  assert.equal((await createRequest("pro")).status,400); // old renewal behavior, no new expiry gate
+  assert.equal((await pool.query("select plan from private.subscription_payments where id=$1",[historicalPayment])).rows[0].plan,"starter");
+  assert.equal((await pool.query("select count(*)::int as n from private.subscription_payments")).rows[0].n,1);
  }finally{await pool.end();}
 });

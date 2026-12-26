@@ -378,7 +378,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
 
   const shopDisplayName = user?.shop?.name || studioName;
   const planAccess = user?.shop
-    ? getPlanEntitlements(user.shop.plan, user.shop.trial_ends_at, new Date(), academyPaidUntil, user.shop.subscription_ends_at)
+    ? getPlanEntitlements(user.shop.plan, user.shop.trial_ends_at, new Date(), academyPaidUntil)
     : null;
   const roleAccent = ROLE_ACCENT[role] || ROLE_ACCENT.staff;
   const activeMeta = VIEW_META[view] || VIEW_META.dashboard;
@@ -559,14 +559,14 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           </>}/>
         <StudioReleaseNotice release={release} />
 
-        {planAccess?.readOnly ? (
+        {planAccess?.trialExpired ? (
           <div
             role="alert"
             className="mx-4 mt-4 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 sm:flex-row sm:items-center sm:justify-between md:mx-8"
           >
             <span className="flex items-center gap-2">
               <Crown className="size-4 shrink-0" />
-              Trial or subscription ended. Your studio is view-only. Upgrade to add or edit records.
+              Trial ended. Your studio is view-only. Upgrade to add or edit records.
             </span>
             {user?.role === "madam" ? (
               <span className="flex shrink-0 flex-wrap items-center gap-3">
@@ -585,7 +585,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
               <Clock3 className="size-4 shrink-0" />
               {planAccess.daysRemaining === 0
                 ? "Your trial ends today."
-                : `${planAccess.daysRemaining} ${planAccess.daysRemaining === 1 ? "day" : "days"} left in your trial. Choose a paid plan to keep going.`}
+                : `${planAccess.daysRemaining} ${planAccess.daysRemaining === 1 ? "day" : "days"} left in your trial. Choose Pro or Enterprise to keep going.`}
             </span>
             {user?.role === "madam" && (
               <button onClick={() => go("settings")} className="shrink-0 text-left font-semibold underline underline-offset-2">

@@ -54,15 +54,15 @@ export async function POST(req: Request) {
     }
 
     const { rows: planRows } = await getPool().query(
-      `select s.plan, s.trial_ends_at,s.subscription_ends_at,
-              (select count(*)::int from (select p.id from public.profiles p where p.shop_id=s.id and p.is_active=true union select m.user_id from public.studio_memberships m where m.shop_id=s.id and m.status='active' union select r.account_id from private.manual_staff_roster r where r.shop_id=s.id and r.removed_at is null) seats) as member_count
+      `select s.plan, s.trial_ends_at,
+              ((select count(*) from public.profiles p where p.shop_id=s.id and p.is_active=true) + (select count(*) from private.manual_staff_roster r where r.shop_id=s.id and r.removed_at is null))::int as member_count
          from public.shops s
         where s.id = $1`,
       [ctx.shopId]
     );
     const shopPlan = planRows[0];
     if (!shopPlan) return Response.json({ error: "Studio not found." }, { status: 404 });
-    const entitlements = {...getPlanEntitlements(shopPlan.plan, shopPlan.trial_ends_at,new Date(),null,shopPlan.subscription_ends_at),maxMembers:await effectiveMemberLimit(ctx.shopId)};
+    const entitlements = {...getPlanEntitlements(shopPlan.plan, shopPlan.trial_ends_at),maxMembers:await effectiveMemberLimit(ctx.shopId)};
     if (entitlements.maxMembers !== null && shopPlan.member_count >= entitlements.maxMembers) {
       return Response.json(
         {
@@ -150,7 +150,7 @@ export async function POST(req: Request) {
       provision: async (client: PoolClient, user) => {
         await client.query("select pg_advisory_xact_lock(hashtext($1))", [ctx.shopId]);
         const { rows: memberRows } = await client.query(
-          "select (select count(*)::int from (select id from public.profiles where shop_id=$1 and is_active=true union select user_id from public.studio_memberships where shop_id=$1 and status='active' union select account_id from private.manual_staff_roster where shop_id=$1 and removed_at is null) seats) as member_count",
+          "select ((select count(*) from public.profiles where shop_id=$1 and is_active=true)+(select count(*) from private.manual_staff_roster where shop_id=$1 and removed_at is null))::int as member_count",
           [ctx.shopId]
         );
         const currentLimit=await effectiveMemberLimit(ctx.shopId,client);

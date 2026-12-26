@@ -15,7 +15,6 @@ export interface AuthShop {
   plan: string;
   trial_started_at: string | null;
   trial_ends_at: string | null;
-  subscription_ends_at?: string | null;
 }
 
 export interface AuthUser {
