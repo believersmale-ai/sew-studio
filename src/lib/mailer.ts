@@ -96,8 +96,7 @@ async function viaResend(m: MailInput, c: EmailConfig, base: string): Promise<Ma
     signal: AbortSignal.timeout(15_000),
   });
   if (res.ok) return { ok: true, provider: "resend" };
-  const detail = await res.text().catch(() => "");
-  return { ok: false, provider: "resend", error: `Resend answered ${res.status}: ${detail.slice(0, 300)}` };
+  return { ok: false, provider: "resend", error: `Resend answered ${res.status}` };
 }
 
 async function viaSmtp(m: MailInput, c: EmailConfig, base: string): Promise<MailResult> {
@@ -159,16 +158,14 @@ export async function sendEmailDetailed(m: MailInput): Promise<MailResult> {
     );
     return { ok: false, provider: "none", error: "No email provider is configured" };
   }
-  const redactProviderError = m.type === "platform_studio_recovery" || m.type === "studio_owner_welcome";
   try {
     const base = SEWSINESS_PUBLIC_ORIGIN;
     const result = await (provider === "resend" ? viaResend(m, config, base) : provider === "smtp" ? viaSmtp(m, config, base) : viaAppsScript(m, config, base));
-    if (!result.ok) console.error(`[mailer] ${result.provider} could not send a "${m.type}" email${redactProviderError ? "." : ": " + result.error}`);
+    if (!result.ok) console.error(`[mailer] ${provider} could not confirm delivery.`);
     return result;
   } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
-    console.error(`[mailer] ${provider} could not send a "${m.type}" email${redactProviderError ? "." : ": " + error}`);
-    return { ok: false, provider, error };
+    console.error(`[mailer] ${provider} could not confirm delivery.`);
+    return { ok: false, provider, error: "Email delivery could not be confirmed" };
   }
 }
 
