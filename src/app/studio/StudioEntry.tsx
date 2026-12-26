@@ -261,7 +261,7 @@ function StudioIntro({ onContinue }: { onContinue: () => void }) {
   );
 }
 
-function AuthGate({ release }: { release: string | null }) {
+function AuthGate({ release, voiceNavigationEnabled }: { release: string | null; voiceNavigationEnabled: boolean }) {
   const { status, hydrate, user } = useAuth();
   const [introDismissed, setIntroDismissed] = useState(false);
   const [entry, setEntry] = useState<ReturnType<typeof getStudioEntry> | null>(null);
@@ -327,13 +327,13 @@ function AuthGate({ release }: { release: string | null }) {
   if (status === "unauthenticated") return entry.showIntro && !introDismissed
     ? <StudioIntro onContinue={() => setIntroDismissed(true)} />
     : <PlatformLogin initialMode={entry.mode} />;
-  return <AppShell release={release}>{process.env.NEXT_PUBLIC_STUDIO_VOICE_NAV_ENABLED === "true" && <StudioVoiceNavigation />}<CurrentView /></AppShell>;
+  return <AppShell release={release}>{voiceNavigationEnabled && <StudioVoiceNavigation />}<CurrentView /></AppShell>;
 }
 
-export default function StudioEntry({ release }: { release: string | null }) {
+export default function StudioEntry({ release, voiceNavigationEnabled }: { release: string | null; voiceNavigationEnabled: boolean }) {
   return (
     <PlatformExperience>
-      <Providers><AuthGate release={release} /></Providers>
+      <Providers><AuthGate release={release} voiceNavigationEnabled={voiceNavigationEnabled} /></Providers>
     </PlatformExperience>
   );
 }
