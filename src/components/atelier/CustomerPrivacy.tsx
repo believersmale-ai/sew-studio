@@ -25,10 +25,20 @@ function receiptLabel(r:CustomerPrivacyReceipt|null,valid:boolean) {
 }
 export function CustomerPrivacyPanel({customerId}:{customerId:string}){
   const user=useAuth(s=>s.user);
+  if(user?.role!=="madam"||!user.shopId)return null;
+  return <PrivacyPanel key={user.id+":"+user.shopId+":"+customerId} customerId={customerId} userId={user.id} shopId={user.shopId}/>;
+}
+async function verifiedState(value:CustomerPrivacyState,userId:string,shopId:string,customerId:string){
+  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("customer-privacy:"+userId+":"+shopId+":"+customerId));
+  const expected=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+  if(!value||value.scope!==expected)throw new Error("Privacy context changed. Reload the customer.");
+  return value;
+}
+function PrivacyPanel({customerId,userId,shopId}:{customerId:string;userId:string;shopId:string}){
   const qc=useQueryClient();
-  const key=["customer-privacy",user?.id,user?.shopId,customerId];
+  const key=["customer-privacy",userId,shopId,customerId];
   const url="/api/customers/"+encodeURIComponent(customerId)+"/privacy";
-  const q=useQuery<CustomerPrivacyState>({queryKey:key,queryFn:()=>apiGet(url),enabled:user?.role==="madam",retry:false,staleTime:0});
+  const q=useQuery<CustomerPrivacyState>({queryKey:key,queryFn:async()=>verifiedState(await apiGet<CustomerPrivacyState>(url),userId,shopId,customerId),retry:false,staleTime:0});
   const [action,setAction]=useState<Action|null>(null);
   const [authority,setAuthority]=useState<"customer_service_request"|"guardian_service_request">("customer_service_request");
   const [evidence,setEvidence]=useState<"customer_verbal"|"customer_written">("customer_verbal");
@@ -37,7 +47,6 @@ export function CustomerPrivacyPanel({customerId}:{customerId:string}){
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [failed,setFailed]=useState(false);
-  if(user?.role!=="madam")return null;
   const data=q.data;
   const noticeCurrent=!!data&&data.notice?.decision==="recorded"&&data.notice.noticeVersion===data.noticeVersion;
   const pick=(value:Action|null)=>{setAction(value);setConfirmed(false);setAdult(false);setAuthority("customer_service_request");setEvidence("customer_verbal");setMessage("");setFailed(false);};
@@ -51,7 +60,8 @@ export function CustomerPrivacyPanel({customerId}:{customerId:string}){
     }else body={action:"withdraw-marketing",scope:data.scope,expectedRevision:data.marketing[action.purpose]?.revision??null,confirmed:true,purpose:action.purpose};
     setBusy(true);setMessage("");setFailed(false);
     try{
-      const result=await apiPost<CustomerPrivacyState>(url,body);
+      const result=body.action==="withdraw-marketing"?await fetch(url,{method:"DELETE",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(async response=>{const value=await response.json();if(!response.ok)throw new Error(value.error||"Could not record withdrawal.");return value as CustomerPrivacyState;}):await apiPost<CustomerPrivacyState>(url,body);
+      await verifiedState(result,userId,shopId,customerId);
       qc.setQueryData(key,result);pick(null);setMessage("Choice recorded. No message was sent.");
     }catch(err){pick(null);setFailed(true);setMessage(apiErrorMessage(err,"Could not confirm the change. Review the latest choices before trying again."));await qc.invalidateQueries({queryKey:key});}
     finally{setBusy(false);}

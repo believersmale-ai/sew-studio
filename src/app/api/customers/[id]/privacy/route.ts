@@ -22,13 +22,13 @@ export async function GET(req:Request,{params}:Ctx){
     return result?out(result):out({error:"Customer not found."},404);
   }catch{return out({error:"Could not load customer privacy records."},503);}
 }
-export async function POST(req:Request,{params}:Ctx){
+async function write(req:Request,{params}:Ctx,withdrawalOnly:boolean){
   try{
     if(!isInvitationOriginAllowed(req)||req.headers.get("sec-fetch-site")==="cross-site"||req.headers.get("content-type")?.split(";")[0].trim()!=="application/json")return out({error:"Invalid request origin."},403);
     const ctx=await getTenant();
     if(!ctx)return out({error:"Unauthorized"},401);if(ctx.role!=="madam")return out({error:"Studio owner access required."},403);
     const {id}=await params;if(!uuid.test(id))return out({error:"Customer not found."},404);
-    const body=customerPrivacySubmission.safeParse(await bounded(req));if(!body.success)return out({error:"Confirm the customer’s actual choice and current notice."},400);
+    const body=customerPrivacySubmission.safeParse(await bounded(req));if(!body.success||(body.data.action==="withdraw-marketing")!==withdrawalOnly)return out({error:"Confirm the customer’s actual choice and current notice."},400);
     const result=await recordCustomerPrivacy(ctx,id,body.data);
     if(result==="missing")return out({error:"Customer not found."},404);
     if(result==="conflict")return out({error:"Privacy record changed. Review the latest choices before retrying."},409);
@@ -36,3 +36,6 @@ export async function POST(req:Request,{params}:Ctx){
     return out(result);
   }catch{return out({error:"Could not record customer privacy choice."},503);}
 }
+
+export async function POST(req:Request,ctx:Ctx){return write(req,ctx,false);}
+export async function DELETE(req:Request,ctx:Ctx){return write(req,ctx,true);}

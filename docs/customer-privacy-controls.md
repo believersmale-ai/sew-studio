@@ -8,3 +8,7 @@
 - Customer exports, access controls, rights handling, incident process and backup/retention evidence are separate compliance work. No DPC registration claim or verified evidence of current privacy notice, age policy or processor contracts is made. No raw live records or provider credentials were accessed.
 
 Ghana Data Protection Commission: https://dpc.gov.gh/about/for-organisations/ and https://dpc.gov.gh/about/your-rights/
+
+Withdrawals use DELETE on the exact customer privacy endpoint (a receipt, not destructive deletion). POST permits collection notice or affirmative marketing recording only. The combined integration must grant an expired/read-only plan a narrow exception for this exact POST/DELETE privacy-record path, retaining all owner and tenant authorization.
+
+Training interest and private trainee registration now display purpose/guardian/minimum-data guidance; practical evidence uploads prompt learners not to include identifying customer information. No extra fields, age dates or guardian records were added, existing data is preserved, and trainees remain excluded from external AI by #402. This is not a verified age/guardian process or file-content scanner; Academy safeguarding and processing rules still require human sign-off.
