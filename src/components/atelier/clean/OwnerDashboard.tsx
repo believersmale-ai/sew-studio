@@ -97,20 +97,24 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
     </section>}
     <section className="atelier-home-money" aria-labelledby="home-money-heading">
       <h2 id="home-money-heading" className="text-sm font-semibold sm:text-base">Order profit / loss · {s.profitSummary.monthLabel}</h2>
-      <p data-dashboard-profit className="mt-1 break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{s.profitSummary.profit===null?"Costs needed":canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(s.profitSummary.profit)}</button>:money(s.profitSummary.profit)}</p>
+      <div className="atelier-home-profit-row">
+        <p data-dashboard-profit className="break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{s.profitSummary.profit===null?"Costs needed":canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(s.profitSummary.profit)}</button>:money(s.profitSummary.profit)}</p>
+        {canView("payments")&&<button type="button" className="atelier-home-finance-link min-h-11 text-xs font-semibold text-white underline underline-offset-4" onClick={finances}>Payments and balances in Finance</button>}
+      </div>
       <dl data-dashboard-money-summary data-keep-cols className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
         {[
           { label:"Booked sales", value:s.profitSummary.sales },
           { label:"Costed sales", value:s.profitSummary.costedSales },
           { label:"Recorded costs", value:s.profitSummary.costs },
-        ].map(({label,value})=><div key={label} className="min-w-0 rounded-xl bg-white/10 px-2 py-2 sm:px-3">
-          <dt className="text-[10px] leading-snug text-[#f8e8ee] sm:text-xs">{label}</dt>
-          <dd className="mt-1.5 text-xs font-semibold leading-tight tabular-nums text-white [overflow-wrap:anywhere] sm:text-sm">{canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(value)}</button>:money(value)}</dd>
+        ].map(({label,value})=><div key={label} className="atelier-home-money-metric relative min-w-0 rounded-xl bg-white/10 px-2 py-2 text-left sm:px-3">
+          <dt className="text-[11px] leading-snug text-[#f8e8ee] sm:text-xs">{label}</dt>
+          <dd className="text-xs font-semibold leading-tight tabular-nums text-white [overflow-wrap:anywhere] sm:text-sm">{money(value)}
+            {canView("payments")&&<button type="button" className="atelier-home-money-value absolute inset-0 min-h-11 w-full rounded-[inherit] hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F2D49A]" aria-label={label+": "+money(value)+" — Finance"} onClick={finances}/>}
+          </dd>
         </div>)}
       </dl>
-      <p className="mt-2 text-[11px] text-[#f8e8ee]">Based on order dates in Ghana time. Profit applies only to costed orders, before other business expenses.</p>
-      {s.profitSummary.missingCostCount>0&&<p role="status" className="mt-1 text-xs font-medium text-[#f8e8ee]">{s.profitSummary.missingCostCount} booked {s.profitSummary.missingCostCount===1?"order needs":"orders need"} costing. Their sales are excluded from profit until costs are entered.</p>}
-      {canView("payments")&&<button type="button" className="mt-2 min-h-11 text-xs font-semibold text-white underline underline-offset-4" onClick={finances}>Payments and balances in Finance</button>}
+      <p className="atelier-home-money-note mt-2 text-[11px] text-[#f8e8ee]">Based on order dates in Ghana time. Profit applies only to costed orders, before other business expenses.</p>
+      {s.profitSummary.missingCostCount>0&&<p role="status" className="atelier-home-money-note mt-1 text-xs font-medium text-[#f8e8ee]">{s.profitSummary.missingCostCount} booked {s.profitSummary.missingCostCount===1?"order needs":"orders need"} costing. Their sales are excluded from profit until costs are entered.</p>}
     </section>
     {(canView("orders") || canView("fittings") || canView("tasks")) && <section aria-label="Studio priorities" className="atelier-home-panel">
       <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-[#301522] sm:text-xl">Needs attention</h2><span className="text-xs text-stone-500">Today</span></div>

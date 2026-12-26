@@ -170,3 +170,164 @@
     color: #301522;
   }
 }
+
+
+/* Compact owner dashboard: keep existing information and destinations, while
+   reducing empty vertical area and making the four actions readable on phones. */
+.studio-shell .atelier-home-profit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: .15rem;
+}
+.studio-shell .atelier-home-profit-row > [data-dashboard-profit] {
+  min-width: 0;
+  flex: 1;
+}
+.studio-shell .atelier-home-finance-link {
+  flex: 0 1 14rem;
+  text-align: right;
+  padding-inline: .25rem;
+}
+.studio-shell .atelier-home-money-metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .375rem;
+  min-height: 4rem;
+}
+@media (max-width: 767px) {
+  .studio-shell.clean-workspace[data-ui-clean-dashboard="true"] [data-workspace-header] {
+    --workspace-masthead-height: 64px;
+    --dashboard-safe-top: env(safe-area-inset-top, 0px);
+    /* One safe-area inset; give white system glyphs a contrasting band where
+       the WebView/browser exposes an inset. Native system chrome is separate. */
+    padding-top: var(--dashboard-safe-top) !important;
+    background-image: linear-gradient(#800020,#800020);
+    background-size: 100% var(--dashboard-safe-top);
+    background-position: top left;
+    background-repeat: no-repeat;
+  }
+  .studio-shell.clean-workspace[data-ui-clean-dashboard="true"] [data-workspace-masthead] {
+    min-height: var(--workspace-masthead-height);
+    gap: 6px;
+    padding: 4px 10px;
+  }
+  .studio-shell.clean-workspace[data-ui-clean-dashboard="true"] [data-workspace-wordmark] {
+    padding: 0;
+  }
+  .studio-shell.clean-workspace[data-ui-clean-dashboard="true"] [data-workspace-title] h1 {
+    font-size: clamp(.94rem,4.1vw,1.12rem);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .studio-shell.clean-workspace[data-ui-clean-dashboard="true"] [data-overview-studio] {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .studio-shell.clean-workspace[data-ui-clean-dashboard="true"] [data-workspace-masthead] > div:last-child { gap: 6px; }
+  .studio-shell.clean-workspace main .clean-screen.atelier-home-dashboard {
+    padding-top: .5rem;
+    padding-bottom: 1rem;
+  }
+  .studio-shell .atelier-home-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+  }
+  .studio-shell .atelier-home-dashboard > * { margin-block: 0; }
+  .studio-shell .atelier-home-dashboard .atelier-home-money {
+    padding: .75rem;
+    border-radius: 1rem;
+    box-shadow: 0 4px 12px #43122512;
+  }
+  .studio-shell.clean-workspace main .atelier-home-money > #home-money-heading {
+    font-size: .82rem;
+    line-height: 1.25;
+  }
+  .studio-shell .atelier-home-profit-row { gap: .5rem; }
+  .studio-shell .atelier-home-profit-row > [data-dashboard-profit] {
+    font-size: clamp(1.6rem,7.4vw,2rem);
+    line-height: 1.08;
+  }
+  .studio-shell .atelier-home-finance-link {
+    flex: 0 1 7rem;
+    font-size: .68rem;
+    line-height: 1.25;
+    text-align: right;
+    padding: .25rem 0;
+    min-width: 44px;
+  }
+  .studio-shell .atelier-home-dashboard [data-dashboard-money-summary] {
+    gap: .3rem;
+    margin-top: .4rem;
+  }
+  .studio-shell .atelier-home-money-metric {
+    min-height: 3rem;
+    padding: .375rem .4rem;
+    gap: .25rem;
+    border-radius: .55rem;
+  }
+  .studio-shell .atelier-home-money-metric > dt { font-size: .69rem; }
+  .studio-shell .atelier-home-money-metric > dd { font-size: clamp(.73rem,3.3vw,.82rem); }
+  .studio-shell .atelier-home-money-note {
+    margin-top: .35rem;
+    font-size: .72rem;
+    line-height: 1.35;
+  }
+  .studio-shell .atelier-home-dashboard .atelier-home-panel {
+    padding: .65rem .75rem;
+    border-radius: .9rem;
+  }
+  .studio-shell .atelier-home-dashboard .atelier-home-panel > h2,
+  .studio-shell .atelier-home-dashboard .atelier-home-panel > div:first-child > h2 {
+    margin-bottom: .45rem;
+    line-height: 1.2;
+  }
+  .studio-shell .atelier-home-dashboard [aria-label="Studio priorities"] > div:first-child {
+    margin-bottom: .5rem;
+  }
+  .studio-shell .atelier-home-dashboard [aria-labelledby="home-quick-heading"] .atelier-home-tiles {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: .4rem;
+  }
+  .studio-shell .atelier-home-dashboard .atelier-home-action {
+    min-height: 3rem;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: .35rem;
+    padding: .3rem .4rem;
+    text-align: left;
+    font-size: .77rem;
+    line-height: 1.25;
+    border-radius: .65rem;
+  }
+  .studio-shell .atelier-home-dashboard .atelier-home-action-icon {
+    flex: 0 0 1.4rem;
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+  .studio-shell .atelier-home-dashboard .atelier-home-action > span:last-child {
+    font-size: .75rem;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  /* The raised active glyph still has its original cradle and gesture area,
+     but page text must not show through the fixed navigation surface. */
+  .studio-shell[data-ui-clean-dashboard="true"] [data-atelier-motion-dock] {
+    background: linear-gradient(to bottom,transparent 4px,#fffdfc 4px);
+  }
+  .studio-shell[data-ui-clean-dashboard="true"] > main[data-workspace-main] {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 359px) {
+  .studio-shell .atelier-home-dashboard .atelier-home-money { padding: .625rem; }
+  .studio-shell .atelier-home-money-note { margin-top: .25rem; }
+  .studio-shell .atelier-home-dashboard [aria-labelledby="home-quick-heading"] { padding: .5rem .625rem; }
+  .studio-shell .atelier-home-dashboard .atelier-home-action { min-height: 44px; }
+}
