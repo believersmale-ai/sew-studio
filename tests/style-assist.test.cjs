@@ -6,6 +6,7 @@ function load(path, deps={}, env={},fetch=()=>{throw Error("Unexpected external 
   return module.exports;
 }
 const policy=load("src/lib/style-assist-policy.ts",{zod:require("zod")});
+const trialHelper=load("src/lib/studio-trial.ts");
 const account="a".repeat(32);
 const settings={style_ai_enabled:"true",style_text_provider:"cloudflare",style_image_provider:"cloudflare",
   style_cloudflare_account:account,style_cloudflare_token:"test-token-not-real",style_cloudflare_free_confirmed:"true",
@@ -89,18 +90,42 @@ test("actual route handlers guard tenant, customer, plan and consent before any 
   assert.equal((await send("ai",true)).status,200);assert.equal(generated,1);assert.equal(reserved,1);
 });
 const dbUrl=process.env.STYLE_ASSIST_TEST_DB;
-test("database: concurrent requests cannot exceed four lifetime trial attempts or shared caps; paid allowance zero", {skip:!dbUrl},async()=>{
+test("UTC registration-anniversary windows clamp February and retain original date/time",()=>{
+  const start=new Date("2027-01-31T15:32:41.123Z"),window=iso=>trialHelper.trialSketchWindow(start,new Date(iso));
+  assert.equal(window("2027-01-31T15:32:41.122Z"),null);
+  assert.equal(window("2027-01-31T15:32:41.123Z"),1);
+  assert.equal(window("2027-02-28T15:32:41.122Z"),1);
+  assert.equal(window("2027-02-28T15:32:41.123Z"),2);
+  assert.equal(window("2027-03-31T15:32:41.122Z"),2);
+  assert.equal(window("2027-03-31T15:32:41.123Z"),3);
+  assert.equal(window("2027-04-30T15:32:41.122Z"),3);
+  assert.equal(window("2027-04-30T15:32:41.123Z"),null);
+  assert.equal(trialHelper.utcMonthAnniversary(new Date("2028-01-31T21:15:00Z"),1).toISOString(),"2028-02-29T21:15:00.000Z");
+  assert.equal(trialHelper.utcMonthAnniversary(new Date("2028-01-31T21:15:00Z"),2).toISOString(),"2028-03-31T21:15:00.000Z");
+  assert.equal(trialHelper.trialEndDate(start).toISOString(),"2027-04-30T15:32:41.123Z");
+});
+test("database: 4 per trial window, no rollover/recredit, 12 max; shared caps and paid allowance unchanged", {skip:!dbUrl},async()=>{
   // A disposable synthetic database only; never connect to DATABASE_URL or production.
   const address=new URL(dbUrl);assert.ok(["127.0.0.1","localhost"].includes(address.hostname));assert.equal(address.pathname,"/style_assist_fixture");
   const {Pool}=require("pg"),pool=new Pool({connectionString:dbUrl,max:15});
   const p=provider();const cfg=await p.styleConfiguration();
   const server=load("src/lib/style-assist.server.ts",{"@/lib/db/pool":{getPool:()=>pool},"@/lib/role-access.server":{loadRoleOverrides:async()=>new Map()},
-    "@/lib/plans":{getPlanEntitlements:()=>({plan:"trial",canWrite:()=>true})},"@/lib/style-assist-policy":policy,"@/lib/style-assist-provider":p});
-  const a=randomUUID(),b=randomUUID(),c=randomUUID();
+    "@/lib/plans":{getPlanEntitlements:()=>({plan:"trial",canWrite:()=>true})},"@/lib/studio-trial":trialHelper,"@/lib/style-assist-policy":policy,"@/lib/style-assist-provider":p});
+  const [a,b,c,legacy,late,second,third,extended,shortened]=Array.from({length:9},randomUUID);
   try {
-    await pool.query("create schema private; revoke all on schema private from public; create role anon; create role authenticated; create table public.shops(id uuid primary key)");
+    await pool.query("create schema private; revoke all on schema private from public; create role anon; create role authenticated; create table public.shops(id uuid primary key,plan text default 'trial',created_at timestamptz default now()-interval '10 days',trial_ends_at timestamptz default now()+interval '3 months',suspended_at timestamptz)");
     await pool.query(fs.readFileSync("db/migrations/20270215_style_assist_usage.sql","utf8"));
-    await pool.query("insert into public.shops values($1),($2),($3)",[a,b,c]);
+    await pool.query("insert into public.shops(id) values($1),($2),($3),($4),($5)",[a,b,c,late,shortened]);
+    await pool.query("insert into public.shops(id,created_at) values($1,now()-interval '1 month 2 days'),($2,now()-interval '1 month 2 days'),($3,now()-interval '2 months 2 days'),($4,now()-interval '3 months 2 days')",[legacy,second,third,extended]);
+    await pool.query("update public.shops set trial_ends_at=now()-interval '1 day' where id=$1",[shortened]);
+    await pool.query("insert into private.style_assist_trial_usage(shop_id,kind,used) values($1,'image',2),($1,'text',3),($2,'image',3)",[legacy,late]);
+    await pool.query(fs.readFileSync("db/migrations/20270216_style_assist_trial_image_windows.sql","utf8"));
+    assert.equal((await pool.query("select used from private.style_assist_trial_image_usage where shop_id=$1 and window_no=2",[legacy])).rows[0].used,2);
+    assert.equal((await pool.query("select used from private.style_assist_trial_usage where shop_id=$1 and kind='image'",[legacy])).rows[0].used,2);
+    // Simulate earlier anniversary windows and an old container's late debit.
+    await pool.query("insert into private.style_assist_trial_usage(shop_id,kind,used) values($1,'image',1),($2,'image',8)",[second,third]);
+    await pool.query("insert into private.style_assist_trial_image_usage(shop_id,window_no,used) values($1,1,1),($2,1,4),($2,2,4)",[second,third]);
+    await pool.query("update private.style_assist_trial_usage set used=used+1 where shop_id=$1 and kind='image'",[late]);
     const tries=await Promise.allSettled(Array.from({length:10},()=>server.reserveStyleAttempt({shopId:a},"trial",cfg,"image")));
     assert.equal(tries.filter(r=>r.status==="fulfilled").length,4);
     assert.equal((await server.styleUsage({shopId:a},"trial",cfg)).imageRemaining,0);
@@ -113,7 +138,30 @@ test("database: concurrent requests cannot exceed four lifetime trial attempts o
     assert.equal((await pool.query("select used from private.style_assist_platform_usage where kind='image'")).rows[0].used,5);
     await pool.query("delete from public.shops where id=$1",[b]);
     await assert.rejects(server.reserveStyleAttempt({shopId:c},"trial",tight,"image"),{status:429});
-    const client=await pool.connect();try{await client.query("set role authenticated");await assert.rejects(client.query("select * from private.style_assist_trial_usage"),{code:"42501"});}
+    // Migration debits were not refunded; current second window has 2 left.
+    let usage=await server.styleUsage({shopId:legacy},"trial",cfg);
+    assert.equal(usage.imageRemaining,2);assert.equal(usage.textRemaining,9);assert.equal(usage.trialImageWindow,2);
+    await server.reserveStyleAttempt({shopId:legacy},"trial",cfg,"image");
+    await server.reserveStyleAttempt({shopId:legacy},"trial",cfg,"image");
+    await assert.rejects(server.reserveStyleAttempt({shopId:legacy},"trial",cfg,"image"),{status:429});
+    // An older-container debit is persisted even when the window is exhausted.
+    assert.equal((await server.styleUsage({shopId:late},"trial",cfg)).imageRemaining,0);
+    await assert.rejects(server.reserveStyleAttempt({shopId:late},"trial",cfg,"image"),{status:429});
+    assert.equal((await pool.query("select used from private.style_assist_trial_image_usage where shop_id=$1 and window_no=1",[late])).rows[0].used,4);
+    // Prior unused slots do not roll over; prior full windows do not block this one.
+    for(const [shop,window,totalUsed] of [[second,2,5],[third,3,12]]){
+      usage=await server.styleUsage({shopId:shop},"trial",cfg);
+      assert.equal(usage.imageRemaining,4);assert.equal(usage.trialImageWindow,window);
+      const batch=await Promise.allSettled(Array.from({length:8},()=>server.reserveStyleAttempt({shopId:shop},"trial",cfg,"image")));
+      assert.equal(batch.filter(r=>r.status==="fulfilled").length,4);
+      assert.equal((await pool.query("select used from private.style_assist_trial_usage where shop_id=$1 and kind='image'",[shop])).rows[0].used,totalUsed);
+      assert.equal((await server.styleUsage({shopId:shop},"trial",cfg)).imageRemaining,0);
+    }
+    for(const shop of [extended,shortened]){
+      assert.equal((await server.styleUsage({shopId:shop},"trial",cfg)).imageRemaining,0);
+      await assert.rejects(server.reserveStyleAttempt({shopId:shop},"trial",cfg,"image"),{status:429});
+    }
+    const client=await pool.connect();try{await client.query("set role authenticated");await assert.rejects(client.query("select * from private.style_assist_trial_usage"),{code:"42501"});await assert.rejects(client.query("select * from private.style_assist_trial_image_usage"),{code:"42501"});}
     finally {await client.query("reset role");client.release();}
   }finally{await pool.end();}
 });
@@ -131,7 +179,6 @@ test("actual image endpoint refuses omitted consent or invalid bounds, reserves 
   const ok=await send(true,{silhouette:"A-line",customerId:"private"});assert.equal(ok.status,200);
   assert.match((await ok.json()).imageUrl,/^data:image\/png;base64,/);assert.equal(generated,1);assert.equal(reserves,1);
 });
-
 
 test("Cloudflare written concepts through actual handler: compact JSON, reasoning disabled, structured variants and bounded failure",async()=>{
   const customerId=randomUUID(),shopId=randomUUID(),calls=[],logged=[];

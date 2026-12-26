@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getPool } from "@/lib/db/pool";
 import { studioSessionNotIdle } from "@/lib/db/studio-session-idle";
-import { menuForApiPath, menuForPagePath, ACADEMY_MENU_KEYS, additionalWriteMenu } from "@/lib/menu-config";
-import { getPlanEntitlements, requiredPlanForFeature, PLANS } from "@/lib/plans";
+import { menuForApiPath, menuForPagePath, ACADEMY_MENU_KEYS } from "@/lib/menu-config";
+import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { effectiveAccess } from "@/lib/role-access.server";
 import { adminAreaForPath, adminHasArea } from "@/lib/admin-access";
 
@@ -101,7 +101,7 @@ export async function proxy(request: NextRequest) {
     if (token) {
       try {
         const { rows } = await getPool().query(
-          `select sh.plan, sh.trial_ends_at, sh.academy_paid_until, sh.subscription_ends_at, p.role, coalesce(sh.academy_enabled, exists(select 1 from public.profiles a where a.shop_id=sh.id and a.role in ('trainee','trainer') and a.is_active=true)) as academy_enabled
+          `select sh.plan, sh.trial_ends_at, sh.academy_paid_until, p.role, coalesce(sh.academy_enabled, exists(select 1 from public.profiles a where a.shop_id=sh.id and a.role in ('trainee','trainer') and a.is_active=true)) as academy_enabled
              from private.sessions s
              join public.profiles p on p.id = s.user_id
              join public.shops sh on sh.id = p.shop_id
@@ -110,7 +110,7 @@ export async function proxy(request: NextRequest) {
             limit 1`,
           [sha256(token)]
         );
-        const shop = rows[0] as { plan: string; trial_ends_at: string | null; role: string; academy_enabled: boolean; academy_paid_until: string | null; subscription_ends_at: string | null } | undefined;
+        const shop = rows[0] as { plan: string; trial_ends_at: string | null; role: string; academy_enabled: boolean; academy_paid_until: string | null } | undefined;
 
         if (shop && menuKey && ACADEMY_MENU_KEYS.includes(menuKey) && !shop.academy_enabled) return NextResponse.json({error:"Academy access is not enabled for this studio.",code:"ACADEMY_DISABLED"},{status:403});
         // Per-role access set by a platform admin (/admin/roles). Fails closed.
@@ -125,14 +125,10 @@ export async function proxy(request: NextRequest) {
         }
 
         if (shop) {
-          const access = getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until, shop.subscription_ends_at);
+          const access = getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until);
           const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request" || pathname === "/api/plan/academy-request";
           // This restricted workspace verifies the destination studio's plan in its own handler.
           const isDestinationStaffWorkspace = pathname === "/api/staff-workspaces";
-          // Customer-facing token and shop endpoints authorize the destination,
-          // not the studio attached to an unrelated signed-in visitor.
-          const isDestinationCustomerRoute = ["/api/public/design-review", "/api/public/remote-measurements", "/api/ready-to-wear/track", "/api/ready-to-wear/payments/initialize", "/api/ready-to-wear/payments/manual", "/api/ready-to-wear/payments/verify", "/api/ready-to-wear/payments/webhook"].includes(pathname)
-            || /^\/api\/ready-to-wear\/shop\/[^/]+$/.test(pathname);
           // These are free, personal Academy actions, not paid studio operations.
           // Their route handlers still verify the current learner, publication
           // status and (for studio identity) role/platform learning access.
@@ -147,15 +143,12 @@ export async function proxy(request: NextRequest) {
           // Everything stays open to view. New entries and changes pause for a
           // tool outside the studio's plan, and for every tool once an unpaid
           // trial has ended.
-          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isDestinationCustomerRoute && !isFreeAcademyLearningWrite) {
-            const writeMenu = menuKey ?? additionalWriteMenu(pathname);
-            // Preserve the existing Pro/Enterprise contract on previously unmapped paths;
-            // enforce the explicit Starter boundary on those paths and all expiry boundaries.
-            const paused = access.readOnly || (menuKey ? !access.canWrite(menuKey) : access.plan === "starter" && (!writeMenu || !access.canWrite(writeMenu)));
+          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isFreeAcademyLearningWrite) {
+            const paused = menuKey ? !access.canWrite(menuKey) : access.trialExpired;
             if (paused) {
-              const message = access.readOnly
-                ? "Your trial or subscription has ended, so your studio is view-only. Choose or renew a plan to add new entries. Everything you entered is kept."
-                : `This tool is on the ${writeMenu ? PLANS[requiredPlanForFeature(writeMenu)].name : "higher"} plan. You can still view everything you entered, but adding new entries needs an upgrade.`;
+              const message = access.trialExpired
+                ? "Your trial has ended, so your studio is view-only. Choose a plan to add new entries. Everything you entered is kept."
+                : `This tool is on the ${requiredPlanForFeature(menuKey!) === "pro" ? "Pro" : "Enterprise"} plan. You can still view everything you entered, but adding new entries needs an upgrade.`;
               return NextResponse.json({ error: message, code: "PLAN_VIEW_ONLY" }, { status: 403 });
             }
           }
