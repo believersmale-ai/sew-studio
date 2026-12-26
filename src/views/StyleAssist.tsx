@@ -640,11 +640,11 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
           />
 
           <section aria-label="Concepts and review" className="space-y-4">
-            <div className="flex items-center gap-2"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">02</span><div><h2 className="font-semibold text-[#30161E]">Concepts & review</h2><p className="text-xs text-stone-700">Visual references are not sewing-ready patterns.</p></div></div>
+            <div className="flex items-center gap-2"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">02</span><div><h2 className="font-semibold text-[#30161E]">Concepts & review</h2><p className="text-xs text-stone-700">Inspiration, not sewing patterns.</p></div></div>
           {/* Skeleton loaders while generating */}
           {generating && drafts.length === 0 && (
             <div role="status" aria-live="polite" className="rounded-xl border border-[#EAD8DD] p-4 bg-white">
-              <p className="flex items-center gap-2 text-sm font-semibold text-[#800020]"><Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none"/> Preparing your concepts…</p>
+              <p className="flex items-center gap-2 text-sm font-semibold text-[#800020]"><Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none"/> Generating concepts…</p>
               <p className="mt-1 text-sm text-stone-700">Your brief stays here while the response is prepared.</p>
               <div aria-hidden="true" className="mt-3"><ConceptSkeleton /></div>
             </div>
@@ -658,7 +658,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                 <EmptyState
                   icon={Sparkles}
                   title="No concepts yet"
-                  description="Complete the brief above and generate suggestions to review."
+                  description="Generate concepts to begin."
                 />
               </SectionCard>
             )}
@@ -1089,14 +1089,14 @@ function DesignRequestForm({
     <SectionCard
       className="rounded-xl border border-[#EAD8DD] px-3 sm:px-4 py-2"
     >
-      <div className="flex items-center gap-2 mb-3"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">01</span><div><h2 className="font-semibold text-[#30161E]">Garment brief</h2><p className="text-xs text-stone-700">Garment type is required. Other details are optional.</p></div></div>
+      <div className="flex items-center gap-2 mb-3"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">01</span><div><h2 className="font-semibold text-[#30161E]">Garment brief</h2><p className="text-xs text-stone-700">Only garment type is required.</p></div></div>
       <fieldset className="mb-3 min-w-0">
         <legend className="text-sm font-semibold text-[#30161E] mb-1.5">Garment collection <span className="font-normal text-xs text-stone-600">(optional)</span></legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-keep-cols>
           {GARMENT_AUDIENCES.map(option=><button key={option.value} type="button" aria-pressed={value.garmentAudience===option.value} onClick={()=>set("garmentAudience",option.value)}
             className={cn("min-h-11 min-w-0 break-words rounded-lg border px-2 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]",value.garmentAudience===option.value?"bg-[#800020] border-[#800020] text-white":"bg-white border-[#E4D3D7] text-[#612139] hover:bg-[#FCF8F9]")}>{option.label}</button>)}
         </div>
-        <p className="text-xs text-stone-700 mt-1.5">Choose the garment collection, not the customer's gender. All garment types remain available.</p>
+        <p className="text-xs text-stone-700 mt-1.5">Clothing collection only, not customer gender.</p>
       </fieldset>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3">
         <Field
@@ -1118,7 +1118,7 @@ function DesignRequestForm({
           <Input
             id="sa-occasion"
             className="rounded-lg min-h-11"
-            placeholder="Wedding Guest, Corporate Event…"
+            placeholder="Wedding, work event…"
             value={value.occasion}
             onChange={(e) => set("occasion", e.target.value)}
           />
@@ -1134,6 +1134,12 @@ function DesignRequestForm({
           />
         </Field>
 
+      </div>
+
+      <details className="group mt-3 rounded-lg border border-[#EAD8DD] bg-white px-3">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-sm font-medium text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">More garment details <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3 pb-3">
+          <p className="sm:col-span-2 text-xs text-stone-700">All garment types remain available for every collection.</p>
         <Field id="sa-season" label="Season">
           <Select
             value={value.season}
@@ -1180,7 +1186,7 @@ function DesignRequestForm({
             <Input
               id="sa-colour"
               className="rounded-lg min-h-11"
-              placeholder="Customer's preferred colour or your suggestion"
+              placeholder="e.g. Burgundy"
               value={value.colourPreference}
               onChange={(e) => set("colourPreference", e.target.value)}
             />
@@ -1193,44 +1199,48 @@ function DesignRequestForm({
               id="sa-direction"
               rows={3}
               className="rounded-lg resize-y min-h-20"
-              placeholder="e.g. elegant but not too fitted, with African print incorporated"
+              placeholder="e.g. relaxed fit, African print"
               value={value.designerDirection}
               onChange={(e) => set("designerDirection", e.target.value)}
             />
           </Field>
         </div>
-      </div>
+        </div>
+      </details>
 
-      <div className="space-y-3 mt-4 pt-3 border-t border-[#EEDFE3]">
+      <div className="space-y-2.5 mt-3 pt-3 border-t border-[#EEDFE3]">
         <div className="rounded-lg bg-[#FCF8F4] border border-[#ECDFD3] p-3">
           <h3 className="text-sm font-semibold text-[#30161E]">AI allowance</h3>
           {usage ? <div className="grid grid-cols-2 gap-2 mt-2" role="status" aria-live="polite">
             <div className="min-w-0 rounded-md border border-[#ECDFD3] bg-white p-2"><p className="flex items-center gap-1 text-xs text-stone-700"><FileText aria-hidden="true" className="size-3 shrink-0"/> Concepts</p><p className="text-xl leading-tight text-[#800020] font-semibold tabular-nums">{usage.textRemaining}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.period}</p></div>
             <div className="min-w-0 rounded-md border border-[#ECDFD3] bg-white p-2"><p className="flex items-center gap-1 text-xs text-stone-700"><ImageIcon aria-hidden="true" className="size-3 shrink-0"/> Sketches</p><p className="text-xl leading-tight text-[#800020] font-semibold tabular-nums">{usage.imageRemaining}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.imagePeriod}</p></div>
           </div> : <p role="status" className="mt-1 text-sm text-stone-700">{usageLoading?"Checking AI availability…":"AI allowance unavailable."}</p>}
-          <p className="mt-2 text-xs text-stone-700 leading-relaxed">Shared daily limits apply. Unused trial sketches do not roll over. Each sketch request uses one allowance, including uncertain provider failures.</p>
+          <details className="group mt-1">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-xs font-medium text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">Allowance details <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary>
+            <p className="text-xs text-stone-700 leading-relaxed pb-1">Shared daily limits apply. Unused trial sketches do not roll over. Each sketch request uses one allowance, including uncertain provider failures.</p>
+          </details>
           {!usage?.imageReady && !usageLoading && <p className="mt-2 text-xs font-medium text-[#800020]">AI sketches are not connected. Ask the platform administrator.</p>}
         </div>
-        <p className="text-sm text-stone-700 leading-relaxed"><span className="font-semibold text-[#30161E]">Free style guide:</span> No external AI or AI allowance needed.</p>
         <div className="rounded-lg border border-[#EAD8DD] p-3">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#30161E]"><ShieldCheck aria-hidden="true" className="size-4 text-[#800020]"/> AI privacy & permission</h3>
-          <p className="mt-1 text-xs text-stone-700 leading-relaxed">Only the non-identifying garment brief or selected garment description is sent. Do not enter names, contact details, sensitive notes or measurements.</p>
+          <p className="mt-1 text-xs text-stone-700 leading-relaxed">Only non-identifying garment descriptions go to AI. No names, contact details, sensitive notes or measurements.</p>
           <details className="group mt-1">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-xs font-medium text-[#800020] [&::-webkit-details-marker]:hidden">AI providers and data use <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary>
-            <p className="text-xs text-stone-700 leading-relaxed pb-2">Concepts: {usage?.textProvider??"the selected provider"}. Sketches: {usage?.imageProvider??"the selected provider"}. Confirm that the customer has agreed to this use.</p>
+            <p className="text-xs text-stone-700 leading-relaxed pb-2">Only the non-identifying garment brief or selected garment description is sent. Concepts: {usage?.textProvider??"the selected provider"}. Sketches: {usage?.imageProvider??"the selected provider"}. Confirm that the customer has agreed to this use.</p>
           </details>
           <label className="flex items-start min-h-11 gap-2 text-sm leading-snug text-[#30161E] cursor-pointer rounded-md bg-[#FCF8F9] p-2">
             <input type="checkbox" checked={consent} onChange={e=>onConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#800020]" />
-            I have permission to send the non-identifying garment description to the AI provider.
+            I have customer permission to send this non-identifying garment description to AI.
           </label>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !consent || !usage?.textRemaining || !value.garmentType.trim()} size="lg"><Sparkles aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
           <PremiumButton onClick={()=>onGenerate("guide")} disabled={generating || !value.garmentType.trim()} variant="outline">Free style guide (not AI)</PremiumButton>
         </div>
+        <p className="text-xs text-stone-700">Free guide: no external AI or allowance used.</p>
         {generationError && <div role="alert" className="rounded-lg border border-[#E8B6B6] bg-[#FFF6F5] p-3 text-sm text-[#8A2020]"><p className="font-semibold">Could not generate concepts</p><p className="mt-1">{generationError} Your brief is still here. You can retry or use the free style guide.</p></div>}
         {!value.garmentType.trim() && <p className="text-xs text-stone-700">Enter a garment type to begin.</p>}
-        {value.garmentType.trim() && !consent && <p className="text-xs text-stone-700">Confirm permission to enable AI concepts, or use the free style guide.</p>}
+        {value.garmentType.trim() && !consent && <p className="text-xs text-stone-700">Confirm permission to enable AI, or use the free guide.</p>}
       </div>
     </SectionCard>
   );
@@ -1316,9 +1326,6 @@ function ConceptCard({
     { label: "Embellishment", value: concept.embellishment, icon: null },
   ].filter((s) => s.value);
 
-  const showVisualizeActionForSaved =
-    !isDraft && !concept.imageUrl && status === "Approved";
-
   return (
     <div className="rounded-xl border border-[#EEDFE3] bg-white overflow-hidden">
       {/* Header row */}
@@ -1399,10 +1406,10 @@ function ConceptCard({
                 </div>
                 <div className="text-center">
                   <p className="text-xs text-[#800020] font-semibold">
-                    Visualize Concept
+                    Create AI sketch
                   </p>
                   <p className="text-xs text-stone-700 max-w-[220px] mt-1 leading-snug">
-                    {canVisualize?"Generate one AI sketch":"AI sketch requires permission and a remaining allowance"}
+                    {canVisualize?"Uses 1 sketch allowance":"Permission and sketch allowance required"}
                   </p>
                 </div>
               </button>
@@ -1419,9 +1426,9 @@ function ConceptCard({
 
         {concept.imageUrl && <p className="text-xs text-stone-700 text-center">AI visual · Design inspiration only, not a sewing-ready pattern.</p>}
         {/* Specs grid */}
-        {specs.length > 0 && (
+        {specs.some(s=>["Silhouette","Fabric","Colour","Length"].includes(s.label)) && (
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5">
-            {specs.map((s) => (
+            {specs.filter(s=>["Silhouette","Fabric","Colour","Length"].includes(s.label)).map((s) => (
               <div key={s.label} className="min-w-0">
                 <dt className="flex items-center gap-1 text-xs text-stone-700 font-semibold">
                   {s.icon && <s.icon className="w-2.5 h-2.5 text-[#800020]/60" />}
@@ -1435,6 +1442,17 @@ function ConceptCard({
           </dl>
         )}
 
+        {(specs.some(s=>!["Silhouette","Fabric","Colour","Length"].includes(s.label)) || concept.whyThisMayWork || concept.fitConsiderations || concept.designDirection) && (
+          <details className="group rounded-lg px-3 border border-[#EAD8DD]">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-sm font-medium text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">Design & fit details <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary>
+            <div className="space-y-3 pb-3">
+              {specs.some(s=>!["Silhouette","Fabric","Colour","Length"].includes(s.label)) && (
+                <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5">
+                  {specs.filter(s=>!["Silhouette","Fabric","Colour","Length"].includes(s.label)).map(s=>(
+                    <div key={s.label} className="min-w-0"><dt className="text-xs text-stone-700 font-semibold">{s.label}</dt><dd className="text-[13px] text-[#2F151B] break-words leading-snug">{s.value}</dd></div>
+                  ))}
+                </dl>
+              )}
         {/* Why this may work */}
         {concept.whyThisMayWork && (
           <div className="bg-[#800020]/4 border-l-2 border-[#800020]/30 pl-3 py-2 rounded-r-md">
@@ -1452,7 +1470,7 @@ function ConceptCard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {concept.fitConsiderations && (
               <div>
-                <p className="flex items-center gap-1 text-[11px] text-stone-400 font-semibold mb-1">
+                <p className="flex items-center gap-1 text-xs text-stone-700 font-semibold mb-1">
                   <Scissors className="w-3 h-3 text-[#800020]/60" />
                   Fit Considerations
                 </p>
@@ -1463,7 +1481,7 @@ function ConceptCard({
             )}
             {concept.designDirection && (
               <div>
-                <p className="flex items-center gap-1 text-[11px] text-stone-400 font-semibold mb-1">
+                <p className="flex items-center gap-1 text-xs text-stone-700 font-semibold mb-1">
                   
                   Design Direction
                 </p>
@@ -1473,6 +1491,10 @@ function ConceptCard({
               </div>
             )}
           </div>
+        )}
+
+            </div>
+          </details>
         )}
 
         {/* Actions */}
@@ -1566,17 +1588,7 @@ function ConceptCard({
               <ShoppingBag className="w-3.5 h-3.5" /> Convert to Order
             </PremiumButton>
 
-            {showVisualizeActionForSaved && (
-              <PremiumButton
-                variant="outline"
-                size="sm"
-                onClick={onVisualize}
-                disabled={!canVisualize}
-                loading={visualizing}
-              >
-                <Wand2 className="w-3.5 h-3.5" /> Visualize
-              </PremiumButton>
-            )}
+
           </div>
         )}
       </div>
