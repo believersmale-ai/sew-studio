@@ -10,7 +10,7 @@ try{
   const phone=width<768;
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
   try{
-   const voiceEnabled=process.env.NEXT_PUBLIC_STUDIO_VOICE_NAV_ENABLED==="true";
+   const voiceEnabled=(process.env.STUDIO_VOICE_NAV_ENABLED??process.env.NEXT_PUBLIC_STUDIO_VOICE_NAV_ENABLED)==="true";
    if(voiceEnabled)await page.addInitScript(()=>{
      window.SpeechRecognition=undefined;
      if(window.speechSynthesis){window.speechSynthesis.getVoices=()=>[];window.speechSynthesis.speak=()=>{throw Error("Unexpected speech")};window.speechSynthesis.cancel=()=>{};}
@@ -46,6 +46,7 @@ try{
      assert.equal(await toggle.getAttribute("aria-expanded"),"false");
      const target=await toggle.boundingBox();assert.ok(target.width>=44&&target.height>=44);
    }
+   if(!voiceEnabled)assert.equal(await voice.count(),0);
    await page.evaluate(()=>document.fonts.ready);
    await page.waitForFunction(()=>!Array.from(document.querySelectorAll("[data-workspace-header] img")).some(x=>!x.complete||!x.naturalWidth));
    const metrics=await page.evaluate(()=>{
