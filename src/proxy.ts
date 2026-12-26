@@ -129,6 +129,10 @@ export async function proxy(request: NextRequest) {
           const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request" || pathname === "/api/plan/academy-request";
           // This restricted workspace verifies the destination studio's plan in its own handler.
           const isDestinationStaffWorkspace = pathname === "/api/staff-workspaces";
+          // Customer-facing token and shop endpoints authorize the destination,
+          // not the studio attached to an unrelated signed-in visitor.
+          const isDestinationCustomerRoute = ["/api/public/design-review", "/api/public/remote-measurements", "/api/ready-to-wear/track", "/api/ready-to-wear/payments/initialize", "/api/ready-to-wear/payments/manual", "/api/ready-to-wear/payments/verify", "/api/ready-to-wear/payments/webhook"].includes(pathname)
+            || /^\/api\/ready-to-wear\/shop\/[^/]+$/.test(pathname);
           // These are free, personal Academy actions, not paid studio operations.
           // Their route handlers still verify the current learner, publication
           // status and (for studio identity) role/platform learning access.
@@ -143,7 +147,7 @@ export async function proxy(request: NextRequest) {
           // Everything stays open to view. New entries and changes pause for a
           // tool outside the studio's plan, and for every tool once an unpaid
           // trial has ended.
-          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isFreeAcademyLearningWrite) {
+          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isDestinationCustomerRoute && !isFreeAcademyLearningWrite) {
             const writeMenu = menuKey ?? additionalWriteMenu(pathname);
             // Preserve the existing Pro/Enterprise contract on previously unmapped paths;
             // enforce the explicit Starter boundary on those paths and all expiry boundaries.
