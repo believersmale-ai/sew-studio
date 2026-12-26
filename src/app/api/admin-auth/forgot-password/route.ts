@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       }
     }
   } catch (error) {
-    console.error("[admin-auth/forgot-password] Recovery request failed", error instanceof Error ? error.message : "unknown error");
+    console.warn("[admin-auth/forgot-password] Recovery request failed");
   }
   return NextResponse.json(generic);
 }

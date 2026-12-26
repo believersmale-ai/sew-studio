@@ -139,7 +139,7 @@ async function loadRows(): Promise<Map<string, StoredRow>> {
     }
   } catch (error) {
     // Table missing (migration not applied yet) or DB down: behave as if nothing is saved.
-    console.error("[settings] could not read integration settings, using environment values", error);
+    console.error("[settings] could not read integration settings, using environment values.");
   }
   g.__sewSettings = { at: Date.now(), rows };
   return rows;

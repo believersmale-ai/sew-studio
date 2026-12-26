@@ -140,10 +140,17 @@ export async function proxy(request: NextRequest) {
             pathname.startsWith("/api/freelancer-auth/") ||
             pathname.startsWith("/api/admin/");
 
+          // Only the strict privacy-record endpoints remain writable after
+          // plan expiry. Their handlers verify active studio owner, tenant
+          // customer and exact consent/withdrawal operation. Keep the original
+          // menu, session and role/edit checks above; no general customer write.
+          const isCustomerPrivacyControlWrite =
+            (request.method === "POST" || request.method === "DELETE") &&
+            /^\/api\/customers\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/privacy$/i.test(pathname);
           // Everything stays open to view. New entries and changes pause for a
           // tool outside the studio's plan, and for every tool once an unpaid
           // trial has ended.
-          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isFreeAcademyLearningWrite) {
+          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isFreeAcademyLearningWrite && !isCustomerPrivacyControlWrite) {
             const paused = menuKey ? !access.canWrite(menuKey) : access.trialExpired;
             if (paused) {
               const message = access.trialExpired

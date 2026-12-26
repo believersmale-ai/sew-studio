@@ -72,7 +72,7 @@ export async function sendViaGoogleAppsScript(payload: {
     // body as failure rather than silently assuming success.
     return json?.ok === true;
   } catch (err) {
-    console.error("[notifyCustomer] Apps Script webhook failed", err);
+    console.error("[notifyCustomer] Apps Script webhook failed.");
     return false;
   }
 }
@@ -159,7 +159,7 @@ export async function notifyCustomer(
     });
   } catch (err) {
     // Notifications are best-effort — never block the parent operation.
-    console.error("[notifyCustomer]", err);
+    console.error("[notifyCustomer] Notification could not complete.");
   }
 }
 

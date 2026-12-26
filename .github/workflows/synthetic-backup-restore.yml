@@ -1,0 +1,37 @@
+name: Synthetic backup and restore verification
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/verify-synthetic-backup.mjs'
+      - 'scripts/backup-connection-policy.mjs'
+      - '.github/workflows/synthetic-backup-restore.yml'
+      - '.github/workflows/database-backup.yml'
+      - 'tests/backup-evidence.test.mjs'
+      - 'docs/database-backup.md'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SEWSINESS_SYNTHETIC_RESTORE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install encryption utility
+        run: sudo apt-get update && sudo apt-get install -y age
+      - name: Test guards and evidence
+        run: node --test tests/backup-evidence.test.mjs
+      - name: Disposable encrypted roundtrip
+        run: node scripts/verify-synthetic-backup.mjs
+      - name: Upload evidence only (never archive or keys)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-restore-evidence
+          path: synthetic-backup-evidence.json
+          if-no-files-found: warn
+          retention-days: 14
