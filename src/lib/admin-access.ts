@@ -12,6 +12,7 @@ export const ADMIN_AREAS = [
   { key: "academy_assessor", label: "Academy Assessor", hint: "Review and moderate submitted grades", href: "/admin/academy/assessments/moderation" },
   { key: "trainings", label: "Public trainings", hint: "Free sessions and sign-ups", href: "/admin/trainings" },
   { key: "studios", label: "Studios", hint: "View studios, suspend or reinstate them", href: "/admin" },
+  { key: "compliance", label: "Data rights oversight", hint: "Requires a separate designated privacy reviewer grant", href: "/admin/privacy-rights" },
   { key: "audit", label: "Activity log", hint: "See who changed what", href: "/admin" },
 ] as const;
 
@@ -40,6 +41,7 @@ export function adminAreaForPath(pathname: string): AdminArea | "super" | null {
     }
     case "trainings": return "trainings";
     case "shops": return "studios";
+    case "privacy-rights": case "privacy-retention": return "compliance";
     case "audit-log": return "audit";
     default: return "super"; // includes /api/admin/admins and anything added later
   }

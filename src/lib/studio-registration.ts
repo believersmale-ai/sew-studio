@@ -58,6 +58,7 @@ export const emptyStudioDetails: StudioRegistrationDetails = {
 export type StudioContact = { contactPhone: string; contactEmail: string; address: string; taxId: string; currency: string };
 export const emptyStudioContact: StudioContact = { contactPhone:"",contactEmail:"",address:"",taxId:"",currency:"GHS" };
 export type StudioSignup = {
+  consent?: unknown;
   shopName: string; fullName: string; email: string; password: string; gender?: string; phone?: string;
   registration?: StudioRegistrationDetails; contactPhone?: string; contactEmail?: string; address?: string; taxId?: string; currency?: string;
 };

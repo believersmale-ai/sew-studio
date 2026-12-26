@@ -56,7 +56,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 
   for (const [section, result] of Object.entries({ orders: ordersRes, measurements: measurementsRes, feedback: feedbackRes, styleConcepts: styleConceptsRes })) {
     if (result.error) {
-      console.error("[customer-profile] required section query failed", { section, shopId: ctx.shopId, error: result.error });
+      console.error("[customer-profile] required section query failed", { section });
       return NextResponse.json({ error: "Unable to load customer data", section }, { status: 500 });
     }
   }
@@ -74,8 +74,8 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   ]);
   // Fittings and quotations are supplementary profile sections. A schema mismatch,
   // missing migration or permission issue must not hide the customer record.
-  if (fittingsRes.error) console.error("[customer-profile] fittings query failed", { shopId: ctx.shopId, error: fittingsRes.error });
-  if (quotesRes.error) console.error("[customer-profile] quotations query failed", { shopId: ctx.shopId, error: quotesRes.error });
+  if (fittingsRes.error) console.error("[customer-profile] fittings query failed");
+  if (quotesRes.error) console.error("[customer-profile] quotations query failed");
   const fittingsByOrder = new Map<string, typeof fittingsRes.data>();
   for (const fitting of (fittingsRes.error ? [] : fittingsRes.data) ?? []) {
     const existing = fittingsByOrder.get(fitting.order_id) ?? [];
@@ -178,9 +178,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     .eq("id", id)
     .select("*")
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
-  return NextResponse.json(serializeCustomer(updated));
+  return NextResponse.json(serializeCustomer(updated),{headers:{"Cache-Control":"private, no-store"}});
 }
 
 // DELETE /api/customers/[id] → { ok: true }
@@ -212,14 +212,14 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
     .delete()
     .eq("customer_id", id)
     .eq("shop_id", ctx.shopId);
-  if (ordersError) return NextResponse.json({ error: ordersError.message }, { status: 500 });
+  if (ordersError) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
   const { error } = await ctx.db
     .from("customers")
     .delete()
     .eq("id", id)
     .eq("shop_id", ctx.shopId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
   return NextResponse.json({ ok: true });
 }

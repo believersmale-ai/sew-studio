@@ -5,6 +5,8 @@ import { createRequestClient } from "@/lib/db/requestClient";
 import { findIdentityConflict, identityErrorMessage, isPlausiblePhone, MESSAGES } from "@/lib/identity";
 import { validateStudioContact, validateStudioDetails, validStudioPhone } from "@/lib/studio-registration";
 
+import { validatePersonalConsent } from "@/lib/account-consent-policy";
+import { recordRegistrationConsent } from "@/lib/account-consent.server";
 import { trialEndDate } from "@/lib/studio-trial";
 import { createStudioOwnerWelcome, deliverStudioOwnerWelcome } from "@/lib/studio-owner-welcome";
 
@@ -39,6 +41,8 @@ export async function POST(req: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "A valid registration request is required." }, { status: 400 });
     }
+    const consent=validatePersonalConsent(body.consent,"madam");
+    if(!consent)return NextResponse.json({error:"Review and acknowledge the current Terms of Use and Privacy Policy. Optional AI choices require your own adult eligibility confirmation."},{status:400});
     const shopName = typeof body.shopName === "string" ? body.shopName.trim() : "";
     const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const emailNorm = typeof body.email === "string" ? body.email.toLowerCase().trim() : "";
@@ -129,6 +133,7 @@ export async function POST(req: Request) {
         if (registration?.details) {
           await client.query("insert into private.studio_registration_details(shop_id,details) values($1,$2::jsonb)",[shop.id,JSON.stringify(registration.details)]);
         }
+        await recordRegistrationConsent(client,user.id,shop.id,consent);
         await createStudioOwnerWelcome(client, shop.id, user.id, shop.name);
         return shop;
       },
@@ -197,11 +202,11 @@ export async function POST(req: Request) {
     // failure after commit (for example, when the session cookie cannot be set).
     if (createdShopId) {
       const { error: shopCleanupError } = await admin.from("shops").delete().eq("id", createdShopId);
-      if (shopCleanupError) console.error("[auth/register] shop cleanup failed", shopCleanupError);
+      if (shopCleanupError) console.warn("[auth/register] shop cleanup failed");
     }
     if (createdAuthUserId) {
       const { error: authCleanupError } = await admin.auth.admin.deleteUser(createdAuthUserId);
-      if (authCleanupError) console.error("[auth/register] auth cleanup failed", authCleanupError);
+      if (authCleanupError) console.warn("[auth/register] auth cleanup failed");
     }
     const friendly = identityErrorMessage(error);
     if (friendly) return NextResponse.json({ error: friendly }, { status: 409 });

@@ -95,7 +95,7 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    console.error("[auth/login]", error);
+    console.warn("[auth/login] request unavailable");
     return NextResponse.json(
       { error: "Could not sign you in. Please try again." },
       { status: 500 }
