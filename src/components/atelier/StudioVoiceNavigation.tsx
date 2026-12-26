@@ -14,6 +14,7 @@ import {useLocalStudioSpeech} from "@/components/atelier/useLocalStudioSpeech";
 import {AssistantMemoryPanel} from "@/components/atelier/AssistantMemoryPanel";
 import {CloudSpeechInput} from "@/components/atelier/CloudSpeechInput";
 import {VoiceSessionControls} from "@/components/atelier/VoiceSessionControls";
+import {ProfessionalAssistantPanel} from "@/components/atelier/ProfessionalAssistantPanel";
 import {StudioAssistantDialog} from "@/components/atelier/StudioAssistantDialog";
 type Message={side:"you"|"assistant";text:string;alert?:boolean};
 type Candidate={command:StudioCommand;review:string;source:string;last:Fact|null};
@@ -25,11 +26,11 @@ export function StudioVoiceNavigation(){
 }
 function StudioConversation(){
  const sections=useWorkspaceNavigation(),user=useAuth(s=>s.user),enabled=useMenuSettings(s=>s.enabled),menuError=useMenuSettings(s=>s.error),roleAccess=useRoleAccess(s=>s.data),academyPaidUntil=useMenuSettings(s=>s.academyPaidUntil),go=useNav(s=>s.go);
- const [open,setOpen]=useState(false),[text,setText]=useState(""),[micConsent,setMicConsent]=useState(false),[error,setError]=useState(""),[candidate,setCandidate]=useState<Candidate|null>(null),[call,setCall]=useState(false),[readAloud,setReadAloud]=useState(false),[waiting,setWaiting]=useState(false),[cloudBusy,setCloudBusy]=useState(false),[messages,setMessages]=useState<Message[]>([]),[last,setLast]=useState<Fact|null>(null);
+ const [open,setOpen]=useState(false),[text,setText]=useState(""),[micConsent,setMicConsent]=useState(false),[error,setError]=useState(""),[candidate,setCandidate]=useState<Candidate|null>(null),[call,setCall]=useState(false),[readAloud,setReadAloud]=useState(false),[waiting,setWaiting]=useState(false),[cloudBusy,setCloudBusy]=useState(false),[professionalBusy,setProfessionalBusy]=useState(false),[messages,setMessages]=useState<Message[]>([]),[last,setLast]=useState<Fact|null>(null);
  const callRef=useRef(false),request=useRef<AbortController|null>(null),pending=useRef(false);
  const logRef=useRef<HTMLDivElement>(null),candidateRef=useRef<HTMLDivElement>(null);
  const speech=useLocalStudioSpeech(t=>{if(callRef.current){setText(t.slice(0,240));setCandidate(null);}},setError);
- const end=()=>{request.current?.abort();request.current=null;pending.current=false;callRef.current=false;setCall(false);setText("");setCandidate(null);setError("");setMicConsent(false);setReadAloud(false);setWaiting(false);setCloudBusy(false);setMessages([]);setLast(null);speech.cancel();speech.stopAudio();};
+ const end=()=>{request.current?.abort();request.current=null;pending.current=false;callRef.current=false;setCall(false);setText("");setCandidate(null);setError("");setMicConsent(false);setReadAloud(false);setWaiting(false);setCloudBusy(false);setProfessionalBusy(false);setMessages([]);setLast(null);speech.cancel();speech.stopAudio();};
  useEffect(()=>{const hide=()=>{if(document.hidden)end();};document.addEventListener("visibilitychange",hide);return()=>{request.current?.abort();document.removeEventListener("visibilitychange",hide);};},[]);
  useEffect(()=>{if(open&&logRef.current)logRef.current.scrollTop=logRef.current.scrollHeight;},[open,messages,waiting]);
  useEffect(()=>{if(open&&candidate)candidateRef.current?.scrollIntoView({block:"nearest"});},[open,candidate]);
@@ -39,7 +40,7 @@ function StudioConversation(){
  const sameScope=()=>{const s=useAuth.getState();return s.status==="authenticated"&&s.user?.id===user.id&&s.user.shopId===user.shopId&&s.user.role===user.role;};
  const reply=(value:string,alert=false)=>{setMessages(m=>[...m,{side:"assistant" as const,text:value,alert}].slice(-12));if(speech.localVoice&&callRef.current&&readAloud)speech.speak(value);};
  const send=async()=>{
-  if(!text.trim()||pending.current||speech.recording||speech.speaking||cloudBusy)return;
+  if(!text.trim()||pending.current||speech.recording||speech.speaking||cloudBusy||professionalBusy)return;
   const source=text.trim(),context=last;
   setCandidate(null);setError("");setMessages(m=>[...m,{side:"you" as const,text:source}].slice(-12));
   const intent=interpretStudio(source,context,visible,mayWrite);
@@ -79,7 +80,7 @@ function StudioConversation(){
  return <StudioAssistantDialog open={open} onOpenChange={next=>{if(!next&&open)end();setOpen(next);}} composer={
    <div className="space-y-1.5 text-sm">
     <label className="block font-medium" htmlFor="studio-assistant-command">Review your command</label>
-    <div className="flex gap-2 items-end"><textarea rows={2} className="min-w-0 flex-1 min-h-11 rounded-xl border p-2.5" id="studio-assistant-command" placeholder="Ask or type a request…" value={text} maxLength={240} disabled={waiting||speech.recording||cloudBusy} onChange={e=>{setText(e.target.value);setCandidate(null);setError("");}}/><button type="button" aria-label="Review action" className="min-h-11 rounded-xl bg-[#800020] text-white px-3 flex gap-2 items-center disabled:opacity-40" disabled={!text.trim()||waiting||speech.recording||speech.speaking||cloudBusy} onClick={()=>void send()}><Send size={16}/><span>Send</span></button></div>
+    <div className="flex gap-2 items-end"><textarea rows={2} className="min-w-0 flex-1 min-h-11 rounded-xl border p-2.5" id="studio-assistant-command" placeholder="Ask or type a request…" value={text} maxLength={240} disabled={waiting||speech.recording||cloudBusy||professionalBusy} onChange={e=>{setText(e.target.value);setCandidate(null);setError("");}}/><button type="button" aria-label="Review action" className="min-h-11 rounded-xl bg-[#800020] text-white px-3 flex gap-2 items-center disabled:opacity-40" disabled={!text.trim()||waiting||speech.recording||speech.speaking||cloudBusy||professionalBusy} onClick={()=>void send()}><Send size={16}/><span>Send</span></button></div>
     {error&&<p role="alert" className="text-red-700">{error}</p>}
    </div>
   }>
@@ -90,7 +91,8 @@ function StudioConversation(){
    </div>
    {!messages.length&&<div className="flex flex-wrap gap-2">{prompts.map(p=><button key={p.label} type="button" className="min-h-11 rounded-full border border-[#800020]/20 px-3 text-[#800020]" onClick={()=>{setText(p.text);setCandidate(null);}}>{p.label}</button>)}</div>}
    {candidate&&<div ref={candidateRef} className="rounded-xl border border-[#800020]/20 bg-[#f8f0f1] p-3"><p>{candidate.review}</p><div className="flex gap-2 flex-wrap"><button type="button" className="mt-2 min-h-11 rounded-xl bg-[#800020] px-4 text-white disabled:opacity-50" disabled={waiting} onClick={()=>void confirm()}>Open page</button><button type="button" className="mt-2 min-h-11 rounded-xl border px-4" disabled={waiting} onClick={()=>{setCandidate(null);setText("");}}>Cancel</button></div></div>}
-   <VoiceSessionControls active={call} onStart={()=>{callRef.current=true;setCall(true);}} onEnd={end} onListen={()=>{if(callRef.current)void speech.start(micConsent);}} onStopListening={speech.stop} recording={speech.recording} speaking={speech.speaking} waiting={waiting} localMic={!!speech.language} localVoice={speech.localVoice} micConsent={micConsent} onMicConsent={b=>{setMicConsent(b);if(!b)speech.cancel();}} readAloud={readAloud} onReadAloud={b=>{setReadAloud(b);if(!b)speech.stopAudio();}} onStopAudio={speech.stopAudio} cloudInput={<CloudSpeechInput disabled={waiting||speech.speaking} onBusy={setCloudBusy} onText={value=>{if(callRef.current){setText(value.slice(0,240));setCandidate(null);}}}/>}/>
+   <ProfessionalAssistantPanel text={text} disabled={waiting||speech.recording||speech.speaking||cloudBusy||Boolean(candidate)} onBusy={setProfessionalBusy} onUse={command=>{setCandidate(null);setText(command);}} onAnswer={(question,answer)=>{setMessages(m=>[...m,{side:"you" as const,text:question}].slice(-12));reply(answer);}}/>
+   <VoiceSessionControls active={call} onStart={()=>{callRef.current=true;setCall(true);}} onEnd={end} onListen={()=>{if(callRef.current)void speech.start(micConsent);}} onStopListening={speech.stop} recording={speech.recording} speaking={speech.speaking} waiting={waiting||professionalBusy} localMic={!!speech.language} localVoice={speech.localVoice} micConsent={micConsent} onMicConsent={b=>{setMicConsent(b);if(!b)speech.cancel();}} readAloud={readAloud} onReadAloud={b=>{setReadAloud(b);if(!b)speech.stopAudio();}} onStopAudio={speech.stopAudio} cloudInput={<CloudSpeechInput disabled={waiting||speech.speaking||professionalBusy} onBusy={setCloudBusy} onText={value=>{if(callRef.current){setText(value.slice(0,240));setCandidate(null);}}}/>}/>
    <AssistantMemoryPanel/>
   </div>
  </StudioAssistantDialog>;

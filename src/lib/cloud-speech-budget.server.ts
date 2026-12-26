@@ -20,5 +20,11 @@ export async function sharedBudgetIfActive(db:Pick<Pool,"query">,day:string,enab
  const probe=await db.query("select to_regclass('private.style_speech_platform_daily') is not null as present");
  if(!probe.rows[0]?.present)return null;
  const rows=await db.query("select used from private.style_speech_platform_daily where day=$1",[day]);
- return (rows.rows[0]?.used??0)>0?sharedFreeBudget(db,day):null;
+ if((rows.rows[0]?.used??0)>0)return sharedFreeBudget(db,day);
+ const professional=await db.query("select to_regclass('private.professional_assistant_platform_daily') is not null as present");
+ if(professional.rows[0]?.present){
+  const used=await db.query("select used from private.professional_assistant_platform_daily where day=$1",[day]);
+  if((used.rows[0]?.used??0)>0)return sharedFreeBudget(db,day);
+ }
+ return null;
 }
