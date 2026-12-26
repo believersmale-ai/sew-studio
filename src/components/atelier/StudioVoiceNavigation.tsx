@@ -20,7 +20,7 @@ export function StudioVoiceNavigation(){
   const end=()=>{callRef.current=false;setCall(false);setText("");setCandidate(null);setError("");setMicConsent(false);setReadAloud(false);speech.cancel();speech.stopAudio();};
   useEffect(()=>{end();setOpen(false);},[user?.id,user?.shopId,user?.role]);
   useEffect(()=>{const hide=()=>{if(document.hidden&&callRef.current)end();};document.addEventListener("visibilitychange",hide);return()=>document.removeEventListener("visibilitychange",hide);},[]);
-  if(process.env.NEXT_PUBLIC_STUDIO_VOICE_NAV_ENABLED!=="true"||!user||!enabled||menuError||!roleAccess||!user.shop)return null;
+  if(!user||!enabled||menuError||!roleAccess||!user.shop)return null;
   const visible=sections.flatMap(s=>s.items).filter(item=>{const key=menuForView(item.to);return key&&enabled[key]===true&&roleAccess.access[key]?.view===true;}),entitlements=getPlanEntitlements(user.shop.plan,user.shop.trial_ends_at,new Date(),academyPaidUntil);
   // Initially only owner can open write forms; all roles get precisely their
   // visible menu routes. Existing downstream forms/API permissions still apply.

@@ -77,6 +77,14 @@ try{
    }
    if(phone) {await page.getByRole("button",{name:"Workspace menu",exact:true}).click();}
    await page.getByRole("button",{name:"Style assist",exact:true}).click();
+   if(process.env.STUDIO_VOICE_NAV_TEST==="1"){
+     const strip=page.getByRole("region",{name:"Studio voice navigation"});
+     await strip.waitFor();
+     const toggle=strip.getByRole("button",{name:/Ask Sewsiness/});
+     const target=await toggle.boundingBox();assert.ok(target&&target.width>=44&&target.height>=44&&target.y>=0&&target.y+target.height<=height,"Voice entry visible before customer selection");
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     if(process.env.STYLE_CAPTURE_DIR)await page.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/style-assist-entry-"+width+".png"});
+   }
    await page.getByRole("combobox",{name:"Choose a customer"}).click();
    await page.getByRole("option",{name:/Sample customer/}).click();
    await page.getByRole("button",{name:"Menswear",exact:true}).click();
