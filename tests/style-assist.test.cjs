@@ -240,3 +240,31 @@ test("Cloudflare written concepts through actual handler: compact JSON, reasonin
   assert.equal(reservations,valid.length+invalid.length);
   assert.doesNotMatch(JSON.stringify(logged),/NEVER-SEND|fixture@example.test|test-token|Fixture garment/);
 });
+
+test("explicit garment audience is optional, non-identifying, and reaches both text and sketch adapters",async()=>{
+  const requests=[];
+  const adapter=provider(settings,undefined,async(url,o)=>{
+    if(url.endsWith(policy.providers.cloudflareImage)){
+      const prompt=o.body.get("prompt");requests.push(prompt);
+      return Response.json({success:true,result:{image:sampleImage}});
+    }
+    const body=JSON.parse(o.body);requests.push(body.messages[1].content);
+    return Response.json({success:true,result:{response:JSON.stringify(policy.localGuide(brief))}});
+  });
+  const config=await adapter.styleConfiguration();
+  for(const [garmentAudience,garmentType] of [["menswear","Kaftan"],["womenswear","Kaba and slit"],["unisex","Tailored jacket"]]){
+    const req=policy.requestSchema.parse({garmentAudience,garmentType,customerGender:"never-send",customerName:"never-send"});
+    assert.equal(req.garmentAudience,garmentAudience);
+    assert.doesNotMatch(policy.makeStylePrompt(req),/never-send/);
+    assert.equal(policy.localGuide(req).concepts.length,3);
+    await adapter.generateStyleText(config,req);
+    const image=policy.imageSchema.parse({consent:true,concept:{garmentAudience,garmentType,conceptName:"never-send",customerGender:"never-send"}}).concept;
+    await adapter.generateStyleImage(config,image);
+    for(const sent of requests.slice(-2)){
+      assert.ok(sent.includes(garmentAudience));assert.ok(sent.includes(garmentType));assert.doesNotMatch(sent,/never-send/);
+    }
+  }
+  assert.equal(policy.requestSchema.parse({garmentType:"Agbada"}).garmentAudience,undefined);
+  assert.equal(policy.requestSchema.safeParse({garmentType:"Agbada",garmentAudience:"invalid"}).success,false);
+  assert.equal(policy.imageSchema.safeParse({consent:true,concept:{garmentType:"Dress",garmentAudience:"invalid"}}).success,false);
+});
