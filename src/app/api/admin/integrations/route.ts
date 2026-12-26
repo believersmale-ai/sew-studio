@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
 import { describeSettings, saveSettings, usingFallbackEncryptionKey, SETTING_DEFS } from "@/lib/integration-settings";
 import { adminHasArea } from "@/lib/admin-access";
+import { isInvitationOriginAllowed } from "@/lib/invitation-origin";
 import { getAppBaseUrl } from "@/lib/website-content.server";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
   try {
     return NextResponse.json(
       {
-        settings: await describeSettings(),
+        settings: (await describeSettings()).filter(s=>session.isSuper||s.group!=="assistant"),
         appUrl: await getAppBaseUrl(request),
         fallbackEncryptionKey: usingFallbackEncryptionKey(),
         adminEmail: session.email,
@@ -44,11 +45,16 @@ export async function PUT(request: Request) {
   const known = new Set(SETTING_DEFS.map((d) => d.key));
   const clear = Array.isArray(body.clear) ? body.clear.filter((k): k is string => typeof k === "string" && known.has(k)) : [];
 
+  // This new paid pilot is staged only by the super administrator, with
+  // same-origin authorization; existing integration settings retain their behavior.
+  if([...Object.keys(values),...clear].some(key=>key.startsWith("openai_intent_"))&&
+    (!session.isSuper||!isInvitationOriginAllowed(request)||request.headers.get("sec-fetch-site")==="cross-site"))
+    return NextResponse.json({error:"Paid assistant setup requires the super administrator and a verified origin."},{status:403});
   try {
     const result = await saveSettings(session.adminId, { values, clear });
     if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
     return NextResponse.json(
-      { settings: await describeSettings(), appUrl: await getAppBaseUrl(request), fallbackEncryptionKey: usingFallbackEncryptionKey(), adminEmail: session.email },
+      { settings: (await describeSettings()).filter(s=>session.isSuper||s.group!=="assistant"), appUrl: await getAppBaseUrl(request), fallbackEncryptionKey: usingFallbackEncryptionKey(), adminEmail: session.email },
       { headers: noStore }
     );
   } catch (error) {

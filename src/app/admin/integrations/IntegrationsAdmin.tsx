@@ -6,7 +6,7 @@ import { api, apiErrorMessage, apiGet } from "@/lib/api";
 
 type Source = "admin" | "environment" | "default" | "none";
 interface SettingView {
-  key: string; group: "email" | "notifications" | "ai" | "payments"; kind: "text" | "url" | "number" | "bool" | "secret";
+  key: string; group: "email" | "notifications" | "ai" | "payments" | "assistant"; kind: "text" | "url" | "number" | "bool" | "secret";
   label: string; help?: string; placeholder?: string; advanced: boolean;
   value: string; effective: string; source: Source; secretSet: boolean; secretHint: string; unreadable: boolean;
 }
@@ -21,6 +21,7 @@ const GROUPS: { id: SettingView["group"]; title: string; intro: string; tests: {
   { id: "email", title: "Email delivery", intro: "Password resets, Academy sign-in codes, freelancer verification and training sign-ups are sent with this. Resend is tried first, then SMTP, then the Apps Script.", tests: [{ target: "email", label: "Send test email" }] },
   { id: "notifications", title: "Customer notifications", intro: "Order updates to customers (WhatsApp, SMS, email) go through your Google Apps Script web app.", tests: [{ target: "apps-script", label: "Send test notification" }] },
   { id: "payments", title: "Ready-to-Wear payments", intro: "Configure Paystack later. Checkout remains disabled until you enable it and provide a valid secret key. Configure the webhook in Paystack before accepting live payments.", tests: [] },
+  { id: "assistant", title: "OpenAI assistant · optional paid pilot", intro: "Staging only until CEO and server spend approval. GPT-Live 1.2 continuous audio remains blocked pending verified termination and hard budget controls ($0.05/min active, $0.02/min standby, plus backend tokens/tools). The separate bounded interpreter uses gpt-6-luna for generic command classification only; no customer or studio facts, no remote tools, no automatic action. Existing free Cloudflare and local voice remain unchanged. Maximum proposed pilot US$5.00 in lifetime reservations; no activation by saving this form, no paid test button.", tests: [] },
   { id: "ai", title: "AI features", intro: "Cloudflare Workers AI Free is the default provider, off until a dedicated Free account is verified and enabled. No paid providers run without separate server approval. No account upgrade or AI Gateway paid credits. Trial studios receive up to four sketch attempts in each of the three registration-anniversary trial months (up to twelve; no rollover); paid-plan allowances start at zero. The free local style guide does not use a provider. A key check verifies model access only; it does not spend generation credits or guarantee funded billing. Existing legacy model overrides may need to be replaced with the supported IDs.", tests: [{ target: "cloudflare", label: "Check Cloudflare key" }, { target: "anthropic", label: "Check Anthropic key" }, { target: "openai", label: "Check OpenAI key" }] },
 ];
 
@@ -133,6 +134,7 @@ export function IntegrationsAdmin() {
 
         {data && GROUPS.map((g) => {
           const fields = data.settings.filter((s) => s.group === g.id);
+          if(!fields.length)return null;
           return (
             <section key={g.id} className={card}>
               <h2 className="text-lg font-semibold">{g.title}</h2>
