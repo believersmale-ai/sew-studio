@@ -278,7 +278,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   });
 
   // local UI state
-  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number}>({
+  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number}>({
     queryKey:["style-assist-status",customerId],queryFn:()=>apiGet("/api/style-assist/status"),retry:false,staleTime:0,
   });
   const [consent,setConsent]=useState(false);
@@ -1062,7 +1062,7 @@ function DesignRequestForm({
   generating: boolean;
   consent: boolean;
   onConsent: (value:boolean)=>void;
-  usage?: {period:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number};
+  usage?: {period:string;imagePeriod:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number};
   usageLoading:boolean;
 }) {
   const set = <K extends keyof DesignRequest>(
@@ -1184,7 +1184,7 @@ function DesignRequestForm({
 
       <div className="space-y-3 mt-5 pt-4 border-t border-[#EEDFE3]/70">
         <p className="text-sm text-stone-600">{usageLoading ? "Checking AI availability…" : usage
-          ? `AI allowance: ${usage.textRemaining} concept requests and ${usage.imageRemaining} sketches remaining (${usage.period}).`
+          ? `AI allowance: ${usage.textRemaining} concept requests remaining (${usage.period}); ${usage.imageRemaining} sketches remaining (${usage.imagePeriod}). Unused trial sketches do not roll over.`
           : "AI allowance unavailable."} Shared daily limits apply. Each sketch request uses one allowance, including uncertain provider failures.</p>
         <p className="text-xs text-stone-600">The free style guide uses no external AI. For AI requests, only the garment brief or selected garment description is sent to {usage?.textProvider??"the selected provider"} for concepts or {usage?.imageProvider??"the selected provider"} for sketches. Do not enter a name, contact details, sensitive notes or measurements. Confirm that the customer has agreed to this use.</p>
         <label className="flex items-start gap-2 text-sm">
