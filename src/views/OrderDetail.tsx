@@ -1005,7 +1005,7 @@ export default function OrderDetail() {
                   <UserCircle2 className="w-3.5 h-3.5" /> View profile
                 </PremiumButton>
 
-                {canSeeMoney && (
+                {owner && (
                   <PremiumButton
                     variant="outline"
                     size="sm"
@@ -1031,6 +1031,14 @@ export default function OrderDetail() {
                     <Link2 className="w-3.5 h-3.5" /> Copy tracking link
                   </PremiumButton>
                 )}
+                {owner && <PremiumButton variant="ghost" size="sm" className="w-full" disabled={generatingPortal}
+                  onClick={async()=>{
+                    if(!window.confirm("Revoke this customer’s existing tracking link? They will need a newly shared link to view orders."))return;
+                    setGeneratingPortal(true);
+                    try{await apiDelete(`/api/customers/${order.customerId}/portal-token`);toast.success("Tracking link revoked. Copy a new link when needed.");}
+                    catch{toast.error("Could not revoke the tracking link.");}
+                    finally{setGeneratingPortal(false);}
+                  }}>Revoke tracking link</PremiumButton>}
               </div>
             ) : (
               <p className="text-sm text-stone-400">No customer linked.</p>

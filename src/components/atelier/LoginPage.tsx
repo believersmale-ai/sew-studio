@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { AlternativeSignIn } from "@/components/atelier/AlternativeSignIn";
 import { cn } from "@/lib/utils";
+import { AccountConsentChoices, consentSubmission, emptyConsentDraft } from "@/components/atelier/AccountConsentChoices";
 import { StudioRegistrationFields } from "@/components/atelier/StudioRegistrationFields";
 import { firstInvalidRegistrationStep } from "@/lib/registration-steps";
 import { RegistrationError, RegistrationField, RegistrationSection, RegistrationSteps, registrationControl, registrationGrid } from "@/components/atelier/RegistrationForm";
@@ -79,7 +80,8 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
   const registrationInFlight=useRef(false);
   const activeStep=useRef<HTMLLIElement>(null);
   const updateContact=(key:keyof StudioContact,value:string)=>setStudioContact(v=>({...v,[key]:value}));
-  const stepLabels=["Studio","Location","Setup","Owner"] as const;
+  const [consent,setConsent]=useState(emptyConsentDraft);
+  const stepLabels=["Studio","Location","Setup","Owner","Privacy"] as const;
 
   useEffect(() => {
     if (status === "loading") hydrate();
@@ -90,7 +92,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
     setMode(m);
     setError("");
     setPassword("");setConfirmPassword("");setShowPassword(false);
-    setStep(0);
+    setStep(0);setConsent(emptyConsentDraft());
   };
 
   const submitLogin = async (e: React.FormEvent) => {
@@ -125,6 +127,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
       return validateStudioDetails({...emptyStudioDetails,country,region,town}).error??null;
     }
     if(index===2)return validateStudioContact(studioContact).error??validateStudioDetails({...emptyStudioDetails,staffCount:details.staffCount,apprenticeCount:details.apprenticeCount}).error??null;
+    if(index===4)return consent.required?null:"Accept the Terms of Use and acknowledge the Privacy Policy to continue. Optional AI choices may be left off.";
     if(!fullName.trim()||fullName.trim().length>120)return "Enter your full name (up to 120 characters).";
     if(email.trim().length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email.trim())||email.trim().split("@").length!==2)return "Enter a valid email address.";
     if(!validStudioPhone(ownerPhone.trim()))return "Enter a valid owner phone number.";
@@ -145,7 +148,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
     try{
       const user=await register({
         shopName:shopName.trim(),fullName:fullName.trim(),email:email.trim(),password,gender,
-        phone:ownerPhone.trim()||undefined,registration:registration.details,...contact.contact,
+        phone:ownerPhone.trim()||undefined,registration:registration.details,...contact.contact,consent:consentSubmission(consent),
       });
       toast.success(`Welcome to ${user.shop?.name||shopName.trim()}!`);
     }catch(err){
@@ -305,6 +308,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
                 </RegistrationSection>
                 <p className="rounded-lg border border-[#EFE2C9] bg-[#FBF7ED] px-3 py-2.5 text-xs leading-relaxed text-[#6B5028]">Your {TRIAL_ADJECTIVE} studio trial starts when you create your account.</p>
               </>}
+              {step===4&&<AccountConsentChoices draft={consent} onChange={value=>{setConsent(value);setError("");}} registration/>}
             </fieldset>
             <RegistrationError message={error}/>
             <div className="flex items-center gap-3 border-t border-[#EDE5E7] pt-4">

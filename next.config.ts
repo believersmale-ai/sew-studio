@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
     const immutable = "public, max-age=31536000, immutable";
     return [
       { source: "/:path*", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }] },
+      { source: "/portal", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }, { key: "Referrer-Policy", value: "no-referrer" }, {key:"X-Robots-Tag",value:"noindex, nofollow"}] },
       { source: "/api/auth/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/api/admin/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/icon-:size.png", headers: [{ key: "Cache-Control", value: immutable }] },

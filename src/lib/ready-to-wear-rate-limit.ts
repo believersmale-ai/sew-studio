@@ -19,5 +19,5 @@ export async function enforceShopRateLimit(req:Request, limit:Limit):Promise<Res
     returning count,expires_at`,[bucket,limit.seconds]);
   if(rows[0].count>limit.max)return Response.json({error:"Too many requests. Try again later."},{status:429,headers:{"Retry-After":String(limit.seconds)}});
   return null;
- }catch(e){console.error("[rtw] rate limiter unavailable",e);return Response.json({error:"Checkout temporarily unavailable"},{status:503})}
+ }catch(e){console.warn("[rtw] rate limiter unavailable");return Response.json({error:"Checkout temporarily unavailable"},{status:503})}
 }

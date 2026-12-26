@@ -43,7 +43,7 @@ async function isThrottled(keys: { key: string; max: number }[]): Promise<boolea
     );
     return rows.some((r) => r.failures >= (keys.find((k) => k.key === r.key)?.max ?? Infinity));
   } catch (e) {
-    console.error("[auth] rate-limit check failed", e);
+    console.warn("[auth] rate-limit check unavailable");
     return false;
   }
 }
@@ -61,7 +61,7 @@ async function recordFailure(keys: string[]) {
     // opportunistic cleanup
     getPool().query(`delete from private.login_attempts where reset_at < now() - interval '1 day'`).catch(() => {});
   } catch (e) {
-    console.error("[auth] rate-limit record failed", e);
+    console.warn("[auth] rate-limit record unavailable");
   }
 }
 
@@ -187,14 +187,14 @@ export class AuthApi {
     );
     const row = rows[0];
     if (!row) {
-      console.error(`[auth] sign-in failed for ${email}: no user with a stored password (account or credentials row missing)`);
+      console.warn("[auth] sign-in rejected: invalid credentials");
       await argonVerify(await getDummy(), password).catch(() => false);
       if (!this.opts.verifyOnly) await recordFailure(failKeys);
       return fail();
     }
     const ok = await argonVerify(row.password_hash, password).catch(() => false);
     if (!ok) {
-      console.error(`[auth] sign-in failed for ${email}: password does not match the stored hash`);
+      console.warn("[auth] sign-in rejected: invalid credentials");
       if (!this.opts.verifyOnly) await recordFailure(failKeys);
       return fail();
     }
