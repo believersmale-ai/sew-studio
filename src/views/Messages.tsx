@@ -269,6 +269,7 @@ export default function Messages() {
       body: string;
       channel?: string;
       orderId?: string;
+      operationalConfirmed: true;
     }) =>
       apiPost<CustomerNotification>(
         `/api/customers/${payload.customerId}/send-message`,
@@ -277,14 +278,11 @@ export default function Messages() {
           body: payload.body,
           channel: payload.channel,
           orderId: payload.orderId || undefined,
+          operationalConfirmed: payload.operationalConfirmed,
         }
       ),
-    onSuccess: (msg) => {
-      toast.success("Message sent", {
-        description: msg.recipient
-          ? `Delivered via ${CHANNEL_META[msg.channel]?.label || msg.channel} to ${msg.recipient}`
-          : "Added to the customer's timeline",
-      });
+    onSuccess: () => {
+      toast.success("Operational message recorded", {description:"No external message was sent."});
       queryClient.invalidateQueries({ queryKey: ["messages"] });
       setDialogOpen(false);
     },
@@ -297,6 +295,7 @@ export default function Messages() {
     body: string;
     channel?: string;
     orderId?: string;
+    operationalConfirmed: true;
   }) => {
     sendMutation.mutate(payload);
   };
@@ -308,11 +307,11 @@ export default function Messages() {
         eyebrow="Customer communications"
         eyebrowIcon={Send}
         title="Messages"
-        subtitle="Every update sent to your customers — automatically and manually."
+        subtitle="Operational customer updates and delivery status. Manual entries are records, not external sends."
         actions={
           <PremiumButton onClick={() => setDialogOpen(true)}>
             <Send className="w-4 h-4" />
-            Send new message
+            Record operational message
           </PremiumButton>
         }
       />
@@ -420,7 +419,7 @@ function MessageRow({ message }: { message: CustomerNotification }) {
   const channel = CHANNEL_META[message.channel] || CHANNEL_FALLBACK;
   const ChannelIcon = channel.icon;
   const direction = DIRECTION_META[message.direction] || DIRECTION_META.auto;
-  const delivery = DELIVERY_META[message.deliveryStatus] || DELIVERY_META.sent;
+  const delivery = (message.type==="message"&&message.direction==="manual"&&message.deliveryStatus==="sent") ? {label:"Legacy record · unverified",class:"bg-stone-100 text-stone-600 border-stone-200"} : DELIVERY_META[message.deliveryStatus] || {label:"Unverified",class:"bg-stone-100 text-stone-600 border-stone-200"};
   const initial = gradientInitial(message.customer?.name);
   const failed = message.deliveryStatus === "failed";
 
@@ -525,6 +524,7 @@ interface SendPayload {
   body: string;
   channel?: string;
   orderId?: string;
+  operationalConfirmed: true;
 }
 
 function SendMessageDialog({
@@ -547,13 +547,14 @@ function SendMessageDialog({
   const [channel, setChannel] = useState<string>("auto-detect");
   const [title, setTitle] = useState<string>("Message from the studio");
   const [body, setBody] = useState<string>("");
+  const [operationalConfirmed,setOperationalConfirmed]=useState(false);
 
   const reset = () => {
     setCustomerId("");
     setOrderId("none");
     setChannel("auto-detect");
     setTitle("Message from the studio");
-    setBody("");
+    setBody("");setOperationalConfirmed(false);
   };
 
   // Orders belonging to the chosen customer (for the optional Order select).
@@ -564,7 +565,7 @@ function SendMessageDialog({
 
   const handleCustomerChange = (id: string) => {
     setCustomerId(id);
-    setOrderId("none"); // reset order when customer changes
+    setOrderId("none");setOperationalConfirmed(false); // reset order and purpose review when customer changes
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -577,8 +578,10 @@ function SendMessageDialog({
       toast.error("Message body is required");
       return;
     }
+    if(!operationalConfirmed)return;
     onSend({
       customerId,
+      operationalConfirmed:true,
       title: title.trim() || undefined,
       body: body.trim(),
       channel: channel === "auto-detect" ? undefined : channel,
@@ -602,11 +605,10 @@ function SendMessageDialog({
             <span className="w-7 h-7 rounded-full bg-[#800020]/10 text-[#800020] flex items-center justify-center">
               <Send className="w-4 h-4" />
             </span>
-            Send new message
+            Record operational message
           </DialogTitle>
           <DialogDescription>
-            Choose a customer, write your message, and the studio will route it
-            to their preferred channel.
+            Record a customer service, order or fitting update. The chosen channel is intended only; this form does not send externally. Promotions are not supported.
           </DialogDescription>
         </DialogHeader>
 
@@ -698,7 +700,7 @@ function SendMessageDialog({
               </SelectContent>
             </Select>
             <p className="text-[11px] text-stone-400">
-              Auto-detect picks WhatsApp → SMS → email → in-app based on the
+              Auto-detect labels the intended channel from WhatsApp → SMS → email → in-app based on the
               customer&apos;s contact details.
             </p>
           </div>
@@ -722,7 +724,7 @@ function SendMessageDialog({
             <Textarea
               id="msg-body"
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {setBody(e.target.value);setOperationalConfirmed(false);}}
               placeholder="Write your message to the customer…"
               rows={4}
               required
@@ -730,6 +732,7 @@ function SendMessageDialog({
             />
           </div>
 
+          <label className="flex items-start gap-2 text-sm text-stone-700"><input type="checkbox" checked={operationalConfirmed} onChange={e=>setOperationalConfirmed(e.target.checked)} className="mt-1"/>This is for the customer’s requested service, order or fitting, not marketing. I have avoided unnecessary personal information.</label>
           <DialogFooter>
             <PremiumButton
               type="button"
@@ -742,10 +745,10 @@ function SendMessageDialog({
             <PremiumButton
               type="submit"
               loading={submitting}
-              disabled={!customerId || !body.trim()}
+              disabled={!customerId || !body.trim() || !operationalConfirmed}
             >
               <Send className="w-4 h-4" />
-              Send message
+              Record message
             </PremiumButton>
           </DialogFooter>
         </form>

@@ -52,6 +52,7 @@ import {
 } from "@/lib/format";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
+import {CustomerCollectionNotice, CustomerPrivacyPanel} from "@/components/atelier/CustomerPrivacy";
 import { cn } from "@/lib/utils";
 
 import { Input } from "@/components/ui/input";
@@ -606,6 +607,7 @@ export default function CustomerProfile() {
               </button>;
             })}
           </div>
+          {owner && <CustomerPrivacyPanel key={"privacy-"+customer.id} customerId={customer.id}/>}
           {owner && <details className="mt-4 rounded-lg bg-[#f8eef1] px-2" aria-label="Remote customer tools">
             <summary className="min-h-11 cursor-pointer py-3 font-semibold text-[#351322]">Remote customer tools</summary>
             <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>
@@ -1241,6 +1243,7 @@ function EditPersonalDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4">
+          <CustomerCollectionNotice/>
           <div className="grid gap-2">
             <Label htmlFor="e-name" className="text-xs text-stone-600">
               Name <span className="text-[#800020]">*</span>

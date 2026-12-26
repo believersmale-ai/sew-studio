@@ -2,7 +2,7 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 function load(path, deps={}, env={},fetch=()=>{throw Error("Unexpected external request")},logger=console) {
   const module={exports:{}};
   const code=ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,TextEncoder,process:{env},console:logger,fetch},{filename:path});
+  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{if(key==="@/lib/ai-dispatch-consent.server")return {aiAdultEligible:async()=>true,aiConsentMessage:"Review privacy choices.",validateAIDispatchConsent:async()=>true};assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,TextEncoder,process:{env},console:logger,fetch},{filename:path});
   return module.exports;
 }
 const policy=load("src/lib/style-assist-policy.ts",{zod:require("zod")});

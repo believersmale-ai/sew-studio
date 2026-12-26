@@ -50,14 +50,16 @@ function fixture({failure=false, enabled=true}={}) {
     return {data:{user,provisioned},error:null};
   }, deleteUser:async()=>{ cleanups++; }}},
   from:()=>({select:()=>({eq:()=>({single:async()=>({data:{id:owner,email,role:"madam"}})})}),delete:()=>({eq:async()=>{cleanups++;return {};}})})};
+  const consentPolicy=load("src/lib/account-consent-policy.ts",{zod:require("zod")});
   const register=load("src/app/api/auth/register/route.ts",{
     "next/server":{NextResponse:Response},"@/lib/db/adminClient":{createAdminClient:()=>client},
     "@/lib/db/requestClient":{createRequestClient:()=>({auth:{signInWithPassword:async()=>({error:null})}})},
     "@/lib/identity":{findIdentityConflict:async()=>profiles.length?{message:"Duplicate"}:null},
     "@/lib/studio-registration":{validateStudioContact:()=>({contact:{contactEmail:"business@example.test",currency:"GHS"}})},
+    "@/lib/account-consent-policy":consentPolicy,"@/lib/account-consent.server":{recordRegistrationConsent:async(_client,userId,shopId,consent)=>{assert.equal(userId,owner);assert.equal(shopId,shop);assert.equal(consent.adultConfirmed,false);assert.deepEqual({...consent.choices},{...consentPolicy.emptyAIChoices});}},
     "@/lib/studio-trial":{trialEndDate:()=>new Date()}, "@/lib/studio-owner-welcome":welcome
   });
-  const signup=()=>register.POST(new Request("https://www.sewsiness.com/api/auth/register",{method:"POST",body:JSON.stringify({shopName:studio,fullName:"Example Owner",email,password:"example-test-password",contactEmail:"business@example.test"})}));
+  const signup=()=>register.POST(new Request("https://www.sewsiness.com/api/auth/register",{method:"POST",body:JSON.stringify({shopName:studio,fullName:"Example Owner",email,password:"example-test-password",contactEmail:"business@example.test",consent:{versions:consentPolicy.CONSENT_VERSIONS,termsAccepted:true,privacyAcknowledged:true,adultConfirmed:false,choices:consentPolicy.emptyAIChoices}})}));
   return {signup,emails,welcome, notifications, setTenant:v=>{tenant=v;}, notice:()=>notice,cleanups:()=>cleanups};
 }
 test("actual signup sends the matching welcome once to the registered mailbox; only the owner can see it in his studio",async()=>{

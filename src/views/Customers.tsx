@@ -26,6 +26,7 @@ import {
 import { useNav } from "@/stores/nav";
 import { useAuth } from "@/stores/auth";
 import { useRole } from "@/stores/role";
+import {CustomerCollectionNotice} from "@/components/atelier/CustomerPrivacy";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -541,6 +542,7 @@ function AddCustomerDialog({
   return (
     <ResponsiveForm open={open} onOpenChange={handleOpenChange} title="Add customer" description="Only the name is required.">
         <form onSubmit={handleSubmit} className="grid min-w-0 gap-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-0">
+          <CustomerCollectionNotice/>
           <div className="grid gap-2">
             <Label htmlFor="c-name" className="text-xs text-stone-600">
               Name <span className="text-[#800020]">*</span>
