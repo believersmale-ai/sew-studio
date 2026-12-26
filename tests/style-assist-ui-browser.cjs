@@ -1,3 +1,4 @@
+const {accountConsentFixture}=require("./fixture-account-consent.cjs");
 const assert = require("node:assert/strict");
 const {chromium}=require("playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3253");
@@ -25,7 +26,8 @@ try{
    const keys=["dashboard","orders","payments","customers","board","fittings","tasks","team","settings","costing","quote","style-assist","messages","projection","assets","contacts","asset-register","accra-runs","community","curriculum","webinars","progress","portfolio","certificate"];
    const enabled=Object.fromEntries(keys.map(k=>[k,true]));
    const access=Object.fromEntries(keys.map(k=>[k,{view:true,edit:true}]));
-   const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{conversationEnabled:false,plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
+   const savedText=width===1440||width===768,savedDesign=width===1440,wrongProvider=width===320;let revoked=false,aiRequests=0;
+   const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{conversationEnabled:false,plan:"trial",textProvider:wrongProvider?"openai":"cloudflare",imageProvider:wrongProvider?"openai":"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
    let rejectFirstAI=true, mockedWrites=0, mockedPatches=0, unexpectedWrites=0, savedConcepts=[];
    const detail=fixtures["/api/customers/fixture-customer"];
    const garmentPath=audience==="menswear"?
@@ -36,17 +38,18 @@ try{
      const req=route.request(),url=new URL(req.url());
      if(url.origin!==base.origin)return route.abort();
      assert.ok(!["/api/style-assist/conversation","/api/auth/assistant-preferences"].includes(url.pathname),"Disabled conversation does not mount or query preferences");
+     if(url.pathname==="/api/auth/account-consent")return route.fulfill({json:accountConsentFixture(user,{standing:savedText||wrongProvider,design:savedDesign||wrongProvider,adult:!revoked,revision:revoked?"22222222-2222-4222-8222-222222222222":"11111111-1111-4111-8111-111111111111"})});
      if(req.method()==="POST" && url.pathname==="/api/style-assist/generate"){
        const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.request.garmentType,garment);assert.equal(data.request.garmentAudience,audience);
        if(data.mode==="ai"){
-         assert.equal(data.consent,true);
+         aiRequests++;assert.equal(data.consent,true);assert.equal(req.headers()["x-sewsiness-standing-revision"],savedText?"11111111-1111-4111-8111-111111111111":undefined);
          if(rejectFirstAI){rejectFirstAI=false;return route.fulfill({status:503,json:{error:"The AI service could not respond. Try again later."}});}
        }
        assert.equal(Object.keys(data.request).some(k=>["name","measurements","phone","email"].includes(k)),false);
        return route.fulfill({json:{source:data.mode,dataConfidence:"Good",confidenceNote:"Review measurements with the customer.",concepts:[{conceptName,silhouette:audience==="menswear"?"Straight tailored":"A-line",neckline:audience==="menswear"?"Round collar":"Boat",sleeveStyle:"Three-quarter",length:"Midi",fabric:"Cotton",colour:"Burgundy",detailing:"Clean seams",embellishment:"Gold trim",whyThisMayWork:"A balanced silhouette with a comfortable fit.",fitConsiderations:"Confirm ease separately.",designDirection:"Keep structure at the shoulders."}]}});
      }
      if(req.method()==="POST"&&url.pathname==="/api/style-assist/visualize"){
-       const data=req.postDataJSON();assert.equal(data.consent,true);
+       const data=req.postDataJSON();assert.equal(data.consent,true);assert.equal(req.headers()["x-sewsiness-standing-revision"],savedDesign?"11111111-1111-4111-8111-111111111111":undefined);
        if(data.concept.conceptName==="Stored collection concept"){
          assert.equal(data.concept.garmentAudience,"menswear");assert.equal(data.concept.garmentType,"Agbada");
        }else{
@@ -108,9 +111,10 @@ try{
    const metrics=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,heading:document.querySelector("h1")?.textContent,garmentY:document.querySelector("#sa-garment").getBoundingClientRect().top}));
    assert.ok(metrics.width<=width+1);
    const generate=page.getByRole("button",{name:"Generate AI concepts"});
-   assert.equal(await generate.isEnabled(),false);
-   const consent=page.getByRole("checkbox");
-   await consent.check();assert.ok(await generate.isEnabled());
+   const consent=page.getByLabel(/I have permission to send the non-identifying garment description/);
+   if(savedText){await page.getByText(/Your saved Cloudflare permission covers/).waitFor();assert.ok(await generate.isEnabled());if(savedDesign)assert.equal(await consent.count(),0);else await consent.check();}
+   else{assert.equal(await generate.isEnabled(),false);await consent.check();assert.ok(await generate.isEnabled());}
+   if(width===1440){revoked=true;await generate.click();await page.getByRole("alert").filter({hasText:/privacy choice changed/}).waitFor();assert.equal(aiRequests,0);revoked=false;}
    await generate.click();
    await page.getByRole("alert").filter({hasText:"Your brief is still here."}).waitFor();
    assert.equal(await page.getByRole("textbox",{name:/Garment Type/}).inputValue(),garment);
@@ -142,7 +146,7 @@ try{
    await page.getByAltText("Concept visualization for Stored collection concept").waitFor();
    assert.equal(mockedPatches,1);
    await category.click();await page.getByLabel(/Garment Type/).fill(garment);
-   await page.getByRole("checkbox").uncheck();
+   if(await consent.count())await consent.uncheck();
    await page.getByRole("button",{name:"Free style guide (not AI)",exact:true}).click();
    await page.getByText("Style guide (not AI-generated)",{exact:false}).waitFor();
    await page.getByRole("button",{name:"Reject",exact:true}).click();

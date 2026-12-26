@@ -1,3 +1,4 @@
+const {accountConsentFixture}=require("./fixture-account-consent.cjs");
 const assert = require("node:assert/strict");
 const {randomUUID,createHash}=require("node:crypto");
 const {chromium}=require("playwright");
@@ -42,13 +43,14 @@ try{
    await page.route("**/*",async route=>{
      const req=route.request(),url=new URL(req.url());
      if(url.origin!==base.origin)return route.abort();
+     if(url.pathname==="/api/auth/account-consent")return route.fulfill({json:accountConsentFixture(activeIdentity,{standing:width===1440})});
      if(url.pathname==="/api/auth/me")return route.fulfill({json:{user:activeIdentity}});
      if(url.pathname==="/api/auth/assistant-preferences"){
        const scope=identityScope();let memory=memories.get(scope)??null;if(req.method()==="GET")return route.fulfill({json:{available:true,scope,memory}});const d=req.postDataJSON();assert.equal(d.scope,scope);assert.equal(d.expectedRevision,memory?.revision??null);if(req.method()==="PUT"){assert.equal(d.consent,true);assert.equal(Object.keys(d.preferences).sort().join(","),"designStyle,garmentAudience,language,tone,workHabit");memory={revision:randomUUID(),preferences:d.preferences};memories.set(scope,memory);memoryRevision=memory.revision;memoryWrites++;}else if(req.method()==="DELETE"){memories.delete(scope);memory=null;memoryWrites++;}else throw Error("Unexpected memory mutation");return route.fulfill({json:{scope,available:true,memory}});
      }
      if(url.pathname==="/api/style-assist/conversation"){
-       if(req.method()==="GET")return route.fulfill({json:{enabled:true,textRemaining:remaining}});
-       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.consent,true);assert.equal(data.turns.length,requests===0?1:3);assert.equal(data.garmentAudience,requests===0?"menswear":"womenswear");assert.equal(data.memoryRevision,requests===0?memoryRevision:undefined);assert.equal(data.memoryConsent,requests===0?true:undefined);assert.equal(data.approvedPreferences,undefined);assert.doesNotMatch(JSON.stringify(data.turns),/fixture|Sample customer|measurement/);requests++;remaining--;
+       if(req.method()==="GET")return route.fulfill({json:{enabled:true,provider:"cloudflare",textRemaining:remaining}});
+       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.consent,true);assert.equal(req.headers()["x-sewsiness-standing-revision"],width===1440&&requests===1?"11111111-1111-4111-8111-111111111111":undefined);assert.equal(data.turns.length,requests===0?1:3);assert.equal(data.garmentAudience,requests===0?"menswear":"womenswear");assert.equal(data.memoryRevision,requests===0?memoryRevision:undefined);assert.equal(data.memoryConsent,requests===0?true:undefined);assert.equal(data.approvedPreferences,undefined);assert.doesNotMatch(JSON.stringify(data.turns),/fixture|Sample customer|measurement/);requests++;remaining--;
        return route.fulfill({json:{reply:requests===1?"A round neckline is a practical option.":"Cotton poplin gives the neckline clean structure."}});
      }
      if(req.method()==="POST" && url.pathname==="/api/style-assist/generate"){
@@ -97,9 +99,9 @@ try{
    if(voiceSupported){
      const mic=section.getByRole("button",{name:/Speak/});await mic.waitFor();assert.equal(await mic.isEnabled(),false);await section.getByLabel(/Allow the microphone locally/).check();await mic.click();await page.waitForFunction(()=>document.querySelector("#stylist-message").value.includes("round neckline"));assert.equal(await page.evaluate(()=>window.__speechStarted),1);assert.equal(requests,0);await section.getByLabel(/Read replies aloud/).check();
    }else{await section.getByText(/Local speech recognition is not available/).waitFor();await text.fill("Can we make a round neckline?");}
-   assert.equal(await send.isEnabled(),false);await consent.check();await text.fill("Can we make a softer round neckline?");assert.equal(await send.isEnabled(),false);await consent.check();await section.getByLabel(/Use these saved preferences for this reply only/).check();assert.equal(await send.isEnabled(),false);await consent.check();await send.click();await section.getByText("A round neckline is a practical option.",{exact:false}).waitFor();assert.equal(requests,1);
+   if(width===390){assert.equal(await send.isEnabled(),false);await consent.check();await text.fill("Can we make a softer round neckline?");assert.equal(await send.isEnabled(),false);await consent.check();}else{await section.getByText(/Your saved Cloudflare permission covers garment advice/).waitFor();assert.equal(await consent.count(),0);await text.fill("Can we make a softer round neckline?");assert.ok(await send.isEnabled());}await section.getByLabel(/Use these saved preferences for this reply only/).check();assert.equal(await send.isEnabled(),false);await consent.check();await send.click();await section.getByText("A round neckline is a practical option.",{exact:false}).waitFor();assert.equal(requests,1);
    if(voiceSupported){assert.equal(await page.evaluate(()=>window.__spoken.length),1);await section.getByText("Your turn",{exact:true}).waitFor();}
-   await text.fill("What fabric suits the neckline?");await consent.check();await section.getByLabel("Garment style").selectOption("womenswear");assert.equal(await send.isEnabled(),false);await consent.check();await send.click();await page.waitForFunction(()=>document.querySelector("#stylist-message").value==="");assert.equal(requests,2);
+   await text.fill("What fabric suits the neckline?");if(width===390)await consent.check();await section.getByLabel("Garment style").selectOption("womenswear");if(width===390){assert.equal(await send.isEnabled(),false);await consent.check();}else assert.ok(await send.isEnabled());await send.click();await page.waitForFunction(()=>document.querySelector("#stylist-message").value==="");assert.equal(requests,2);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    assert.equal(await page.getByRole("button",{name:"Menswear",exact:true}).getAttribute("aria-pressed"),"true");
    await section.getByText("Cotton poplin gives the neckline clean structure.",{exact:false}).waitFor();
