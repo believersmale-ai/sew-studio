@@ -2,10 +2,12 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 function load(path, deps={}, env={},fetch=()=>{throw Error("Unexpected external request")},logger=console) {
   const module={exports:{}};
   const code=ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,process:{env},console:logger,fetch},{filename:path});
+  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,TextEncoder,process:{env},console:logger,fetch},{filename:path});
   return module.exports;
 }
 const policy=load("src/lib/style-assist-policy.ts",{zod:require("zod")});
+const speechPolicy=load("src/lib/cloud-speech-policy.ts");
+const speechBudget=load("src/lib/cloud-speech-budget.server.ts",{"@/lib/cloud-speech-policy":speechPolicy});
 const trialHelper=load("src/lib/studio-trial.ts");
 const account="a".repeat(32);
 const settings={style_ai_enabled:"true",style_text_provider:"cloudflare",style_image_provider:"cloudflare",
@@ -13,7 +15,7 @@ const settings={style_ai_enabled:"true",style_text_provider:"cloudflare",style_i
   style_trial_text_limit:"12",style_trial_image_limit:"4",style_paid_text_limit:"0",style_paid_image_limit:"0",style_platform_image_limit:"600",style_platform_text_limit:"200",
   openai_api_key:"test-not-real",anthropic_api_key:"test-not-real",openai_style_model:"gpt-6-luna",openai_image_model:"gpt-image-2.6-flare",anthropic_model:"claude-haiku-5-5"};
 function provider(cfg=settings,env={STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT:account},fetch,logger){
-  return load("src/lib/style-assist-provider.ts",{"@/lib/integration-settings":{getSettings:async()=>cfg},"@/lib/style-assist-policy":policy},env,fetch,logger);
+  return load("src/lib/style-assist-provider.ts",{"@/lib/integration-settings":{getSettings:async()=>cfg},"@/lib/style-assist-policy":policy,"@/lib/cloud-speech-policy":speechPolicy},env,fetch,logger);
 }
 const brief=policy.requestSchema.parse({garmentType:"Wedding gown",fabricAvailable:"Lace",colourPreference:"Emerald"});
 const sampleImage="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -110,7 +112,7 @@ test("database: 4 per trial window, no rollover/recredit, 12 max; shared caps an
   const {Pool}=require("pg"),pool=new Pool({connectionString:dbUrl,max:15});
   const p=provider();const cfg=await p.styleConfiguration();
   const server=load("src/lib/style-assist.server.ts",{"@/lib/db/pool":{getPool:()=>pool},"@/lib/role-access.server":{loadRoleOverrides:async()=>new Map()},
-    "@/lib/plans":{getPlanEntitlements:()=>({plan:"trial",canWrite:()=>true})},"@/lib/studio-trial":trialHelper,"@/lib/style-assist-policy":policy,"@/lib/style-assist-provider":p});
+    "@/lib/plans":{getPlanEntitlements:()=>({plan:"trial",canWrite:()=>true})},"@/lib/studio-trial":trialHelper,"@/lib/style-assist-policy":policy,"@/lib/style-assist-provider":p,"@/lib/cloud-speech-policy":speechPolicy,"@/lib/cloud-speech-budget.server":speechBudget});
   const [a,b,c,legacy,late,second,third,extended,shortened]=Array.from({length:9},randomUUID);
   try {
     await pool.query("create schema private; revoke all on schema private from public; create role anon; create role authenticated; create table public.shops(id uuid primary key,plan text default 'trial',created_at timestamptz default now()-interval '10 days',trial_ends_at timestamptz default now()+interval '3 months',suspended_at timestamptz)");

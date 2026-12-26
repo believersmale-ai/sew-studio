@@ -1,3 +1,4 @@
+import {MAX_STYLE_ENVELOPE_BYTES} from "@/lib/cloud-speech-policy";
 import { getSettings } from "@/lib/integration-settings";
 import { conceptsSchema, cloudflareConceptsSchema, cloudflareStyleInstruction, makeImagePrompt, makeStylePrompt, providers, type Brief, type ImageBrief, type StyleResult } from "@/lib/style-assist-policy";
 
@@ -48,9 +49,11 @@ export async function generateStyleText(config: Config, brief: Brief) {
   const prompt = makeStylePrompt(brief);
   let raw: unknown;
   if(config.provider==="cloudflare"){
+    const messages=[{role:"system",content:cloudflareStyleInstruction},{role:"user",content:"Garment brief: "+JSON.stringify(brief)}];
+    if(new TextEncoder().encode(JSON.stringify(messages)).length>MAX_STYLE_ENVELOPE_BYTES)throw new StyleProviderError(400,"Garment brief is too large.");
     const data=await post("https://api.cloudflare.com/client/v4/accounts/"+config.cfg.style_cloudflare_account+"/ai/run/"+providers.cloudflareText,
       {authorization:`Bearer ${config.cfg.style_cloudflare_token}`},{
-        messages:[{role:"system",content:cloudflareStyleInstruction},{role:"user",content:"Garment brief: "+JSON.stringify(brief)}],
+        messages,
         max_completion_tokens:2400,temperature:0.2,store:false,n:1,stream:false,
         chat_template_kwargs:{enable_thinking:false},response_format:{type:"json_object"},
       });

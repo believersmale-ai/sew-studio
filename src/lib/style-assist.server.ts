@@ -6,6 +6,8 @@ import type { Pool } from "pg";
 import { trialSketchWindow } from "@/lib/studio-trial";
 import { configuredCount } from "@/lib/style-assist-policy";
 import { StyleProviderError, styleConfiguration } from "@/lib/style-assist-provider";
+import {cloudSpeechApproved} from "@/lib/cloud-speech-policy";
+import {sharedBudgetIfActive} from "@/lib/cloud-speech-budget.server";
 
 type Kind = "text" | "image";
 type Config = Awaited<ReturnType<typeof styleConfiguration>>;
@@ -82,18 +84,20 @@ export async function styleUsage(ctx: TenantContext, plan: string, config: Confi
     trial?[ctx.shopId]:[ctx.shopId,clock.month]);
   const total=await db.query(`select kind,used from ${platform} where month=$1`,[clock.month]);
   const daily=await db.query(`select kind,used from ${dailyTable} where day=$1`,[clock.day]);
+  const shared=await sharedBudgetIfActive(db,clock.day,cloudSpeechApproved(config,process.env));
   const imageWindow=trial?await registrationWindow(db,ctx.shopId,clock.instant):null;
   const windowUsed=imageWindow!==null?(await imageWindowUsage(db,ctx.shopId,imageWindow)).used:0;
   function remaining(kind:Kind) {
     if(trial && kind==="image" && imageWindow===null) return 0;
     const used=trial&&kind==="image"?windowUsed:(result.rows.find(r=>r.kind===kind)?.used??0);
     return Math.max(0,Math.min(allowance(config,plan,kind)-used,
-      globalAllowance(config,kind)-(total.rows.find(r=>r.kind===kind)?.used??0),dailyLimit-(daily.rows.find(r=>r.kind===kind)?.used??0)));
+      globalAllowance(config,kind)-(total.rows.find(r=>r.kind===kind)?.used??0),dailyLimit-(daily.rows.find(r=>r.kind===kind)?.used??0),shared?.attemptsLeft(kind)??Infinity));
   }
   return {plan,textProvider:config.provider,imageProvider:config.imageProvider,period:trial?"entire trial":"calendar month",
     imagePeriod:trial?(imageWindow===null?"trial sketch period ended":`trial month ${imageWindow} of 3`):"calendar month",
     trialImageWindow:imageWindow,
     textReady:config.textReady,imageReady:config.imageReady,
+    ...(shared?{sharedDailyCapacityLimited:shared.attemptsLeft("text")<dailyLimit||shared.attemptsLeft("image")<dailyLimit}:{}),
     textRemaining:config.textReady?remaining("text"):0,imageRemaining:config.imageReady?remaining("image"):0};
 }
 
@@ -111,6 +115,8 @@ export async function reserveStyleAttempt(ctx: TenantContext, plan: string, conf
     await db.query("select pg_advisory_xact_lock(87312036)");
     const clock=await meterClock(db);
     const currentMonth=clock.month,currentDay=clock.day;
+    const shared=await sharedBudgetIfActive(db,currentDay,cloudSpeechApproved(config,process.env));
+    if(shared&&!shared.canReserve(kind))throw new StyleProviderError(429,"Today’s shared free AI capacity is used. Your trial allowance was not spent; try tomorrow.");
     const daily=await db.query(`select used from ${dailyTable} where day=$1 and kind=$2`,[currentDay,kind]);
     const global = await db.query(`select used from ${platform} where month=$1 and kind=$2`,[currentMonth,kind]);
     const trial = plan==="trial";

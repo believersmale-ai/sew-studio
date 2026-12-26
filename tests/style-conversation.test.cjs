@@ -1,5 +1,5 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),ts=require("typescript"),{randomUUID}=require("node:crypto");
-function load(path,deps={},env={},fetch=()=>{throw Error("Unexpected external request")}){const module={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,require:k=>{assert.ok(Object.hasOwn(deps,k),k);return deps[k]},Response,Request,TextDecoder,AbortSignal,process:{env},fetch,console},{filename:path});return module.exports;}
+function load(path,deps={},env={},fetch=()=>{throw Error("Unexpected external request")}){const module={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,require:k=>{assert.ok(Object.hasOwn(deps,k),k);return deps[k]},Response,Request,TextDecoder,TextEncoder,AbortSignal,process:{env},fetch,console},{filename:path});return module.exports;}
 const policy=load("src/lib/style-conversation-policy.ts",{zod:require("zod")});
 const stylePolicy=load("src/lib/style-assist-policy.ts",{zod:require("zod")});
 const account="a".repeat(32),customerId=randomUUID(),shopId=randomUUID();
@@ -8,7 +8,8 @@ class StyleProviderError extends Error {constructor(status,message){super(messag
 const config={textReady:true,provider:"cloudflare",textModel:stylePolicy.providers.cloudflareText,cfg:{style_cloudflare_account:account,style_cloudflare_token:"fixture-not-real",style_cloudflare_free_confirmed:"true"}};
 const turns=[{role:"user",text:"Suggest a neckline for an African print dress."},{role:"assistant",text:"A square neckline is a practical starting point."},{role:"user",text:"Could we use a round neckline instead?"}];
 const payload={customerId,consent:true,garmentAudience:"menswear",turns};
-const provider=(envOverride=env,fetch)=>load("src/lib/style-conversation-provider.ts",{"@/lib/style-assist-provider":{StyleProviderError},"@/lib/style-assist-policy":stylePolicy,"@/lib/style-conversation-policy":policy},envOverride,fetch);
+const speechPolicy=load("src/lib/cloud-speech-policy.ts");
+const provider=(envOverride=env,fetch)=>load("src/lib/style-conversation-provider.ts",{"@/lib/style-assist-provider":{StyleProviderError},"@/lib/style-assist-policy":stylePolicy,"@/lib/style-conversation-policy":policy,"@/lib/cloud-speech-policy":speechPolicy},envOverride,fetch);
 test("consent, garment-only message bounds, consecutive roles and strict keys",()=>{
   assert.equal(policy.conversationSchema.safeParse(payload).success,true);
   assert.equal(policy.conversationSchema.safeParse({...payload,garmentAudience:"womenswear"}).success,true);

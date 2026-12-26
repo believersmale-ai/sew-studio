@@ -18,7 +18,7 @@ export async function GET(){
     if(process.env.STYLE_CONVERSATION_ENABLED!=="true")return response({enabled:false});
     const plan=await stylePlan(ctx),config=await styleConfiguration();
     if(!conversationReady(config))return response({enabled:false});
-    return response({enabled:true,textRemaining:(await styleUsage(ctx,plan,config)).textRemaining});
+    const usage=await styleUsage(ctx,plan,config);return response({enabled:true,textRemaining:usage.textRemaining,sharedDailyCapacityLimited:usage.sharedDailyCapacityLimited});
   }catch(e){return styleError(e);}
 }
 export async function POST(req:Request){
