@@ -4,6 +4,7 @@ on:
     paths:
       - 'mobile/**'
       - '.github/workflows/mobile-*.yml'
+      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,4 +17,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test mobile/tests/config.test.cjs
+      - run: node --test mobile/tests/config.test.cjs mobile/tests/secure-session.test.mjs
+      - run: |
+          bash -n mobile/scripts/build-android-test.sh
+          bash -n mobile/scripts/smoke-android-test.sh
+          bash -n mobile/scripts/check-pilot-api.sh
+          bash -n mobile/scripts/build-ios-pilot.sh
+          bash -n mobile/scripts/build-android-pilot.sh
+          node --check mobile/scripts/prepare-pilot.mjs
+          python3 -m py_compile mobile/scripts/prepare-android-test.py mobile/scripts/verify-android-test-apk.py
