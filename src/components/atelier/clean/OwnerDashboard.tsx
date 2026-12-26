@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowUpRight, ArrowLeftRight, Plus } from "lucide-react";
+import { ArrowUpRight, ArrowLeftRight, Plus, Info, ChevronDown, ChevronRight } from "lucide-react";
 import { useNav } from "@/stores/nav";
 import { useWorkspaceNavigation } from "./WorkspaceNavigationContext";
 import { filterNavigationSections, navigationItemKey } from "@/lib/workspace-navigation";
@@ -40,6 +40,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
   const activities=useWorkspaceActivities();
   const navigation=useWorkspaceNavigation();
   const [paymentOpen,setPaymentOpen]=useState(false);
+  const [profitDetailsOpen,setProfitDetailsOpen]=useState(false);
   const [fittingOpen,setFittingOpen]=useState(false);
   const [search,setSearch]=useState("");
   const canView=(key:MenuKey)=>enabled?.[key]!==false && roleAccess?.access[key]?.view!==false;
@@ -91,41 +92,60 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
     {title:"Take measurement",allowed:canEdit("customers"),action:()=>go("customers",{params:{measure:"1"}})},
     {title:"Record payment",allowed:canEdit("payments")&&canView("orders"),action:()=>setPaymentOpen(true)}
   ].filter(a=>a.allowed);
+  const profit=s.profitSummary;
+  const currency=settings?.currency||"GHS";
+  const shortMonth=profit.monthLabel.replace(/^([A-Za-z]{3})[A-Za-z]+ /,"$1 ");
+  const profitTitle=profit.profit===null?"Profit / loss":profit.profit<0?"Loss":"Profit";
+  const heading=(profit.missingCostCount>0&&profit.profit!==null?"Costed ":"")+profitTitle;
+  const amount=(value:number)=>new Intl.NumberFormat("en-GB",{maximumFractionDigits:0}).format(value);
+  const metrics=[{label:"Sales",full:"Booked sales",value:profit.sales},...(profit.missingCostCount>0?[{label:"Costed",full:"Costed sales",value:profit.costedSales}]:[]),{label:"Costs",full:"Recorded costs",value:profit.costs}];
+  const urgent=s.urgentOrders.slice().sort((a,b)=>Date.parse(String(a.deliveryDate))-Date.parse(String(b.deliveryDate)));
+  const urgentRow=(o:Order)=><button key={o.id} type="button" className="atelier-home-urgent-row w-full min-w-0 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]" onClick={()=>openOrder(o)}>
+      <span className="min-w-0 flex-1"><span className="block break-words font-semibold text-[#301522]">{orderTitle(o)}</span><span className="block break-words text-xs text-stone-700">{[o.customer?.name,o.status,shortDate(o.deliveryDate)].filter(Boolean).join(" · ")}</span></span>
+      <span className="atelier-home-urgent-badge">{dueLabel(o.deliveryDate)}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0"/>
+    </button>;
   return <CleanScreen className="atelier-home-dashboard space-y-3 sm:space-y-4">
-    {canView("orders") && s.urgentOrders.length>0 && <section aria-label="Urgent orders" className="space-y-2">
-      {s.urgentOrders.slice().sort((a,b)=>Date.parse(String(a.deliveryDate))-Date.parse(String(b.deliveryDate))).map(o=><div key={o.id} className="flex min-w-0 items-center gap-3 rounded-xl bg-[#FBF1DA] p-4"><div className="min-w-0 flex-1 text-sm"><p className="mb-1 font-semibold">{dueLabel(o.deliveryDate)}</p><p className="break-words">{orderTitle(o)}{o.customer?.name?" for "+o.customer.name:""}, {shortDate(o.deliveryDate)}. {o.status}.</p></div><CleanButton variant="link" className="shrink-0 px-0" onClick={()=>openOrder(o)}>Open</CleanButton></div>)}
+    {canView("orders") && urgent.length>0 && <section aria-label="Urgent orders" className="atelier-home-urgent">
+      {urgentRow(urgent[0])}
+      {urgent.length>1&&<details className="atelier-home-urgent-more"><summary className="flex min-h-11 cursor-pointer items-center justify-center gap-1 text-xs font-semibold text-[#800020]">+{urgent.length-1} more urgent {urgent.length===2?"order":"orders"}<ChevronDown aria-hidden="true" className="size-4"/></summary>{urgent.slice(1).map(urgentRow)}</details>}
     </section>}
     <section className="atelier-home-money" aria-labelledby="home-money-heading">
-      <h2 id="home-money-heading" className="text-sm font-semibold sm:text-base">Order profit / loss · {s.profitSummary.monthLabel}</h2>
-      <div className="atelier-home-profit-row">
-        <p data-dashboard-profit className="break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{s.profitSummary.profit===null?"Costs needed":canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(s.profitSummary.profit)}</button>:money(s.profitSummary.profit)}</p>
-        {canView("payments")&&<button type="button" className="atelier-home-finance-link min-h-11 text-xs font-semibold text-white underline underline-offset-4" onClick={finances}>Payments and balances in Finance</button>}
+      <div className="atelier-home-money-heading">
+        <h2 id="home-money-heading" className="text-sm font-semibold sm:text-base text-[#f8e8ee]">{heading} · {shortMonth}</h2>
+        <button type="button" aria-label={profit.missingCostCount>0?"Profit calculation details. "+profit.missingCostCount+" booked "+(profit.missingCostCount===1?"order needs":"orders need")+" costing.":"Profit calculation details"} className="atelier-home-info" onClick={()=>setProfitDetailsOpen(true)}><Info aria-hidden="true" className="size-4"/>{profit.missingCostCount>0&&<span className="text-[11px] font-semibold">{profit.missingCostCount} uncosted</span>}</button>
       </div>
-      <dl data-dashboard-money-summary data-keep-cols className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
-        {[
-          { label:"Booked sales", value:s.profitSummary.sales },
-          { label:"Costed sales", value:s.profitSummary.costedSales },
-          { label:"Recorded costs", value:s.profitSummary.costs },
-        ].map(({label,value})=><div key={label} className="atelier-home-money-metric relative min-w-0 rounded-xl bg-white/10 px-2 py-2 text-left sm:px-3">
-          <dt className="text-[11px] leading-snug text-[#f8e8ee] sm:text-xs">{label}</dt>
-          <dd className="text-xs font-semibold leading-tight tabular-nums text-white [overflow-wrap:anywhere] sm:text-sm">{money(value)}
-            {canView("payments")&&<button type="button" className="atelier-home-money-value absolute inset-0 min-h-11 w-full rounded-[inherit] hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F2D49A]" aria-label={label+": "+money(value)+" — Finance"} onClick={finances}/>}
+      <div className="atelier-home-profit-row">
+        <p data-dashboard-profit className="break-words text-[clamp(1.9rem,7vw,2.75rem)] font-bold leading-tight tracking-tight tabular-nums text-white">{profit.profit===null?"Costs needed":canView("payments")?<button type="button" className="text-left hover:underline focus-visible:underline" onClick={finances}>{money(profit.profit)}</button>:money(profit.profit)}</p>
+        {canView("payments")&&<button type="button" className="atelier-home-finance-link min-h-11 text-xs font-semibold text-white underline underline-offset-4" onClick={finances}>Finance <span aria-hidden="true">→</span></button>}
+      </div>
+      <dl data-dashboard-money-summary data-keep-cols data-metric-count={metrics.length} className="mt-2 grid gap-1.5 sm:gap-2" aria-label={"Order figures in "+currency}>
+        {metrics.map(({label,full,value})=><div key={label} className="atelier-home-money-metric relative min-w-0 rounded-xl bg-white/10 px-2 py-2 text-left sm:px-3">
+          <dt className="text-[11px] leading-snug text-[#f8e8ee] sm:text-xs">{label}<span className="sr-only"> ({full}, {currency})</span></dt>
+          <dd className="text-xs font-semibold leading-tight tabular-nums text-white [overflow-wrap:anywhere] sm:text-sm">{amount(value)}
+            {canView("payments")&&<button type="button" className="atelier-home-money-value absolute inset-0 min-h-11 w-full rounded-[inherit] hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F2D49A]" aria-label={full+": "+money(value)+" — Finance"} onClick={finances}/>}
           </dd>
         </div>)}
       </dl>
-      <p className="atelier-home-money-note mt-2 text-[11px] text-[#f8e8ee]">Based on order dates in Ghana time. Profit applies only to costed orders, before other business expenses.</p>
-      {s.profitSummary.missingCostCount>0&&<p role="status" className="atelier-home-money-note mt-1 text-xs font-medium text-[#f8e8ee]">{s.profitSummary.missingCostCount} booked {s.profitSummary.missingCostCount===1?"order needs":"orders need"} costing. Their sales are excluded from profit until costs are entered.</p>}
+      {profit.profit===null&&<p className="mt-1 text-xs text-[#f8e8ee]">Amounts in {currency}</p>}
+
     </section>
+    <CleanDialog open={profitDetailsOpen} onOpenChange={setProfitDetailsOpen} title={"Profit / loss · "+profit.monthLabel} description="Based on order dates in Ghana time. Profit applies only to costed orders, before other business expenses.">
+      <CleanValueRow label="Booked sales" value={money(profit.sales)}/>
+      <CleanValueRow label="Costed sales" value={money(profit.costedSales)}/>
+      <CleanValueRow label="Recorded costs" value={money(profit.costs)}/>
+      <CleanValueRow label="Order profit / loss" value={profit.profit===null?"Costs needed":money(profit.profit)}/>
+      {profit.missingCostCount>0&&<p role="status" className="text-sm text-stone-700">{profit.missingCostCount} booked {profit.missingCostCount===1?"order needs":"orders need"} costing. Their sales are excluded from profit until costs are entered.</p>}
+    </CleanDialog>
     {(canView("orders") || canView("fittings") || canView("tasks")) && <section aria-label="Studio priorities" className="atelier-home-panel">
-      <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-[#301522] sm:text-xl">Needs attention</h2><span className="text-xs text-stone-500">Today</span></div>
+      <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-[#301522] sm:text-xl">Needs attention</h2></div>
       <div className="atelier-home-tiles">
         {([
-          {key:"orders",label:"Overdue orders",count:s.overdueOrdersCount,open:lateOrders},
+          {key:"orders",label:"Late orders",count:s.overdueOrdersCount,open:lateOrders},
           {key:"orders",label:"Due soon",count:s.dueSoonCount,open:dueOrders},
-          {key:"fittings",label:"Upcoming fittings",count:s.upcomingFittingsCount,open:()=>go("fittings")},
+          {key:"fittings",label:"Fittings",count:s.upcomingFittingsCount,open:()=>go("fittings")},
           {key:"tasks",label:"Overdue tasks",count:s.overdueTaskCount,open:overdueTasks},
         ] as const).filter(item=>canView(item.key)).map(item=><button key={item.label} type="button" onClick={item.open} className={"atelier-home-tile min-w-0 rounded-xl bg-[#fbf6f7] px-2 text-left ring-1 ring-inset ring-[#e8dade] motion-safe:transition-colors hover:bg-[#f5e8ed] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] "+(item.count?"min-h-[4.5rem] py-2.5":"min-h-11 py-1")}>
-          <span className={`block font-semibold tabular-nums ${item.count===0?"text-sm text-stone-600":item.label.startsWith("Overdue")?"text-2xl text-[#800020]":"text-2xl text-[#292524]"}`}>{item.count}</span>
+          <span className={`block font-semibold tabular-nums ${item.count===0?"text-sm text-stone-600":(item.label.startsWith("Overdue")||item.label.startsWith("Late"))?"text-2xl text-[#800020]":"text-2xl text-[#292524]"}`}>{item.count}</span>
           <span className="mt-1 block text-[11px] leading-snug text-stone-700 [overflow-wrap:anywhere] sm:text-xs">{item.label}</span>
         </button>)}
       </div>
@@ -142,7 +162,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
         })}
       </div>
     </section>}
-    {(thisWeekOrders.length>0||thisWeekTasks.length>0||nextFitting||canView("payments")&&s.outstanding>0||canEdit("fittings")&&canView("orders")&&s.orders.length>0)&&<CleanSection title="Today and next 7 days" className="atelier-home-panel" action={canEdit("fittings")&&canView("orders")?<CleanButton variant="link" onClick={()=>setFittingOpen(true)}>Schedule fitting</CleanButton>:undefined}>
+    {(thisWeekOrders.length>0||thisWeekTasks.length>0||nextFitting||canView("payments")&&s.outstanding>0||canEdit("fittings")&&canView("orders")&&s.orders.length>0)&&<CleanSection title="Next 7 days" className="atelier-home-panel" action={canEdit("fittings")&&canView("orders")?<CleanButton variant="link" onClick={()=>setFittingOpen(true)}>Schedule fitting</CleanButton>:undefined}>
       {thisWeekOrders.map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name} trailing={dueLabel(o.deliveryDate)} onClick={()=>openOrder(o)}/>)}
       {thisWeekTasks.map(t=><CleanListRow key={t.id} title={t.title} subtitle="Overdue task" trailing={shortDate(t.dueDate)} onClick={overdueTasks}/>)}
       {nextFitting&&<CleanListRow title="Next fitting" subtitle={nextFittingOrder?orderTitle(nextFittingOrder):undefined} trailing={fittingDate(nextFitting.date)} onClick={()=>nextFittingOrder?openOrder(nextFittingOrder):go("fittings")}/>}
