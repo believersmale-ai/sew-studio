@@ -1,5 +1,5 @@
 import { getSettings } from "@/lib/integration-settings";
-import { conceptsSchema, makeImagePrompt, makeStylePrompt, providers, type Brief, type ImageBrief } from "@/lib/style-assist-policy";
+import { conceptsSchema, cloudflareConceptsSchema, cloudflareStyleInstruction, makeImagePrompt, makeStylePrompt, providers, type Brief, type ImageBrief, type StyleResult } from "@/lib/style-assist-policy";
 
 export class StyleProviderError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
@@ -50,10 +50,12 @@ export async function generateStyleText(config: Config, brief: Brief) {
   if(config.provider==="cloudflare"){
     const data=await post("https://api.cloudflare.com/client/v4/accounts/"+config.cfg.style_cloudflare_account+"/ai/run/"+providers.cloudflareText,
       {authorization:`Bearer ${config.cfg.style_cloudflare_token}`},{
-        messages:[{role:"user",content:prompt}],max_completion_tokens:2400,temperature:0.2,store:false,n:1,
+        messages:[{role:"system",content:cloudflareStyleInstruction},{role:"user",content:"Garment brief: "+JSON.stringify(brief)}],
+        max_completion_tokens:2400,temperature:0.2,store:false,n:1,stream:false,
+        chat_template_kwargs:{enable_thinking:false},response_format:{type:"json_object"},
       });
     if(data?.success!==true) throw new StyleProviderError(502,"The free AI service is unavailable.");
-    raw=data.result?.response ?? data.result?.choices?.[0]?.message?.content;
+    return parseCloudflareConcepts(data.result);
   } else if (config.provider === "openai") {
     const data = await post(endpoint.openai,{authorization:`Bearer ${config.cfg.openai_api_key}`},{
       model:config.textModel,input:prompt,store:false,reasoning:{effort:"none"},max_output_tokens:2400,
@@ -73,6 +75,53 @@ export async function generateStyleText(config: Config, brief: Brief) {
     // AI never saw a measurement or past order; avoid false precision.
     return {...parsed,dataConfidence:"Limited" as const,confidenceNote:"AI used only the garment brief, not the customer's identity, measurements or history. Confirm locally.",concepts:parsed.concepts.map(c=>({...c,matchPercent:null}))};
   } catch { throw new StyleProviderError(502,"The AI service could not produce usable concepts. Try the style guide."); }
+}
+
+
+const objectValue=(value:unknown):Record<string,unknown>|null =>
+  value!==null && typeof value==="object" && !Array.isArray(value) ? value as Record<string,unknown> : null;
+
+function rejectCloudflareConcepts(reason:"missing-content"|"response-limit"|"invalid-json"|"invalid-shape"):never {
+  // Fixed labels only: do not write provider payloads, prompts, customer data
+  // or raw errors to production logs. Never retry an already-metered call.
+  console.warn("[style-assist] Cloudflare concepts response rejected",reason);
+  throw new StyleProviderError(502,"The AI service could not produce usable concepts. Try the style guide.");
+}
+
+function parseCloudflareConcepts(result:unknown):StyleResult {
+  const envelope=objectValue(result);
+  if(!envelope) return rejectCloudflareConcepts("missing-content");
+  const choice=Array.isArray(envelope.choices)?objectValue(envelope.choices[0]):null;
+  const message=objectValue(choice?.message);
+  // Some Workers AI routes return response as a parsed JSON object, others a
+  // JSON string, and Gemma uses the OpenAI-style choices/message envelope.
+  // Never accept reasoning_content as final output.
+  const direct=envelope.response;
+  const content=message?.content;
+  const finalMessage=(content==null || (typeof content==="string" && !content.trim())) ? message?.parsed : content;
+  let raw:unknown=(direct==null || (typeof direct==="string" && !direct.trim())) ? finalMessage : direct;
+  if(raw==null && Array.isArray(envelope.concepts)) raw=envelope;
+  if(choice?.finish_reason==="length") return rejectCloudflareConcepts("response-limit");
+  if(Array.isArray(raw)){
+    // Structured message content may contain final text blocks; accept only
+    // text, never a reasoning/tool/image/other block.
+    const parts=raw.map(objectValue);
+    if(!parts.length || parts.some(p=>p?.type!=="text" || typeof p.text!=="string")) return rejectCloudflareConcepts("invalid-shape");
+    raw=parts.map(p=>p!.text).join("");
+  }
+  if(typeof raw==="string"){
+    if(!raw.trim()) return rejectCloudflareConcepts("missing-content");
+    if(raw.length>40_000) return rejectCloudflareConcepts("invalid-shape");
+    // Accept a single complete fenced JSON block, not fragments or arbitrary
+    // brace scanning of model reasoning. JSON syntax must be complete.
+    const trimmed=raw.trim();
+    const fenced=trimmed.match(/^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/i);
+    try{raw=JSON.parse(fenced?.[1]??trimmed);}catch{return rejectCloudflareConcepts("invalid-json");}
+  }
+  if(raw==null) return rejectCloudflareConcepts("missing-content");
+  const parsed=cloudflareConceptsSchema.safeParse(raw);
+  if(!parsed.success) return rejectCloudflareConcepts("invalid-shape");
+  return {dataConfidence:"Limited",confidenceNote:"AI used only the garment brief, not the customer's identity, measurements or history. Confirm locally.",concepts:parsed.data.concepts.map(c=>({...c,matchPercent:null}))};
 }
 
 export async function generateStyleImage(config: Config, concept: ImageBrief) {
