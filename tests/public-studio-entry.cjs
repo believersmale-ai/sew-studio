@@ -26,11 +26,13 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.equal(await page.locator("#atelier-image img").evaluate(el => getComputedStyle(el).animationName), "none", "initial hero photograph does not animate");
         const header = page.getByRole("banner");
         const signIn = /sign in|enter your studio/i;
-        assert.equal(await header.getByRole("link", { name: signIn }).count(), 0);
+        await header.waitFor({state:"visible"});
+        if(width >= 1280) await header.getByRole("link", { name: signIn }).waitFor({state:"visible"});
+        assert.equal(await header.getByRole("link", { name: signIn }).count(), width >= 1280 ? 1 : 0);
         if (width < 1280) {
           await header.getByRole("button", { name: "Open menu" }).click();
           await header.getByRole("link", { name: "Academy", exact: true }).waitFor();
-          assert.equal(await header.getByRole("link", { name: signIn }).count(), 0);
+          assert.equal(await header.getByRole("link", { name: signIn }).count(), 1);
           await page.keyboard.press("Escape");
         }
         const story = page.getByRole("group", { name: "Atelier photo chapters" });
@@ -49,6 +51,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           assert.ok(await image.evaluate(async el => { await el.decode(); return el.naturalWidth > 0; }));
         }
         await assertFits();
+        await page.locator("#app > details > summary").click();
         const quote = page.getByRole("slider", { name: "Target profit" });
         await quote.press("End");
         await page.getByText("GHS 1,400", { exact: true }).waitFor();

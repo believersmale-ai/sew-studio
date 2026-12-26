@@ -61,6 +61,7 @@ async function atelier(name, {stock=3,published=true,archived=false,suspended=fa
           return ["GET","HEAD"].includes(req.method())?route.continue():route.abort();
         });
         await page.goto(base.href);
+        await page.locator("#shop > details > summary").click();
         const showcase=page.getByRole("region",{name:"Shop by atelier"});
         const advertised=showcase.getByRole("link",{name:/Sample Atelier.*Shop collection/});
         assert.equal(await advertised.getAttribute("href"),`/ready-to-wear/${published.id}`);

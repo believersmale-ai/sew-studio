@@ -1,13 +1,22 @@
 import Link from "next/link";
+import { cache } from "react";
 import { ArrowRight } from "lucide-react";
 import { heading } from "@/components/site/SiteShell";
 import { listPublicAteliers } from "@/lib/public-ateliers";
 
-export async function FeaturedAteliers() {
-  const ateliers = await listPublicAteliers(3, "recent").catch(error => {
+const loadFeaturedAteliers = cache(() => listPublicAteliers(3, "recent").catch(error => {
     console.error("[home ready-to-wear] collections unavailable", error);
     return [];
-  });
+  }));
+
+export async function ShopGatewayPhoto() {
+  const ateliers = await loadFeaturedAteliers();
+  const preview = ateliers.find(atelier => atelier.preview);
+  return <div className="aspect-[16/9] overflow-hidden bg-[#F1E4DB]"><img src={preview?.preview || "/site/gown.webp"} alt={preview ? `Featured garment from ${preview.name}` : "Sewsiness atelier garment"} loading="lazy" decoding="async" className="size-full object-cover object-[center_35%]" /></div>;
+}
+
+export async function FeaturedAteliers() {
+  const ateliers = await loadFeaturedAteliers();
   if (!ateliers.length) return null;
   return (
     <section aria-labelledby="featured-ateliers" className="border-b border-[#E7D8CE] bg-[#FAF6EF] py-7 sm:py-12">
