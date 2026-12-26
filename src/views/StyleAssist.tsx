@@ -51,12 +51,14 @@ import type {
 } from "@/lib/types";
 import { shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { GarmentAudience } from "@/lib/style-assist-policy";
 
 // ============================================================
 // Types
 // ============================================================
 
 interface DesignRequest {
+  garmentAudience: GarmentAudience;
   garmentType: string;
   occasion: string;
   desiredLook: string;
@@ -98,6 +100,8 @@ interface CustomerDetail {
 }
 
 interface ConceptFields {
+  originalRequest?: DesignRequest;
+  garmentType?: string;
   id?: string;
   tempId?: string;
   conceptName: string;
@@ -122,6 +126,7 @@ interface ConceptFields {
 // ============================================================
 
 const EMPTY_REQUEST: DesignRequest = {
+  garmentAudience: "unspecified",
   garmentType: "",
   occasion: "",
   desiredLook: "",
@@ -131,6 +136,30 @@ const EMPTY_REQUEST: DesignRequest = {
   colourPreference: "",
   designerDirection: "",
 };
+
+const GARMENT_AUDIENCES: Array<{value:GarmentAudience;label:string;example:string}> = [
+  {value:"unspecified",label:"Any",example:"Evening gown, Agbada, suit…"},
+  {value:"menswear",label:"Menswear",example:"Kaftan, Agbada, tailored suit…"},
+  {value:"womenswear",label:"Womenswear",example:"Kaba and slit, dress, trouser suit…"},
+  {value:"unisex",label:"Unisex",example:"Shirt, tunic, jacket, trousers…"},
+];
+
+// Keep the canonical garment type untouched. Retain an explicitly selected
+// collection as a human-readable footer in the existing free-text design notes.
+function savedDesignDirection(brief:DesignRequest,direction?:string|null):string|undefined {
+  if(brief.garmentAudience==="unspecified")return direction??undefined;
+  const label=GARMENT_AUDIENCES.find(x=>x.value===brief.garmentAudience)?.label;
+  return [direction,label?"[Studio garment collection: "+label+"]":""].filter(Boolean).join("\n");
+}
+function conceptGarmentContext(concept:ConceptFields,request:DesignRequest):{garmentAudience:GarmentAudience;garmentType:string} {
+  if(concept.originalRequest) return {garmentAudience:concept.originalRequest.garmentAudience,garmentType:concept.originalRequest.garmentType};
+  if(typeof concept.garmentType==="string"){
+    const note=concept.designDirection?.match(/(?:^|\n)\[Studio garment collection: (Menswear|Womenswear|Unisex)\]$/)?.[1];
+    const audience=GARMENT_AUDIENCES.find(x=>x.label===note)?.value??"unspecified";
+    return {garmentAudience:audience,garmentType:concept.garmentType};
+  }
+  return {garmentAudience:request.garmentAudience,garmentType:request.garmentType};
+}
 
 const SEASONS = [
   "Dry Season",
@@ -381,7 +410,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         {method:"POST",signal:styleTimeout(70_000),body:JSON.stringify({consent,
           concept: {conceptName:concept.conceptName,silhouette:concept.silhouette??"",fabric:concept.fabric??"",
             colour:concept.colour??"",neckline:concept.neckline??"",sleeveStyle:concept.sleeveStyle??"",
-            length:concept.length??"",embellishment:concept.embellishment??"",garmentType:("garmentType" in concept && typeof concept.garmentType === "string"?concept.garmentType:request.garmentType)}
+            length:concept.length??"",embellishment:concept.embellishment??"",...conceptGarmentContext(concept,request)}
         })}
       );
       const imageUrl = res.imageUrl;
@@ -441,7 +470,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     whyThisMayWork: draft.whyThisMayWork,
     fitConsiderations: draft.fitConsiderations,
     matchPercent: draft.matchPercent,
-    designDirection: draft.designDirection,
+    designDirection: savedDesignDirection(draft.originalRequest ?? request,draft.designDirection),
     imageUrl: draft.imageUrl,
     status,
     rejectionReason,
@@ -1061,6 +1090,14 @@ function DesignRequestForm({
       className="rounded-xl border border-[#EAD8DD] px-3 sm:px-4 py-2"
     >
       <div className="flex items-center gap-2 mb-3"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">01</span><div><h2 className="font-semibold text-[#30161E]">Garment brief</h2><p className="text-xs text-stone-700">Garment type is required. Other details are optional.</p></div></div>
+      <fieldset className="mb-3 min-w-0">
+        <legend className="text-sm font-semibold text-[#30161E] mb-1.5">Garment collection <span className="font-normal text-xs text-stone-600">(optional)</span></legend>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-keep-cols>
+          {GARMENT_AUDIENCES.map(option=><button key={option.value} type="button" aria-pressed={value.garmentAudience===option.value} onClick={()=>set("garmentAudience",option.value)}
+            className={cn("min-h-11 min-w-0 break-words rounded-lg border px-2 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]",value.garmentAudience===option.value?"bg-[#800020] border-[#800020] text-white":"bg-white border-[#E4D3D7] text-[#612139] hover:bg-[#FCF8F9]")}>{option.label}</button>)}
+        </div>
+        <p className="text-xs text-stone-700 mt-1.5">Choose the garment collection, not the customer's gender. All garment types remain available.</p>
+      </fieldset>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3">
         <Field
           id="sa-garment"
@@ -1071,7 +1108,7 @@ function DesignRequestForm({
             id="sa-garment"
             aria-required="true"
             className="rounded-lg min-h-11"
-            placeholder="Evening Gown, Agbada, Suit…"
+            placeholder={GARMENT_AUDIENCES.find(x=>x.value===value.garmentAudience)?.example ?? GARMENT_AUDIENCES[0].example}
             value={value.garmentType}
             onChange={(e) => set("garmentType", e.target.value)}
           />

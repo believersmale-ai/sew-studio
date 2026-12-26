@@ -8,6 +8,10 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.ST
 try{
  for(const [width,height] of [[320,700],[390,780],[768,850],[1440,900]]){
   const phone=width<768;
+  const audience=process.env.STYLE_AUDIENCE==="menswear"?"menswear":width===320||width===768?"menswear":"womenswear";
+  const garment=audience==="menswear"?"Kaftan":"Evening dress";
+  const audienceLabel=audience==="menswear"?"Menswear":"Womenswear";
+  const conceptName=audience==="menswear"?"Tailored kaftan":"Tailored evening dress";
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
   try{
    const studioName=width===320?"A Long Example Studio Name":"Example Atelier";
@@ -22,30 +26,44 @@ try{
    const enabled=Object.fromEntries(keys.map(k=>[k,true]));
    const access=Object.fromEntries(keys.map(k=>[k,{view:true,edit:true}]));
    const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
-   let rejectFirstAI=true, mockedWrites=0, unexpectedWrites=0, savedConcepts=[];
+   let rejectFirstAI=true, mockedWrites=0, mockedPatches=0, unexpectedWrites=0, savedConcepts=[];
    const detail=fixtures["/api/customers/fixture-customer"];
-   const mockSketch="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="280" height="420" viewBox="0 0 280 420"><rect width="280" height="420" fill="#fcf8f4"/><path d="M110 65 L80 91 L55 143 L83 160 L103 126 L113 199 L50 350 L230 350 L167 199 L177 126 L197 160 L225 143 L200 91 L170 65 L140 100 Z" fill="#800020" stroke="#c19a5b" stroke-width="4"/><path d="M113 199 H167" stroke="#d5a861" stroke-width="7"/></svg>');
+   const garmentPath=audience==="menswear"?
+     '<path d="M108 66 L74 84 L42 143 L79 161 L96 129 L92 349 L188 349 L184 129 L201 161 L238 143 L206 84 L172 66 L140 94 Z" fill="#800020" stroke="#c19a5b" stroke-width="4"/><path d="M140 95 V275 M126 125 H154" fill="none" stroke="#c19a5b" stroke-width="4"/>':
+     '<path d="M110 65 L80 91 L55 143 L83 160 L103 126 L113 199 L50 350 L230 350 L167 199 L177 126 L197 160 L225 143 L200 91 L170 65 L140 100 Z" fill="#800020" stroke="#c19a5b" stroke-width="4"/><path d="M113 199 H167" stroke="#d5a861" stroke-width="7"/>';
+   const mockSketch="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="280" height="420" viewBox="0 0 280 420"><rect width="280" height="420" fill="#fcf8f4"/>'+garmentPath+'</svg>');
    await page.route("**/*",async route=>{
      const req=route.request(),url=new URL(req.url());
      if(url.origin!==base.origin)return route.abort();
      if(req.method()==="POST" && url.pathname==="/api/style-assist/generate"){
-       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.request.garmentType,"Evening dress");
+       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.request.garmentType,garment);assert.equal(data.request.garmentAudience,audience);
        if(data.mode==="ai"){
          assert.equal(data.consent,true);
          if(rejectFirstAI){rejectFirstAI=false;return route.fulfill({status:503,json:{error:"The AI service could not respond. Try again later."}});}
        }
        assert.equal(Object.keys(data.request).some(k=>["name","measurements","phone","email"].includes(k)),false);
-       return route.fulfill({json:{source:data.mode,dataConfidence:"Good",confidenceNote:"Review measurements with the customer.",concepts:[{conceptName:"Tailored evening dress",silhouette:"A-line",neckline:"Boat",sleeveStyle:"Three-quarter",length:"Midi",fabric:"Cotton",colour:"Burgundy",detailing:"Clean seams",embellishment:"Gold trim",whyThisMayWork:"A balanced silhouette with a comfortable fit.",fitConsiderations:"Confirm ease separately.",designDirection:"Keep structure at the shoulders."}]}});
+       return route.fulfill({json:{source:data.mode,dataConfidence:"Good",confidenceNote:"Review measurements with the customer.",concepts:[{conceptName,silhouette:audience==="menswear"?"Straight tailored":"A-line",neckline:audience==="menswear"?"Round collar":"Boat",sleeveStyle:"Three-quarter",length:"Midi",fabric:"Cotton",colour:"Burgundy",detailing:"Clean seams",embellishment:"Gold trim",whyThisMayWork:"A balanced silhouette with a comfortable fit.",fitConsiderations:"Confirm ease separately.",designDirection:"Keep structure at the shoulders."}]}});
      }
      if(req.method()==="POST"&&url.pathname==="/api/style-assist/visualize"){
-       const data=req.postDataJSON();assert.equal(data.consent,true);assert.equal(data.concept.conceptName,"Tailored evening dress");
+       const data=req.postDataJSON();assert.equal(data.consent,true);
+       if(data.concept.conceptName==="Stored collection concept"){
+         assert.equal(data.concept.garmentAudience,"menswear");assert.equal(data.concept.garmentType,"Agbada");
+       }else{
+         assert.equal(data.concept.conceptName,conceptName);assert.equal(data.concept.garmentAudience,audience);assert.equal(data.concept.garmentType,garment);
+       }
        assert.ok(!("customerId" in data));assert.ok(!("measurements" in data.concept));
        return route.fulfill({json:{imageUrl:mockSketch}});
      }
      if(req.method()==="POST"&&url.pathname==="/api/style-concepts"){
-       const draft=req.postDataJSON();assert.equal(draft.customerId,"fixture-customer");assert.equal(draft.garmentType,"Evening dress");assert.ok(["Approved","Rejected"].includes(draft.status));mockedWrites++;
-       const saved={...draft,id:"fixture-concept-"+mockedWrites};savedConcepts.push(saved);detail.styleConcepts=savedConcepts;
+       const draft=req.postDataJSON();assert.equal(draft.customerId,"fixture-customer");assert.equal(draft.garmentType,garment);assert.ok(draft.designDirection.endsWith("[Studio garment collection: "+audienceLabel+"]"));assert.ok(["Approved","Rejected"].includes(draft.status));mockedWrites++;
+       const saved={...draft,id:"fixture-concept-"+mockedWrites};savedConcepts.push(saved);
+       if(mockedWrites===1) savedConcepts.push({id:"fixture-saved-unvisualized",conceptName:"Stored collection concept",garmentType:"Agbada",designDirection:"Keep the cut simple.\n[Studio garment collection: Menswear]",silhouette:"Relaxed straight",status:"Approved"});
+       detail.styleConcepts=savedConcepts;
        return route.fulfill({json:saved});
+     }
+     if(req.method()==="PATCH"&&url.pathname==="/api/style-concepts/fixture-saved-unvisualized"){
+       const data=req.postDataJSON();assert.equal(data.imageUrl,mockSketch);mockedPatches++;
+       const saved=savedConcepts.find(c=>c.id==="fixture-saved-unvisualized");saved.imageUrl=data.imageUrl;return route.fulfill({json:saved});
      }
      if(!["GET","HEAD"].includes(req.method())){if(!["/api/auth/studio-activity","/api/studio-release"].includes(url.pathname))unexpectedWrites++;return route.abort();}
      if(!url.pathname.startsWith("/api/"))return route.continue();
@@ -56,7 +74,13 @@ try{
    await page.getByRole("button",{name:"Style assist",exact:true}).click();
    await page.getByRole("combobox",{name:"Choose a customer"}).click();
    await page.getByRole("option",{name:/Sample customer/}).click();
-   await page.getByPlaceholder("Evening Gown, Agbada, Suit…").fill("Evening dress");
+   const any=page.getByRole("button",{name:"Any",exact:true}),unisex=page.getByRole("button",{name:"Unisex",exact:true});
+   assert.equal(await any.getAttribute("aria-pressed"),"true");
+   await unisex.click();assert.equal(await unisex.getAttribute("aria-pressed"),"true");assert.match(await page.locator("#sa-garment").getAttribute("placeholder"),/Shirt/);
+   const category=page.getByRole("button",{name:audienceLabel,exact:true});
+   await category.click();assert.equal(await category.getAttribute("aria-pressed"),"true");
+   assert.match(await page.locator("#sa-garment").getAttribute("placeholder"),audience==="menswear"?/Kaftan/:/Kaba and slit/);
+   await page.getByLabel(/Garment Type/).fill(garment);
    await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");
    const root=process.env.STYLE_CAPTURE_DIR;
    await page.evaluate(()=>document.fonts.ready);
@@ -87,26 +111,35 @@ try{
    await consent.check();assert.ok(await generate.isEnabled());
    await generate.click();
    await page.getByRole("alert").filter({hasText:"Your brief is still here."}).waitFor();
-   assert.equal(await page.getByRole("textbox",{name:/Garment Type/}).inputValue(),"Evening dress");
+   assert.equal(await page.getByRole("textbox",{name:/Garment Type/}).inputValue(),garment);
    await generate.click();
-   await page.getByText("Tailored evening dress",{exact:true}).waitFor();
+   await page.getByText(conceptName,{exact:true}).waitFor();
    await page.getByRole("button",{name:"Visualize concept",exact:true}).scrollIntoViewIfNeeded();
    if(root)await page.screenshot({path:root+"/"+width+"-result.png",fullPage:false});
    const result=page.getByRole("button",{name:"Visualize concept",exact:true});
    await result.waitFor();assert.ok(await result.isEnabled());
    for(const label of ["Approve","Reject","Convert to Order"]){await page.getByRole("button",{name:label,exact:true}).waitFor();}
+   // Alter the editable brief after generation. A draft's visualization must
+   // retain original explicitly selected garment audience and type.
+   await unisex.click();await page.getByLabel(/Garment Type/).fill("Jacket");
    await result.click();
-   await page.getByAltText("Concept visualization for Tailored evening dress").waitFor();
+   await page.getByAltText("Concept visualization for "+conceptName).waitFor();
    assert.ok(await page.getByText("AI visual · Design inspiration only, not a sewing-ready pattern.",{exact:true}).isVisible());
    if(root){
-     const visual=page.getByAltText("Concept visualization for Tailored evening dress");
+     const visual=page.getByAltText("Concept visualization for "+conceptName);
      await visual.evaluate(el=>el.scrollIntoView({block:"center"}));
-     await page.waitForFunction(()=>document.querySelector('img[alt="Concept visualization for Tailored evening dress"]')?.complete);
+     await page.waitForFunction(text=>Array.from(document.images).find(i=>i.alt===text)?.complete,"Concept visualization for "+conceptName);
      await page.screenshot({path:root+"/"+width+"-visual.png",fullPage:false});
    }
    await page.getByRole("button",{name:"Approve",exact:true}).click();
    await page.getByText("Saved Concepts",{exact:false}).waitFor();
    assert.equal(mockedWrites,1);
+   // The currently edited brief is Unisex / Jacket. The saved concept's
+   // sketch must instead use its own saved Menswear / Agbada description.
+   await page.getByRole("button",{name:"Visualize concept",exact:true}).click();
+   await page.getByAltText("Concept visualization for Stored collection concept").waitFor();
+   assert.equal(mockedPatches,1);
+   await category.click();await page.getByLabel(/Garment Type/).fill(garment);
    await page.getByRole("checkbox").uncheck();
    await page.getByRole("button",{name:"Free style guide (not AI)",exact:true}).click();
    await page.getByText("Style guide (not AI-generated)",{exact:false}).waitFor();
@@ -115,10 +148,13 @@ try{
    await page.getByRole("button",{name:"Confirm Dismiss",exact:false}).click();
    await page.getByRole("button",{name:"Reject",exact:true}).waitFor({state:"hidden"});
    assert.equal(mockedWrites,2);
-   await page.getByRole("button",{name:"Convert to Order",exact:true}).click();
+   await page.getByRole("heading",{name:conceptName,exact:true}).locator("xpath=../../..").getByRole("button",{name:"Convert to Order",exact:true}).click();
    await page.getByRole("heading",{name:/New order/i}).first().waitFor();
+   const orderGarment=page.getByPlaceholder("Silhouette, fabric, colour, detailing…");
+   await orderGarment.waitFor();
+   assert.ok((await orderGarment.inputValue()).startsWith(conceptName),"correct original concept is prefilled, not current brief");
    assert.equal(unexpectedWrites,0);
-   console.log(width+"px "+JSON.stringify(metrics));
+   console.log(width+"px "+audience+" "+JSON.stringify(metrics));
   }finally{await page.close()}
  }
 }finally{await browser.close()}
