@@ -17,6 +17,8 @@ export async function POST(request: Request) {
   try {
     await client.query("BEGIN");
     const digest = createHash("sha256").update(token).digest("hex");
+    const target=await client.query("select admin_id from private.admin_password_reset_tokens where token_hash=$1 and used_at is null and expires_at>now()",[digest]);
+    if(target.rowCount)await client.query("select id from auth.users where id=$1 for update",[target.rows[0].admin_id]);
     const { rows } = await client.query(
       `select t.id, t.admin_id from private.admin_password_reset_tokens t
        join auth.users u on u.id = t.admin_id
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
     const passwordHash = await hash(password);
     await client.query("update private.credentials set password_hash = $2, updated_at = now() where user_id = $1", [rows[0].admin_id, passwordHash]);
     await client.query("update private.admin_password_reset_tokens set used_at = now() where admin_id = $1 and used_at is null", [rows[0].admin_id]);
+    await client.query("delete from private.sessions where user_id=$1",[rows[0].admin_id]);
     await client.query("COMMIT");
     return NextResponse.json({ ok: true });
   } catch {
