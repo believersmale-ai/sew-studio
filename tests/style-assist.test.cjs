@@ -1,8 +1,8 @@
 const {test}=require("node:test"), assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("node:vm"), ts=require("typescript"), {randomUUID}=require("node:crypto");
-function load(path, deps={}, env={},fetch=()=>{throw Error("Unexpected external request")}) {
+function load(path, deps={}, env={},fetch=()=>{throw Error("Unexpected external request")},logger=console) {
   const module={exports:{}};
   const code=ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,process:{env},console,fetch},{filename:path});
+  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,process:{env},console:logger,fetch},{filename:path});
   return module.exports;
 }
 const policy=load("src/lib/style-assist-policy.ts",{zod:require("zod")});
@@ -11,8 +11,8 @@ const settings={style_ai_enabled:"true",style_text_provider:"cloudflare",style_i
   style_cloudflare_account:account,style_cloudflare_token:"test-token-not-real",style_cloudflare_free_confirmed:"true",
   style_trial_text_limit:"12",style_trial_image_limit:"4",style_paid_text_limit:"0",style_paid_image_limit:"0",style_platform_image_limit:"600",style_platform_text_limit:"200",
   openai_api_key:"test-not-real",anthropic_api_key:"test-not-real",openai_style_model:"gpt-6-luna",openai_image_model:"gpt-image-2.6-flare",anthropic_model:"claude-haiku-5-5"};
-function provider(cfg=settings,env={STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT:account},fetch){
-  return load("src/lib/style-assist-provider.ts",{"@/lib/integration-settings":{getSettings:async()=>cfg},"@/lib/style-assist-policy":policy},env,fetch);
+function provider(cfg=settings,env={STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT:account},fetch,logger){
+  return load("src/lib/style-assist-provider.ts",{"@/lib/integration-settings":{getSettings:async()=>cfg},"@/lib/style-assist-policy":policy},env,fetch,logger);
 }
 const brief=policy.requestSchema.parse({garmentType:"Wedding gown",fabricAvailable:"Lace",colourPreference:"Emerald"});
 const sampleImage="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -130,4 +130,66 @@ test("actual image endpoint refuses omitted consent or invalid bounds, reserves 
   assert.equal((await send(true,{silhouette:"a".repeat(701)})).status,400);
   const ok=await send(true,{silhouette:"A-line",customerId:"private"});assert.equal(ok.status,200);
   assert.match((await ok.json()).imageUrl,/^data:image\/png;base64,/);assert.equal(generated,1);assert.equal(reserves,1);
+});
+
+
+test("Cloudflare written concepts through actual handler: compact JSON, reasoning disabled, structured variants and bounded failure",async()=>{
+  const customerId=randomUUID(),shopId=randomUUID(),calls=[],logged=[];
+  let reservations=0,result;
+  const compact={concepts:policy.localGuide(brief).concepts.map((c,i)=>{
+    const {matchPercent,...rest}=c;
+    return {...rest,conceptName:"Fixture garment "+(i+1),designDirection:"Sew a mock sample after checking fit."};
+  })};
+  const json=JSON.stringify(compact),fenced="\x60\x60\x60json\n"+json+"\n\x60\x60\x60";
+  const p=provider(settings,undefined,async(url,o)=>{
+    calls.push({url,o});
+    assert.equal(url,"https://api.cloudflare.com/client/v4/accounts/"+account+"/ai/run/"+policy.providers.cloudflareText);
+    const body=JSON.parse(o.body);
+    assert.equal(body.max_completion_tokens,2400);assert.equal(body.chat_template_kwargs.enable_thinking,false);
+    assert.equal(body.response_format.type,"json_object");assert.equal(body.stream,false);
+    assert.equal(body.store,false);assert.equal(body.n,1);
+    assert.equal(body.messages[0].role,"system");assert.equal(body.messages[1].role,"user");
+    assert.doesNotMatch(JSON.stringify(body),new RegExp(customerId+"|"+shopId+"|NEVER-SEND|fixture@example.test"));
+    return Response.json({success:true,result});
+  },{warn:(...args)=>logged.push(args)});
+  const ctx={shopId,role:"madam",db:{from:()=>({select:()=>({eq:()=>({eq:()=>({maybeSingle:async()=>({data:{id:customerId}})})})})})}};
+  const route=load("src/app/api/style-assist/generate/route.ts",{
+    "@/lib/db/session":{getTenant:()=>ctx},"@/lib/style-assist-policy":policy,
+    "@/lib/style-assist-provider":p,"@/lib/style-assist.server":{
+      stylePlan:async()=>"trial",reserveStyleAttempt:async()=>{reservations++},
+      styleError:e=>Response.json({error:e.message},{status:e.status??503}),
+    }
+  });
+  const send=()=>route.POST(new Request("https://example.invalid",{method:"POST",body:JSON.stringify({customerId,mode:"ai",consent:true,request:{...brief,customerName:"NEVER-SEND",email:"fixture@example.test"}})}));
+  const valid=[
+    {response:compact}, {response:json}, {response:fenced},
+    {choices:[{finish_reason:"stop",message:{content:json,reasoning_content:"NEVER-SEND"}}]},
+    {response:"",choices:[{finish_reason:"stop",message:{content:json}}]},
+    {choices:[{finish_reason:"stop",message:{content:null,parsed:compact,reasoning_content:"NEVER-SEND"}}]},
+    {choices:[{finish_reason:"stop",message:{content:[{type:"text",text:json.slice(0,10)},{type:"text",text:json.slice(10)}]}}]},
+    compact,
+  ];
+  for(result of valid){
+    const prior=calls.length;
+    const resp=await send();assert.equal(resp.status,200);
+    const data=await resp.json();assert.equal(data.source,"ai");assert.equal(data.dataConfidence,"Limited");
+    assert.equal(data.concepts.length,3);assert.ok(data.concepts.every(c=>c.matchPercent===null));
+    assert.equal(calls.length,prior+1);
+  }
+  const invalid=[
+    [{choices:[{message:{reasoning_content:"NEVER-SEND"}}]},"missing-content"],
+    [{response:"NEVER-SEND"},"invalid-json"],
+    [{response:{concepts:compact.concepts.slice(0,2)}},"invalid-shape"],
+    [{response:{concepts:compact.concepts.map(c=>({...c,neckline:null}))}},"invalid-shape"],
+    [{choices:[{finish_reason:"length",message:{content:json}}]},"response-limit"],
+    [{choices:[{message:{content:[{type:"reasoning",text:json}]}}]},"invalid-shape"],
+  ];
+  for(const [value,reason] of invalid){
+    result=value;const prior=calls.length;
+    const response=await send();assert.equal(response.status,502);assert.equal(calls.length,prior+1);
+    assert.doesNotMatch(await response.text(),/NEVER-SEND|fixture@example.test/);
+    assert.equal(logged.at(-1)[1],reason);
+  }
+  assert.equal(reservations,valid.length+invalid.length);
+  assert.doesNotMatch(JSON.stringify(logged),/NEVER-SEND|fixture@example.test|test-token|Fixture garment/);
 });
