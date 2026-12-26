@@ -18,6 +18,7 @@ assert.equal(origin.hostname, "127.0.0.1", "Use the disposable local test server
       assert.ok(await page.locator("[data-editorial-photo]").count() >= 5);
       assert.ok(await page.locator("[data-editorial-frame]").count() >= 11);
       assert.equal(await page.locator("[data-editorial-owner-photo]").count(), 5);
+      await page.locator("#app > details > summary").click();
       const showcase = page.locator("[data-studio-planner-showcase]");
       const screen = page.locator("[data-studio-planner-screen]");
       const appImage = screen.locator("img");
@@ -32,7 +33,7 @@ assert.equal(origin.hostname, "127.0.0.1", "Use the disposable local test server
       assert.ok(renderedImage.x < screenBox.x && renderedImage.x + renderedImage.width >= screenBox.x + screenBox.width - 2, "Screenshot fills its crop despite global image rules");
       assert.ok(refBox.y > screenBox.y+screenBox.height, "Reference photo follows the actual planner");
       assert.ok(await page.getByText("Reference photograph, not a Sewsiness screen.").isVisible());
-      const photo = page.locator("[data-editorial-photo]").first().locator("..");
+      const photo = page.locator("#app [data-editorial-photo]").first().locator("..");
       const top = await photo.evaluate(el => el.getBoundingClientRect().top + scrollY);
       const h = await photo.evaluate(el => el.getBoundingClientRect().height);
       const sample = async y => {
