@@ -1,3 +1,4 @@
+const {accountConsentFixture}=require("./fixture-account-consent.cjs");
 const {createHash,randomUUID}=require("node:crypto"),assert=require("node:assert/strict"),{chromium}=require("playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.equal(base.hostname,"127.0.0.1");
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]});try{
@@ -8,11 +9,11 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
    const user={id:"fixture-owner",role:"madam",fullName:"Example Owner",email:"owner@example.invalid",shopId:"fixture-studio",shop:{id:"fixture-studio",name:"Example Atelier",currency:"GHS",plan:"enterprise"}};
    const customer={id:"fixture-customer",name:"Example customer",phone:"",email:""};
    const keys=["dashboard","orders","payments","customers","board","fittings","tasks","team","settings","costing","quote","style-assist","messages","projection","assets","contacts","asset-register","accra-runs","community","curriculum","webinars","progress","portfolio","certificate"],enabled=Object.fromEntries(keys.map(k=>[k,true])),access=Object.fromEntries(keys.map(k=>[k,{view:true,edit:true}]));
-   let clips=0,summary=0,stylist=0,model=0,writes=0,nextText="",modelMode="advice";
+   let clips=0,summary=0,stylist=0,model=0,writes=0,nextText="",modelMode="advice",withdraw=false;
    const scope=createHash("sha256").update(user.id+":"+user.shopId).digest("hex");
    let memory={revision:randomUUID(),preferences:{language:"neutral",tone:"concise",garmentAudience:"unspecified",designStyle:"unspecified",workHabit:"unspecified"}};
    const settings={currency:"GHS",studioName:"Example Atelier"};
-   const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[],measurements:[],feedback:[],styleConcepts:[]},"/api/style-assist/status":{conversationEnabled:true,plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"},"/api/auth/assistant-preferences":{available:false,memory:null,scope:"a".repeat(64)}};
+   const fixtures={"/api/auth/account-consent":accountConsentFixture(user),"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[],measurements:[],feedback:[],styleConcepts:[]},"/api/style-assist/status":{conversationEnabled:true,plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"},"/api/auth/assistant-preferences":{available:false,memory:null,scope:"a".repeat(64)}};
    await page.addInitScript(()=>{
     window.SpeechRecognition=undefined;window.__streams=[];window.__micRequests=0;window.__deny=false;
     const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
@@ -24,16 +25,17 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
     if(url.pathname==="/api/auth/studio-activity")return route.fulfill({json:{ok:true}});
     if(url.pathname==="/api/studio-assistant/speech"){
      if(req.method()==="GET")return route.fulfill({json:{enabled:true,available:true,handsFree:true}});
-     assert.equal(req.method(),"POST");clips++;const b=req.postDataBuffer();assert.ok(b.length>=8044&&b.length<=384044);assert.equal(b.subarray(0,4).toString(),"RIFF");assert.equal(b.readUInt32LE(4),b.length-8);assert.equal(b.readUInt16LE(20),1);assert.equal(b.readUInt16LE(22),1);assert.equal(b.readUInt32LE(24),16000);assert.equal(b.readUInt16LE(34),16);assert.equal(b.readUInt32LE(40),b.length-44);assert.equal(req.headers()["content-type"],"audio/wav");assert.equal(req.headers()["x-sewsiness-audio-consent"],"yes");assert.equal(req.headers()["x-sewsiness-hands-free"],"yes");assert.equal(url.search,"");
+     assert.equal(req.method(),"POST");clips++;const b=req.postDataBuffer();assert.ok(b.length>=8044&&b.length<=384044);assert.equal(b.subarray(0,4).toString(),"RIFF");assert.equal(b.readUInt32LE(4),b.length-8);assert.equal(b.readUInt16LE(20),1);assert.equal(b.readUInt16LE(22),1);assert.equal(b.readUInt32LE(24),16000);assert.equal(b.readUInt16LE(34),16);assert.equal(b.readUInt32LE(40),b.length-44);assert.equal(req.headers()["content-type"],"audio/wav");assert.equal(req.headers()["x-sewsiness-audio-consent"],"yes");assert.equal(req.headers()["x-sewsiness-hands-free"],"yes");assert.equal(req.headers()["x-sewsiness-standing-revision"],width===1440?"11111111-1111-4111-8111-111111111111":undefined);assert.equal(url.search,"");
      return route.fulfill({json:{text:nextText}});
     }
+    if(url.pathname==="/api/auth/account-consent")return route.fulfill({json:accountConsentFixture(user,{standing:width===1440&&!withdraw,adult:!withdraw,revision:withdraw?"22222222-2222-4222-8222-222222222222":"11111111-1111-4111-8111-111111111111"})});
     if(url.pathname==="/api/auth/assistant-preferences"){
      if(req.method()==="GET")return route.fulfill({json:{scope,available:true,memory}});
      assert.equal(req.method(),"PUT");const body=req.postDataJSON();assert.equal(body.consent,true);assert.equal(body.scope,scope);assert.equal(body.expectedRevision,memory.revision);writes++;memory={revision:randomUUID(),preferences:body.preferences};return route.fulfill({json:{scope,available:true,memory}});
     }
     if(url.pathname==="/api/studio-assistant/professional"){
      if(req.method()==="GET")return route.fulfill({json:{enabled:true,available:true}});
-     assert.equal(req.method(),"POST");model++;assert.deepEqual(req.postDataJSON(),{text:"what fabric is suitable for a dress",consent:true});
+     assert.equal(req.method(),"POST");assert.equal(req.headers()["x-sewsiness-standing-revision"],width===1440?"11111111-1111-4111-8111-111111111111":undefined);assert.equal(req.headers()["x-sewsiness-automatic-turn"],"yes");model++;assert.deepEqual(req.postDataJSON(),{text:"what fabric is suitable for a dress",consent:true});
      if(modelMode==="error")return route.fulfill({status:503,json:{error:"fixture"}});
      return route.fulfill({json:modelMode==="proposal"?{intent:"prepare_order",reply:"Review the suggested request."}:{intent:"clarify",reply:"Choose breathable cotton or linen for comfortable dresses."}});
     }
@@ -48,7 +50,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
    await launcher.waitFor();await launcher.click();await nav.waitFor();
    const panel=nav.getByRole("region",{name:"Hands-free studio conversation"});await panel.waitFor();
    const consent=panel.getByLabel(/automatically send short non-private clips/),professional=panel.getByLabel(/Also allow approved generic/),start=panel.getByRole("button",{name:"Start hands-free"});
-   const talk=async(input,pro=false)=>{nextText=input;await consent.check();await professional.waitFor();if(pro)await professional.check();await start.click();await panel.getByRole("button",{name:"Stop hands-free"}).waitFor();await start.waitFor({timeout:12000});};
+   const talk=async(input,pro=false)=>{nextText=input;if(width===390){await consent.check();await professional.waitFor();if(pro)await professional.check();}else{await panel.getByText(/Your saved privacy choices allow automatic Cloudflare transcription/).waitFor();await panel.getByText(/Your saved privacy choices allow vetted generic professional/).waitFor();assert.equal(await consent.count(),0);assert.equal(await professional.count(),0);}await start.click();await panel.getByRole("button",{name:"Stop hands-free"}).waitFor();await start.waitFor({timeout:12000});};
    const log=nav.getByRole("log",{name:"Conversation"});
    if(width===390){
     await talk("What fabric is suitable for a dress?");assert.equal(model,0);assert.equal(clips,1);assert.equal(await professional.isChecked(),false);
@@ -61,7 +63,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
     modelMode="error";await talk("What fabric is suitable for a dress?",true);await log.getByText("Professional advice is unavailable. Use the local assistant or try again later.").waitFor();await page.waitForTimeout(500);assert.equal(model,2);assert.equal(summary,0);
     await talk("How many orders are overdue?",true);await log.getByText("You have 2 overdue orders (Ghana time).",{exact:true}).waitFor();assert.equal(model,2);assert.equal(summary,1);
    }
-   assert.equal(clips,4);assert.equal(stylist,0);assert.equal(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))),true);assert.equal(await professional.isChecked(),false);
+   assert.equal(clips,4);assert.equal(stylist,0);assert.equal(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))),true);if(width===390)assert.equal(await professional.isChecked(),false);else{assert.equal(await professional.count(),0);nextText="What fabric is suitable for a dress?";await start.click();await panel.getByText("Listening… pause when finished").waitFor();withdraw=true;await panel.getByText(/Your saved voice privacy choice changed/).waitFor({timeout:15000});assert.equal(clips,4);assert.equal(model,2);assert.ok(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))));}
    if(process.env.STYLE_CAPTURE_DIR)await nav.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/combined-assistant-"+width+".png"});
    console.log(width+"px: hands-free only explicit model opt-in, private local facts, preference save review, no automatic navigation or remote writes");
   }finally{await context.close();}

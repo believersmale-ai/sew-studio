@@ -1,3 +1,4 @@
+import {aiAdultEligible,aiConsentMessage,validateAIDispatchConsent} from "@/lib/ai-dispatch-consent.server";
 import { getTenant } from "@/lib/db/session";
 import { imageSchema } from "@/lib/style-assist-policy";
 import { generateStyleImage, styleConfiguration } from "@/lib/style-assist-provider";
@@ -13,6 +14,7 @@ export async function POST(req:Request) {
     const plan=await stylePlan(ctx);
     const p=imageSchema.safeParse(await req.json().catch(()=>null));
     if(!p.success) return Response.json({error:"Confirm permission and provide a valid garment description."},{status:400});
+    if(!await aiAdultEligible(ctx))return Response.json({error:aiConsentMessage},{status:403});
     const config=await styleConfiguration();
     await reserveStyleAttempt(ctx,plan,config,"image");
     return Response.json({imageUrl:await generateStyleImage(config,p.data.concept)});

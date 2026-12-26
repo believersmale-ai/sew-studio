@@ -18,6 +18,7 @@ import {StudioPreferenceSuggestion} from "@/components/atelier/StudioPreferenceS
 import {recognizePreference,validatedPreferenceState,savedPreferenceForReply,personalizedFactReply,type PreferenceProposal} from "@/lib/studio-preference-learning";
 import {api} from "@/lib/api";
 import {ProfessionalAssistantPanel} from "@/components/atelier/ProfessionalAssistantPanel";
+import {useCurrentAIConsent,confirmStandingConsent} from "@/components/atelier/useCurrentAIConsent";
 import {validateProfessionalQuestion,parseProfessionalReply,intentOptions} from "@/lib/professional-assistant-policy";
 import {HandsFreeStudio} from "@/components/atelier/HandsFreeStudio";
 import {StudioAssistantDialog} from "@/components/atelier/StudioAssistantDialog";
@@ -31,6 +32,7 @@ export function StudioVoiceNavigation(){
 }
 function StudioConversation(){
  const sections=useWorkspaceNavigation(),user=useAuth(s=>s.user),enabled=useMenuSettings(s=>s.enabled),menuError=useMenuSettings(s=>s.error),roleAccess=useRoleAccess(s=>s.data),academyPaidUntil=useMenuSettings(s=>s.academyPaidUntil),go=useNav(s=>s.go);
+ const privacy=useCurrentAIConsent();
  const [open,setOpen]=useState(false),[text,setText]=useState(""),[micConsent,setMicConsent]=useState(false),[error,setError]=useState(""),[candidate,setCandidate]=useState<Candidate|null>(null),[call,setCall]=useState(false),[readAloud,setReadAloud]=useState(false),[waiting,setWaiting]=useState(false),[cloudBusy,setCloudBusy]=useState(false),[handsBusy,setHandsBusy]=useState(false),[professionalBusy,setProfessionalBusy]=useState(false),[messages,setMessages]=useState<Message[]>([]),[last,setLast]=useState<Fact|null>(null);
  const [proposal,setProposal]=useState<PreferenceProposal|null>(null),[preferenceBusy,setPreferenceBusy]=useState(false);
  const proposalRef=useRef<PreferenceProposal|null>(null);
@@ -87,7 +89,7 @@ function StudioConversation(){
  };
  // Hands-free uses the existing deterministic studio interpreter only. A voice
  // navigation or form request becomes a review card, never an automatic action.
- const autoTurn=async(source:string,signal:AbortSignal,professionalOptIn:boolean)=>{
+ const autoTurn=async(source:string,signal:AbortSignal,professionalOptIn:boolean,professionalRevision:string|null)=>{
   if(signal.aborted||!sameScope())return {reply:"",stop:true};
   clearProposal();setCandidate(null);setError("");setText("");setMessages(m=>[...m,{side:"you" as const,text:source}].slice(-12));
   const context=last,intent=interpretStudio(source,context,visible,mayWrite);
@@ -101,7 +103,8 @@ function StudioConversation(){
    // Known facts, authorization denials and action requests stay local.
    const generic=professionalOptIn&&intent.reply.startsWith("Try asking how many orders")?validateProfessionalQuestion(source):null;
    if(generic&&/^(?:how (?:do|can|should|to)|what (?:fabric|style|material|method|is|are)|which (?:fabric|style|material)|explain|compare|recommend|suggest|give me (?:advice|guidance)|why )\b/.test(generic)&&! /\b(?:my|our|customer|customers|client|name|names|actual|records|measurements|finance|receipts|payments|salary|salaries|order number|open|create|prepare|add|show|send|delete|save|pay|approve)\b/.test(generic)){
-    try{const r=await fetch("/api/studio-assistant/professional",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:generic,consent:true}),cache:"no-store",signal});
+    try{if(professionalRevision?!await confirmStandingConsent(privacy.current,professionalRevision,["aiText","automaticTurns"],signal):!(await privacy.current(signal))?.adultEligible)return answer("Your saved AI privacy choice changed. Nothing was sent.",true,"Review your privacy choices.");if(signal.aborted||!sameScope())return {reply:"",stop:true};
+     const r=await fetch("/api/studio-assistant/professional",{method:"POST",headers:{"Content-Type":"application/json","X-Sewsiness-Automatic-Turn":"yes",...(professionalRevision?{"X-Sewsiness-Standing-Revision":professionalRevision}:{})},body:JSON.stringify({text:generic,consent:true}),cache:"no-store",signal});
      const raw=await r.json();if(signal.aborted||!sameScope())return {reply:"",stop:true};
      if(!r.ok)return answer("Professional advice is unavailable. Use the local assistant or try again later.",true,"No automatic retry was made.");
      const model=parseProfessionalReply(raw);if(!model)throw Error();
@@ -152,6 +155,7 @@ function StudioConversation(){
     {!messages.length?<p className="max-w-[90%] rounded-2xl border bg-white p-3 text-[#3b0010]">Hello! What would you like to do in your studio today?</p>:messages.map((m,i)=><div key={i} role={m.alert?"alert":undefined} className={m.side==="you"?"ml-auto w-fit max-w-[90%] rounded-2xl bg-[#800020] p-3 text-white":"max-w-[90%] w-fit rounded-2xl border bg-white p-3 text-stone-800"}>{m.text}</div>)}
     {waiting&&<p role="status">Checking your studio…</p>}
    </div>
+   {privacy.state&&!privacy.state.adultEligible&&<p className="text-xs text-stone-600">For optional AI and voice, review your own Profile → Privacy and AI permissions. Local studio questions remain available.</p>}
    {!call&&<HandsFreeStudio disabled={waiting||speech.recording||speech.speaking||cloudBusy||professionalBusy||preferenceBusy} stopSignal={call} onBusy={setHandsBusy} onTurn={autoTurn}/>}
    {!messages.length&&!handsBusy&&<div className="flex flex-wrap gap-2">{prompts.map(p=><button key={p.label} type="button" className="min-h-11 rounded-full border border-[#800020]/20 px-3 text-[#800020]" onClick={()=>{setText(p.text);setCandidate(null);}}>{p.label}</button>)}</div>}
    {candidate&&<div ref={candidateRef} className="rounded-xl border border-[#800020]/20 bg-[#f8f0f1] p-3"><p>{candidate.review}</p><div className="flex gap-2 flex-wrap"><button type="button" className="mt-2 min-h-11 rounded-xl bg-[#800020] px-4 text-white disabled:opacity-50" disabled={waiting||handsBusy||professionalBusy||preferenceBusy} onClick={()=>void confirm()}>Open page</button><button type="button" className="mt-2 min-h-11 rounded-xl border px-4" disabled={waiting||handsBusy||professionalBusy||preferenceBusy} onClick={()=>{setCandidate(null);setText("");}}>Cancel</button></div></div>}

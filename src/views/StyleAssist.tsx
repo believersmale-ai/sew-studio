@@ -314,7 +314,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   });
 
   // local UI state
-  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;conversationEnabled?:boolean;sharedDailyCapacityLimited?:boolean}>({
+  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;conversationEnabled?:boolean;sharedDailyCapacityLimited?:boolean;consentRequired?:boolean}>({
     queryKey:["style-assist-status",customerId,user?.id,user?.shopId],queryFn:()=>apiGet("/api/style-assist/status"),retry:false,staleTime:0,enabled:!!user,gcTime:0,
   });
   const [consent,setConsent]=useState(false);
@@ -349,7 +349,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
 
   // ---------- generate ----------
   const handleGenerate = async (mode:"guide"|"ai") => {
-    if(mode==="ai" && (!consent || !usage.data?.textRemaining)) return;
+    if(mode==="ai" && (!consent || !usage.data?.textRemaining || usage.data?.consentRequired)) return;
     if (generating || savingKey || visualizingKeys.size) return;
     if (request.budget.trim() && (!Number.isFinite(Number(request.budget)) || Number(request.budget)<0)) { toast.error("Enter a valid non-negative budget."); return; }
     if (!request.garmentType.trim()) {
@@ -405,7 +405,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   // ---------- visualize ----------
   const handleVisualize = async (concept: ConceptFields) => {
     const key = conceptKey(concept);
-    if (!key || generating || savingKey || visualizingKeys.size || !consent || !usage.data?.imageRemaining) return;
+    if (!key || generating || savingKey || visualizingKeys.size || !consent || !usage.data?.imageRemaining || usage.data?.consentRequired) return;
     setVisualizingKeys((prev) => new Set(prev).add(key));
     try {
       const res = await api<{ imageUrl: string }>(
@@ -691,7 +691,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     onVisualize={() => handleVisualize(draft)}
                     onConvert={() => handleConvert(draft)}
                     visualizing={visualizingKeys.has(draft.tempId)}
-                    canVisualize={consent && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
+                    canVisualize={consent && !usage.data?.consentRequired && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
                     saving={!!savingKey || generating}
                   />
                 </div>
@@ -721,7 +721,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     onVisualize={() => handleVisualize(concept)}
                     onConvert={() => handleConvert(concept)}
                     visualizing={visualizingKeys.has(concept.id)}
-                    canVisualize={consent && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
+                    canVisualize={consent && !usage.data?.consentRequired && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
                     saving={false}
                   />
                 </div>
@@ -1080,7 +1080,7 @@ function DesignRequestForm({
   generating: boolean;
   consent: boolean;
   onConsent: (value:boolean)=>void;
-  usage?: {period:string;imagePeriod:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;sharedDailyCapacityLimited?:boolean};
+  usage?: {period:string;imagePeriod:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;sharedDailyCapacityLimited?:boolean;consentRequired?:boolean};
   usageLoading:boolean;
   generationError:string;
 }) {
@@ -1215,7 +1215,7 @@ function DesignRequestForm({
           <p className="mt-2 text-xs text-stone-700 leading-relaxed">Shared daily limits apply. Unused trial sketches do not roll over. Each sketch request uses one allowance, including uncertain provider failures.</p>
           {!usage?.imageReady && !usageLoading && <p className="mt-2 text-xs font-medium text-[#800020]">AI sketches are not connected. Ask the platform administrator.</p>}
         </div>
-        <p className="text-sm text-stone-700 leading-relaxed"><span className="font-semibold text-[#30161E]">Free style guide:</span> No external AI or AI allowance needed.</p>
+        {usage?.consentRequired&&<p role="status" className="text-sm text-[#800020]">To use AI, confirm adult eligibility and current privacy choices in your own Profile → Privacy and AI permissions. The free style guide remains available.</p>}<p className="text-sm text-stone-700 leading-relaxed"><span className="font-semibold text-[#30161E]">Free style guide:</span> No external AI or AI allowance needed.</p>
         <div className="rounded-lg border border-[#EAD8DD] p-3">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#30161E]"><ShieldCheck aria-hidden="true" className="size-4 text-[#800020]"/> AI privacy & permission</h3>
           <p className="mt-1 text-xs text-stone-700 leading-relaxed">Only the non-identifying garment brief or selected garment description is sent. Do not enter names, contact details, sensitive notes or measurements.</p>
@@ -1229,7 +1229,7 @@ function DesignRequestForm({
           </label>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !consent || !usage?.textRemaining || !value.garmentType.trim()} size="lg"><Sparkles aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
+          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !consent || usage?.consentRequired || !usage?.textRemaining || !value.garmentType.trim()} size="lg"><Sparkles aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
           <PremiumButton onClick={()=>onGenerate("guide")} disabled={generating || !value.garmentType.trim()} variant="outline">Free style guide (not AI)</PremiumButton>
         </div>
         {generationError && <div role="alert" className="rounded-lg border border-[#E8B6B6] bg-[#FFF6F5] p-3 text-sm text-[#8A2020]"><p className="font-semibold">Could not generate concepts</p><p className="mt-1">{generationError} Your brief is still here. You can retry or use the free style guide.</p></div>}

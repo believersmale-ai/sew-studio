@@ -1,3 +1,4 @@
+const {accountConsentFixture}=require("./fixture-account-consent.cjs");
 const assert=require("node:assert/strict"),{chromium}=require("playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3295");assert.equal(base.hostname,"127.0.0.1");
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox"]});try{
@@ -24,6 +25,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3295");assert.
     return route.fulfill({json:body.text.startsWith("what fabric")?{intent:"clarify",reply:"Choose a breathable cotton or linen for everyday wear; consider drape and comfort before cutting."}:{intent:mode==="invalid"?"delete_all_orders":"fact_orders_tomorrow",reply:"Review a local request to check your studio."}}).catch(()=>{});
    }
    if(!["GET","HEAD"].includes(req.method())){writes.push(url.pathname);return route.abort();}
+   if(url.pathname==="/api/auth/account-consent")return route.fulfill({json:accountConsentFixture(identity)});
    if(url.pathname==="/api/auth/me")return route.fulfill({json:{user:identity}});
    if(url.pathname==="/api/role-access")return route.fulfill({json:{role:identity.role,access}});
    if(url.pathname==="/api/studio-assistant/summary"){summary++;assert.equal(url.search,"?topic=orders&period=tomorrow");return route.fulfill({json:{count:2,asOf:new Date().toISOString(),scope:{userId:identity.id,shopId:identity.shopId,role:identity.role}}});}

@@ -1,3 +1,4 @@
+import {aiAdultEligible,aiConsentMessage,validateAIDispatchConsent} from "@/lib/ai-dispatch-consent.server";
 import {getTenant} from "@/lib/db/session";
 import {isInvitationOriginAllowed} from "@/lib/invitation-origin";
 import {styleConfiguration,StyleProviderError} from "@/lib/style-assist-provider";
@@ -18,6 +19,7 @@ async function readWav(req:Request){
 export async function GET(req:Request){
  try{if(req.headers.get("sec-fetch-site")==="cross-site")return out({enabled:false},403);const ctx=await getTenant();if(!ctx)return out({enabled:false},401);
  if(process.env.STYLE_CLOUD_SPEECH_ENABLED!=="true")return out({enabled:false});
+ if(!await aiAdultEligible(ctx))return out({enabled:false,consentRequired:true});
  const availability=await speechAvailability(ctx,await styleConfiguration());
  return out({...availability,handsFree:availability.enabled&&process.env.STUDIO_HANDSFREE_ENABLED==="true"});
  }catch{return out({enabled:false},503);}
@@ -35,6 +37,7 @@ export async function POST(req:Request){
  const available=await speechAvailability(ctx,config);
  if(!available.enabled)return out({error:"Cloud microphone is not available for your role or plan."},403);
  if(!available.available)return out({error:"Today's free voice capacity is used. Type instead."},429);
+ if(!await validateAIDispatchConsent(ctx,req,"cloudAudio","cloudflare",req.headers.get("x-sewsiness-hands-free")==="yes"))return out({error:aiConsentMessage},403);
  wav=await readWav(req);if(!wav)return out({error:"Record a valid short mono WAV clip (up to 12 seconds)."},400);
  if(req.signal.aborted)return out({error:"Voice request cancelled."},499);
  const reservation=await reserveCloudSpeech(ctx,config);
