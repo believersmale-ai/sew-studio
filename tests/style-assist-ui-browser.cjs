@@ -1,0 +1,125 @@
+const assert = require("node:assert/strict");
+const {chromium}=require("playwright");
+const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3253");
+assert.equal(base.hostname,"127.0.0.1");
+// Synthetic local-only API fixtures; no real AI calls or data writes.
+(async()=>{
+const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox"]});
+try{
+ for(const [width,height] of [[320,700],[390,780],[768,850],[1440,900]]){
+  const phone=width<768;
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
+  try{
+   const studioName=width===320?"A Long Example Studio Name":"Example Atelier";
+   const user={id:"fixture-owner",role:"madam",fullName:"Sample Owner",email:"owner@example.invalid",shopId:"synthetic-studio",shop:{id:"synthetic-studio",name:studioName,currency:"GHS",plan:"enterprise"}};
+   const customer={id:"fixture-customer",name:"Sample customer",phone:"",email:"",customerType:"Regular",preferredStyles:"Classic, Minimalist",favouriteColours:"Burgundy, Gold",coloursToAvoid:"Lime",favouriteFabrics:"Cotton, linen",preferredFit:"Relaxed tailored"};
+   const month=new Date().toISOString().slice(0,7);
+   const order={id:"sample-order",garmentDesign:"Sample garment",customer,status:"In Production",createdAt:month+"-01T10:00:00Z",orderDate:month+"-01",sellingPrice:1500,fabricCost:300,labourCost:150,otherCost:50,overheadAmountSnapshot:100,payments:[]};
+   const second={...order,id:"sample-order-2",garmentDesign:"Sample evening dress",status:"Completed",sellingPrice:1200};
+   const missing={...order,id:"sample-order-3",garmentDesign:"Sample future design",status:"Confirmed",sellingPrice:700,fabricCost:0,labourCost:0,otherCost:0,overheadAmountSnapshot:0};
+   const settings={currency:"GHS",studioName};
+   const keys=["dashboard","orders","payments","customers","board","fittings","tasks","team","settings","costing","quote","style-assist","messages","projection","assets","contacts","asset-register","accra-runs","community","curriculum","webinars","progress","portfolio","certificate"];
+   const enabled=Object.fromEntries(keys.map(k=>[k,true]));
+   const access=Object.fromEntries(keys.map(k=>[k,{view:true,edit:true}]));
+   const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
+   let rejectFirstAI=true, mockedWrites=0, unexpectedWrites=0, savedConcepts=[];
+   const detail=fixtures["/api/customers/fixture-customer"];
+   const mockSketch="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="280" height="420" viewBox="0 0 280 420"><rect width="280" height="420" fill="#fcf8f4"/><path d="M110 65 L80 91 L55 143 L83 160 L103 126 L113 199 L50 350 L230 350 L167 199 L177 126 L197 160 L225 143 L200 91 L170 65 L140 100 Z" fill="#800020" stroke="#c19a5b" stroke-width="4"/><path d="M113 199 H167" stroke="#d5a861" stroke-width="7"/></svg>');
+   await page.route("**/*",async route=>{
+     const req=route.request(),url=new URL(req.url());
+     if(url.origin!==base.origin)return route.abort();
+     if(req.method()==="POST" && url.pathname==="/api/style-assist/generate"){
+       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.request.garmentType,"Evening dress");
+       if(data.mode==="ai"){
+         assert.equal(data.consent,true);
+         if(rejectFirstAI){rejectFirstAI=false;return route.fulfill({status:503,json:{error:"The AI service could not respond. Try again later."}});}
+       }
+       assert.equal(Object.keys(data.request).some(k=>["name","measurements","phone","email"].includes(k)),false);
+       return route.fulfill({json:{source:data.mode,dataConfidence:"Good",confidenceNote:"Review measurements with the customer.",concepts:[{conceptName:"Tailored evening dress",silhouette:"A-line",neckline:"Boat",sleeveStyle:"Three-quarter",length:"Midi",fabric:"Cotton",colour:"Burgundy",detailing:"Clean seams",embellishment:"Gold trim",whyThisMayWork:"A balanced silhouette with a comfortable fit.",fitConsiderations:"Confirm ease separately.",designDirection:"Keep structure at the shoulders."}]}});
+     }
+     if(req.method()==="POST"&&url.pathname==="/api/style-assist/visualize"){
+       const data=req.postDataJSON();assert.equal(data.consent,true);assert.equal(data.concept.conceptName,"Tailored evening dress");
+       assert.ok(!("customerId" in data));assert.ok(!("measurements" in data.concept));
+       return route.fulfill({json:{imageUrl:mockSketch}});
+     }
+     if(req.method()==="POST"&&url.pathname==="/api/style-concepts"){
+       const draft=req.postDataJSON();assert.equal(draft.customerId,"fixture-customer");assert.equal(draft.garmentType,"Evening dress");assert.ok(["Approved","Rejected"].includes(draft.status));mockedWrites++;
+       const saved={...draft,id:"fixture-concept-"+mockedWrites};savedConcepts.push(saved);detail.styleConcepts=savedConcepts;
+       return route.fulfill({json:saved});
+     }
+     if(!["GET","HEAD"].includes(req.method())){if(!["/api/auth/studio-activity","/api/studio-release"].includes(url.pathname))unexpectedWrites++;return route.abort();}
+     if(!url.pathname.startsWith("/api/"))return route.continue();
+     return route.fulfill({json:fixtures[url.pathname]??[]});
+   });
+   await page.goto(new URL("/app",base).href);
+   if(phone) {await page.getByRole("button",{name:"Workspace menu",exact:true}).click();}
+   await page.getByRole("button",{name:"Style assist",exact:true}).click();
+   await page.getByRole("combobox",{name:"Choose a customer"}).click();
+   await page.getByRole("option",{name:/Sample customer/}).click();
+   await page.getByPlaceholder("Evening Gown, Agbada, Suit…").fill("Evening dress");
+   await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");
+   const root=process.env.STYLE_CAPTURE_DIR;
+   await page.evaluate(()=>document.fonts.ready);
+   // Strip the Next.js local-dev indicator only, not application UI.
+   await page.addStyleTag({content:"nextjs-portal { display: none !important; }"});
+   await page.evaluate(()=>window.scrollTo(0,0));
+   const summary=page.getByText("Customer style reference",{exact:true});
+   await summary.waitFor();await summary.focus();await page.keyboard.press("Enter");
+   await page.getByText("36 in",{exact:true}).waitFor();
+   await summary.focus();await page.keyboard.press("Enter");
+   assert.equal(await page.getByText("36 in",{exact:true}).isVisible(),false);
+   for(const label of ["Garment Type","Occasion","Desired Look","Season","Budget (GHS)","Fabric Available","Colour Preference","Designer Direction"]){const field=page.getByLabel(label,{exact:label!=="Garment Type"});assert.ok(await field.isVisible(),label);const b=await field.boundingBox();assert.ok(b.height>=44&&b.width>=44,label+" target size");}
+   assert.equal(await page.getByRole("list",{name:"Style Assist workflow"}).getByRole("listitem").count(),3);
+   assert.ok(await page.getByText("Remaining · trial month 1 of 3",{exact:true}).isVisible());
+   assert.ok(await page.getByText("Remaining · entire trial",{exact:true}).isVisible());
+   if(root){
+     await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
+     await page.screenshot({path:root+"/"+width+".png",fullPage:false});
+     await page.screenshot({path:root+"/"+width+"-full.png",fullPage:true});
+     await page.getByRole("heading",{name:"AI allowance",exact:true}).scrollIntoViewIfNeeded();
+     await page.screenshot({path:root+"/"+width+"-allowance.png",fullPage:false});
+   }
+   const metrics=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,heading:document.querySelector("h1")?.textContent,garmentY:document.querySelector("#sa-garment").getBoundingClientRect().top}));
+   assert.ok(metrics.width<=width+1);
+   const generate=page.getByRole("button",{name:"Generate AI concepts"});
+   assert.equal(await generate.isEnabled(),false);
+   const consent=page.getByRole("checkbox");
+   await consent.check();assert.ok(await generate.isEnabled());
+   await generate.click();
+   await page.getByRole("alert").filter({hasText:"Your brief is still here."}).waitFor();
+   assert.equal(await page.getByRole("textbox",{name:/Garment Type/}).inputValue(),"Evening dress");
+   await generate.click();
+   await page.getByText("Tailored evening dress",{exact:true}).waitFor();
+   await page.getByRole("button",{name:"Visualize concept",exact:true}).scrollIntoViewIfNeeded();
+   if(root)await page.screenshot({path:root+"/"+width+"-result.png",fullPage:false});
+   const result=page.getByRole("button",{name:"Visualize concept",exact:true});
+   await result.waitFor();assert.ok(await result.isEnabled());
+   for(const label of ["Approve","Reject","Convert to Order"]){await page.getByRole("button",{name:label,exact:true}).waitFor();}
+   await result.click();
+   await page.getByAltText("Concept visualization for Tailored evening dress").waitFor();
+   assert.ok(await page.getByText("AI visual · Design inspiration only, not a sewing-ready pattern.",{exact:true}).isVisible());
+   if(root){
+     const visual=page.getByAltText("Concept visualization for Tailored evening dress");
+     await visual.evaluate(el=>el.scrollIntoView({block:"center"}));
+     await page.waitForFunction(()=>document.querySelector('img[alt="Concept visualization for Tailored evening dress"]')?.complete);
+     await page.screenshot({path:root+"/"+width+"-visual.png",fullPage:false});
+   }
+   await page.getByRole("button",{name:"Approve",exact:true}).click();
+   await page.getByText("Saved Concepts",{exact:false}).waitFor();
+   assert.equal(mockedWrites,1);
+   await page.getByRole("checkbox").uncheck();
+   await page.getByRole("button",{name:"Free style guide (not AI)",exact:true}).click();
+   await page.getByText("Style guide (not AI-generated)",{exact:false}).waitFor();
+   await page.getByRole("button",{name:"Reject",exact:true}).click();
+   await page.getByRole("button",{name:"Too bold",exact:true}).click();
+   await page.getByRole("button",{name:"Confirm Dismiss",exact:false}).click();
+   await page.getByRole("button",{name:"Reject",exact:true}).waitFor({state:"hidden"});
+   assert.equal(mockedWrites,2);
+   await page.getByRole("button",{name:"Convert to Order",exact:true}).click();
+   await page.getByRole("heading",{name:/New order/i}).first().waitFor();
+   assert.equal(unexpectedWrites,0);
+   console.log(width+"px "+JSON.stringify(metrics));
+  }finally{await page.close()}
+ }
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

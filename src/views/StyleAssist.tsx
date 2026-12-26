@@ -16,6 +16,10 @@ import {
   Palette,
   Shirt,
   Scissors,
+  ChevronDown,
+  ShieldCheck,
+  ImageIcon,
+  FileText,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
@@ -204,7 +208,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
   });
 
   return (
-    <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
+    <div className="p-3 sm:p-5 lg:p-7 max-w-[1300px] mx-auto w-full min-w-0">
       <PageHeader
         eyebrow="Design Studio"
         eyebrowIcon={Sparkles}
@@ -222,7 +226,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
 
             {/* Picker body */}
             <div className="py-4 space-y-3">
-              <Label className="text-[11px] uppercase tracking-[0.22em] text-stone-400 font-semibold">
+              <Label className="text-sm text-stone-700 font-medium">
                 Select customer
               </Label>
               <Input aria-label="Search customers" placeholder="Search by customer name" value={search} onChange={e=>setSearch(e.target.value)}/>
@@ -290,6 +294,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   );
   const [confidenceNote, setConfidenceNote] = useState<string>("");
   const [generating, setGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState("");
   const [visualizingKeys, setVisualizingKeys] = useState<Set<string>>(
     new Set()
   );
@@ -321,6 +326,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     }
     if (drafts.length && !window.confirm("Replace unsaved concepts with a new generation?")) return;
     const originalRequest={...request};
+    setGenerationError("");
     setGenerating(true);
     try {
       const payload = {
@@ -354,6 +360,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         { description: res.confidenceNote || undefined }
       );
     } catch (e) {
+      setGenerationError(apiErrorMessage(e));
       toast.error("Could not generate concepts.", {
         description: apiErrorMessage(e),
       });
@@ -503,7 +510,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
 
   if (isLoading) {
     return (
-      <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
+      <div className="p-3 sm:p-5 lg:p-7 max-w-[1300px] mx-auto w-full min-w-0">
         <PageHeader
           eyebrow="Design Studio"
           eyebrowIcon={Sparkles}
@@ -523,7 +530,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
 
   if (isError || !customer) {
     return (
-      <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
+      <div className="p-3 sm:p-5 lg:p-7 max-w-[1300px] mx-auto w-full min-w-0">
         <PageHeader
           eyebrow="Design Studio"
           eyebrowIcon={Sparkles}
@@ -546,46 +553,51 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   }
 
   return (
-    <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
+    <div className="p-3 sm:p-5 lg:p-7 max-w-[1300px] mx-auto w-full min-w-0">
       {/* Back link */}
       <button
         onClick={() => go("customer", { id: customerId })}
-        className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-[#800020] mb-5 transition group animate-fade-in"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm text-[#800020] mb-1 transition group break-words text-left"
       >
-        <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />{" "}
+        <ArrowLeft className="w-4 h-4 shrink-0 group-hover:-translate-x-0.5 transition-transform" />{" "}
         Back to {customer.name}
       </button>
 
-      <PageHeader
-        eyebrow="Design Studio"
-        eyebrowIcon={Sparkles}
-        title="Style assist"
-        subtitle="Generate bespoke concepts, visualize them, and convert to orders."
-        actions={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#800020]/8 text-[#800020] text-xs font-semibold border border-[#800020]/15">
-            
-            {usage.data?.textReady || usage.data?.imageReady ? "AI available" : "Free style guide"}
+      <div className="rounded-lg border border-[#ECDFD3] bg-[#FCF8F4] p-2.5 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[#30161E]">Design studio</h2>
+          <span role="status" className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-medium text-[#612139] border border-[#EAD8DD]">
+            <span className="size-2 rounded-full bg-current" aria-hidden="true" />
+            {usage.isLoading ? "Checking AI" : usage.data?.textReady || usage.data?.imageReady ? "AI available" : "Free style guide"}
           </span>
-        }
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Left 1/3 — Customer style profile */}
-        <div className="lg:col-span-1">
-          <div className="lg:sticky lg:top-5">
-            <CustomerStyleProfile
-              customer={customer}
-              latestSet={latestSet}
-              orders={orders}
-              feedback={feedback}
-              dataConfidence={dataConfidence}
-              confidenceNote={confidenceNote}
-            />
-          </div>
         </div>
+        <ol aria-label="Style Assist workflow" data-keep-cols className="mt-2 grid grid-cols-3 gap-1 rounded-md bg-white border border-[#EADCD3] p-1 text-xs text-stone-700">
+          {["Brief","Concepts","Review"].map((step,i)=><li key={step} aria-current={(drafts.length?1:savedConcepts.length?2:0)===i?"step":undefined} className={cn("min-w-0 flex items-center justify-center gap-1 rounded-md py-1.5 text-center", (drafts.length?1:savedConcepts.length?2:0)===i && "bg-[#800020] text-white font-semibold")}>
+            <span className="font-semibold" aria-hidden="true">{String(i+1).padStart(2,"0")}</span>{step}
+          </li>)}
+        </ol>
+      </div>
 
-        {/* Right 2/3 — Form + concepts */}
-        <div className="lg:col-span-2 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2.5fr)] gap-3 lg:gap-5 items-start">
+        <aside className="min-w-0">
+          <div className="rounded-xl bg-white border border-[#EAD8DD] p-2.5 sm:p-4">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F4E8EA] text-[#800020] font-semibold">{initials(customer.name)}</span>
+              <div className="min-w-0">
+                 <p className="text-xs font-medium text-stone-600">Selected customer</p>
+                 <h3 className="font-semibold text-[#30161E] break-words">{customer.name}</h3>
+                 <p className="text-xs text-stone-600">{latestSet?"Measurements on file":"No measurements on file"} · {orders.length} order{orders.length===1?"":"s"}</p>
+              </div>
+            </div>
+            <details className="group mt-2">
+              <summary className="flex min-h-11 list-none cursor-pointer items-center justify-between gap-2 border-t border-[#EAD8DD] text-sm font-medium text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">Customer style reference <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"/></summary>
+              <p className="text-xs leading-relaxed text-stone-700 mb-2">Studio reference only. Measurements and personal details stay separate from the AI brief.</p>
+              <CustomerStyleProfile customer={customer} latestSet={latestSet} orders={orders} feedback={feedback} dataConfidence={dataConfidence} confidenceNote={confidenceNote} />
+            </details>
+          </div>
+        </aside>
+
+        <div className="min-w-0 space-y-4">
           <DesignRequestForm
             value={request}
             onChange={setRequest}
@@ -595,14 +607,17 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
             onConsent={setConsent}
             usage={usage.data}
             usageLoading={usage.isLoading}
+            generationError={generationError}
           />
 
+          <section aria-label="Concepts and review" className="space-y-4">
+            <div className="flex items-center gap-2"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">02</span><div><h2 className="font-semibold text-[#30161E]">Concepts & review</h2><p className="text-xs text-stone-700">Visual references are not sewing-ready patterns.</p></div></div>
           {/* Skeleton loaders while generating */}
           {generating && drafts.length === 0 && (
-            <div className="space-y-5">
-              {[0, 1, 2].map((i) => (
-                <ConceptSkeleton key={i} />
-              ))}
+            <div role="status" aria-live="polite" className="rounded-xl border border-[#EAD8DD] p-4 bg-white">
+              <p className="flex items-center gap-2 text-sm font-semibold text-[#800020]"><Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none"/> Preparing your concepts…</p>
+              <p className="mt-1 text-sm text-stone-700">Your brief stays here while the response is prepared.</p>
+              <div aria-hidden="true" className="mt-3"><ConceptSkeleton /></div>
             </div>
           )}
 
@@ -613,8 +628,8 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
               <SectionCard>
                 <EmptyState
                   icon={Sparkles}
-                  title="Ready when you are"
-                  description={`Fill in the garment request and review the generated suggestions beside the customer’s measurements.`}
+                  title="No concepts yet"
+                  description="Complete the brief above and generate suggestions to review."
                 />
               </SectionCard>
             )}
@@ -624,7 +639,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
             <div className="space-y-4">
               <div className="flex items-center gap-2 px-1">
                 
-                <span className="text-xs text-stone-500 font-semibold">
+                <span className="text-sm text-[#612139] font-semibold" role="status">
                   {source==="guide"?"Style guide (not AI-generated)":"AI concepts"} · {drafts.length}
                 </span>
                 <Separator className="flex-1" />
@@ -656,7 +671,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
             <div className="space-y-4 pt-2">
               <div className="flex items-center gap-2 px-1">
                 <Star className="w-3.5 h-3.5 text-[#800020]" />
-                <span className="text-xs text-stone-500 font-semibold">
+                <span className="text-sm text-[#612139] font-semibold">
                   Saved Concepts · {savedConcepts.length}
                 </span>
                 <Separator className="flex-1" />
@@ -680,6 +695,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
               ))}
             </div>
           )}
+          </section>
         </div>
       </div>
     </div>
@@ -735,38 +751,7 @@ function CustomerStyleProfile({
 
   return (
     <SectionCard bodyClassName="p-0">
-      {/* Gradient avatar hero */}
-      <div className="relative bg-gradient-to-br from-[#800020] via-[#650019] to-[#4a0010] px-5 py-6 overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-[0.1] pointer-events-none"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 25% 25%, rgba(255,255,255,0.5) 0%, transparent 40%), radial-gradient(circle at 75% 75%, rgba(255,255,255,0.3) 0%, transparent 40%)",
-          }}
-        />
-        <div className="relative flex items-center gap-3.5">
-          <div className="w-14 h-14 rounded-full bg-white/15 border border-white/25 backdrop-blur-sm flex items-center justify-center text-white font-sans text-lg font-semibold">
-            {initials(customer.name)}
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-white/75 font-semibold">
-              Style Profile
-            </p>
-            <h2
-              className="font-sans font-semibold text-white leading-tight truncate"
-              style={{ fontSize: "clamp(18px, 2vw, 22px)" }}
-            >
-              {customer.name}
-            </h2>
-            <p className="text-xs text-white/75 mt-0.5">
-              {customer.customerType || "Client"} ·{" "}
-              {orders.length} order{orders.length === 1 ? "" : "s"}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="p-5 space-y-5">
+      <div className="space-y-3">
         {/* Preferred styles */}
         {styleChips.length > 0 && (
           <div>
@@ -967,7 +952,7 @@ function CustomerStyleProfile({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[11px] text-stone-400 font-semibold mb-2">
+    <p className="text-xs text-stone-700 font-semibold mb-1.5">
       {children}
     </p>
   );
@@ -986,13 +971,13 @@ function DefCell({
     <div className="rounded-md bg-[#FCF8F9] border border-[#EEDFE3] p-2.5">
       <p
         className={cn(
-          "text-[11px] uppercase tracking-[0.18em] font-semibold mb-1",
-          accent === "avoid" ? "text-orange-600" : "text-stone-400"
+          "text-xs font-semibold mb-1",
+          accent === "avoid" ? "text-orange-800" : "text-stone-700"
         )}
       >
         {label}
       </p>
-      <p className="text-[13px] text-[#2F151B] leading-snug line-clamp-2">
+      <p className="text-[13px] text-[#2F151B] leading-snug break-words">
         {value}
       </p>
     </div>
@@ -1054,7 +1039,7 @@ function DesignRequestForm({
   value,
   onChange,
   onGenerate,
-  generating,consent,onConsent,usage,usageLoading,
+  generating,consent,onConsent,usage,usageLoading,generationError,
 }: {
   value: DesignRequest;
   onChange: (v: DesignRequest) => void;
@@ -1064,6 +1049,7 @@ function DesignRequestForm({
   onConsent: (value:boolean)=>void;
   usage?: {period:string;imagePeriod:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number};
   usageLoading:boolean;
+  generationError:string;
 }) {
   const set = <K extends keyof DesignRequest>(
     k: K,
@@ -1072,15 +1058,10 @@ function DesignRequestForm({
 
   return (
     <SectionCard
-      title="Design Request"
-      action={
-        <span className="inline-flex items-center gap-1 text-[11px] text-stone-400">
-          <Scissors className="w-3 h-3 text-[#800020]" />
-          Brief
-        </span>
-      }
+      className="rounded-xl border border-[#EAD8DD] px-3 sm:px-4 py-2"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="flex items-center gap-2 mb-3"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">01</span><div><h2 className="font-semibold text-[#30161E]">Garment brief</h2><p className="text-xs text-stone-700">Garment type is required. Other details are optional.</p></div></div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3">
         <Field
           id="sa-garment"
           label="Garment Type"
@@ -1088,7 +1069,8 @@ function DesignRequestForm({
         >
           <Input
             id="sa-garment"
-            className="rounded-md h-10"
+            aria-required="true"
+            className="rounded-lg min-h-11"
             placeholder="Evening Gown, Agbada, Suit…"
             value={value.garmentType}
             onChange={(e) => set("garmentType", e.target.value)}
@@ -1098,7 +1080,7 @@ function DesignRequestForm({
         <Field id="sa-occasion" label="Occasion">
           <Input
             id="sa-occasion"
-            className="rounded-md h-10"
+            className="rounded-lg min-h-11"
             placeholder="Wedding Guest, Corporate Event…"
             value={value.occasion}
             onChange={(e) => set("occasion", e.target.value)}
@@ -1108,19 +1090,19 @@ function DesignRequestForm({
         <Field id="sa-look" label="Desired Look">
           <Input
             id="sa-look"
-            className="rounded-md h-10"
+            className="rounded-lg min-h-11"
             placeholder="Elegant, dramatic…"
             value={value.desiredLook}
             onChange={(e) => set("desiredLook", e.target.value)}
           />
         </Field>
 
-        <Field label="Season">
+        <Field id="sa-season" label="Season">
           <Select
             value={value.season}
             onValueChange={(v) => set("season", v)}
           >
-            <SelectTrigger className="w-full rounded-md h-10">
+            <SelectTrigger id="sa-season" className="w-full rounded-lg min-h-11">
               <SelectValue placeholder="Select season" />
             </SelectTrigger>
             <SelectContent>
@@ -1139,7 +1121,7 @@ function DesignRequestForm({
             type="number"
             min={0}
             step="0.01"
-            className="rounded-md h-10 tabular-nums"
+            className="rounded-lg min-h-11 tabular-nums"
             placeholder="e.g. 2500"
             value={value.budget}
             onChange={(e) => set("budget", e.target.value)}
@@ -1149,7 +1131,7 @@ function DesignRequestForm({
         <Field id="sa-fabric" label="Fabric Available">
           <Input
             id="sa-fabric"
-            className="rounded-md h-10"
+            className="rounded-lg min-h-11"
             placeholder="Italian lace, silk…"
             value={value.fabricAvailable}
             onChange={(e) => set("fabricAvailable", e.target.value)}
@@ -1160,7 +1142,7 @@ function DesignRequestForm({
           <Field id="sa-colour" label="Colour Preference">
             <Input
               id="sa-colour"
-              className="rounded-md h-10"
+              className="rounded-lg min-h-11"
               placeholder="Customer's preferred colour or your suggestion"
               value={value.colourPreference}
               onChange={(e) => set("colourPreference", e.target.value)}
@@ -1173,7 +1155,7 @@ function DesignRequestForm({
             <Textarea
               id="sa-direction"
               rows={3}
-              className="rounded-md resize-none"
+              className="rounded-lg resize-y min-h-20"
               placeholder="e.g. elegant but not too fitted, with African print incorporated"
               value={value.designerDirection}
               onChange={(e) => set("designerDirection", e.target.value)}
@@ -1182,20 +1164,36 @@ function DesignRequestForm({
         </div>
       </div>
 
-      <div className="space-y-3 mt-5 pt-4 border-t border-[#EEDFE3]/70">
-        <p className="text-sm text-stone-600">{usageLoading ? "Checking AI availability…" : usage
-          ? `AI allowance: ${usage.textRemaining} concept requests remaining (${usage.period}); ${usage.imageRemaining} sketches remaining (${usage.imagePeriod}). Unused trial sketches do not roll over.`
-          : "AI allowance unavailable."} Shared daily limits apply. Each sketch request uses one allowance, including uncertain provider failures.</p>
-        <p className="text-xs text-stone-600">The free style guide uses no external AI. For AI requests, only the garment brief or selected garment description is sent to {usage?.textProvider??"the selected provider"} for concepts or {usage?.imageProvider??"the selected provider"} for sketches. Do not enter a name, contact details, sensitive notes or measurements. Confirm that the customer has agreed to this use.</p>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={consent} onChange={e=>onConsent(e.target.checked)} className="mt-1 accent-[#800020]" />
-          I have permission to send the non-identifying garment description to the AI provider.
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <PremiumButton onClick={()=>onGenerate("guide")} disabled={generating || !value.garmentType.trim()} variant="outline">Free style guide (not AI)</PremiumButton>
-          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !consent || !usage?.textRemaining || !value.garmentType.trim()} size="lg">Generate AI concepts</PremiumButton>
+      <div className="space-y-3 mt-4 pt-3 border-t border-[#EEDFE3]">
+        <div className="rounded-lg bg-[#FCF8F4] border border-[#ECDFD3] p-3">
+          <h3 className="text-sm font-semibold text-[#30161E]">AI allowance</h3>
+          {usage ? <div className="grid grid-cols-2 gap-2 mt-2" role="status" aria-live="polite">
+            <div className="min-w-0 rounded-md border border-[#ECDFD3] bg-white p-2"><p className="flex items-center gap-1 text-xs text-stone-700"><FileText aria-hidden="true" className="size-3 shrink-0"/> Concepts</p><p className="text-xl leading-tight text-[#800020] font-semibold tabular-nums">{usage.textRemaining}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.period}</p></div>
+            <div className="min-w-0 rounded-md border border-[#ECDFD3] bg-white p-2"><p className="flex items-center gap-1 text-xs text-stone-700"><ImageIcon aria-hidden="true" className="size-3 shrink-0"/> Sketches</p><p className="text-xl leading-tight text-[#800020] font-semibold tabular-nums">{usage.imageRemaining}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.imagePeriod}</p></div>
+          </div> : <p role="status" className="mt-1 text-sm text-stone-700">{usageLoading?"Checking AI availability…":"AI allowance unavailable."}</p>}
+          <p className="mt-2 text-xs text-stone-700 leading-relaxed">Shared daily limits apply. Unused trial sketches do not roll over. Each sketch request uses one allowance, including uncertain provider failures.</p>
+          {!usage?.imageReady && !usageLoading && <p className="mt-2 text-xs font-medium text-[#800020]">AI sketches are not connected. Ask the platform administrator.</p>}
         </div>
-        {!usage?.imageReady && <p className="text-xs text-stone-500">AI sketches are not connected. Ask the platform administrator.</p>}
+        <p className="text-sm text-stone-700 leading-relaxed"><span className="font-semibold text-[#30161E]">Free style guide:</span> No external AI or AI allowance needed.</p>
+        <div className="rounded-lg border border-[#EAD8DD] p-3">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#30161E]"><ShieldCheck aria-hidden="true" className="size-4 text-[#800020]"/> AI privacy & permission</h3>
+          <p className="mt-1 text-xs text-stone-700 leading-relaxed">Only the non-identifying garment brief or selected garment description is sent. Do not enter names, contact details, sensitive notes or measurements.</p>
+          <details className="group mt-1">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-xs font-medium text-[#800020] [&::-webkit-details-marker]:hidden">AI providers and data use <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary>
+            <p className="text-xs text-stone-700 leading-relaxed pb-2">Concepts: {usage?.textProvider??"the selected provider"}. Sketches: {usage?.imageProvider??"the selected provider"}. Confirm that the customer has agreed to this use.</p>
+          </details>
+          <label className="flex items-start min-h-11 gap-2 text-sm leading-snug text-[#30161E] cursor-pointer rounded-md bg-[#FCF8F9] p-2">
+            <input type="checkbox" checked={consent} onChange={e=>onConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#800020]" />
+            I have permission to send the non-identifying garment description to the AI provider.
+          </label>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !consent || !usage?.textRemaining || !value.garmentType.trim()} size="lg"><Sparkles aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
+          <PremiumButton onClick={()=>onGenerate("guide")} disabled={generating || !value.garmentType.trim()} variant="outline">Free style guide (not AI)</PremiumButton>
+        </div>
+        {generationError && <div role="alert" className="rounded-lg border border-[#E8B6B6] bg-[#FFF6F5] p-3 text-sm text-[#8A2020]"><p className="font-semibold">Could not generate concepts</p><p className="mt-1">{generationError} Your brief is still here. You can retry or use the free style guide.</p></div>}
+        {!value.garmentType.trim() && <p className="text-xs text-stone-700">Enter a garment type to begin.</p>}
+        {value.garmentType.trim() && !consent && <p className="text-xs text-stone-700">Confirm permission to enable AI concepts, or use the free style guide.</p>}
       </div>
     </SectionCard>
   );
@@ -1216,7 +1214,7 @@ function Field({
     <div className="space-y-1.5">
       <Label
         htmlFor={id}
-        className="text-xs uppercase tracking-[0.16em] text-stone-500 font-semibold"
+        className="text-sm text-[#30161E] font-medium"
       >
         {label}
         {required && <span className="text-[#800020] ml-0.5">*</span>}
@@ -1285,9 +1283,9 @@ function ConceptCard({
     !isDraft && !concept.imageUrl && status === "Approved";
 
   return (
-    <div className="surface-premium rounded-xl border border-[#EEDFE3] elevate-md lift overflow-hidden">
+    <div className="rounded-xl border border-[#EEDFE3] bg-white overflow-hidden">
       {/* Header row */}
-      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-[#EEDFE3]/70">
+      <div className="flex flex-wrap items-start justify-between gap-2 px-3 sm:px-4 py-3 border-b border-[#EEDFE3]">
         <div className="flex-1 min-w-0">
           <h4
             className="font-sans font-semibold text-[#2F151B] leading-snug break-words"
@@ -1312,10 +1310,10 @@ function ConceptCard({
         )}
       </div>
 
-      <div className="px-5 pb-5 pt-4 space-y-4">
+      <div className="p-3 sm:p-4 space-y-3">
         {/* Image area — premium lookbook frame */}
         <div className="relative">
-          <div className="aspect-[4/5] bg-gradient-to-br from-[#FCF8F9] to-[#F7EFF1] rounded-lg overflow-hidden border border-[#EEDFE3] shadow-inner">
+          <div className={cn("relative bg-[#FCF8F4] rounded-lg overflow-hidden border border-[#ECDFD3]",concept.imageUrl||visualizing?"aspect-[2/3] max-w-[340px] mx-auto":"min-h-[118px]")}>
             {concept.imageUrl ? (
               <>
                 {!imageLoaded && (
@@ -1327,7 +1325,7 @@ function ConceptCard({
                   src={concept.imageUrl}
                   alt={`Concept visualization for ${concept.conceptName}`}
                   className={cn(
-                    "w-full h-full object-cover transition-opacity duration-500",
+                    "w-full h-full object-contain transition-opacity duration-500 motion-reduce:transition-none",
                     imageLoaded ? "opacity-100" : "opacity-0"
                   )}
                   style={{
@@ -1356,17 +1354,17 @@ function ConceptCard({
                 type="button"
                 onClick={onVisualize}
                 disabled={!canVisualize}
-                className="disabled:opacity-60 absolute inset-0 w-full h-full flex flex-col items-center justify-center gap-3 group hover:bg-[#f5f0eb]/60 transition"
+                className="disabled:opacity-70 absolute inset-0 w-full h-full flex flex-col items-center justify-center gap-1.5 px-2 group hover:bg-[#f5f0eb]/60 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#800020]"
                 aria-label="Visualize concept"
               >
-                <div className="w-14 h-14 rounded-full bg-white border border-[#800020]/30 flex items-center justify-center group-hover:bg-[#800020] group-hover:border-[#800020] transition elevate-sm">
+                <div className="size-8 rounded-full bg-white border border-[#800020]/30 flex items-center justify-center group-hover:bg-[#800020] group-hover:border-[#800020] transition">
                   <Wand2 className="w-5 h-5 text-[#800020] group-hover:text-white transition" />
                 </div>
                 <div className="text-center">
                   <p className="text-xs text-[#800020] font-semibold">
                     Visualize Concept
                   </p>
-                  <p className="text-[11px] text-stone-400 max-w-[200px] mt-1 leading-relaxed">
+                  <p className="text-xs text-stone-700 max-w-[220px] mt-1 leading-snug">
                     {canVisualize?"Generate one AI sketch":"AI sketch requires permission and a remaining allowance"}
                   </p>
                 </div>
@@ -1376,18 +1374,19 @@ function ConceptCard({
 
           {/* Decorative corner label */}
           {concept.imageUrl && (
-            <div className="absolute -top-1 -left-1 px-2 py-0.5 rounded-full bg-white border border-[#EEDFE3] text-[11px] uppercase tracking-[0.22em] text-stone-500 font-semibold elevate-xs">
+            <div className="absolute top-2 left-2 px-2 py-1 rounded-full bg-white border border-[#EEDFE3] text-xs text-[#800020] font-semibold">
               AI Visual
             </div>
           )}
         </div>
 
+        {concept.imageUrl && <p className="text-xs text-stone-700 text-center">AI visual · Design inspiration only, not a sewing-ready pattern.</p>}
         {/* Specs grid */}
         {specs.length > 0 && (
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5">
             {specs.map((s) => (
               <div key={s.label} className="min-w-0">
-                <dt className="flex items-center gap-1 text-[11px] uppercase tracking-[0.18em] text-stone-400 font-semibold">
+                <dt className="flex items-center gap-1 text-xs text-stone-700 font-semibold">
                   {s.icon && <s.icon className="w-2.5 h-2.5 text-[#800020]/60" />}
                   {s.label}
                 </dt>
@@ -1450,9 +1449,10 @@ function ConceptCard({
                 <button
                   key={r}
                   type="button"
+                  aria-pressed={reason===r}
                   onClick={() => setReason(r)}
                   className={cn(
-                    "text-xs px-2.5 py-1 rounded-full border transition",
+                    "text-sm min-h-11 px-2.5 py-1 rounded-full border transition",
                     reason === r
                       ? "bg-[#800020] text-white border-[#800020]"
                       : "border-[#EEDFE3] text-stone-500 hover:border-stone-300 bg-white"
@@ -1465,6 +1465,7 @@ function ConceptCard({
             <Textarea
               rows={2}
               className="rounded-md resize-none text-sm"
+              aria-label="Reason for dismissal"
               placeholder="Add details or write your own reason…"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -1523,7 +1524,7 @@ function ConceptCard({
               variant="primary"
               size="sm"
               onClick={onConvert}
-              className={cn(isDraft && "ml-auto")}
+              className="w-full sm:w-auto sm:ml-auto"
             >
               <ShoppingBag className="w-3.5 h-3.5" /> Convert to Order
             </PremiumButton>
