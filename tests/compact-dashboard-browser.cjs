@@ -14,9 +14,9 @@ try{
    const user={id:"fixture-owner",role:"madam",fullName:"Sample Owner",email:"owner@example.invalid",shopId:"synthetic-studio",shop:{id:"synthetic-studio",name:studioName,currency:"GHS",plan:"enterprise"}};
    const customer={id:"fixture-customer",name:"Sample customer",phone:"",email:""};
    const month=new Date().toISOString().slice(0,7);
-   const order={id:"sample-order",garmentDesign:"Sample garment",customer,status:"In Production",createdAt:month+"-01T10:00:00Z",orderDate:month+"-01",sellingPrice:1500,fabricCost:300,labourCost:150,otherCost:50,overheadAmountSnapshot:100,payments:[]};
+   const order={id:"sample-order",garmentDesign:"Sample garment",customer,status:"In Production",createdAt:month+"-01T10:00:00Z",orderDate:month+"-01",deliveryDate:new Date(Date.now()-3*86400000).toISOString().slice(0,10),sellingPrice:1500,fabricCost:300,labourCost:150,otherCost:50,overheadAmountSnapshot:100,payments:[]};
    const second={...order,id:"sample-order-2",garmentDesign:"Sample evening dress",status:"Completed",sellingPrice:1200};
-   const missing={...order,id:"sample-order-3",garmentDesign:"Sample future design",status:"Confirmed",sellingPrice:700,fabricCost:0,labourCost:0,otherCost:0,overheadAmountSnapshot:0};
+   const missing={...order,id:"sample-order-3",garmentDesign:"Sample future design",status:"Confirmed",deliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),sellingPrice:700,fabricCost:0,labourCost:0,otherCost:0,overheadAmountSnapshot:0};
    const settings={currency:"GHS",studioName};
    const keys=["dashboard","orders","payments","customers","board","fittings","tasks","team","settings","costing","quote","style-assist","messages","projection","assets","contacts","asset-register","accra-runs","community","curriculum","webinars","progress","portfolio","certificate"];
    const enabled=Object.fromEntries(keys.map(k=>[k,true]));
@@ -43,14 +43,27 @@ try{
    assert.ok(metrics.width<=width+1,"no horizontal overflow");
    assert.equal(await header.getByRole("heading",{name:"Dashboard",exact:true}).count(),1);
    assert.ok(await profit.isVisible());
-   for(const label of ["Booked sales","Costed sales","Recorded costs","Based on order dates in Ghana time","booked order needs costing"])assert.ok(await dashboard.getByText(label,{exact:false}).first().isVisible(),label);
+   const details=dashboard.getByRole("button",{name:/Profit calculation details/});
+   const warning=dashboard.getByRole("button",{name:/1 booked order needs costing/});
+   assert.ok(await warning.isVisible());
+   assert.equal(await dashboard.locator("[data-dashboard-money-summary] > div").count(),3);
+   assert.equal(await dashboard.getByText("Based on order dates in Ghana time.",{exact:false}).count(),0);
+   await details.focus();await page.keyboard.press("Enter");
+   const profitDialog=page.getByRole("dialog",{name:/Profit \/ loss/});await profitDialog.waitFor();
+   for(const label of ["Booked sales","Costed sales","Recorded costs","Based on order dates in Ghana time","booked order needs costing"])assert.ok(await profitDialog.getByText(label,{exact:false}).first().isVisible(),label);
+   await page.keyboard.press("Escape");await profitDialog.waitFor({state:"hidden"});
+   const disclosure=dashboard.locator(".atelier-home-urgent-more");
+   assert.equal(await disclosure.getAttribute("open"),null);
+   await disclosure.locator("summary").click();
+   assert.ok(await disclosure.getByRole("button",{name:/Sample future design/}).isVisible());
+   await disclosure.locator("summary").click();
    for(const label of ["New order","Add customer","Take measurement","Record payment"])assert.ok(await quick.getByRole("button",{name:label,exact:true}).isVisible(),label);
    if(process.env.DASHBOARD_CAPTURE_DIR)await page.screenshot({path:process.env.DASHBOARD_CAPTURE_DIR+"/"+width+".png",fullPage:false});
    if(!before&&phone){
      assert.ok(metrics.masthead.h<=66,"compact masthead");
-     assert.ok(metrics.money.h<=260,"compact profit section keeps all details");
+     assert.ok(metrics.money.h<=220,"compact profit section keeps all details");
      assert.ok(metrics.quick.y<metrics.nav.y,"quick actions appear above dock");
-     assert.ok(metrics.quick.bottom<=metrics.nav.y+1,"all quick actions visible before the bottom dock in the sample 320/390px viewport");
+     assert.ok(metrics.quick.bottom<=metrics.nav.y+48,"quick actions fit or require minimal scroll with two urgent orders");
      for(const btn of await quick.getByRole("button").all()){const b=await btn.boundingBox();assert.ok(b.width>=44&&b.height>=44);}
      const logo=header.getByRole("img",{name:"Sewsiness",exact:true}),title=header.getByRole("heading",{name:"Dashboard",exact:true}),bell=header.getByRole("button",{name:/Notifications/}),account=header.getByRole("button",{name:"Account menu"});
      for(const btn of await dashboard.locator("[data-dashboard-money-summary] button").all()){
@@ -77,9 +90,24 @@ try{
      await quick.getByRole("button",{name:"Record payment",exact:true}).click();
      const dialog=page.getByRole("dialog",{name:"Record payment"});await dialog.waitFor();
      await page.keyboard.press("Escape");await dialog.waitFor({state:"hidden"});
-     const finance=dashboard.getByRole("button",{name:/Payments and balances in Finance/i});
+     const finance=dashboard.getByRole("button",{name:"Finance",exact:true});
      await finance.click();
      await header.getByRole("heading",{name:"Finance",exact:true}).waitFor();
+     if(width===390){
+       // All booked sales equal costed sales, so omit only the duplicate
+       // surface metric; the complete amounts remain in the details.
+       fixtures["/api/dashboard"].orders=[order,second];
+       fixtures["/api/orders"]=[order,second];
+       await page.goto(new URL("/app",base).href);
+       await dashboard.locator("[data-dashboard-money-summary][data-metric-count='2']").waitFor();
+       assert.equal(await dashboard.locator("[data-dashboard-money-summary] > div").count(),2);
+       await dashboard.getByRole("button",{name:"Profit calculation details",exact:true}).click();
+       await profitDialog.getByText("Costed sales",{exact:true}).waitFor();
+       await page.keyboard.press("Escape");await profitDialog.waitFor({state:"hidden"});
+       await page.evaluate(()=>document.documentElement.style.fontSize="125%");
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"no horizontal overflow with larger text");
+       await page.evaluate(()=>document.documentElement.style.removeProperty("font-size"));
+     }
    }
    console.log(width+"px "+JSON.stringify(metrics));
   }finally{await page.close()}
