@@ -41,6 +41,8 @@ export async function POST(req:Request){
  wav=await readWav(req);if(!wav)return out({error:"Record a valid short mono WAV clip (up to 12 seconds)."},400);
  if(req.signal.aborted)return out({error:"Voice request cancelled."},499);
  const reservation=await reserveCloudSpeech(ctx,config);
+    // Recheck consent after reservation, immediately before any provider dispatch.
+    if(!await validateAIDispatchConsent(ctx,req,"cloudAudio","cloudflare",req.headers.get("x-sewsiness-hands-free")==="yes"))return out({error:aiConsentMessage},403);
  const text=await transcribeCloudSpeech(config,wav,req.signal);
  // Only confirmed success clears the lease. Uncertain/failed provider calls
  // remain reserved with a 90-second lease; no retry or refund.

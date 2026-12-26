@@ -20,7 +20,7 @@ export async function GET(){
     if(!await aiAdultEligible(ctx))return response({enabled:false,consentRequired:true});
     const plan=await stylePlan(ctx),config=await styleConfiguration();
     if(!conversationReady(config))return response({enabled:false});
-    const usage=await styleUsage(ctx,plan,config);return response({enabled:true,textRemaining:usage.textRemaining,sharedDailyCapacityLimited:usage.sharedDailyCapacityLimited});
+    const usage=await styleUsage(ctx,plan,config);return response({enabled:true,provider:"cloudflare",textRemaining:usage.textRemaining,sharedDailyCapacityLimited:usage.sharedDailyCapacityLimited});
   }catch(e){return styleError(e);}
 }
 export async function POST(req:Request){
@@ -39,8 +39,10 @@ export async function POST(req:Request){
       if(!saved||saved.revision!==memoryRevision)return response({error:"Saved preferences changed. Review before sending again."},409);
       approvedPreferences=saved.preferences;
     }
-    if(!await aiAdultEligible(ctx))return response({error:aiConsentMessage},403);
+    if(!await validateAIDispatchConsent(ctx,req,"aiText",config.provider??""))return response({error:aiConsentMessage},403);
     await reserveStyleAttempt(ctx,plan,config,"text");
+    // Recheck consent after reservation, immediately before any provider dispatch.
+    if(!await validateAIDispatchConsent(ctx,req,"aiText",config.provider??""))return response({error:aiConsentMessage},403);
     return response({reply:await replyToStylist(config,turns,garmentAudience,approvedPreferences)});
   }catch(e){return styleError(e);}
 }

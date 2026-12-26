@@ -19,9 +19,11 @@ export async function POST(req: Request) {
     if(error||!customer) return Response.json({error:"Customer not found."},{status:404});
     if(mode==="guide") return Response.json({...localGuide(request),source:"guide"});
     if(!consent) return Response.json({error:"Confirm permission to send this garment brief to the AI provider."},{status:400});
-    if(!await aiAdultEligible(ctx))return Response.json({error:aiConsentMessage},{status:403});
     const config=await styleConfiguration();
+    if(!await validateAIDispatchConsent(ctx,req,"aiText",config.provider??""))return Response.json({error:aiConsentMessage},{status:403});
     await reserveStyleAttempt(ctx,plan,config,"text");
+    // Recheck consent after reservation, immediately before any provider dispatch.
+    if(!await validateAIDispatchConsent(ctx,req,"aiText",config.provider??""))return Response.json({error:aiConsentMessage},{status:403});
     return Response.json({...await generateStyleText(config,request),source:"ai"});
   } catch(e) { return styleError(e); }
 }

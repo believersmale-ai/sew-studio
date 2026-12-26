@@ -31,6 +31,8 @@ export async function POST(req:Request){
  if(!await validateAIDispatchConsent(ctx,req,"aiText","cloudflare",req.headers.get("x-sewsiness-automatic-turn")==="yes"))return out({error:aiConsentMessage},403);
  if(req.signal.aborted)return out({error:"Request cancelled."},499);
  const r=await reserveProfessional(ctx,config);
+    // Recheck consent after reservation, immediately before any provider dispatch.
+    if(!await validateAIDispatchConsent(ctx,req,"aiText","cloudflare",req.headers.get("x-sewsiness-automatic-turn")==="yes"))return out({error:aiConsentMessage},403);
  // Uncertain provider failures retain the lease and reservation; no retries.
  const result=await askProfessional(config,text,req.signal);
  await finishProfessional(ctx,r).catch(()=>{});

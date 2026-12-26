@@ -14,9 +14,11 @@ export async function POST(req:Request) {
     const plan=await stylePlan(ctx);
     const p=imageSchema.safeParse(await req.json().catch(()=>null));
     if(!p.success) return Response.json({error:"Confirm permission and provide a valid garment description."},{status:400});
-    if(!await aiAdultEligible(ctx))return Response.json({error:aiConsentMessage},{status:403});
     const config=await styleConfiguration();
+    if(!await validateAIDispatchConsent(ctx,req,"aiDesign",config.imageProvider??""))return Response.json({error:aiConsentMessage},{status:403});
     await reserveStyleAttempt(ctx,plan,config,"image");
+    // Recheck consent after reservation, immediately before any provider dispatch.
+    if(!await validateAIDispatchConsent(ctx,req,"aiDesign",config.imageProvider??""))return Response.json({error:aiConsentMessage},{status:403});
     return Response.json({imageUrl:await generateStyleImage(config,p.data.concept)});
   } catch(e) { return styleError(e); }
 }

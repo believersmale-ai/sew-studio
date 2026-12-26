@@ -22,6 +22,7 @@ import {
   FileText,
 } from "lucide-react";
 
+import { useCurrentAIConsent, confirmStandingConsent } from "@/components/atelier/useCurrentAIConsent";
 import { StylistConversation } from "@/components/atelier/StylistConversation";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -307,6 +308,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
 function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   const { go } = useNav();
   const user = useAuth(s=>s.user);
+  const sameScope=()=>{const active=useAuth.getState().user;return !!user&&active?.id===user.id&&active?.shopId===user.shopId&&active?.role===user.role;};
 
   const { data, isLoading, isError, refetch } = useQuery<CustomerDetail>({
     queryKey: ["customer", customerId],
@@ -317,6 +319,9 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;conversationEnabled?:boolean;sharedDailyCapacityLimited?:boolean;consentRequired?:boolean}>({
     queryKey:["style-assist-status",customerId,user?.id,user?.shopId],queryFn:()=>apiGet("/api/style-assist/status"),retry:false,staleTime:0,enabled:!!user,gcTime:0,
   });
+  const privacy=useCurrentAIConsent();
+  const textStanding=usage.data?.textProvider==="cloudflare"?privacy.revision("aiText"):null;
+  const imageStanding=usage.data?.imageProvider==="cloudflare"?privacy.revision("aiDesign"):null;
   const [consent,setConsent]=useState(false);
   const [source,setSource]=useState<"guide"|"ai"|null>(null);
   const [request, setRequest] = useState<DesignRequest>(EMPTY_REQUEST);
@@ -349,7 +354,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
 
   // ---------- generate ----------
   const handleGenerate = async (mode:"guide"|"ai") => {
-    if(mode==="ai" && (!consent || !usage.data?.textRemaining || usage.data?.consentRequired)) return;
+    if(mode==="ai" && ((!consent&&!textStanding) || !usage.data?.textRemaining || usage.data?.consentRequired)) return;
     if (generating || savingKey || visualizingKeys.size) return;
     if (request.budget.trim() && (!Number.isFinite(Number(request.budget)) || Number(request.budget)<0)) { toast.error("Enter a valid non-negative budget."); return; }
     if (!request.garmentType.trim()) {
@@ -361,8 +366,11 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     setGenerationError("");
     setGenerating(true);
     try {
+      const signal=styleTimeout(60_000);
+      const revision=mode==="ai"?textStanding:null;
+      if(mode==="ai"&&(revision?!await confirmStandingConsent(privacy.current,revision,["aiText"],signal):!(await privacy.current(signal))?.adultEligible))throw Error("Your AI privacy choice changed. Reopen the page and review your privacy settings.");
       const payload = {
-        customerId,mode,consent,
+        customerId,mode,consent:mode==="ai"?Boolean(consent||revision):consent,
         request: {
           ...request,
           budget: request.budget ? Number(request.budget) : undefined,
@@ -373,8 +381,9 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         dataConfidence: DataConfidence;
         confidenceNote: string;
         concepts: Omit<ConceptDraft, "tempId">[];
-      }>("/api/style-assist/generate", {method:"POST",body:JSON.stringify(payload),signal:styleTimeout(60_000)});
+      }>("/api/style-assist/generate", {method:"POST",body:JSON.stringify(payload),signal,headers:revision?{"X-Sewsiness-Standing-Revision":revision}:undefined});
 
+      if(!sameScope())return;
       setSource(res.source);
       setDataConfidence(res.dataConfidence);
       setConfidenceNote(res.confidenceNote ?? "");
@@ -405,17 +414,20 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   // ---------- visualize ----------
   const handleVisualize = async (concept: ConceptFields) => {
     const key = conceptKey(concept);
-    if (!key || generating || savingKey || visualizingKeys.size || !consent || !usage.data?.imageRemaining || usage.data?.consentRequired) return;
+    if (!key || generating || savingKey || visualizingKeys.size || (!consent&&!imageStanding) || !usage.data?.imageRemaining || usage.data?.consentRequired) return;
     setVisualizingKeys((prev) => new Set(prev).add(key));
     try {
+      const signal=styleTimeout(70_000),revision=imageStanding;
+      if(revision?!await confirmStandingConsent(privacy.current,revision,["aiDesign"],signal):!(await privacy.current(signal))?.adultEligible)throw Error("Your design privacy choice changed. Reopen the page and review your privacy settings.");
       const res = await api<{ imageUrl: string }>(
         "/api/style-assist/visualize",
-        {method:"POST",signal:styleTimeout(70_000),body:JSON.stringify({consent,
+        {method:"POST",signal,headers:revision?{"X-Sewsiness-Standing-Revision":revision}:undefined,body:JSON.stringify({consent:Boolean(consent||revision),
           concept: {conceptName:concept.conceptName,silhouette:concept.silhouette??"",fabric:concept.fabric??"",
             colour:concept.colour??"",neckline:concept.neckline??"",sleeveStyle:concept.sleeveStyle??"",
             length:concept.length??"",embellishment:concept.embellishment??"",...conceptGarmentContext(concept,request)}
         })}
       );
+      if(!sameScope())return;
       const imageUrl = res.imageUrl;
       if (!imageUrl) throw new Error("No concept image was returned.");
 
@@ -637,6 +649,8 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
             onGenerate={handleGenerate}
             generating={generating}
             consent={consent}
+            textStanding={Boolean(textStanding)}
+            imageStanding={Boolean(imageStanding)}
             onConsent={setConsent}
             usage={usage.data}
             usageLoading={usage.isLoading}
@@ -691,7 +705,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     onVisualize={() => handleVisualize(draft)}
                     onConvert={() => handleConvert(draft)}
                     visualizing={visualizingKeys.has(draft.tempId)}
-                    canVisualize={consent && !usage.data?.consentRequired && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
+                    canVisualize={(consent||Boolean(imageStanding)) && !usage.data?.consentRequired && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
                     saving={!!savingKey || generating}
                   />
                 </div>
@@ -721,7 +735,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     onVisualize={() => handleVisualize(concept)}
                     onConvert={() => handleConvert(concept)}
                     visualizing={visualizingKeys.has(concept.id)}
-                    canVisualize={consent && !usage.data?.consentRequired && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
+                    canVisualize={(consent||Boolean(imageStanding)) && !usage.data?.consentRequired && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
                     saving={false}
                   />
                 </div>
@@ -1072,13 +1086,15 @@ function DesignRequestForm({
   value,
   onChange,
   onGenerate,
-  generating,consent,onConsent,usage,usageLoading,generationError,
+  generating,consent,textStanding,imageStanding,onConsent,usage,usageLoading,generationError,
 }: {
   value: DesignRequest;
   onChange: (v: DesignRequest) => void;
   onGenerate: (mode:"guide"|"ai") => void;
   generating: boolean;
   consent: boolean;
+  textStanding:boolean;
+  imageStanding:boolean;
   onConsent: (value:boolean)=>void;
   usage?: {period:string;imagePeriod:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;sharedDailyCapacityLimited?:boolean;consentRequired?:boolean};
   usageLoading:boolean;
@@ -1223,18 +1239,19 @@ function DesignRequestForm({
             <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-xs font-medium text-[#800020] [&::-webkit-details-marker]:hidden">AI providers and data use <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary>
             <p className="text-xs text-stone-700 leading-relaxed pb-2">Concepts: {usage?.textProvider??"the selected provider"}. Sketches: {usage?.imageProvider??"the selected provider"}. Confirm that the customer has agreed to this use.</p>
           </details>
-          <label className="flex items-start min-h-11 gap-2 text-sm leading-snug text-[#30161E] cursor-pointer rounded-md bg-[#FCF8F9] p-2">
+          {(textStanding||imageStanding)&&<p className="mt-2 text-sm text-[#30161E]">Your saved Cloudflare permission covers {textStanding&&imageStanding?"concepts and sketches":textStanding?"concepts":"sketches"}. By choosing the AI action you confirm you reviewed the garment-only description and have the customer’s permission.</p>}
+          {(!textStanding||!imageStanding)&&<label className="flex items-start min-h-11 gap-2 text-sm leading-snug text-[#30161E] cursor-pointer rounded-md bg-[#FCF8F9] p-2">
             <input type="checkbox" checked={consent} onChange={e=>onConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#800020]" />
             I have permission to send the non-identifying garment description to the AI provider.
-          </label>
+          </label>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !consent || usage?.consentRequired || !usage?.textRemaining || !value.garmentType.trim()} size="lg"><Sparkles aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
+          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || (!consent&&!textStanding) || usage?.consentRequired || !usage?.textRemaining || !value.garmentType.trim()} size="lg"><Sparkles aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
           <PremiumButton onClick={()=>onGenerate("guide")} disabled={generating || !value.garmentType.trim()} variant="outline">Free style guide (not AI)</PremiumButton>
         </div>
         {generationError && <div role="alert" className="rounded-lg border border-[#E8B6B6] bg-[#FFF6F5] p-3 text-sm text-[#8A2020]"><p className="font-semibold">Could not generate concepts</p><p className="mt-1">{generationError} Your brief is still here. You can retry or use the free style guide.</p></div>}
         {!value.garmentType.trim() && <p className="text-xs text-stone-700">Enter a garment type to begin.</p>}
-        {value.garmentType.trim() && !consent && <p className="text-xs text-stone-700">Confirm permission to enable AI concepts, or use the free style guide.</p>}
+        {value.garmentType.trim() && !consent && !textStanding && <p className="text-xs text-stone-700">Confirm permission to enable AI concepts, or use the free style guide.</p>}
       </div>
     </SectionCard>
   );
