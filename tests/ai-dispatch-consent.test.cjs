@@ -72,3 +72,27 @@ test("isolated PostgreSQL actual saved consent and actual API handlers: adult, s
   assert.equal((await speech.POST(audio(current.revision))).status,403);assert.equal((await pro.POST(text(current.revision))).status,403);assert.equal(reserves,4);assert.equal(provider,2);
  }finally{await pool.end();}
 });
+test("actual concept, sketch and stylist routes enforce purpose/provider and recheck after reservation; free guide works without adult",async()=>{
+ let adult=false,choices=new Set(),config={provider:"cloudflare",imageProvider:"cloudflare"},reserved=0,provider=0,revoke=false;
+ const guard=load("src/lib/ai-dispatch-consent.server.ts",{"@/lib/account-consent.server":{accountConsentState:async()=>({adultEligible:adult}),hasCurrentStandingConsent:async(c,p,v,r)=>adult&&r===revision&&v==="cloudflare"&&choices.has(p)}});
+ const customer={id:"fixture-customer"},ctxWithCustomer={...ctx,db:{from:()=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:customer,error:null})})}};
+ const base={"@/lib/db/session":{getTenant:async()=>ctxWithCustomer},"@/lib/ai-dispatch-consent.server":guard,"@/lib/style-assist.server":{stylePlan:async()=>"trial",reserveStyleAttempt:async()=>{reserved++;if(revoke)adult=false},styleError:()=>Response.json({error:"fixture"},{status:500}),styleUsage:async()=>({textRemaining:4})},"@/lib/style-assist-provider":{styleConfiguration:async()=>config,generateStyleText:async()=>{provider++;return {concepts:[]}},generateStyleImage:async()=>{provider++;return "fake"}}};
+ const parser={safeParse:d=>({success:true,data:d})};
+ const generate=load("src/app/api/style-assist/generate/route.ts",{...base,"@/lib/style-assist-policy":{generationSchema:parser,localGuide:()=>({concepts:[]})}});
+ const sketch=load("src/app/api/style-assist/visualize/route.ts",{...base,"@/lib/style-assist-policy":{imageSchema:parser}});
+ const stylist=load("src/app/api/style-assist/conversation/route.ts",{...base,"@/lib/style-conversation-policy":{conversationSchema:parser},"@/lib/style-conversation-provider":{conversationReady:()=>true,replyToStylist:async()=>{provider++;return "fixture"}},"@/lib/invitation-origin":{isInvitationOriginAllowed:()=>true},"@/lib/assistant-preferences.server":{memoryAvailable:()=>false,readPreferences:async()=>null}},{STYLE_CONVERSATION_ENABLED:"true"});
+ const req=(body,standing=true)=>new Request("https://sewsiness.com",{method:"POST",headers:{"content-type":"application/json",...(standing?{"x-sewsiness-standing-revision":revision}:{})},body:JSON.stringify(body)});
+ const concept={customerId:customer.id,mode:"ai",consent:true,request:{garmentType:"dress"}},image={consent:true,concept:{garmentType:"dress"}},chat={customerId:customer.id,consent:true,turns:[{role:"user",text:"Suggest a neckline"}],garmentAudience:"womenswear"};
+ assert.equal((await generate.POST(req({...concept,mode:"guide"},false))).status,200);
+ for(const [route,body] of [[generate,concept],[sketch,image],[stylist,chat]])assert.equal((await route.POST(req(body))).status,403);
+ assert.equal(provider,0);assert.equal(reserved,0);
+ adult=true;choices.add("aiText");
+ assert.equal((await generate.POST(req(concept))).status,200);assert.equal((await stylist.POST(req(chat))).status,200);assert.equal((await sketch.POST(req(image))).status,403);
+ choices.add("aiDesign");assert.equal((await sketch.POST(req(image))).status,200);assert.equal(provider,3);assert.equal(reserved,3);
+ config={provider:"openai",imageProvider:"openai"};
+ for(const [route,body] of [[generate,concept],[sketch,image],[stylist,chat]])assert.equal((await route.POST(req(body))).status,403);
+ assert.equal(provider,3);assert.equal(reserved,3);
+ config={provider:"cloudflare",imageProvider:"cloudflare"};revoke=true;
+ for(const [route,body] of [[generate,concept],[sketch,image],[stylist,chat]]){adult=true;assert.equal((await route.POST(req(body))).status,403);}
+ assert.equal(provider,3);assert.equal(reserved,6);
+});

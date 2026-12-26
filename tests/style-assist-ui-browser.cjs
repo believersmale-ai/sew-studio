@@ -5,7 +5,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3253");
 assert.equal(base.hostname,"127.0.0.1");
 // Synthetic local-only API fixtures; no real AI calls or data writes.
 (async()=>{
-const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox"]});
+const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
  for(const [width,height] of [[320,700],[390,780],[768,850],[1440,900]]){
   const phone=width<768;
@@ -13,8 +13,9 @@ try{
   const garment=audience==="menswear"?"Kaftan":"Evening dress";
   const audienceLabel=audience==="menswear"?"Menswear":"Womenswear";
   const conceptName=audience==="menswear"?"Tailored kaftan":"Tailored evening dress";
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
   try{
+   await page.addInitScript(()=>{window.SpeechRecognition=undefined;if(window.speechSynthesis){window.speechSynthesis.getVoices=()=>[];window.speechSynthesis.speak=()=>{throw Error("No audio expected")};window.speechSynthesis.cancel=()=>{};}});
    const studioName=width===320?"A Long Example Studio Name":"Example Atelier";
    const user={id:"fixture-owner",role:"madam",fullName:"Sample Owner",email:"owner@example.invalid",shopId:"synthetic-studio",shop:{id:"synthetic-studio",name:studioName,currency:"GHS",plan:"enterprise"}};
    const customer={id:"fixture-customer",name:"Sample customer",phone:"",email:"",customerType:"Regular",preferredStyles:"Classic, Minimalist",favouriteColours:"Burgundy, Gold",coloursToAvoid:"Lime",favouriteFabrics:"Cotton, linen",preferredFit:"Relaxed tailored"};

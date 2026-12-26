@@ -368,7 +368,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     try {
       const signal=styleTimeout(60_000);
       const revision=mode==="ai"?textStanding:null;
-      if(mode==="ai"&&(revision?!await confirmStandingConsent(privacy.current,revision,["aiText"],signal):!(await privacy.current(signal))?.adultEligible))throw Error("Your AI privacy choice changed. Reopen the page and review your privacy settings.");
+      if(mode==="ai"&&(revision?!await confirmStandingConsent(privacy.current,revision,["aiText"],signal):!(await privacy.current(signal))?.adultEligible)){setGenerationError("Your AI privacy choice changed. Reopen the page and review your privacy settings.");return;}
       const payload = {
         customerId,mode,consent:mode==="ai"?Boolean(consent||revision):consent,
         request: {
@@ -418,7 +418,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     setVisualizingKeys((prev) => new Set(prev).add(key));
     try {
       const signal=styleTimeout(70_000),revision=imageStanding;
-      if(revision?!await confirmStandingConsent(privacy.current,revision,["aiDesign"],signal):!(await privacy.current(signal))?.adultEligible)throw Error("Your design privacy choice changed. Reopen the page and review your privacy settings.");
+      if(revision?!await confirmStandingConsent(privacy.current,revision,["aiDesign"],signal):!(await privacy.current(signal))?.adultEligible){toast.error("Your design privacy choice changed. Reopen the page and review your privacy settings.");return;}
       const res = await api<{ imageUrl: string }>(
         "/api/style-assist/visualize",
         {method:"POST",signal,headers:revision?{"X-Sewsiness-Standing-Revision":revision}:undefined,body:JSON.stringify({consent:Boolean(consent||revision),

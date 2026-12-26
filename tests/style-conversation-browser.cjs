@@ -6,11 +6,11 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3268");
 assert.equal(base.hostname,"127.0.0.1");
 const before=process.env.STYLE_BASELINE==="1";
 (async()=>{
-const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox"]});
+const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
  for(const [width,height] of [[390,780],[1440,900]]){
   const phone=width<768;
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
   try{
    const studioName=width===320?"A Long Example Studio Name":"Example Atelier";
    const user={id:"fixture-owner",role:"madam",fullName:"Sample Owner",email:"owner@example.invalid",shopId:"synthetic-studio",shop:{id:"synthetic-studio",name:studioName,currency:"GHS",plan:"enterprise"}};
@@ -26,6 +26,7 @@ try{
    const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{conversationEnabled:true,plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
    let requests=0,remaining=9,activeIdentity=user,memories=new Map(),memoryWrites=0,memoryRevision=null;
    const identityScope=()=>createHash("sha256").update(`${activeIdentity.id}:${activeIdentity.shopId}`).digest("hex");
+   if(process.env.STUDIO_VOICE_NAV_TEST!=="1"){memoryRevision=randomUUID();memories.set(identityScope(),{revision:memoryRevision,preferences:{language:"en-GH",tone:"concise",garmentAudience:"menswear",designStyle:"classic",workHabit:"step-by-step"}});memoryWrites=1;}
    const voiceSupported=width===1440;
    await page.addInitScript(({voiceSupported})=>{
      window.__spoken=[];window.__speechStarted=0;
