@@ -13,7 +13,7 @@ import {menuForView,type MenuKey} from "@/lib/menu-config";
 import {useLocalStudioSpeech} from "@/components/atelier/useLocalStudioSpeech";
 import {AssistantMemoryPanel} from "@/components/atelier/AssistantMemoryPanel";
 import {VoiceSessionControls} from "@/components/atelier/VoiceSessionControls";
-type Message={side:"you"|"assistant";text:string};
+type Message={side:"you"|"assistant";text:string;alert?:boolean};
 type Candidate={command:StudioCommand;review:string;source:string;last:Fact|null};
 export function StudioVoiceNavigation(){
  const user=useAuth(s=>s.user);
@@ -32,13 +32,13 @@ function StudioConversation(){
  const visible=sections.flatMap(s=>s.items).filter(item=>{const key=menuForView(item.to);return key&&enabled[key]===true&&roleAccess.access[key]?.view===true;}),entitlements=getPlanEntitlements(user.shop.plan,user.shop.trial_ends_at,new Date(),academyPaidUntil);
  const mayWrite=(key:MenuKey)=>user.role==="madam"&&enabled[key]===true&&roleAccess.access[key]?.edit===true&&entitlements.canWrite(key);
  const sameScope=()=>{const s=useAuth.getState();return s.status==="authenticated"&&s.user?.id===user.id&&s.user.shopId===user.shopId&&s.user.role===user.role;};
- const reply=(value:string)=>{setMessages(m=>[...m,{side:"assistant" as const,text:value}].slice(-12));if(speech.localVoice&&callRef.current&&readAloud)speech.speak(value);};
+ const reply=(value:string,alert=false)=>{setMessages(m=>[...m,{side:"assistant" as const,text:value,alert}].slice(-12));if(speech.localVoice&&callRef.current&&readAloud)speech.speak(value);};
  const send=async()=>{
   if(!text.trim()||pending.current||speech.recording||speech.speaking)return;
   const source=text.trim(),context=last;
   setCandidate(null);setError("");setMessages(m=>[...m,{side:"you" as const,text:source}].slice(-12));
   const intent=interpretStudio(source,context,visible,mayWrite);
-  if(intent.kind==="clarify"){if(intent.context)setLast(intent.context);reply(intent.reply);setError(intent.reply);setText("");return;}
+  if(intent.kind==="clarify"){if(intent.context)setLast(intent.context);reply(intent.reply,true);setText("");return;}
   if(intent.kind==="open"){const review=intent.review??`I can open ${intent.command.label}. No record will be created or saved.`;setCandidate({command:intent.command,review,source,last:context});reply(review);return;}
   const ctrl=new AbortController();request.current=ctrl;pending.current=true;setWaiting(true);setText("");
   try{
@@ -74,9 +74,9 @@ function StudioConversation(){
  return <section aria-label="Studio voice navigation" className="mx-4 mt-3 rounded-2xl border border-[#800020]/15 bg-white p-3 md:mx-8">
   <button type="button" className="flex min-h-11 w-full items-center gap-2 text-left font-semibold text-[#800020]" aria-expanded={open} onClick={()=>{if(open)end();setOpen(!open);}}><MessageCircle size={20}/>Ask Sewsiness <span className="ml-auto text-sm font-normal">{open?"Close":"Open"}</span><ChevronDown className={open?"rotate-180":""} size={16}/></button>
   {open&&<div className="space-y-3 text-sm max-w-3xl mx-auto">
-   <p className="text-stone-600">Your studio, by conversation. Check your work, open pages and prepare forms. Studio facts stay in Sewsiness; no external AI is used for them.</p>
+   <p className="text-stone-600">Check your studio or prepare an unsaved form. Studio facts stay in Sewsiness.</p>
    <div aria-label="Conversation" role="log" aria-live="polite" className="space-y-2 max-h-80 overflow-y-auto rounded-xl bg-[#fcf8f8] p-3">
-    {!messages.length?<p className="max-w-[90%] rounded-2xl border bg-white p-3 text-[#3b0010]">Hello! What would you like to do in your studio today?</p>:messages.map((m,i)=><div key={i} className={m.side==="you"?"ml-auto w-fit max-w-[90%] rounded-2xl bg-[#800020] p-3 text-white":"max-w-[90%] w-fit rounded-2xl border bg-white p-3 text-stone-800"}>{m.text}</div>)}
+    {!messages.length?<p className="max-w-[90%] rounded-2xl border bg-white p-3 text-[#3b0010]">Hello! What would you like to do in your studio today?</p>:messages.map((m,i)=><div key={i} role={m.alert?"alert":undefined} className={m.side==="you"?"ml-auto w-fit max-w-[90%] rounded-2xl bg-[#800020] p-3 text-white":"max-w-[90%] w-fit rounded-2xl border bg-white p-3 text-stone-800"}>{m.text}</div>)}
     {waiting&&<p role="status">Checking your studio…</p>}
    </div>
    {!messages.length&&<div className="flex flex-wrap gap-2">{prompts.map(p=><button key={p.label} type="button" className="min-h-11 rounded-full border border-[#800020]/20 px-3 text-[#800020]" onClick={()=>{setText(p.text);setCandidate(null);}}>{p.label}</button>)}</div>}

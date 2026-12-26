@@ -3,7 +3,7 @@ import type { MenuKey } from "./menu-config";
 import type { NavigationItem } from "./workspace-navigation";
 
 export const topics = ["orders", "tasks", "fittings", "receipts"] as const;
-export const periods = ["today", "tomorrow", "overdue", "week", "month"] as const;
+export const periods = ["today", "tomorrow", "overdue", "week", "next-week", "next7", "month"] as const;
 export type Topic = typeof topics[number];
 export type Period = typeof periods[number];
 export type Fact = {topic:Topic;period:Period};
@@ -11,7 +11,7 @@ export type Intent = {kind:"fact";fact:Fact}|{kind:"open";command:StudioCommand;
 const labels:Record<Topic,string>={orders:"orders",tasks:"tasks",fittings:"fittings",receipts:"recorded payments"};
 const menus:Record<Topic,MenuKey>={orders:"orders",tasks:"tasks",fittings:"fittings",receipts:"payments"};
 export const factMenu=(topic:Topic)=>menus[topic];
-export const periodLabel:Record<Period,string>={today:"today",tomorrow:"tomorrow",overdue:"overdue",week:"in the next 7 days",month:"this month"};
+export const periodLabel:Record<Period,string>={today:"today",tomorrow:"tomorrow",overdue:"overdue",week:"this week (Monday–Sunday)","next-week":"next week (Monday–Sunday)",next7:"in the next 7 days",month:"this month"};
 export function ghanaDay(now:Date,offset=0) {const d=new Date(now.getTime()+offset*86400000);return d.toISOString().slice(0,10);}
 export function validAssistantDay(value:string|undefined,now=new Date()){return value===ghanaDay(now)||value===ghanaDay(now,1)?value:"";}
 export function windowFor(period:Period,now=new Date()) {
@@ -19,7 +19,11 @@ export function windowFor(period:Period,now=new Date()) {
  if(period==="today")return {from:start,to:tomorrow};
  if(period==="tomorrow")return {from:tomorrow,to:ghanaDay(now,2)};
  if(period==="overdue")return {from:null,to:start};
- if(period==="week")return {from:start,to:ghanaDay(now,8)};
+ if(period==="next7")return {from:tomorrow,to:ghanaDay(now,8)};
+ if(period==="week"||period==="next-week"){
+   const sinceMonday=(now.getUTCDay()+6)%7,offset=period==="next-week"?7:0;
+   return {from:ghanaDay(now,offset-sinceMonday),to:ghanaDay(now,offset-sinceMonday+7)};
+ }
  const month=start.slice(0,7)+"-01";
  const d=new Date(month+"T00:00:00Z");d.setUTCMonth(d.getUTCMonth()+1);
  return {from:month,to:d.toISOString().slice(0,10)};
@@ -45,8 +49,8 @@ export function interpretStudio(text:string,last:Fact|null,visible:readonly Navi
  const exact=resolveStudioCommand(text,visible,mayWrite);
  if(exact)return {kind:"open",command:exact};
  // Read-only natural questions. Follow-up period is bounded to one known topic.
- const follow=message.match(/^(?:and |what about |how about |what of )?(today|tomorrow|this month|next week|overdue)$/);
- const period:Period|undefined=/\boverdue\b|\blate\b|\bpast due\b/.test(message)?"overdue":/\btomorrow\b/.test(message)?"tomorrow":/\btoday\b/.test(message)?"today":/\b(this|next) week\b|\bnext 7 days\b/.test(message)?"week":/\bthis month\b|\bmonthly\b/.test(message)?"month":undefined;
+ const follow=message.match(/^(?:and |what about |how about |what of )?(today|tomorrow|this month|this week|next week|next 7 days|overdue)$/);
+ const period:Period|undefined=/\boverdue\b|\blate\b|\bpast due\b/.test(message)?"overdue":/\btomorrow\b/.test(message)?"tomorrow":/\btoday\b/.test(message)?"today":/\bthis week\b/.test(message)?"week":/\bnext week\b/.test(message)?"next-week":/\bnext 7 days\b/.test(message)?"next7":/\bthis month\b|\bmonthly\b/.test(message)?"month":undefined;
  const words:Topic[]=[];
  if(/\borders?\b|\bdeliveries\b/.test(message))words.push("orders");
  if(/\btasks?\b|\bassignments?\b/.test(message))words.push("tasks");
@@ -65,6 +69,6 @@ export function interpretStudio(text:string,last:Fact|null,visible:readonly Navi
 export function factReply(fact:Fact,result:{count:number;amount?:number;currency?:string;asOf:string}) {
  const label=periodLabel[fact.period];
  if(fact.topic==="receipts")return `${result.currency} ${new Intl.NumberFormat("en-GH",{minimumFractionDigits:2,maximumFractionDigits:2}).format(result.amount??0)} in recorded payments ${label} (${result.count} payment records). This is receipts, not profit or booked sales.`;
- const noun=labels[fact.topic];
- return fact.period==="overdue"?`You have ${result.count} overdue ${noun} in your authorized studio records (Ghana time).`:`You have ${result.count} ${noun} scheduled or due ${label} in your authorized studio records (Ghana time).`;
+ const noun=result.count===1?labels[fact.topic].slice(0,-1):labels[fact.topic];
+ return fact.period==="overdue"?`You have ${result.count} overdue ${noun} (Ghana time). Say “show them” to open the relevant list.`:`You have ${result.count} ${noun} due ${label} (Ghana time). Say “show them” to open the relevant list.`;
 }

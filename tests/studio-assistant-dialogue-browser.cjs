@@ -13,6 +13,9 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    await page.addInitScript(()=>{window.SpeechRecognition=undefined;if(window.speechSynthesis){window.speechSynthesis.getVoices=()=>[];window.speechSynthesis.speak=()=>{throw Error("Unexpected voice")};window.speechSynthesis.cancel=()=>{};}});
    await page.route("**/*",async route=>{
     const req=route.request(),url=new URL(req.url());if(url.origin!==base.origin)return route.abort();
+    // Existing idle-session heartbeat is not a business mutation. Mock it and
+    // disallow every other non-GET, including order/task/payment saves.
+    if(req.method()==="POST"&&url.pathname==="/api/auth/studio-activity")return route.fulfill({json:{ok:true}});
     if(!["GET","HEAD"].includes(req.method())){writes.push(url.pathname);return route.abort();}
     if(url.pathname==="/api/auth/me")return route.fulfill({json:{user:identity}});
     if(url.pathname==="/api/role-access")return route.fulfill({json:{role:identity.role,access}});
@@ -30,7 +33,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    const open=async()=>{await nav.getByRole("button",{name:/Ask Sewsiness/}).click();};
    const send=async(text)=>{await nav.getByRole("textbox",{name:"Review your command"}).fill(text);await nav.getByRole("button",{name:"Review action"}).click();};
    await open();await send("How many orders are overdue?");await log.getByText(/3 overdue orders/).waitFor();assert.equal(requests.length,1);
-   await send("What about tomorrow?");await log.getByText(/1 orders scheduled or due tomorrow/).waitFor();assert.equal(requests.length,2);
+   await send("What about tomorrow?");await log.getByText(/1 order due tomorrow/).waitFor();assert.equal(requests.length,2);
    if(process.env.STYLE_CAPTURE_DIR)await page.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/assistant-conversation-"+width+".png"});
    await send("show them");await nav.getByRole("button",{name:"Open page"}).waitFor();await nav.getByRole("button",{name:"Cancel",exact:true}).click();
    assert.equal(requests.length,2);
@@ -42,15 +45,16 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    denyPrepare=false;await send("Prepare a new order for tomorrow");await nav.getByRole("button",{name:"Open page"}).click();
    await page.getByText("3. Schedule & priority",{exact:false}).waitFor();const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
    const dateInputs=page.locator("input[type=date]");assert.ok((await dateInputs.evaluateAll(es=>es.map(e=>e.value))).includes(tomorrow));
-   assert.equal(writes.length,0);
+   assert.deepEqual(writes,[]);
    await open();await send("Make a task for a fitting due tomorrow");await nav.getByRole("button",{name:"Open page"}).click();
-   const dialog=page.getByRole("dialog",{name:"New Task"});await dialog.waitFor();assert.equal(await dialog.getByLabel("Title").inputValue(),"Fitting");assert.equal(await dialog.locator("input[type=date]").inputValue(),tomorrow);assert.equal(writes.length,0);
+   const dialog=page.getByRole("dialog",{name:"New Task"});await dialog.waitFor();assert.equal(await dialog.getByLabel("Title").inputValue(),"Fitting");assert.equal(await dialog.locator("input[type=date]").inputValue(),tomorrow);assert.deepEqual(writes,[]);
    if(process.env.STYLE_CAPTURE_DIR)await page.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/assistant-prepared-task-"+width+".png"});
-   await dialog.getByRole("button",{name:"Cancel"}).click();
+   await dialog.getByRole("button",{name:"Cancel"}).click();await dialog.waitFor({state:"hidden"});await page.waitForTimeout(200);
+   await page.getByRole("button",{name:"New task",exact:true}).click();await dialog.waitFor();await page.waitForFunction(()=>document.querySelector("#task-title")?.value==="");assert.equal(await dialog.getByLabel("Title").inputValue(),"");assert.equal(await dialog.locator("input[type=date]").inputValue(),"");await dialog.getByRole("button",{name:"Cancel"}).click();
    // Reload as another account and verify no previous conversations or typed results survive.
    identity={...user,id:"different-user",shopId:"different-shop",shop:{...user.shop,id:"different-shop"},role:"staff"};access.payments.view=false;access.orders.edit=false;await page.reload();await nav.waitFor();await open();assert.equal(await log.getByText(/3 overdue orders/).count(),0);
    await send("How much money received this month?");await log.getByText(/do not have access/).waitFor();await send("Prepare a new order for tomorrow");await log.getByText(/do not have permission/).waitFor();assert.equal(await nav.getByRole("button",{name:"Open page"}).count(),0);
-   assert.equal(writes.length,0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   assert.deepEqual(writes,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    console.log(width+"px: local dialogue, follow-up, correct scope only, denied writes, exact confirmed form prefill, role/account isolation, no mutations");
   }finally{await page.close();}
  }

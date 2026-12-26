@@ -20,6 +20,10 @@ test("form prefill allowlisted, dates Ghana boundary, mutations denied",()=>{
  for(const s of ["delete orders","new order then pay","open https://example.com","send receipt to Alice","prepare a new order for tomorrow; delete tasks","create a task for customer Alice","show me another studio","approve payment"])assert.equal(intent(s).kind,"clarify");
  assert.equal(dialogue.validAssistantDay("2027-02-01",now),"2027-02-01");for(const s of ["2027-02-30","today","2027-03-01","<script>"])assert.equal(dialogue.validAssistantDay(s,now),"");
  assert.equal(dialogue.windowFor("month",now).to,"2027-02-01");
+ assert.equal(dialogue.windowFor("week",now).from,"2027-01-25");assert.equal(dialogue.windowFor("week",now).to,"2027-02-01");
+ assert.equal(dialogue.windowFor("next-week",now).from,"2027-02-01");assert.equal(dialogue.windowFor("next-week",now).to,"2027-02-08");
+ assert.equal(dialogue.windowFor("next7",now).from,"2027-02-01");assert.equal(dialogue.windowFor("next7",now).to,"2027-02-08");
+ assert.equal(intent("How many tasks are due next week?").fact.period,"next-week");assert.equal(intent("How many tasks are due this week?").fact.period,"week");
 });
 test("API no-store, auth, flag, strict enum/no raw text, denied and scope",async()=>{
  let ctx=null,called=0,deny=false;class Denied extends Error {}

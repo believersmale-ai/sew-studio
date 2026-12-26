@@ -1049,7 +1049,13 @@ function NewTaskDialog({
     setNotes("");
   };
 
-  useEffect(()=>{if(open && initialDraft && !task){setTitle(initialDraft.title);setDueDate(initialDraft.dueDate);}},[open,initialDraft,task]);
+  useEffect(()=>{
+    if(task)return;
+    // Any new-task dialog opening starts clean, including manual Cancel and
+    // assistant-to-manual re-entry. Do not inherit a previous unsaved draft.
+    reset();
+    if(open&&initialDraft){setTitle(initialDraft.title);setDueDate(initialDraft.dueDate);}
+  },[open,initialDraft,task]);
   useEffect(() => {
     if (!task) return;
     setTitle(task.title);
