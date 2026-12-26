@@ -18,13 +18,15 @@ async function readWav(req:Request){
 export async function GET(req:Request){
  try{if(req.headers.get("sec-fetch-site")==="cross-site")return out({enabled:false},403);const ctx=await getTenant();if(!ctx)return out({enabled:false},401);
  if(process.env.STYLE_CLOUD_SPEECH_ENABLED!=="true")return out({enabled:false});
- return out(await speechAvailability(ctx,await styleConfiguration()));
+ const availability=await speechAvailability(ctx,await styleConfiguration());
+ return out({...availability,handsFree:availability.enabled&&process.env.STUDIO_HANDSFREE_ENABLED==="true"});
  }catch{return out({enabled:false},503);}
 }
 export async function POST(req:Request){
  let wav:Uint8Array|null=null;
  try{
  if(!isInvitationOriginAllowed(req)||req.headers.get("sec-fetch-site")==="cross-site"||req.headers.get("content-type")!=="audio/wav"||req.headers.get("x-sewsiness-audio-consent")!=="yes")return out({error:"Recording consent or request format is missing."},403);
+ if(req.headers.get("x-sewsiness-hands-free")==="yes"&&process.env.STUDIO_HANDSFREE_ENABLED!=="true")return out({error:"Hands-free conversation is unavailable."},403);
  const ctx=await getTenant();if(!ctx)return out({error:"Unauthorized"},401);
  if(process.env.STYLE_CLOUD_SPEECH_ENABLED!=="true")return out({error:"Cloud microphone is unavailable."},503);
  const config=await styleConfiguration();if(!cloudSpeechReady(config))return out({error:"Cloud microphone is unavailable."},503);
