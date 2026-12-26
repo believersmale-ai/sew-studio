@@ -1,6 +1,7 @@
 import {getPool} from "@/lib/db/pool";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AIPrivacySection } from "@/components/site/AIConsentLegalSections";
 import { LegalPage } from "@/components/site/SiteShell";
 import ReactMarkdown from "react-markdown";
 import { loadWebsiteContent } from "@/lib/website-content.server";
@@ -31,11 +32,11 @@ export default async function PrivacyPage() {
     console.error("[privacy] could not load handbook policy", error);
   }
   if (approved.trim() && !approved.includes("proposed for management approval")) {
-    return <LegalPage title="Privacy Policy"><ReactMarkdown>{approved}</ReactMarkdown>{readyToWear}</LegalPage>;
+    return <LegalPage title="Privacy Policy"><ReactMarkdown>{approved}</ReactMarkdown>{readyToWear}<AIPrivacySection email={CONTACT.generalEmail}/></LegalPage>;
   }
   // An admin can replace this text from /admin/website (Legal pages). Empty = the built-in text below.
   if (legal.privacyMarkdown.trim()) {
-    return <LegalPage title="Privacy Policy"><ReactMarkdown>{legal.privacyMarkdown}</ReactMarkdown>{readyToWear}</LegalPage>;
+    return <LegalPage title="Privacy Policy"><ReactMarkdown>{legal.privacyMarkdown}</ReactMarkdown>{readyToWear}<AIPrivacySection email={CONTACT.generalEmail}/></LegalPage>;
   }
   return (
     <LegalPage title="Privacy Policy">
@@ -134,6 +135,7 @@ export default async function PrivacyPage() {
         <p>Sewsiness is made for people who sew for a living. It is not aimed at children, and we do not knowingly collect information from them.</p>
       </section>
 
+      <AIPrivacySection email={CONTACT.generalEmail}/>
       <section>
         <h2>Changes to this policy</h2>
         <p>
