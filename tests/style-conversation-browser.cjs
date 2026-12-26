@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const {randomUUID,createHash}=require("node:crypto");
 const {chromium}=require("playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3268");
 assert.equal(base.hostname,"127.0.0.1");
@@ -22,7 +23,8 @@ try{
    const enabled=Object.fromEntries(keys.map(k=>[k,true]));
    const access=Object.fromEntries(keys.map(k=>[k,{view:true,edit:true}]));
    const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
-   let requests=0,remaining=9;
+   let requests=0,remaining=9,activeIdentity=user,memories=new Map(),memoryWrites=0,memoryRevision=null;
+   const identityScope=()=>createHash("sha256").update(`${activeIdentity.id}:${activeIdentity.shopId}`).digest("hex");
    const voiceSupported=width===1440;
    await page.addInitScript(({voiceSupported})=>{
      window.__spoken=[];window.__speechStarted=0;
@@ -33,16 +35,20 @@ try{
        abort(){} stop(){this.onend?.();}
      }:undefined;
      window.speechSynthesis.getVoices=()=>voiceSupported?[{localService:true,lang:"en-GB"}]:[];
-     window.speechSynthesis.speak=(msg)=>window.__spoken.push(msg.text);
+     window.speechSynthesis.speak=(msg)=>{window.__spoken.push(msg.text);setTimeout(()=>msg.onend?.(),50);};
      window.speechSynthesis.cancel=()=>{};
      window.SpeechSynthesisUtterance=class {constructor(text){this.text=text;}}
    },{voiceSupported});
    await page.route("**/*",async route=>{
      const req=route.request(),url=new URL(req.url());
      if(url.origin!==base.origin)return route.abort();
+     if(url.pathname==="/api/auth/me")return route.fulfill({json:{user:activeIdentity}});
+     if(url.pathname==="/api/auth/assistant-preferences"){
+       const scope=identityScope();let memory=memories.get(scope)??null;if(req.method()==="GET")return route.fulfill({json:{available:true,scope,memory}});const d=req.postDataJSON();assert.equal(d.scope,scope);assert.equal(d.expectedRevision,memory?.revision??null);if(req.method()==="PUT"){assert.equal(d.consent,true);assert.equal(Object.keys(d.preferences).sort().join(","),"designStyle,garmentAudience,language,tone,workHabit");memory={revision:randomUUID(),preferences:d.preferences};memories.set(scope,memory);memoryRevision=memory.revision;memoryWrites++;}else if(req.method()==="DELETE"){memories.delete(scope);memory=null;memoryWrites++;}else throw Error("Unexpected memory mutation");return route.fulfill({json:{scope,available:true,memory}});
+     }
      if(url.pathname==="/api/style-assist/conversation"){
        if(req.method()==="GET")return route.fulfill({json:{enabled:true,textRemaining:remaining}});
-       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.consent,true);assert.equal(data.turns.length,requests===0?1:3);assert.equal(data.garmentAudience,requests===0?"menswear":"womenswear");assert.doesNotMatch(JSON.stringify(data.turns),/fixture|Sample customer|measurement/);requests++;remaining--;
+       const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.consent,true);assert.equal(data.turns.length,requests===0?1:3);assert.equal(data.garmentAudience,requests===0?"menswear":"womenswear");assert.equal(data.memoryRevision,requests===0?memoryRevision:undefined);assert.equal(data.memoryConsent,requests===0?true:undefined);assert.equal(data.approvedPreferences,undefined);assert.doesNotMatch(JSON.stringify(data.turns),/fixture|Sample customer|measurement/);requests++;remaining--;
        return route.fulfill({json:{reply:requests===1?"A round neckline is a practical option.":"Cotton poplin gives the neckline clean structure."}});
      }
      if(req.method()==="POST" && url.pathname==="/api/style-assist/generate"){
@@ -61,8 +67,11 @@ try{
      const command=nav.getByRole("textbox",{name:"Review your command"}),review=nav.getByRole("button",{name:"Review action"});
      await command.fill("delete all orders");await review.click();await nav.getByRole("alert").waitFor();assert.equal(await nav.getByRole("button",{name:"Open page"}).count(),0);
      if(phone){await command.fill("show finance");await review.click();assert.equal(await nav.getByRole("button",{name:"Open page"}).count(),0);}
-     if(voiceSupported){await page.evaluate(()=>window.__speechTranscript="show overdue orders");await nav.getByLabel(/Use the microphone locally/).check();await nav.getByRole("button",{name:"Speak",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#studio-assistant-command").value==="show overdue orders");assert.equal(await page.evaluate(()=>window.__speechStarted),1);await page.evaluate(()=>{window.__speechStarted=0;window.__speechTranscript=undefined;});}else await command.fill("show overdue orders");await review.click();await nav.getByRole("button",{name:"Open page"}).waitFor();
-     if(process.env.STYLE_CAPTURE_DIR)await nav.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/studio-command-"+width+".png"});
+     const panel=nav.getByRole("region",{name:"Personalize your assistant"});await panel.getByRole("button",{name:/Personalize your assistant/}).click();const save=panel.getByRole("button",{name:"Save preferences"});assert.equal(await save.isEnabled(),false);await panel.getByLabel("Language preference").selectOption("en-GH");await panel.getByLabel("Reply tone").selectOption("concise");await panel.getByLabel("Garment style preference").selectOption("menswear");await panel.getByLabel("Design look").selectOption("classic");await panel.getByLabel("How I like guidance").selectOption("step-by-step");assert.equal(memoryWrites,0);await panel.getByLabel(/I choose to remember/).check();await save.click();await panel.getByText(/Currently remembered:/).waitFor();assert.equal(memoryWrites,1);
+     if(process.env.STYLE_CAPTURE_DIR)await panel.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/personalization-"+width+".png",style:'body *{visibility:hidden!important} section[aria-label="Personalize your assistant"],section[aria-label="Personalize your assistant"] *{visibility:visible!important}'});
+     await nav.getByRole("button",{name:"Start voice session"}).click();assert.equal(await page.evaluate(()=>window.__speechStarted),0);
+     if(voiceSupported){await page.evaluate(()=>window.__speechTranscript="show overdue orders");await nav.getByLabel(/Allow the microphone locally/).check();await nav.getByRole("button",{name:"Speak (up to 15 seconds)",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#studio-assistant-command").value==="show overdue orders");assert.equal(await page.evaluate(()=>window.__speechStarted),1);await page.evaluate(()=>{window.__speechStarted=0;window.__speechTranscript=undefined;});}else await command.fill("show overdue orders");await review.click();await nav.getByRole("button",{name:"Open page"}).waitFor();
+     if(process.env.STYLE_CAPTURE_DIR)await nav.getByRole("region",{name:"In-app voice session"}).screenshot({path:process.env.STYLE_CAPTURE_DIR+"/studio-command-"+width+".png",style:'body *{visibility:hidden!important} section[aria-label="In-app voice session"],section[aria-label="In-app voice session"] *{visibility:visible!important}'});
      await nav.getByRole("button",{name:"Open page"}).click();await page.evaluate(()=>window.__spoken=[]);await page.getByRole("heading",{name:"Orders",exact:true}).first().waitFor();
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }
@@ -75,17 +84,21 @@ try{
    const send=section.getByRole("button",{name:"Send to stylist"}),text=section.getByRole("textbox",{name:"Your garment-only message"}),consent=section.getByLabel(/I reviewed the text/);
    assert.equal(await send.isEnabled(),false);
    await section.getByLabel("Garment style").selectOption("menswear");
+   await section.getByRole("button",{name:"Start voice session"}).click();await section.getByText(voiceSupported?"Voice session active":"Text fallback active",{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.__speechStarted),0);
    if(voiceSupported){
-     const mic=section.getByRole("button",{name:/Speak/});await mic.waitFor();assert.equal(await mic.isEnabled(),false);await section.getByLabel(/Allow short microphone/).check();await mic.click();await page.waitForFunction(()=>document.querySelector("#stylist-message").value.includes("round neckline"));assert.equal(await page.evaluate(()=>window.__speechStarted),1);assert.equal(requests,0);await section.getByLabel(/Read replies aloud/).check();
-   }else{await section.getByText(/Local speech recognition is not supported/).waitFor();await text.fill("Can we make a round neckline?");}
-   assert.equal(await send.isEnabled(),false);await consent.check();await text.fill("Can we make a softer round neckline?");assert.equal(await send.isEnabled(),false);await consent.check();await send.click();await section.getByText("A round neckline is a practical option.",{exact:false}).waitFor();assert.equal(requests,1);
-   if(voiceSupported)assert.equal(await page.evaluate(()=>window.__spoken.length),1);
+     const mic=section.getByRole("button",{name:/Speak/});await mic.waitFor();assert.equal(await mic.isEnabled(),false);await section.getByLabel(/Allow the microphone locally/).check();await mic.click();await page.waitForFunction(()=>document.querySelector("#stylist-message").value.includes("round neckline"));assert.equal(await page.evaluate(()=>window.__speechStarted),1);assert.equal(requests,0);await section.getByLabel(/Read replies aloud/).check();
+   }else{await section.getByText(/Local speech recognition is not available/).waitFor();await text.fill("Can we make a round neckline?");}
+   assert.equal(await send.isEnabled(),false);await consent.check();await text.fill("Can we make a softer round neckline?");assert.equal(await send.isEnabled(),false);await consent.check();await section.getByLabel(/Use these saved preferences for this reply only/).check();assert.equal(await send.isEnabled(),false);await consent.check();await send.click();await section.getByText("A round neckline is a practical option.",{exact:false}).waitFor();assert.equal(requests,1);
+   if(voiceSupported){assert.equal(await page.evaluate(()=>window.__spoken.length),1);await section.getByText("Your turn",{exact:true}).waitFor();}
    await text.fill("What fabric suits the neckline?");await consent.check();await section.getByLabel("Garment style").selectOption("womenswear");assert.equal(await send.isEnabled(),false);await consent.check();await send.click();await page.waitForFunction(()=>document.querySelector("#stylist-message").value==="");assert.equal(requests,2);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await section.getByText("Cotton poplin gives the neckline clean structure.",{exact:false}).waitFor();
-   if(process.env.STYLE_CAPTURE_DIR)await section.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/conversation-"+width+".png",style:"[data-workspace-header],[data-workspace-bottom-nav],nextjs-portal{visibility:hidden!important}"});
-   await section.getByRole("button",{name:"Clear conversation"}).click();assert.equal(await section.getByText("A round neckline is a practical option.",{exact:false}).count(),0);
-   console.log(width+"px: safe editable transcript/typed conversation, shared allowance, no external request passed");
+   if(process.env.STYLE_CAPTURE_DIR)await section.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/conversation-"+width+".png",style:'body *{visibility:hidden!important} section[aria-label="Talk to the stylist"],section[aria-label="Talk to the stylist"] *{visibility:visible!important}'});
+   const originalScope=identityScope();await section.getByRole("button",{name:"End session"}).click();assert.equal(await section.getByText("A round neckline is a practical option.",{exact:false}).count(),0);assert.equal(await section.getByRole("button",{name:/Speak \(up to/}).count(),0);
+   async function reopen(){await page.reload();if(phone)await page.getByRole("button",{name:"Workspace menu",exact:true}).click();await page.getByRole("button",{name:"Style assist",exact:true}).click();await page.getByRole("combobox",{name:"Choose a customer"}).click();await page.getByRole("option",{name:/Sample customer/}).click();await section.getByRole("button",{name:/Talk to your stylist/}).click();}
+   activeIdentity={...user,id:"fixture-other-user"};await reopen();assert.equal(await section.getByLabel(/Use these saved preferences/).count(),0);const otherPanel=section.getByRole("region",{name:"Personalize your assistant"});await otherPanel.getByRole("button",{name:/Personalize your assistant/}).click();assert.equal(await otherPanel.getByText(/Currently remembered:/).count(),0);
+   activeIdentity={...user,shopId:"fixture-other-studio",shop:{...user.shop,id:"fixture-other-studio",name:"Other studio"}};await reopen();assert.equal(await section.getByLabel(/Use these saved preferences/).count(),0);assert.ok(memories.has(originalScope));activeIdentity=user;await reopen();await section.getByLabel(/Use these saved preferences/).waitFor();await otherPanel.getByRole("button",{name:/Personalize your assistant/}).click();await otherPanel.getByRole("button",{name:"Turn off and delete my preferences"}).click();await otherPanel.getByRole("button",{name:/Off/}).waitFor();assert.equal(memories.has(originalScope),false);assert.equal(memoryWrites,2);assert.equal(await section.getByLabel(/Use these saved preferences/).count(),0);assert.equal(requests,2);
+   console.log(width+"px: explicit voice start/end, consent, editable transcript, shared quota, account/studio isolation, preference clear, no external request passed");
   }finally{await page.close()}
  }
 }finally{await browser.close()}
