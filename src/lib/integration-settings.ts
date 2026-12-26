@@ -18,7 +18,7 @@ import { getPool } from "@/lib/db/pool";
  * decrypt the secrets.
  */
 
-export type SettingGroup = "email" | "notifications" | "ai" | "payments";
+export type SettingGroup = "email" | "notifications" | "ai" | "payments" | "assistant";
 export type SettingKind = "text" | "url" | "number" | "bool" | "secret";
 
 export interface SettingDef {
@@ -70,6 +70,11 @@ export const SETTING_DEFS: SettingDef[] = [
   // ── AI ───────────────────────────────────────────────────────────────────
   { key: "anthropic_api_key", env: "ANTHROPIC_API_KEY", group: "ai", kind: "secret", label: "Anthropic API key", help: "Powers Style Assist concepts only when Anthropic is selected; Trend Insights remains separate." },
   { key: "anthropic_model", env: "ANTHROPIC_MODEL", group: "ai", kind: "text", label: "Anthropic model", default: "claude-haiku-5-5" },
+  // Separate bounded OpenAI interpreter; these settings alone never enable usage.
+  { key: "openai_intent_requested", group: "assistant", kind: "bool", label: "Request optional OpenAI interpretation pilot", default: "false", help: "Off by default. Requires explicit spend approval, separately pinned company project and key fingerprint in server configuration. This does not activate GPT-Live or paid Style Assist." },
+  { key: "openai_intent_project", group: "assistant", kind: "text", label: "Dedicated OpenAI project ID", placeholder: "proj_…", help: "Company-owned restricted project, only after CEO approval. Must match the server-approved project." },
+  { key: "openai_intent_key", group: "assistant", kind: "secret", label: "Dedicated restricted OpenAI project API key", help: "Separate from the existing Style Assist key. Requires dedicated settings encryption. Stored encrypted; activation also requires its exact server-approved SHA-256 fingerprint." },
+  { key: "openai_intent_budget_cents", group: "assistant", kind: "number", label: "Lifetime pilot reservation cap (US cents)", default: "0", help: "0–500, default 0. Reserve one cent per attempt, no refunds or automatic reset; server approval must match. No paid training/voice subscription." },
   { key: "openai_api_key", env: "OPENAI_API_KEY", group: "ai", kind: "secret", label: "OpenAI API key", help: "Powers Style Assist concepts (OpenAI selected) and sketches." },
   { key: "openai_image_model", env: "OPENAI_IMAGE_MODEL", group: "ai", kind: "text", label: "OpenAI image model", default: "gpt-image-2.6-flare" },
   { key: "anthropic_api_url", env: "ANTHROPIC_API_URL", group: "ai", kind: "url", label: "Anthropic API address", default: "https://api.anthropic.com/v1/messages", help:"Legacy setting; Style Assist pins the official provider host.", advanced: true },
@@ -228,11 +233,13 @@ export function validateSetting(def: SettingDef, raw: string): string | null {
   if (v === "") return null;
   const aiLimits: Record<string, number> = {
     style_trial_text_limit:12,style_trial_image_limit:4,style_paid_text_limit:200,style_paid_image_limit:100,
-    style_platform_text_limit:5000,style_platform_image_limit:1000,
+    style_platform_text_limit:5000,style_platform_image_limit:1000,openai_intent_budget_cents:500,
   };
   if (Object.hasOwn(aiLimits, def.key)) {
     return /^\d+$/.test(v) && Number(v)<=aiLimits[def.key] ? null : `${def.label} must be a whole number between 0 and ${aiLimits[def.key]}.`;
   }
+  if(def.key==="openai_intent_project"&&!/^proj_[A-Za-z0-9_-]{8,100}$/.test(v))return "Enter a dedicated OpenAI project ID.";
+  if(def.key==="openai_intent_key"&&(!/^sk-proj-[A-Za-z0-9_-]{20,500}$/.test(v)||usingFallbackEncryptionKey()))return "Use a restricted project key and configure dedicated SETTINGS_ENCRYPTION_KEY first.";
   if (def.key==="style_text_provider" && !["cloudflare","openai","anthropic"].includes(v)) return "Choose cloudflare, openai or anthropic.";
   if (def.key==="style_image_provider" && !["cloudflare","openai"].includes(v)) return "Choose cloudflare or openai.";
   if (def.key==="style_cloudflare_account" && !/^[a-f0-9]{32}$/i.test(v)) return "Enter a valid Cloudflare account ID.";
