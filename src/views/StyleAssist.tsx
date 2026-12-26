@@ -36,7 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { apiGet, apiPost, apiPatch } from "@/lib/api";
+import { api, apiGet, apiPost, apiPatch, apiErrorMessage } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import type {
   Customer,
@@ -151,6 +151,13 @@ const REJECT_REASONS = [
 // Helpers
 // ============================================================
 
+function styleTimeout(ms:number):AbortSignal{
+  if(typeof AbortSignal.timeout==="function") return AbortSignal.timeout(ms);
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(new DOMException("Request timed out","TimeoutError")),ms);
+  return controller.signal;
+}
+
 function listToChips(s?: string | null): string[] {
   if (!s) return [];
   return s
@@ -199,7 +206,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
   return (
     <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
       <PageHeader
-        eyebrow="AI Design Studio"
+        eyebrow="Design Studio"
         eyebrowIcon={Sparkles}
         title="Style assist"
         subtitle="Generate bespoke concepts, visualize them, and convert to orders."
@@ -210,7 +217,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
           <SectionCard bodyClassName="p-0 overflow-hidden">
             <div className="border-b border-[#E4DEDD] pb-4">
               <h2 className="text-base font-semibold">Choose a customer</h2>
-              <p className="mt-1 text-sm text-stone-600">Use the customer’s preferences and measurements to create style concepts.</p>
+              <p className="mt-1 text-sm text-stone-600">Use the garment brief to create concepts. Review the customer’s measurements separately.</p>
             </div>
 
             {/* Picker body */}
@@ -271,6 +278,11 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   });
 
   // local UI state
+  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number}>({
+    queryKey:["style-assist-status",customerId],queryFn:()=>apiGet("/api/style-assist/status"),retry:false,staleTime:0,
+  });
+  const [consent,setConsent]=useState(false);
+  const [source,setSource]=useState<"guide"|"ai"|null>(null);
   const [request, setRequest] = useState<DesignRequest>(EMPTY_REQUEST);
   const [drafts, setDrafts] = useState<ConceptDraft[]>([]);
   const [dataConfidence, setDataConfidence] = useState<DataConfidence | null>(
@@ -299,7 +311,8 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     )[0];
 
   // ---------- generate ----------
-  const handleGenerate = async () => {
+  const handleGenerate = async (mode:"guide"|"ai") => {
+    if(mode==="ai" && (!consent || !usage.data?.textRemaining)) return;
     if (generating || savingKey || visualizingKeys.size) return;
     if (request.budget.trim() && (!Number.isFinite(Number(request.budget)) || Number(request.budget)<0)) { toast.error("Enter a valid non-negative budget."); return; }
     if (!request.garmentType.trim()) {
@@ -311,18 +324,20 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     setGenerating(true);
     try {
       const payload = {
-        customerId,
+        customerId,mode,consent,
         request: {
           ...request,
           budget: request.budget ? Number(request.budget) : undefined,
         },
       };
-      const res = await apiPost<{
+      const res = await api<{
+        source:"guide"|"ai";
         dataConfidence: DataConfidence;
         confidenceNote: string;
         concepts: Omit<ConceptDraft, "tempId">[];
-      }>("/api/style-assist/generate", payload);
+      }>("/api/style-assist/generate", {method:"POST",body:JSON.stringify(payload),signal:styleTimeout(60_000)});
 
+      setSource(res.source);
       setDataConfidence(res.dataConfidence);
       setConfidenceNote(res.confidenceNote ?? "");
       const newDrafts: ConceptDraft[] = (res.concepts ?? []).map((c, i) => ({
@@ -340,22 +355,27 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
       );
     } catch (e) {
       toast.error("Could not generate concepts.", {
-        description: e instanceof Error ? e.message : undefined,
+        description: apiErrorMessage(e),
       });
     } finally {
       setGenerating(false);
+      void usage.refetch();
     }
   };
 
   // ---------- visualize ----------
   const handleVisualize = async (concept: ConceptFields) => {
     const key = conceptKey(concept);
-    if (!key || generating || savingKey || visualizingKeys.has(key)) return;
+    if (!key || generating || savingKey || visualizingKeys.size || !consent || !usage.data?.imageRemaining) return;
     setVisualizingKeys((prev) => new Set(prev).add(key));
     try {
-      const res = await apiPost<{ imageUrl: string }>(
+      const res = await api<{ imageUrl: string }>(
         "/api/style-assist/visualize",
-        { concept }
+        {method:"POST",signal:styleTimeout(70_000),body:JSON.stringify({consent,
+          concept: {conceptName:concept.conceptName,silhouette:concept.silhouette??"",fabric:concept.fabric??"",
+            colour:concept.colour??"",neckline:concept.neckline??"",sleeveStyle:concept.sleeveStyle??"",
+            length:concept.length??"",embellishment:concept.embellishment??"",garmentType:("garmentType" in concept && typeof concept.garmentType === "string"?concept.garmentType:request.garmentType)}
+        })}
       );
       const imageUrl = res.imageUrl;
       if (!imageUrl) throw new Error("No concept image was returned.");
@@ -375,9 +395,10 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
       toast.success("Concept visualized.");
     } catch (e) {
       toast.error("Could not visualize concept.", {
-        description: e instanceof Error ? e.message : undefined,
+        description: apiErrorMessage(e),
       });
     } finally {
+      void usage.refetch();
       setVisualizingKeys((prev) => {
         const next = new Set(prev);
         next.delete(key);
@@ -484,7 +505,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     return (
       <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
         <PageHeader
-          eyebrow="AI Design Studio"
+          eyebrow="Design Studio"
           eyebrowIcon={Sparkles}
           title="Style assist"
           subtitle="Loading the customer profile…"
@@ -504,7 +525,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     return (
       <div className="p-5 md:p-8 max-w-[1300px] mx-auto w-full">
         <PageHeader
-          eyebrow="AI Design Studio"
+          eyebrow="Design Studio"
           eyebrowIcon={Sparkles}
           title="Style assist"
         />
@@ -536,14 +557,14 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
       </button>
 
       <PageHeader
-        eyebrow="AI Design Studio"
+        eyebrow="Design Studio"
         eyebrowIcon={Sparkles}
         title="Style assist"
         subtitle="Generate bespoke concepts, visualize them, and convert to orders."
         actions={
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#800020]/8 text-[#800020] text-xs font-semibold border border-[#800020]/15">
             
-            AI-powered
+            {usage.data?.textReady || usage.data?.imageReady ? "AI available" : "Free style guide"}
           </span>
         }
       />
@@ -570,6 +591,10 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
             onChange={setRequest}
             onGenerate={handleGenerate}
             generating={generating}
+            consent={consent}
+            onConsent={setConsent}
+            usage={usage.data}
+            usageLoading={usage.isLoading}
           />
 
           {/* Skeleton loaders while generating */}
@@ -589,7 +614,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                 <EmptyState
                   icon={Sparkles}
                   title="Ready when you are"
-                  description={`Fill in the design request and generate style suggestions for ${customer.name}.`}
+                  description={`Fill in the garment request and review the generated suggestions beside the customer’s measurements.`}
                 />
               </SectionCard>
             )}
@@ -600,7 +625,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
               <div className="flex items-center gap-2 px-1">
                 
                 <span className="text-xs text-stone-500 font-semibold">
-                  Fresh Concepts · {drafts.length}
+                  {source==="guide"?"Style guide (not AI-generated)":"AI concepts"} · {drafts.length}
                 </span>
                 <Separator className="flex-1" />
               </div>
@@ -618,6 +643,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     onVisualize={() => handleVisualize(draft)}
                     onConvert={() => handleConvert(draft)}
                     visualizing={visualizingKeys.has(draft.tempId)}
+                    canVisualize={consent && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
                     saving={!!savingKey || generating}
                   />
                 </div>
@@ -647,6 +673,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     onVisualize={() => handleVisualize(concept)}
                     onConvert={() => handleConvert(concept)}
                     visualizing={visualizingKeys.has(concept.id)}
+                    canVisualize={consent && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
                     saving={false}
                   />
                 </div>
@@ -1027,12 +1054,16 @@ function DesignRequestForm({
   value,
   onChange,
   onGenerate,
-  generating,
+  generating,consent,onConsent,usage,usageLoading,
 }: {
   value: DesignRequest;
   onChange: (v: DesignRequest) => void;
-  onGenerate: () => void;
+  onGenerate: (mode:"guide"|"ai") => void;
   generating: boolean;
+  consent: boolean;
+  onConsent: (value:boolean)=>void;
+  usage?: {period:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number};
+  usageLoading:boolean;
 }) {
   const set = <K extends keyof DesignRequest>(
     k: K,
@@ -1151,28 +1182,20 @@ function DesignRequestForm({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mt-5 pt-4 border-t border-[#EEDFE3]/70">
-        <p className="text-xs text-stone-400 leading-relaxed max-w-md">
-          The AI will craft three bespoke concepts using{" "}
-          <span className="text-[#800020] font-medium">
-            this customer&apos;s profile
-          </span>{" "}
-          as design context.
-        </p>
-        <PremiumButton
-          onClick={onGenerate}
-          loading={generating}
-          disabled={generating || !value.garmentType.trim()}
-          size="lg"
-        >
-          {generating ? (
-            <>Designing…</>
-          ) : (
-            <>
-               Generate Concepts
-            </>
-          )}
-        </PremiumButton>
+      <div className="space-y-3 mt-5 pt-4 border-t border-[#EEDFE3]/70">
+        <p className="text-sm text-stone-600">{usageLoading ? "Checking AI availability…" : usage
+          ? `AI allowance: ${usage.textRemaining} concept requests and ${usage.imageRemaining} sketches remaining (${usage.period}).`
+          : "AI allowance unavailable."} Shared daily limits apply. Each sketch request uses one allowance, including uncertain provider failures.</p>
+        <p className="text-xs text-stone-600">The free style guide uses no external AI. For AI requests, only the garment brief or selected garment description is sent to {usage?.textProvider??"the selected provider"} for concepts or {usage?.imageProvider??"the selected provider"} for sketches. Do not enter a name, contact details, sensitive notes or measurements. Confirm that the customer has agreed to this use.</p>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={consent} onChange={e=>onConsent(e.target.checked)} className="mt-1 accent-[#800020]" />
+          I have permission to send the non-identifying garment description to the AI provider.
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <PremiumButton onClick={()=>onGenerate("guide")} disabled={generating || !value.garmentType.trim()} variant="outline">Free style guide (not AI)</PremiumButton>
+          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !consent || !usage?.textRemaining || !value.garmentType.trim()} size="lg">Generate AI concepts</PremiumButton>
+        </div>
+        {!usage?.imageReady && <p className="text-xs text-stone-500">AI sketches are not connected. Ask the platform administrator.</p>}
       </div>
     </SectionCard>
   );
@@ -1215,6 +1238,7 @@ function ConceptCard({
   onVisualize,
   onConvert,
   visualizing,
+  canVisualize,
   saving,
 }: {
   concept: ConceptFields;
@@ -1224,6 +1248,7 @@ function ConceptCard({
   onVisualize: () => void;
   onConvert: () => void;
   visualizing: boolean;
+  canVisualize:boolean;
   saving: boolean;
 }) {
   const [rejecting, setRejecting] = useState(false);
@@ -1330,7 +1355,8 @@ function ConceptCard({
               <button
                 type="button"
                 onClick={onVisualize}
-                className="absolute inset-0 w-full h-full flex flex-col items-center justify-center gap-3 group hover:bg-[#f5f0eb]/60 transition"
+                disabled={!canVisualize}
+                className="disabled:opacity-60 absolute inset-0 w-full h-full flex flex-col items-center justify-center gap-3 group hover:bg-[#f5f0eb]/60 transition"
                 aria-label="Visualize concept"
               >
                 <div className="w-14 h-14 rounded-full bg-white border border-[#800020]/30 flex items-center justify-center group-hover:bg-[#800020] group-hover:border-[#800020] transition elevate-sm">
@@ -1341,7 +1367,7 @@ function ConceptCard({
                     Visualize Concept
                   </p>
                   <p className="text-[11px] text-stone-400 max-w-[200px] mt-1 leading-relaxed">
-                    Generate an AI concept image of this design
+                    {canVisualize?"Generate one AI sketch":"AI sketch requires permission and a remaining allowance"}
                   </p>
                 </div>
               </button>
@@ -1507,6 +1533,7 @@ function ConceptCard({
                 variant="outline"
                 size="sm"
                 onClick={onVisualize}
+                disabled={!canVisualize}
                 loading={visualizing}
               >
                 <Wand2 className="w-3.5 h-3.5" /> Visualize

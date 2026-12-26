@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
 import { describeSettings, saveSettings, usingFallbackEncryptionKey, SETTING_DEFS } from "@/lib/integration-settings";
+import { adminHasArea } from "@/lib/admin-access";
 import { getAppBaseUrl } from "@/lib/website-content.server";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ const noStore = { "Cache-Control": "no-store" };
 export async function GET(request: Request) {
   const session = await getSystemAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!adminHasArea(session,"integrations")) return NextResponse.json({error:"Integration administrator access required."},{status:403});
   try {
     return NextResponse.json(
       {
@@ -28,6 +30,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const session = await getSystemAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!adminHasArea(session,"integrations")) return NextResponse.json({error:"Integration administrator access required."},{status:403});
   const body = (await request.json().catch(() => null)) as { values?: unknown; clear?: unknown } | null;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
