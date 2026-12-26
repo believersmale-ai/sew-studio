@@ -8,7 +8,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
    const user={id:"fixture-owner",role:"madam",fullName:"Example Owner",email:"owner@example.invalid",shopId:"fixture-studio",shop:{id:"fixture-studio",name:"Example Atelier",currency:"GHS",plan:"enterprise"}};
    const customer={id:"fixture-customer",name:"Example customer",phone:"",email:""};
    const keys=["dashboard","orders","payments","customers","board","fittings","tasks","team","settings","costing","quote","style-assist","messages","projection","assets","contacts","asset-register","accra-runs","community","curriculum","webinars","progress","portfolio","certificate"],enabled=Object.fromEntries(keys.map(k=>[k,true])),access=Object.fromEntries(keys.map(k=>[k,{view:true,edit:true}]));
-   let clips=0,summary=0,stylist=0,cap=true,mode=true,fail=false;
+   let clips=0,summary=0,stylist=0,cap=true,mode=true,fail=false,localCooldown=false,lastSuccess=0;
    const settings={currency:"GHS",studioName:"Example Atelier"};
    const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[],measurements:[],feedback:[],styleConcepts:[]},"/api/style-assist/status":{conversationEnabled:true,plan:"trial",textProvider:"cloudflare",imageProvider:"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"},"/api/auth/assistant-preferences":{available:false,memory:null,scope:"a".repeat(64)}};
    await page.addInitScript(()=>{
@@ -23,7 +23,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
     if(url.pathname==="/api/studio-assistant/speech"){
      if(req.method()==="GET")return route.fulfill({json:{enabled:true,available:cap,handsFree:mode}});
      assert.equal(req.method(),"POST");clips++;const b=req.postDataBuffer();assert.ok(b.length>=8044&&b.length<=384044);assert.equal(b.subarray(0,4).toString(),"RIFF");assert.equal(b.readUInt32LE(4),b.length-8);assert.equal(b.readUInt16LE(20),1);assert.equal(b.readUInt16LE(22),1);assert.equal(b.readUInt32LE(24),16000);assert.equal(b.readUInt16LE(34),16);assert.equal(b.readUInt32LE(40),b.length-44);assert.equal(req.headers()["content-type"],"audio/wav");assert.equal(req.headers()["x-sewsiness-audio-consent"],"yes");assert.equal(req.headers()["x-sewsiness-hands-free"],"yes");assert.equal(url.search,"");
-     if(fail)return route.fulfill({status:503,json:{error:"fixture failure"}});return route.fulfill({json:{text:clips%2===1?"How many orders are overdue?":"Prepare a new order for tomorrow"}});
+     if(fail)return route.fulfill({status:503,json:{error:"fixture failure"}});if(localCooldown&&lastSuccess)assert.ok(Date.now()-lastSuccess>=15000,"server cooldown not respected");lastSuccess=localCooldown?Date.now():0;return route.fulfill({json:{text:clips%2===1||width===390&&clips===4?"How many orders are overdue?":"Prepare a new order for tomorrow"}});
     }
     if(url.pathname==="/api/studio-assistant/summary"){summary++;return route.fulfill({json:{count:2,asOf:new Date().toISOString(),scope:{userId:user.id,shopId:user.shopId,role:user.role}}});}
     if(url.pathname==="/api/style-assist/conversation"){if(req.method()==="POST"){stylist++;return route.fulfill({json:{reply:"A round neckline."}});}return route.fulfill({json:{enabled:true,textRemaining:9}});}
@@ -59,12 +59,16 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
    // a second turn after playback; the command still never opens on its own.
    if(width===1440){
     await page.evaluate(()=>{window.__localVoice=true;window.speechSynthesis.dispatchEvent(new Event("voiceschanged"));});
-    await consent.check();await start.click();await panel.getByText("Microphone off · reading reply…").waitFor();
+    localCooldown=true;await consent.check();await start.click();await panel.getByText("Microphone off · reading reply…").waitFor();
     const count=await page.evaluate(()=>window.__streams.length);await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>window.__streams.length),count);assert.ok(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))));
-    await nav.getByRole("button",{name:"Open page"}).waitFor({timeout:15000});await panel.getByText(/Review the action on screen/).waitFor();assert.equal(clips,4);assert.equal(summary,2);assert.equal(stylist,0);assert.equal(await page.evaluate(()=>window.__spoken),2);
+    await panel.getByText(/Ready in \d+ sec/).waitFor();assert.equal(clips,3);await page.waitForTimeout(800);assert.equal(clips,3);assert.equal(await page.evaluate(()=>window.__streams.length),count);assert.ok(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==="ended"))));if(process.env.STYLE_CAPTURE_DIR)await nav.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/hands-cooldown-"+width+".png"});await nav.getByRole("button",{name:"Open page"}).waitFor({timeout:25000});await panel.getByText(/Review the action on screen/).waitFor();assert.equal(clips,4);assert.equal(summary,2);assert.equal(stylist,0);assert.equal(await page.evaluate(()=>window.__spoken),2);
    }
    // An uncertain provider error ends the session without retry.
-   if(width===390){fail=true;await consent.check();await start.click();await panel.getByText(/Voice could not complete/).waitFor({timeout:15000});await page.waitForTimeout(1000);assert.equal(clips,3);assert.equal(await consent.isChecked(),false);fail=false;}
+   if(width===390){fail=true;await consent.check();await start.click();await panel.getByText(/Voice could not complete/).waitFor({timeout:15000});await page.waitForTimeout(1000);assert.equal(clips,3);assert.equal(await consent.isChecked(),false);fail=false;
+    await page.evaluate(()=>{window.__localVoice=true;window.speechSynthesis.dispatchEvent(new Event("voiceschanged"));});
+    await consent.check();await start.click();await panel.getByText(/Ready in \d+ sec/).waitFor({timeout:15000});assert.equal(clips,4);const count=await page.evaluate(()=>window.__streams.length);if(process.env.STYLE_CAPTURE_DIR)await nav.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/hands-cooldown-"+width+".png"});
+    await nav.getByRole("button",{name:"Close assistant"}).click();await nav.waitFor({state:"hidden"});await page.waitForTimeout(16000);assert.equal(clips,4);assert.equal(await page.evaluate(()=>window.__streams.length),count);await open();await panel.waitFor();assert.equal(await consent.isChecked(),false);
+   }
    mode=false;await page.reload();await open();await page.waitForTimeout(1000);assert.equal(await panel.count(),0);mode=true;
    cap=false;await page.reload();await open();await page.waitForTimeout(1000);assert.equal(await panel.count(),0);
    console.log(width+"px: auto PCM pause, summary, no automatic navigation/prepare, close/denial/blur release, unavailable fallback");

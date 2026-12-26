@@ -4,14 +4,17 @@ import {Mic,PhoneOff} from "lucide-react";
 import {encodeCanonicalPcm,SPEECH_SECONDS,SPEECH_STUDIO_LIMIT} from "@/lib/cloud-speech-policy";
 const endpoint="/api/studio-assistant/speech";
 const maxSession=90_000;
-type Phase="idle"|"opening"|"listening"|"transcribing"|"answering"|"speaking";
+// Conservative monotonic wait from confirmed response, not server request start.
+// Server reservation independently enforces the 15-second studio cooldown.
+const responseCooldown=15_500;
+type Phase="idle"|"opening"|"listening"|"transcribing"|"answering"|"speaking"|"cooldown";
 type Capture={context:AudioContext;stream?:MediaStream;node?:AudioWorkletNode;source?:MediaStreamAudioSourceNode;gain?:GainNode;samples?:Float32Array;count:number;voiced:number;quiet:number;timer?:ReturnType<typeof setTimeout>};
 export function HandsFreeStudio({disabled,onBusy,onTurn,stopSignal}:{disabled:boolean;onBusy:(value:boolean)=>void;onTurn:(text:string,signal:AbortSignal)=>Promise<{reply:string;stop?:boolean}>;stopSignal:boolean}){
- const [allowed,setAllowed]=useState(false),[consent,setConsent]=useState(false),[phase,setPhase]=useState<Phase>("idle"),[notice,setNotice]=useState(""),[voice,setVoice]=useState(false);
- const life=useRef(0),active=useRef(false),mounted=useRef(false),cap=useRef<Capture|null>(null),controller=useRef<AbortController|null>(null),deadline=useRef<ReturnType<typeof setTimeout>|null>(null),turns=useRef(0),utterance=useRef<SpeechSynthesisUtterance|null>(null),speakTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const [allowed,setAllowed]=useState(false),[consent,setConsent]=useState(false),[phase,setPhase]=useState<Phase>("idle"),[notice,setNotice]=useState(""),[voice,setVoice]=useState(false),[readyIn,setReadyIn]=useState(0);
+ const life=useRef(0),active=useRef(false),mounted=useRef(false),cap=useRef<Capture|null>(null),controller=useRef<AbortController|null>(null),deadline=useRef<ReturnType<typeof setTimeout>|null>(null),turns=useRef(0),utterance=useRef<SpeechSynthesisUtterance|null>(null),speakTimer=useRef<ReturnType<typeof setTimeout>|null>(null),cooldownTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const callbacks=useRef({onBusy,onTurn});callbacks.current={onBusy,onTurn};
  function release(c:Capture){clearTimeout(c.timer);if(c.node){c.node.port.onmessage=null;c.node.port.close();c.node.disconnect();}c.source?.disconnect();c.gain?.disconnect();c.stream?.getTracks().forEach(t=>t.stop());c.samples?.fill(0);void c.context.close().catch(()=>{});if(cap.current===c)cap.current=null;}
- function stop(reason=""){life.current++;active.current=false;controller.current?.abort();controller.current=null;if(deadline.current)clearTimeout(deadline.current);deadline.current=null;if(cap.current)release(cap.current);if(speakTimer.current)clearTimeout(speakTimer.current);speakTimer.current=null;if(utterance.current){utterance.current.onend=null;utterance.current.onerror=null;utterance.current=null;window.speechSynthesis?.cancel();}if(mounted.current){setConsent(false);setPhase("idle");setNotice(reason);callbacks.current.onBusy(false);}}
+ function stop(reason=""){life.current++;active.current=false;controller.current?.abort();controller.current=null;if(deadline.current)clearTimeout(deadline.current);deadline.current=null;if(cap.current)release(cap.current);if(speakTimer.current)clearTimeout(speakTimer.current);speakTimer.current=null;if(cooldownTimer.current)clearTimeout(cooldownTimer.current);cooldownTimer.current=null;if(utterance.current){utterance.current.onend=null;utterance.current.onerror=null;utterance.current=null;window.speechSynthesis?.cancel();}if(mounted.current){setConsent(false);setPhase("idle");setReadyIn(0);setNotice(reason);callbacks.current.onBusy(false);}}
  useEffect(()=>{mounted.current=true;const ctrl=new AbortController();void fetch(endpoint,{cache:"no-store",signal:ctrl.signal}).then(r=>r.ok?r.json():null).then(d=>{if(!ctrl.signal.aborted&&d?.enabled&&d?.available&&d?.handsFree===true&&window.isSecureContext&&typeof navigator.mediaDevices?.getUserMedia==="function"&&typeof window.AudioContext==="function"&&typeof window.AudioWorkletNode==="function")setAllowed(true);}).catch(()=>{});
  const refresh=()=>setVoice(Boolean(window.speechSynthesis?.getVoices().some(v=>v.localService&&v.lang.toLowerCase().startsWith("en"))));refresh();window.speechSynthesis?.addEventListener("voiceschanged",refresh);
  const hide=()=>{if(document.hidden)stop();},blur=()=>stop();document.addEventListener("visibilitychange",hide);window.addEventListener("blur",blur);window.addEventListener("pagehide",blur);
@@ -29,6 +32,13 @@ export function HandsFreeStudio({disabled,onBusy,onTurn,stopSignal}:{disabled:bo
   speakTimer.current=setTimeout(()=>{if(valid(id))stop("Local playback timed out. Read the reply on screen.");},20_000);
   try{window.speechSynthesis.speak(u);}catch{stop("Local voice playback unavailable. Read the reply on screen.");}
  }
+ function waitForCooldown(id:number,notBefore:number){
+  if(!valid(id))return;
+  const remaining=notBefore-performance.now();
+  if(remaining<=0){cooldownTimer.current=null;setReadyIn(0);void listen(id);return;}
+  setPhase("cooldown");setReadyIn(Math.ceil(remaining/1000));
+  cooldownTimer.current=setTimeout(()=>waitForCooldown(id,notBefore),Math.min(remaining,250));
+ }
  async function finish(c:Capture,id:number){if(!valid(id)||cap.current!==c)return;
   if(c.voiced<c.context.sampleRate*.25){stop("No speech detected. Nothing was sent.");return;}
   let bytes:Uint8Array;
@@ -39,10 +49,11 @@ export function HandsFreeStudio({disabled,onBusy,onTurn,stopSignal}:{disabled:bo
    const r=await fetch(endpoint,{method:"POST",body:new Blob([new Uint8Array(bytes)],{type:"audio/wav"}),headers:{"Content-Type":"audio/wav","X-Sewsiness-Audio-Consent":"yes","X-Sewsiness-Hands-Free":"yes"},cache:"no-store",signal:ctrl.signal});
    const data=await r.json();if(!valid(id)||ctrl.signal.aborted)return;
    if(!r.ok||typeof data.text!=="string"||!data.text.trim()){stop(r.status===429?"Free voice capacity or cooldown reached. Type instead.":"Voice could not complete. No retry was made; this attempt may count.");return;}
+   const notBefore=performance.now()+responseCooldown;
    bytes.fill(0);setPhase("answering");
    const result=await callbacks.current.onTurn(data.text.slice(0,240),ctrl.signal);if(!valid(id)||ctrl.signal.aborted)return;
    const end=result.stop||turns.current>=SPEECH_STUDIO_LIMIT;
-   const resume=()=>{if(!valid(id))return;if(end)stop(result.stop?"Review the action on screen. No action was opened.":"Session clip limit reached. Type to continue.");else void listen(id);};
+   const resume=()=>{if(!valid(id))return;if(end)stop(result.stop?"Review the action on screen. No action was opened.":"Session clip limit reached. Type to continue.");else waitForCooldown(id,notBefore);};
    if(result.reply)speak(id,result.reply,resume);else resume();
   }catch{if(valid(id))stop("Voice request could not complete. No automatic retry was made.");}
   finally{clearTimeout(timer);bytes.fill(0);if(controller.current===ctrl)controller.current=null;if(valid(id)&&ctrl.signal.aborted)stop("Voice request timed out. No automatic retry was made.");}
@@ -75,7 +86,7 @@ export function HandsFreeStudio({disabled,onBusy,onTurn,stopSignal}:{disabled:bo
  const busy=phase!=="idle";
  return <section aria-label="Hands-free studio conversation" className="rounded-xl border border-[#800020]/25 bg-white p-3 space-y-2 text-sm">
   <div className="flex items-center gap-2 text-[#800020] font-semibold"><Mic size={18}/>Hands-free conversation <span className="text-xs text-stone-600">Turn-based preview</span></div>
-  {!busy?<><p>Speak, pause, hear a reply. Turn-based, not live streaming.</p><p>90s session · up to 4 shared free clips/day. No names, measurements, contact, payment or confidential details. Audio is not stored by Sewsiness.</p><label className="flex items-start gap-2"><input type="checkbox" className="size-5 shrink-0 accent-[#800020]" checked={consent} disabled={disabled||stopSignal} onChange={e=>setConsent(e.target.checked)}/>I agree to automatically send short non-private clips to Cloudflare for transcription.</label><button type="button" className="min-h-11 rounded-xl bg-[#800020] px-4 text-white disabled:opacity-40" disabled={!consent||disabled||stopSignal} onClick={start}>Start hands-free</button></>:<><div role="status" className="font-semibold text-[#800020]">{phase==="opening"?"Opening microphone…":phase==="listening"?"Listening… pause when finished":phase==="transcribing"?"Microphone off · transcribing…":phase==="answering"?"Microphone off · checking studio…":"Microphone off · reading reply…"}</div><button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#800020] px-4 text-[#800020]" onClick={()=>stop("Hands-free session ended.")}><PhoneOff size={17}/>Stop hands-free</button></>}
+  {!busy?<><p>Speak, pause, hear a reply. Turn-based, not live streaming. A short cooldown follows each reply.</p><p>90s session · up to 4 shared free clips/day. No names, measurements, contact, payment or confidential details. Audio is not stored by Sewsiness.</p><label className="flex items-start gap-2"><input type="checkbox" className="size-5 shrink-0 accent-[#800020]" checked={consent} disabled={disabled||stopSignal} onChange={e=>setConsent(e.target.checked)}/>I agree to automatically send short non-private clips to Cloudflare for transcription.</label><button type="button" className="min-h-11 rounded-xl bg-[#800020] px-4 text-white disabled:opacity-40" disabled={!consent||disabled||stopSignal} onClick={start}>Start hands-free</button></>:<><div role="status" className="font-semibold text-[#800020]">{phase==="opening"?"Opening microphone…":phase==="listening"?"Listening… pause when finished":phase==="transcribing"?"Microphone off · transcribing…":phase==="answering"?"Microphone off · checking studio…":phase==="cooldown"?`Microphone off · Ready in ${readyIn} sec`:"Microphone off · reading reply…"}</div><button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#800020] px-4 text-[#800020]" onClick={()=>stop("Hands-free session ended.")}><PhoneOff size={17}/>Stop hands-free</button></>}
   {!voice&&<p className="text-stone-600">No local reading voice is available; answers appear as text and the session stops after a reply.</p>}
   {notice&&<p role="status">{notice}</p>}
  </section>;
