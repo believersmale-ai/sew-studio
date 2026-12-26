@@ -10,8 +10,8 @@ export async function GET() {
 
   try {
     const { rows } = await getPool().query(
-      `select s.plan, s.trial_started_at, s.trial_ends_at, s.academy_paid_until,
-              ((select count(*) from public.profiles p where p.shop_id=s.id and p.is_active=true) + (select count(*) from private.manual_staff_roster r where r.shop_id=s.id and r.removed_at is null))::int as member_count,
+      `select s.plan, s.trial_started_at, s.trial_ends_at,s.subscription_ends_at, s.academy_paid_until,
+              (select count(*)::int from (select p.id from public.profiles p where p.shop_id=s.id and p.is_active=true union select m.user_id from public.studio_memberships m where m.shop_id=s.id and m.status='active' union select r.account_id from private.manual_staff_roster r where r.shop_id=s.id and r.removed_at is null) seats) as member_count,
               (select json_build_object(
                   'id', r.id,
                   'requestedPlan', r.requested_plan,
@@ -31,7 +31,7 @@ export async function GET() {
     if (!shop) return NextResponse.json({ error: "Studio not found." }, { status: 404 });
 
     return NextResponse.json({
-      ...getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until),
+      ...getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until, shop.subscription_ends_at),
       maxMembers: await effectiveMemberLimit(tenant.shopId),
       trialStartedAt: shop.trial_started_at,
       memberCount: shop.member_count,

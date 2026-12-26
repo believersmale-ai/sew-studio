@@ -20,12 +20,12 @@ async function context(write=false):Promise<Context|null>{
   const access=await effectiveAccess(c.role,"curriculum");
   if(!access.view||write&&!access.edit)return null;
   const {rows}=await getPool().query(
-   `select sh.plan,sh.trial_ends_at,sh.academy_paid_until,coalesce(sh.academy_enabled,exists(select 1 from public.profiles p where p.shop_id=sh.id and p.role in ('trainer','trainee') and p.is_active=true)) as enabled
+   `select sh.plan,sh.trial_ends_at,sh.subscription_ends_at,sh.academy_paid_until,coalesce(sh.academy_enabled,exists(select 1 from public.profiles p where p.shop_id=sh.id and p.role in ('trainer','trainee') and p.is_active=true)) as enabled
     from public.shops sh join public.profiles p on p.shop_id=sh.id and p.id=$2 and p.role=$3 and p.is_active is true
     join public.studio_memberships m on m.shop_id=sh.id and m.user_id=p.id and m.status='active' and m.role=p.role
     where sh.id=$1 and sh.suspended_at is null and not exists(select 1 from public.system_menu_settings where menu_key='curriculum' and enabled=false)`,[c.shopId,c.userId,c.role]);
   if(!rows[0]?.enabled)return null;
-  const sh=rows[0],writable=access.edit&&getPlanEntitlements(sh.plan,sh.trial_ends_at?.toISOString?.()??sh.trial_ends_at,new Date(),sh.academy_paid_until?.toISOString?.()??sh.academy_paid_until).canWrite("curriculum");
+  const sh=rows[0],writable=access.edit&&getPlanEntitlements(sh.plan,sh.trial_ends_at?.toISOString?.()??sh.trial_ends_at,new Date(),sh.academy_paid_until?.toISOString?.()??sh.academy_paid_until,sh.subscription_ends_at?.toISOString?.()??sh.subscription_ends_at).canWrite("curriculum");
   if(write&&!writable)return null;
   return {shopId:c.shopId,userId:c.userId,role:c.role,writable};
  }catch{return null;}

@@ -48,7 +48,7 @@ export async function addManualStaff(shopId: string, addedBy: string, entry: Man
     if(!rows[0]){await client.query("rollback");return null;}
     const limit=await effectiveMemberLimit(shopId,client);
     const {rows:counts}=await client.query(
-      "select ((select count(*) from public.profiles where shop_id=$1 and is_active=true)+(select count(*) from private.manual_staff_roster where shop_id=$1 and removed_at is null))::int as member_count",[shopId]
+      "select (select count(*)::int from (select id from public.profiles where shop_id=$1 and is_active=true union select user_id from public.studio_memberships where shop_id=$1 and status='active' union select account_id from private.manual_staff_roster where shop_id=$1 and removed_at is null) seats) as member_count",[shopId]
     );
     if(limit!==null && counts[0].member_count>limit)throw new ManualStaffCapacityError("Your studio has reached its member limit. Contact support to increase capacity.");
     await client.query("commit");

@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
 import { createAdminClient } from "@/lib/db/adminClient";
 import { getPool } from "@/lib/db/pool";
-import { trialEndDate } from "@/lib/plans";
+import { getPlanEntitlements } from "@/lib/plans";
 
 type Ctx = { params: Promise<{ id: string }> };
 type PlanRequestRow = {
   id: string;
-  requested_plan: "pro" | "enterprise";
+  requested_plan: "starter" | "pro" | "enterprise";
   status: "pending" | "approved" | "declined";
   message: string;
   created_at: string;
@@ -64,6 +64,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     plan: shop.plan,
     trialStartedAt: shop.trial_started_at,
     trialEndsAt: shop.trial_ends_at,
+    subscriptionEndsAt: shop.subscription_ends_at,
     currency: shop.currency,
     suspendedAt: shop.suspended_at,
     suspendedReason: shop.suspended_reason,
@@ -126,14 +127,34 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const client = await getPool().connect();
     try {
       await client.query("begin");
-      const shop = await client.query("select plan from public.shops where id=$1 for update",[id]);
+      await client.query("select pg_advisory_xact_lock(hashtext($1))",[id]);
+      const shop = await client.query("select plan, trial_ends_at, subscription_ends_at from public.shops where id=$1 for update",[id]);
       const request = await client.query("select id, requested_plan from public.shop_plan_requests where id::text=$1 and shop_id=$2 and status='pending' for update",[body.requestId,id]);
       const target = request.rows[0]?.requested_plan;
-      if (!shop.rows.length || !["pro","enterprise"].includes(target) || (body.reviewUpgrade==="approve" && (shop.rows[0].plan==="enterprise" || shop.rows[0].plan===target))) {
+      if (!shop.rows.length || !["starter","pro","enterprise"].includes(target)) {
         await client.query("rollback");
         return NextResponse.json({error:"Request is no longer eligible. Refresh studio details."},{status:409});
       }
-      if(body.reviewUpgrade==="approve") await client.query("update public.shops set plan=$2 where id=$1",[id,target]);
+      if(body.reviewUpgrade==="approve") {
+        const rank:Record<string,number>={trial:0,starter:1,pro:2,enterprise:3};
+        const current=shop.rows[0];
+        const access=getPlanEntitlements(current.plan,current.trial_ends_at,new Date(),null,current.subscription_ends_at);
+        // Do not cut an active trial short, shorten existing paid coverage, or downgrade a studio.
+        if(rank[target]<rank[current.plan] || (current.plan==="trial"&&!access.trialExpired) || (target===current.plan&&!access.subscriptionExpired)){
+          await client.query("rollback");
+          return NextResponse.json({error:"Wait until the trial or current coverage ends before activating this request."},{status:409});
+        }
+        const coverage=await client.query(`select id, period_end::timestamp at time zone 'UTC' as expiry
+          from private.subscription_payments where shop_id=$1 and plan=$2 AND currency='GHS'
+          and paid_at<=now() and period_start<= (now() at time zone 'UTC')::date
+          and period_end>(now() at time zone 'UTC')::date
+          order by period_end desc,id desc limit 1 for update`,[id,target]);
+        if(!coverage.rows.length || (current.subscription_ends_at && new Date(coverage.rows[0].expiry)<=new Date(current.subscription_ends_at))){
+          await client.query("rollback");
+          return NextResponse.json({error:"First record verified payment for this studio and plan, with a valid later coverage end."},{status:409});
+        }
+        await client.query("update public.shops set plan=$2,subscription_ends_at=$3,subscription_payment_id=$4 where id=$1",[id,target,coverage.rows[0].expiry,coverage.rows[0].id]);
+      }
       await client.query("update public.shop_plan_requests set status=$2, reviewed_by=$3, reviewed_at=now(), updated_at=now() where id=$1",[request.rows[0].id,body.reviewUpgrade==="approve"?"approved":"declined",ctx.adminId]);
       await client.query("commit");
       return NextResponse.json({ok:true});
@@ -176,14 +197,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const data: Record<string, unknown> = {};
   if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim();
   if ("plan" in body) {
-    if (body.plan !== "trial" && body.plan !== "pro" && body.plan !== "enterprise") {
-      return NextResponse.json({ error: "Plan must be Trial, Pro, or Enterprise." }, { status: 400 });
-    }
-    data.plan = body.plan;
-    if (body.plan === "trial" && existing.plan !== "trial") {
-      const trialStart = new Date();
-      data.trial_started_at = trialStart.toISOString();
-      data.trial_ends_at = trialEndDate(trialStart).toISOString();
+    if (body.plan !== existing.plan) {
+      return NextResponse.json({error:"Plan changes require an owner request and verified subscription payment. Trial dates are preserved."},{status:409});
     }
   }
   if (typeof body.currency === "string" && body.currency.trim()) data.currency = body.currency.trim().toUpperCase();
