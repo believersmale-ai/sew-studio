@@ -18,6 +18,7 @@ import {
   Scissors,
 } from "lucide-react";
 
+import { StylistConversation } from "@/components/atelier/StylistConversation";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { EmptyState, SkeletonCard } from "@/components/atelier/EmptyState";
@@ -586,6 +587,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
 
         {/* Right 2/3 — Form + concepts */}
         <div className="lg:col-span-2 space-y-5">
+          <StylistConversation customerId={customerId} onUsageChanged={()=>{void usage.refetch();}} />
           <DesignRequestForm
             value={request}
             onChange={setRequest}
