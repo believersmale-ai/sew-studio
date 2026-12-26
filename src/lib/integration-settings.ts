@@ -54,13 +54,26 @@ export const SETTING_DEFS: SettingDef[] = [
 
   { key: "paystack_secret_key", env: "PAYSTACK_SECRET_KEY", group: "payments", kind: "secret", label: "Paystack secret key", help: "Configure later to enable secure hosted checkout. Never share this key with customers." },
   { key: "paystack_enabled", env: "PAYSTACK_ENABLED", group: "payments", kind: "bool", label: "Enable Paystack checkout", default: "false", help: "Only enable after Paystack credentials, webhook and test payments are verified." },
+  { key: "style_ai_enabled", env: "STYLE_AI_ENABLED", group: "ai", kind: "bool", label: "Enable external Style Assist", default: "false", help: "Leave off until the provider and limits are verified. Free local guide remains available." },
+  { key: "style_text_provider", env: "STYLE_TEXT_PROVIDER", group: "ai", kind: "text", label: "Style concepts provider", default: "cloudflare", help: "cloudflare (Workers AI Free) or openai or anthropic. Paid providers need separate server approval. No fallback." },
+  { key: "style_image_provider", env: "STYLE_IMAGE_PROVIDER", group: "ai", kind: "text", label: "Style sketches provider", default:"cloudflare", help:"cloudflare (FLUX.2 klein 4B) or openai. No automatic paid fallback." },
+  { key: "style_cloudflare_account", env: "STYLE_CLOUDFLARE_ACCOUNT", group: "ai", kind: "text", label: "Cloudflare account ID", help:"Dedicated Workers Free account only. No billing upgrade or AI Gateway paid credits." },
+  { key: "style_cloudflare_token", env: "STYLE_CLOUDFLARE_TOKEN", group: "ai", kind: "secret", label: "Cloudflare Workers AI API token", help:"Account-restricted Workers AI Read/Edit token only, not a global account key." },
+  { key: "style_cloudflare_free_confirmed", env: "STYLE_CLOUDFLARE_FREE_CONFIRMED", group: "ai", kind: "bool", label: "Cloudflare Free plan verified", default:"false", help:"Only confirm after checking Workers Free account in Cloudflare, with no paid Workers or AI Gateway credits. Require server variable STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT matching this verified account. Switch off before changing plans." },
+  { key: "openai_style_model", env: "OPENAI_STYLE_MODEL", group: "ai", kind: "text", label: "OpenAI concept model", default: "gpt-6-luna", help: "Supported cost-controlled model: gpt-6-luna." },
+  { key: "style_trial_text_limit", env: "STYLE_TRIAL_TEXT_LIMIT", group: "ai", kind: "number", label: "Trial concept requests (entire trial)", default: "12", help: "0–12 per studio; each request returns three written concepts." },
+  { key: "style_trial_image_limit", env: "STYLE_TRIAL_IMAGE_LIMIT", group: "ai", kind: "number", label: "Trial sketch requests (entire trial)", default: "4", help: "0–4 per studio, not per customer or per month." },
+  { key: "style_paid_text_limit", env: "STYLE_PAID_TEXT_LIMIT", group: "ai", kind: "number", label: "Paid studio concept requests per month", default: "0", help: "0–200. Leave at 0 until subscription pricing is approved." },
+  { key: "style_paid_image_limit", env: "STYLE_PAID_IMAGE_LIMIT", group: "ai", kind: "number", label: "Paid studio sketch requests per month", default: "0", help: "0–100. Leave at 0 until subscription pricing is approved." },
+  { key: "style_platform_text_limit", env: "STYLE_PLATFORM_TEXT_LIMIT", group: "ai", kind: "number", label: "Platform concept requests per month", default: "200", help: "0–5000 across every studio. Request count is not a dollar guarantee; set a separate provider budget." },
+  { key: "style_platform_image_limit", env: "STYLE_PLATFORM_IMAGE_LIMIT", group: "ai", kind: "number", label: "Platform sketch requests per month", default: "600", help: "0–1000 across every studio. Request count is not a dollar guarantee." },
   // ── AI ───────────────────────────────────────────────────────────────────
-  { key: "anthropic_api_key", env: "ANTHROPIC_API_KEY", group: "ai", kind: "secret", label: "Anthropic API key", help: "Powers Style Assist concepts and Trend Insights." },
-  { key: "anthropic_model", env: "ANTHROPIC_MODEL", group: "ai", kind: "text", label: "Anthropic model", default: "claude-sonnet-4-6" },
-  { key: "openai_api_key", env: "OPENAI_API_KEY", group: "ai", kind: "secret", label: "OpenAI API key", help: "Powers Style Assist concept sketches (image generation)." },
-  { key: "openai_image_model", env: "OPENAI_IMAGE_MODEL", group: "ai", kind: "text", label: "OpenAI image model", default: "gpt-image-1" },
-  { key: "anthropic_api_url", env: "ANTHROPIC_API_URL", group: "ai", kind: "url", label: "Anthropic API address", default: "https://api.anthropic.com/v1/messages", advanced: true },
-  { key: "openai_api_url", env: "OPENAI_API_URL", group: "ai", kind: "url", label: "OpenAI images API address", default: "https://api.openai.com/v1/images/generations", advanced: true },
+  { key: "anthropic_api_key", env: "ANTHROPIC_API_KEY", group: "ai", kind: "secret", label: "Anthropic API key", help: "Powers Style Assist concepts only when Anthropic is selected; Trend Insights remains separate." },
+  { key: "anthropic_model", env: "ANTHROPIC_MODEL", group: "ai", kind: "text", label: "Anthropic model", default: "claude-haiku-5-5" },
+  { key: "openai_api_key", env: "OPENAI_API_KEY", group: "ai", kind: "secret", label: "OpenAI API key", help: "Powers Style Assist concepts (OpenAI selected) and sketches." },
+  { key: "openai_image_model", env: "OPENAI_IMAGE_MODEL", group: "ai", kind: "text", label: "OpenAI image model", default: "gpt-image-2.6-flare" },
+  { key: "anthropic_api_url", env: "ANTHROPIC_API_URL", group: "ai", kind: "url", label: "Anthropic API address", default: "https://api.anthropic.com/v1/messages", help:"Legacy setting; Style Assist pins the official provider host.", advanced: true },
+  { key: "openai_api_url", env: "OPENAI_API_URL", group: "ai", kind: "url", label: "OpenAI images API address", default: "https://api.openai.com/v1/images/generations", help:"Legacy setting; Style Assist pins the official provider host.", advanced: true },
 ];
 
 const DEF_BY_KEY = new Map(SETTING_DEFS.map((d) => [d.key, d]));
@@ -213,6 +226,19 @@ export async function describeSettings(): Promise<SettingView[]> {
 export function validateSetting(def: SettingDef, raw: string): string | null {
   const v = raw.trim();
   if (v === "") return null;
+  const aiLimits: Record<string, number> = {
+    style_trial_text_limit:12,style_trial_image_limit:4,style_paid_text_limit:200,style_paid_image_limit:100,
+    style_platform_text_limit:5000,style_platform_image_limit:1000,
+  };
+  if (Object.hasOwn(aiLimits, def.key)) {
+    return /^\d+$/.test(v) && Number(v)<=aiLimits[def.key] ? null : `${def.label} must be a whole number between 0 and ${aiLimits[def.key]}.`;
+  }
+  if (def.key==="style_text_provider" && !["cloudflare","openai","anthropic"].includes(v)) return "Choose cloudflare, openai or anthropic.";
+  if (def.key==="style_image_provider" && !["cloudflare","openai"].includes(v)) return "Choose cloudflare or openai.";
+  if (def.key==="style_cloudflare_account" && !/^[a-f0-9]{32}$/i.test(v)) return "Enter a valid Cloudflare account ID.";
+  if (def.key==="openai_style_model" && v!=="gpt-6-luna") return "Use the supported model gpt-6-luna.";
+  if (def.key==="openai_image_model" && v!=="gpt-image-2.6-flare") return "Use the supported model gpt-image-2.6-flare.";
+
   if (v.length > (def.kind === "secret" ? 1000 : 500)) return `${def.label} is too long.`;
   if (/[\r\n]/.test(v)) return `${def.label} must be a single line.`;
   switch (def.kind) {

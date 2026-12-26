@@ -1,0 +1,133 @@
+const {test}=require("node:test"), assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("node:vm"), ts=require("typescript"), {randomUUID}=require("node:crypto");
+function load(path, deps={}, env={},fetch=()=>{throw Error("Unexpected external request")}) {
+  const module={exports:{}};
+  const code=ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,process:{env},console,fetch},{filename:path});
+  return module.exports;
+}
+const policy=load("src/lib/style-assist-policy.ts",{zod:require("zod")});
+const account="a".repeat(32);
+const settings={style_ai_enabled:"true",style_text_provider:"cloudflare",style_image_provider:"cloudflare",
+  style_cloudflare_account:account,style_cloudflare_token:"test-token-not-real",style_cloudflare_free_confirmed:"true",
+  style_trial_text_limit:"12",style_trial_image_limit:"4",style_paid_text_limit:"0",style_paid_image_limit:"0",style_platform_image_limit:"600",style_platform_text_limit:"200",
+  openai_api_key:"test-not-real",anthropic_api_key:"test-not-real",openai_style_model:"gpt-6-luna",openai_image_model:"gpt-image-2.6-flare",anthropic_model:"claude-haiku-5-5"};
+function provider(cfg=settings,env={STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT:account},fetch){
+  return load("src/lib/style-assist-provider.ts",{"@/lib/integration-settings":{getSettings:async()=>cfg},"@/lib/style-assist-policy":policy},env,fetch);
+}
+const brief=policy.requestSchema.parse({garmentType:"Wedding gown",fabricAvailable:"Lace",colourPreference:"Emerald"});
+const sampleImage="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+test("bounded garment fields, local guide, no false match or provenance, strip hidden data",()=>{
+  assert.equal(policy.generationSchema.safeParse({customerId:randomUUID(),mode:"ai",request:{garmentType:"a".repeat(181)}}).success,false);
+  assert.equal(policy.requestSchema.safeParse({garmentType:"Dress",designerDirection:"email me at fixture@example.test"}).success,false);
+  const result=policy.localGuide(brief);
+  assert.equal(result.concepts.length,3);
+  assert.ok(result.concepts.every(c=>c.matchPercent===null&&c.conceptName.startsWith("Style guide")));
+  assert.ok(policy.conceptsSchema.safeParse(result).success);
+  const p=policy.generationSchema.parse({customerId:randomUUID(),mode:"ai",consent:true,request:{...brief,secret:"not-sent",customerName:"not-sent"}});
+  assert.doesNotMatch(policy.makeStylePrompt(p.request),/not-sent/);
+  const im=policy.imageSchema.parse({consent:true,concept:{silhouette:"A-line",conceptName:"Private name",customerId:"not-sent",secret:"not-sent"}});
+  assert.doesNotMatch(policy.makeImagePrompt(im.concept),/Private name|not-sent/);
+  assert.equal(policy.configuredCount("9999",4),0);assert.equal(policy.configuredCount("-1",4),0);
+});
+test("default-off, account mismatch, unverified free and all paid providers fail closed",async()=>{
+  for(const [cfg,env] of [
+    [{...settings,style_ai_enabled:"false"},{STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT:account}],
+    [settings,{}],
+    [{...settings,style_cloudflare_free_confirmed:"false"},{STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT:account}],
+    [{...settings,style_text_provider:"openai",style_image_provider:"openai"},{}],
+    [{...settings,style_text_provider:"anthropic",style_image_provider:"openai"},{}],
+  ]){
+    const p=provider(cfg,env);const c=await p.styleConfiguration();
+    assert.equal(c.textReady,false);assert.equal(c.imageReady,false);
+    await assert.rejects(p.generateStyleText(c,brief),{status:503});
+    await assert.rejects(p.generateStyleImage(c,{silhouette:"A-line"}),{status:503});
+  }
+});
+test("live adapters mocked: direct approved free model only, fixed portrait, never expose identifiers, no retry/fallback",async()=>{
+  const calls=[];let fail=false;
+  const p=provider(settings,undefined,async(url,o)=>{
+    calls.push({url,o});assert.equal(o.redirect,"error");
+    if(fail)return Response.json({error:"secret upstream payload"},{status:429});
+    if(url.endsWith(policy.providers.cloudflareImage)){
+      assert.equal(o.body.get("width"),"1024");assert.equal(o.body.get("height"),"1536");assert.doesNotMatch(o.body.get("prompt"),/Private name|customerId/);
+      return Response.json({success:true,result:{image:sampleImage}});
+    }
+    assert.ok(url.endsWith(policy.providers.cloudflareText));
+    const body=JSON.parse(o.body);assert.equal(body.max_completion_tokens,2400);
+    assert.doesNotMatch(JSON.stringify(body),/customerId|fixture@example.test/);
+    return Response.json({success:true,result:{response:JSON.stringify(policy.localGuide(brief))}});
+  });
+  const c=await p.styleConfiguration();
+  assert.equal(c.imageReady,true);assert.equal(c.textReady,true);
+  assert.equal((await p.generateStyleText(c,brief)).concepts.length,3);
+  const image=policy.imageSchema.parse({consent:true,concept:{silhouette:"A-line",conceptName:"Private name"}}).concept;
+  assert.equal(await p.generateStyleImage(c,image),"data:image/png;base64,"+sampleImage);
+  fail=true;
+  await assert.rejects(p.generateStyleImage(c,image),e=>e.status===502&&!e.message.includes("secret"));
+  assert.equal(calls.length,3);
+});
+test("actual route handlers guard tenant, customer, plan and consent before any provider call; local guide works offline",async()=>{
+  const p=provider();let ctx=null,plan="trial",found=true,reserved=0,generated=0;
+  const customerId=randomUUID(),shopId=randomUUID();
+  const mockServer={stylePlan:async()=>{if(plan==="expired")throw new p.StyleProviderError(403,"View only");return plan;},
+    styleError:e=>Response.json({error:e.message},{status:e.status??503}),
+    reserveStyleAttempt:async()=>{reserved++}};
+  const r=load("src/app/api/style-assist/generate/route.ts",{
+    "@/lib/db/session":{getTenant:()=>ctx},"@/lib/style-assist-policy":policy,
+    "@/lib/style-assist-provider":{styleConfiguration:async()=>({}),generateStyleText:async()=>{generated++;return policy.localGuide(brief)}},
+    "@/lib/style-assist.server":mockServer
+  });
+  const send=(mode,consent)=>r.POST(new Request("https://example.invalid",{method:"POST",body:JSON.stringify({customerId,request:brief,mode,consent})}));
+  assert.equal((await send("ai",true)).status,401);
+  ctx={shopId,role:"madam",db:{from:t=>{assert.equal(t,"customers");return {select:col=>{assert.equal(col,"id");return {eq:(k,v)=>{assert.equal(k,"id");assert.equal(v,customerId);return{eq:(k,v)=>{assert.equal(k,"shop_id");assert.equal(v,shopId);return{maybeSingle:async()=>({data:found?{id:customerId}:null})}}}}}}}}}};
+  plan="expired";assert.equal((await send("ai",true)).status,403);plan="trial";
+  found=false;assert.equal((await send("ai",true)).status,404);found=true;
+  assert.equal((await send("ai",undefined)).status,400);
+  const guide=await send("guide",false);assert.equal(guide.status,200);assert.equal((await guide.json()).source,"guide");
+  assert.equal(generated,0);assert.equal(reserved,0);
+  assert.equal((await send("ai",true)).status,200);assert.equal(generated,1);assert.equal(reserved,1);
+});
+const dbUrl=process.env.STYLE_ASSIST_TEST_DB;
+test("database: concurrent requests cannot exceed four lifetime trial attempts or shared caps; paid allowance zero", {skip:!dbUrl},async()=>{
+  // A disposable synthetic database only; never connect to DATABASE_URL or production.
+  const address=new URL(dbUrl);assert.ok(["127.0.0.1","localhost"].includes(address.hostname));assert.equal(address.pathname,"/style_assist_fixture");
+  const {Pool}=require("pg"),pool=new Pool({connectionString:dbUrl,max:15});
+  const p=provider();const cfg=await p.styleConfiguration();
+  const server=load("src/lib/style-assist.server.ts",{"@/lib/db/pool":{getPool:()=>pool},"@/lib/role-access.server":{loadRoleOverrides:async()=>new Map()},
+    "@/lib/plans":{getPlanEntitlements:()=>({plan:"trial",canWrite:()=>true})},"@/lib/style-assist-policy":policy,"@/lib/style-assist-provider":p});
+  const a=randomUUID(),b=randomUUID(),c=randomUUID();
+  try {
+    await pool.query("create schema private; revoke all on schema private from public; create role anon; create role authenticated; create table public.shops(id uuid primary key)");
+    await pool.query(fs.readFileSync("db/migrations/20270215_style_assist_usage.sql","utf8"));
+    await pool.query("insert into public.shops values($1),($2),($3)",[a,b,c]);
+    const tries=await Promise.allSettled(Array.from({length:10},()=>server.reserveStyleAttempt({shopId:a},"trial",cfg,"image")));
+    assert.equal(tries.filter(r=>r.status==="fulfilled").length,4);
+    assert.equal((await server.styleUsage({shopId:a},"trial",cfg)).imageRemaining,0);
+    assert.equal((await server.styleUsage({shopId:b},"trial",cfg)).imageRemaining,4);
+    await assert.rejects(server.reserveStyleAttempt({shopId:b},"pro",cfg,"image"),{status:429});
+    // Global month cap counts across shops and doesn't refund on shop deletion.
+    const tight={...cfg,cfg:{...cfg.cfg,style_platform_image_limit:"5"}};
+    await server.reserveStyleAttempt({shopId:b},"trial",tight,"image");
+    await assert.rejects(server.reserveStyleAttempt({shopId:c},"trial",tight,"image"),{status:429});
+    assert.equal((await pool.query("select used from private.style_assist_platform_usage where kind='image'")).rows[0].used,5);
+    await pool.query("delete from public.shops where id=$1",[b]);
+    await assert.rejects(server.reserveStyleAttempt({shopId:c},"trial",tight,"image"),{status:429});
+    const client=await pool.connect();try{await client.query("set role authenticated");await assert.rejects(client.query("select * from private.style_assist_trial_usage"),{code:"42501"});}
+    finally {await client.query("reset role");client.release();}
+  }finally{await pool.end();}
+});
+test("actual image endpoint refuses omitted consent or invalid bounds, reserves before one generation",async()=>{
+  const p=provider();let ctx=null,reserves=0,generated=0;
+  const r=load("src/app/api/style-assist/visualize/route.ts",{
+    "@/lib/db/session":{getTenant:()=>ctx},"@/lib/style-assist-policy":policy,
+    "@/lib/style-assist-provider":{styleConfiguration:async()=>({}),generateStyleImage:async(c,b)=>{assert.equal(reserves,1);assert.equal(b.silhouette,"A-line");assert.ok(!("customerId" in b));generated++;return "data:image/png;base64,"+sampleImage}},
+    "@/lib/style-assist.server":{stylePlan:async()=>"trial",styleError:e=>Response.json({error:e.message},{status:e.status??503}),reserveStyleAttempt:async()=>{reserves++}}
+  });
+  const send=(consent,concept)=>r.POST(new Request("https://example.invalid",{method:"POST",body:JSON.stringify({consent,concept})}));
+  assert.equal((await send(true,{silhouette:"A-line"})).status,401);ctx={shopId:randomUUID(),role:"madam"};
+  assert.equal((await send(false,{silhouette:"A-line"})).status,400);
+  assert.equal((await send(true,{silhouette:"a".repeat(701)})).status,400);
+  const ok=await send(true,{silhouette:"A-line",customerId:"private"});assert.equal(ok.status,200);
+  assert.match((await ok.json()).imageUrl,/^data:image\/png;base64,/);assert.equal(generated,1);assert.equal(reserves,1);
+});
