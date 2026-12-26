@@ -220,3 +220,30 @@ jobs:
       - run: node scripts/migrate.mjs
       - run: node --experimental-strip-types --test tests/studio-daily-digest.test.cjs tests/apps-script-mail.test.cjs
       - run: node --experimental-strip-types --test tests/studio-whatsapp-reminders.test.cjs
+  subscription-transition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: subscription_transition_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d subscription_transition_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/subscription-transition-db.test.cjs
+        env:
+          SUBSCRIPTION_TRANSITION_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/subscription_transition_test
