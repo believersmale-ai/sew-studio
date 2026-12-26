@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     .select("*, orders(count)")
     .eq("shop_id", ctx.shopId)
     .order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
   // Cast needed: the `orders(count)` aggregate embed can't be resolved from
   // this file's hand-maintained Relationships metadata, so postgrest-js
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       _orderCount: Array.isArray(c.orders) ? (c.orders[0]?.count ?? 0) : 0,
     })
   );
-  return NextResponse.json(result);
+  return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
 }
 
 // POST /api/customers → Customer
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     .insert(data)
     .select("*")
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
-  return NextResponse.json(serializeCustomer(customer), { status: 201 });
+  return NextResponse.json(serializeCustomer(customer), { status: 201, headers:{"Cache-Control":"private, no-store"} });
 }
