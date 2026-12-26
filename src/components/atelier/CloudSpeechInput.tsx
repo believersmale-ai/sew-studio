@@ -1,17 +1,19 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {Mic,Square,CloudUpload,Trash2} from "lucide-react";
+import {useCurrentAIConsent,confirmStandingConsent} from "@/components/atelier/useCurrentAIConsent";
 import {encodeCanonicalPcm,SPEECH_SECONDS} from "@/lib/cloud-speech-policy";
 type Phase="idle"|"starting"|"recording"|"ready"|"transcribing";
 type Capture={context:AudioContext;stream?:MediaStream;node?:AudioWorkletNode;source?:MediaStreamAudioSourceNode;silence?:GainNode;samples?:Float32Array;count:number;timer?:ReturnType<typeof setTimeout>};
 const endpoint="/api/studio-assistant/speech";
 export function CloudSpeechInput({onText,onBusy,disabled}:{onText:(text:string)=>void;onBusy:(busy:boolean)=>void;disabled:boolean}){
+ const privacy=useCurrentAIConsent(),standing=privacy.revision("cloudAudio"),recordStanding=useRef<string|null>(null);
  const [status,setStatus]=useState<{enabled:boolean;available:boolean}|null>(null),[supported,setSupported]=useState(false),[consent,setConsent]=useState(false),[phase,setPhase]=useState<Phase>("idle"),[error,setError]=useState("");
  const capture=useRef<Capture|null>(null),clip=useRef<Uint8Array|null>(null),epoch=useRef(0),mounted=useRef(false),request=useRef<AbortController|null>(null),phaseRef=useRef<Phase>("idle");
  const callbacks=useRef({onText,onBusy});callbacks.current={onText,onBusy};
  function setState(next:Phase){phaseRef.current=next;if(mounted.current){setPhase(next);callbacks.current.onBusy(next!=="idle");}}
  function release(c:Capture){if(c.timer)clearTimeout(c.timer);if(c.node){c.node.port.onmessage=null;c.node.port.close();c.node.disconnect();}c.source?.disconnect();c.silence?.disconnect();c.stream?.getTracks().forEach(track=>track.stop());void c.context.close().catch(()=>{});c.samples?.fill(0);if(capture.current===c)capture.current=null;}
- function cancel(){epoch.current++;request.current?.abort();request.current=null;if(capture.current)release(capture.current);clip.current?.fill(0);clip.current=null;setState("idle");if(mounted.current)setConsent(false);}
+ function cancel(){epoch.current++;recordStanding.current=null;request.current?.abort();request.current=null;if(capture.current)release(capture.current);clip.current?.fill(0);clip.current=null;setState("idle");if(mounted.current)setConsent(false);}
  useEffect(()=>{
   mounted.current=true;
   setSupported(Boolean(window.isSecureContext&&typeof navigator.mediaDevices?.getUserMedia==="function"&&typeof window.AudioContext==="function"&&typeof window.AudioWorkletNode==="function"));
@@ -30,8 +32,8 @@ export function CloudSpeechInput({onText,onBusy,disabled}:{onText:(text:string)=
   catch{release(c);setState("idle");setConsent(false);setError("Recording was too short or unsupported. Try again, or type.");}
  }
  async function start(){
-  if(disabled||!supported||!status?.available||!consent||phaseRef.current!=="idle"||document.hidden)return;
-  const id=++epoch.current;setError("");setState("starting");
+  if(disabled||!supported||!status?.available||(!consent&&!standing)||phaseRef.current!=="idle"||document.hidden)return;
+  const id=++epoch.current;recordStanding.current=standing;setError("");setState("starting");
   let context:AudioContext;
   try{context=new AudioContext();void context.resume().catch(()=>{});}catch{setState("idle");setError("Microphone capture is unavailable. Type instead.");return;}
   const c:Capture={context,count:0};capture.current=c;
@@ -60,12 +62,14 @@ export function CloudSpeechInput({onText,onBusy,disabled}:{onText:(text:string)=
   }catch{if(capture.current===c)release(c);if(mounted.current&&epoch.current===id){setState("idle");setConsent(false);setError("Could not access or capture this microphone. Check permission or type instead.");}}
  }
  async function transcribe(){
-  if(disabled||!consent||phaseRef.current!=="ready"||!clip.current||document.hidden)return;
-  const id=epoch.current,bytes=clip.current;clip.current=null;
+  if(disabled||(!consent&&!recordStanding.current)||phaseRef.current!=="ready"||!clip.current||document.hidden)return;
+  const id=epoch.current,bytes=clip.current,savedRevision=recordStanding.current;clip.current=null;
   const ctrl=new AbortController();request.current=ctrl;setState("transcribing");setError("");
   const timeout=setTimeout(()=>ctrl.abort(),35_000);
   try{
-   const r=await fetch(endpoint,{method:"POST",body:new Blob([new Uint8Array(bytes)],{type:"audio/wav"}),headers:{"Content-Type":"audio/wav","X-Sewsiness-Audio-Consent":"yes"},cache:"no-store",signal:ctrl.signal});
+   if(savedRevision?!await confirmStandingConsent(privacy.current,savedRevision,["cloudAudio"],ctrl.signal):!(await privacy.current(ctrl.signal))?.adultEligible){setError("Your saved voice privacy choice changed. Review it before recording again.");return;}
+   if(id!==epoch.current||!mounted.current||ctrl.signal.aborted)return;
+   const r=await fetch(endpoint,{method:"POST",body:new Blob([new Uint8Array(bytes)],{type:"audio/wav"}),headers:{"Content-Type":"audio/wav","X-Sewsiness-Audio-Consent":"yes",...(savedRevision?{"X-Sewsiness-Standing-Revision":savedRevision}:{})},cache:"no-store",signal:ctrl.signal});
    const data=await r.json();if(id!==epoch.current||!mounted.current||document.hidden)return;
    if(!r.ok||typeof data.text!=="string"||!data.text.trim()){
      if(r.status===429){
@@ -77,7 +81,7 @@ export function CloudSpeechInput({onText,onBusy,disabled}:{onText:(text:string)=
    }
    callbacks.current.onText(data.text.slice(0,400)); // draft only; never send implicitly
   }catch{if(mounted.current&&id===epoch.current)setError("Voice request could not complete. No automatic retry was made. Type instead.");}
-  finally{clearTimeout(timeout);bytes.fill(0);if(request.current===ctrl)request.current=null;if(mounted.current&&id===epoch.current){setConsent(false);setState("idle");}}
+  finally{clearTimeout(timeout);bytes.fill(0);if(request.current===ctrl)request.current=null;if(mounted.current&&id===epoch.current){recordStanding.current=null;setConsent(false);setState("idle");}}
  }
  if(!status?.enabled)return null;
  const button="inline-flex items-center justify-center gap-2 rounded-xl border border-[#800020]/25 min-h-11 px-3 font-semibold text-[#800020] disabled:opacity-40";
@@ -85,11 +89,11 @@ export function CloudSpeechInput({onText,onBusy,disabled}:{onText:(text:string)=
   <p className="font-semibold text-[#800020]">Cloud microphone · free allowance</p>
   {!supported?<p>Microphone capture is not supported here. Type instead.</p>:!status.available&&phase==="idle"?<p>Today's free voice capacity is unavailable. Type instead; try again tomorrow.</p>:<>
    <p>Record up to {SPEECH_SECONDS} seconds. If you choose Transcribe, your audio goes to Cloudflare. Sewsiness does not store it. Speak only your own non-private request; never say names, contact details, measurements, payment details or other confidential information.</p>
-   <label className="flex gap-2 items-start"><input type="checkbox" className="size-5 shrink-0 accent-[#800020]" checked={consent} disabled={disabled} onChange={e=>{if(!e.target.checked)cancel();else setConsent(true);}}/>I consent to send this short non-private recording to Cloudflare for transcription.</label>
+   {(standing||phase!=="idle"&&recordStanding.current)?<p>Your saved privacy choice allows Cloudflare transcription. Record and transcribe only when ready.</p>:<label className="flex gap-2 items-start"><input type="checkbox" className="size-5 shrink-0 accent-[#800020]" checked={consent} disabled={disabled} onChange={e=>{if(!e.target.checked)cancel();else setConsent(true);}}/>I consent to send this short non-private recording to Cloudflare for transcription.</label>}
    <div className="flex flex-wrap gap-2">
-    {phase==="idle"&&<button type="button" className={button} disabled={!consent||disabled} onClick={()=>void start()}><Mic size={17}/>Record voice</button>}
+    {phase==="idle"&&<button type="button" className={button} disabled={(!consent&&!standing)||disabled} onClick={()=>void start()}><Mic size={17}/>Record voice</button>}
     {phase==="recording"&&<button type="button" className={button} onClick={finish}><Square size={17}/>Stop recording</button>}
-    {phase==="ready"&&<button type="button" className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-[#800020] px-3 font-semibold text-white disabled:opacity-40" disabled={!consent||disabled} onClick={()=>void transcribe()}><CloudUpload size={17}/>Transcribe clip</button>}
+    {phase==="ready"&&<button type="button" className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-[#800020] px-3 font-semibold text-white disabled:opacity-40" disabled={(!consent&&!recordStanding.current)||disabled} onClick={()=>void transcribe()}><CloudUpload size={17}/>Transcribe clip</button>}
     {phase!=="idle"&&<button type="button" className={button} onClick={cancel}><Trash2 size={17}/>{phase==="transcribing"?"Cancel transcription":"Discard recording"}</button>}
    </div>
    {phase!=="idle"&&<p role="status">{phase==="starting"?"Opening microphone…":phase==="recording"?"Recording locally (up to 12 seconds)":phase==="ready"?"Microphone off. Audio has not been sent.": "Transcribing via Cloudflare…"}</p>}
