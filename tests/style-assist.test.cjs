@@ -33,6 +33,14 @@ test("bounded garment fields, local guide, no false match or provenance, strip h
   assert.doesNotMatch(policy.makeImagePrompt(im.concept),/Private name|not-sent/);
   assert.equal(policy.configuredCount("9999",4),0);assert.equal(policy.configuredCount("-1",4),0);
 });
+test("trial sketch allowance settings default to 12 and reject larger values",async()=>{
+  const integration=load("src/lib/integration-settings.ts",{"node:crypto":require("node:crypto"),"@/lib/db/pool":{getPool:()=>({query:async()=>({rows:[]})})},"@/lib/style-assist-policy":policy});
+  const setting=(await integration.describeSettings()).find(x=>x.key==="style_trial_image_limit");
+  assert.equal(setting.effective,"12");assert.equal(setting.source,"default");
+  assert.equal(policy.TRIAL_IMAGE_MONTHLY_MAX,12);
+  for(const valid of ["0","4","12"])assert.equal(integration.validateSetting(setting,valid),null);
+  for(const invalid of ["13","-1","1.5"])assert.notEqual(integration.validateSetting(setting,invalid),null);
+});
 test("default-off, account mismatch, unverified free and all paid providers fail closed",async()=>{
   for(const [cfg,env] of [
     [{...settings,style_ai_enabled:"false"},{STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT:account}],
@@ -106,7 +114,7 @@ test("UTC registration-anniversary windows clamp February and retain original da
   assert.equal(trialHelper.utcMonthAnniversary(new Date("2028-01-31T21:15:00Z"),2).toISOString(),"2028-03-31T21:15:00.000Z");
   assert.equal(trialHelper.trialEndDate(start).toISOString(),"2027-04-30T15:32:41.123Z");
 });
-test("database: 4 per trial window, no rollover/recredit, 12 max; shared caps and paid allowance unchanged", {skip:!dbUrl},async()=>{
+test("database: lower legacy limit and 12 per trial window, 36 max, no rollover/recredit; shared caps and paid allowance unchanged", {skip:!dbUrl},async()=>{
   // A disposable synthetic database only; never connect to DATABASE_URL or production.
   const address=new URL(dbUrl);assert.ok(["127.0.0.1","localhost"].includes(address.hostname));assert.equal(address.pathname,"/style_assist_fixture");
   const {Pool}=require("pg"),pool=new Pool({connectionString:dbUrl,max:15});
@@ -163,6 +171,42 @@ test("database: 4 per trial window, no rollover/recredit, 12 max; shared caps an
       assert.equal((await server.styleUsage({shopId:shop},"trial",cfg)).imageRemaining,0);
       await assert.rejects(server.reserveStyleAttempt({shopId:shop},"trial",cfg,"image"),{status:429});
     }
+    // The release upgrades only the old saved allowance, leaving every debit and unrelated setting intact.
+    await pool.query("create role service_role; create table public.system_admins(id uuid primary key)");
+    await pool.query(fs.readFileSync("db/migrations/037_integration_settings.sql","utf8"));
+    await pool.query("insert into public.system_integration_settings(key,value,is_secret) values('style_trial_image_limit','4',false),('style_paid_image_limit','0',false),('style_platform_image_limit','600',false),('style_cloudflare_token','synthetic-ciphertext',true)");
+    const migration=fs.readFileSync("db/migrations/20270228_trial_sketch_allowance.sql","utf8");
+    await pool.query(migration);
+    const actualSettings=(await pool.query("select key,value from public.system_integration_settings order by key")).rows;
+    assert.deepEqual(actualSettings.map(r=>[r.key,r.value]),[["style_cloudflare_token","synthetic-ciphertext"],["style_paid_image_limit","0"],["style_platform_image_limit","600"],["style_trial_image_limit","12"]]);
+    await pool.query("update public.system_integration_settings set value='0' where key='style_trial_image_limit'");await pool.query(migration);
+    assert.equal((await pool.query("select value from public.system_integration_settings where key='style_trial_image_limit'")).rows[0].value,"0");
+    const raised={...cfg,cfg:{...cfg.cfg,style_trial_image_limit:"12"}};
+    assert.equal((await server.styleUsage({shopId:a},"trial",raised)).imageRemaining,8);
+    assert.equal((await server.styleUsage({shopId:second},"trial",raised)).imageRemaining,8);
+    assert.equal((await server.styleUsage({shopId:third},"trial",raised)).imageRemaining,8);
+    const reserve=async(shop,n,config=raised)=>{const attempts=await Promise.allSettled(Array.from({length:n},()=>server.reserveStyleAttempt({shopId:shop},"trial",config,"image")));return attempts.filter(x=>x.status==="fulfilled").length;};
+    assert.equal(await reserve(a,14),8);assert.equal((await server.styleUsage({shopId:a},"trial",raised)).imageRemaining,0);
+    const dailyBefore=(await pool.query("select used from private.style_assist_platform_daily_usage where kind='image'")).rows[0].used;
+    assert.equal(await reserve(second,12),Math.min(8,30-dailyBefore));
+    assert.equal((await pool.query("select used from private.style_assist_platform_daily_usage where kind='image'")).rows[0].used,30);
+    await assert.rejects(server.reserveStyleAttempt({shopId:third},"trial",raised,"image"),{status:429});
+    // Move synthetic daily data to yesterday to simulate a new day, retaining all monthly/lifetime counters.
+    await pool.query("update private.style_assist_platform_daily_usage set day=day-1 where kind='image'");
+    assert.equal(await reserve(second,12),8-Math.min(8,30-dailyBefore));
+    assert.equal(await reserve(third,12),8);
+    const third36=randomUUID();
+    await pool.query("insert into public.shops(id,created_at) values($1,now()-interval '2 months 2 days')",[third36]);
+    await pool.query("insert into private.style_assist_trial_usage(shop_id,kind,used) values($1,'image',24)",[third36]);
+    await pool.query("insert into private.style_assist_trial_image_usage(shop_id,window_no,used) values($1,1,12),($1,2,12)",[third36]);
+    assert.equal((await server.styleUsage({shopId:third36},"trial",raised)).imageRemaining,12);
+    assert.equal(await reserve(third36,16),12);
+    assert.equal((await pool.query("select used from private.style_assist_trial_usage where shop_id=$1 and kind='image'",[third36])).rows[0].used,36);
+    assert.equal((await server.styleUsage({shopId:third36},"trial",raised)).imageRemaining,0);
+    await assert.rejects(server.reserveStyleAttempt({shopId:third36},"trial",raised,"image"),{status:429});
+    assert.equal((await server.styleUsage({shopId:legacy},"trial",{...raised,cfg:{...raised.cfg,style_trial_image_limit:"13"}})).imageRemaining,0);
+    await assert.rejects(server.reserveStyleAttempt({shopId:legacy},"pro",raised,"image"),{status:429});
+    assert.equal((await server.styleUsage({shopId:extended},"trial",raised)).imageRemaining,0);
     const client=await pool.connect();try{await client.query("set role authenticated");await assert.rejects(client.query("select * from private.style_assist_trial_usage"),{code:"42501"});await assert.rejects(client.query("select * from private.style_assist_trial_image_usage"),{code:"42501"});}
     finally {await client.query("reset role");client.release();}
   }finally{await pool.end();}
