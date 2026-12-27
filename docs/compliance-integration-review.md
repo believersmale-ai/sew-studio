@@ -4,6 +4,7 @@ This document describes the test and operational acceptance process for the inte
 
 ## Scope and acceptance gates
 
+- Optional platform-admin MFA enrollment remains off by default. Existing enrolled-factor authorization cannot be bypassed by disabling enrollment. Secure encryption-key custody, independent restore, offline recovery codes and an organisational recovery process are operational prerequisites; no live key or enrollment is included.
 - Keep the verified staged #402 professional assistant, local operations, user/studio consent and existing free-tier feature gates intact. The paid OpenAI draft is excluded.
 - Governance records and platform-security event metadata are super-admin only. Privacy request and retention operations must separately require a current, explicitly designated reviewer grant; the super-admin role alone never grants access to the requests.
 - Permit only privacy-management paths to bypass paid-plan write restrictions when the independently authenticated identity, studio ownership and role/menu checks allow it. No exemption for customer profile edits, measurements, order/payment mutations, exports or any other business operations.
@@ -20,3 +21,6 @@ This document describes the test and operational acceptance process for the inte
 3. Run focused policy, route and disposable PostgreSQL tests: administrator roles/revocation, explicit reviewer grant, tenant membership and read-only plan, privacy mutation methods/path allowlist, incident/audit integrity, export no-store and owner-only, consent/AI gates and shared free budget, backup synthetic workflow guards.
 4. Exercise actual compiled browser UI at phone and desktop widths with synthetic identities, mocked/loopback requests only. Check both governance and rights views, denied roles, withdrawal independent of plan, no automatic mutation and assistant feature gates.
 5. Report exact GitHub draft head/tree, passed tests, hosted CI pending/failed checks, known operational/legal work and visual previews. Repository publication does not imply production deployment or regulator compliance.
+
+### Forward-only reconciliation
+The upstream checkpoint already contains migration 20270223. To safely upgrade existing installations, preserve that migration byte-for-byte and apply new migration 20270227 after optional MFA schema 20270226. This replaces the metadata-only mirror function to include admin_security events; no historic data/backfill, no credentials and no live enrollment.
