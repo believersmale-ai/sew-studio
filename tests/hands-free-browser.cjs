@@ -34,7 +34,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.
    });
    await page.goto(new URL("/app",base).href);
    const launcher=page.getByRole("button",{name:"Ask Sewsiness",exact:true}),nav=page.getByRole("dialog",{name:"Ask Sewsiness"});
-   const open=async()=>{await launcher.waitFor();await launcher.click();await nav.waitFor();};await open();
+   const open=async()=>{await launcher.waitFor();await launcher.click();await nav.waitFor();await nav.getByRole("button",{name:"Open voice conversation"}).click();};await open();
    const panel=nav.getByRole("region",{name:"Hands-free studio conversation"});await panel.waitFor();
    const consent=panel.getByRole("checkbox"),start=panel.getByRole("button",{name:"Start hands-free"}),stop=panel.getByRole("button",{name:"Stop hands-free"});
    assert.equal(await start.isEnabled(),false);assert.equal(await page.evaluate(()=>window.__micRequests),0);

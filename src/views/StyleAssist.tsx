@@ -411,10 +411,24 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     }
   };
 
+  // A disabled action must explain its actual blocker. The server remains authoritative.
+  const sketchBlock = usage.isLoading ? "Checking sketch availability…" :
+    !usage.data ? "Sketch availability could not be checked. Try refreshing." :
+    usage.data.consentRequired ? "Confirm your current privacy choices in Profile → Privacy and AI permissions." :
+    !usage.data.imageReady ? "AI sketches are not connected. Ask your platform administrator." :
+    !usage.data.imageRemaining ? "No sketches remaining in this allowance period." :
+    !consent && !imageStanding ? "Review AI garment permission in your brief." :
+    generating || savingKey || visualizingKeys.size ? "Another request is in progress." : null;
+  const reviewSketchPermission = () => {
+    const target=document.getElementById("style-ai-permission");
+    target?.scrollIntoView({block:"center"});
+    target?.focus({preventScroll:true});
+  };
+
   // ---------- visualize ----------
   const handleVisualize = async (concept: ConceptFields) => {
     const key = conceptKey(concept);
-    if (!key || generating || savingKey || visualizingKeys.size || (!consent&&!imageStanding) || !usage.data?.imageRemaining || usage.data?.consentRequired) return;
+    if (!key || sketchBlock !== null) return;
     setVisualizingKeys((prev) => new Set(prev).add(key));
     try {
       const signal=styleTimeout(70_000),revision=imageStanding;
@@ -705,7 +719,9 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     onVisualize={() => handleVisualize(draft)}
                     onConvert={() => handleConvert(draft)}
                     visualizing={visualizingKeys.has(draft.tempId)}
-                    canVisualize={(consent||Boolean(imageStanding)) && !usage.data?.consentRequired && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
+                    canVisualize={sketchBlock === null}
+                    visualizeReason={sketchBlock}
+                    onReviewPermission={(!consent&&!imageStanding||usage.data?.consentRequired) && usage.data?.imageReady && Boolean(usage.data?.imageRemaining) ? reviewSketchPermission : undefined}
                     saving={!!savingKey || generating}
                   />
                 </div>
@@ -735,7 +751,9 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     onVisualize={() => handleVisualize(concept)}
                     onConvert={() => handleConvert(concept)}
                     visualizing={visualizingKeys.has(concept.id)}
-                    canVisualize={(consent||Boolean(imageStanding)) && !usage.data?.consentRequired && Boolean(usage.data?.imageRemaining) && !visualizingKeys.size}
+                    canVisualize={sketchBlock === null}
+                    visualizeReason={sketchBlock}
+                    onReviewPermission={(!consent&&!imageStanding||usage.data?.consentRequired) && usage.data?.imageReady && Boolean(usage.data?.imageRemaining) ? reviewSketchPermission : undefined}
                     saving={false}
                   />
                 </div>
@@ -1232,7 +1250,7 @@ function DesignRequestForm({
           {!usage?.imageReady && !usageLoading && <p className="mt-2 text-xs font-medium text-[#800020]">AI sketches are not connected. Ask the platform administrator.</p>}
         </div>
         {usage?.consentRequired&&<p role="status" className="text-sm text-[#800020]">To use AI, confirm adult eligibility and current privacy choices in your own Profile → Privacy and AI permissions. The free style guide remains available.</p>}<p className="text-sm text-stone-700 leading-relaxed"><span className="font-semibold text-[#30161E]">Free style guide:</span> No external AI or AI allowance needed.</p>
-        <div className="rounded-lg border border-[#EAD8DD] p-3">
+        <div className="rounded-lg border border-[#EAD8DD] p-3" id="style-ai-permission" tabIndex={-1}>
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#30161E]"><ShieldCheck aria-hidden="true" className="size-4 text-[#800020]"/> AI privacy & permission</h3>
           <p className="mt-1 text-xs text-stone-700 leading-relaxed">Only the non-identifying garment brief or selected garment description is sent. Do not enter names, contact details, sensitive notes or measurements.</p>
           <details className="group mt-1">
@@ -1295,6 +1313,8 @@ function ConceptCard({
   onConvert,
   visualizing,
   canVisualize,
+  visualizeReason,
+  onReviewPermission,
   saving,
 }: {
   concept: ConceptFields;
@@ -1305,6 +1325,8 @@ function ConceptCard({
   onConvert: () => void;
   visualizing: boolean;
   canVisualize:boolean;
+  visualizeReason:string|null;
+  onReviewPermission?:()=>void;
   saving: boolean;
 }) {
   const [rejecting, setRejecting] = useState(false);
@@ -1423,13 +1445,14 @@ function ConceptCard({
                     Visualize Concept
                   </p>
                   <p className="text-xs text-stone-700 max-w-[220px] mt-1 leading-snug">
-                    {canVisualize?"Generate one AI sketch":"AI sketch requires permission and a remaining allowance"}
+                    {canVisualize?"Generate one AI sketch":visualizeReason}
                   </p>
                 </div>
               </button>
             )}
           </div>
 
+          {!concept.imageUrl&&!visualizing&&!canVisualize&&onReviewPermission&&<button type="button" onClick={onReviewPermission} className="mt-1 min-h-11 text-sm font-medium text-[#800020] underline underline-offset-4">Review sketch permission</button>}
           {/* Decorative corner label */}
           {concept.imageUrl && (
             <div className="absolute top-2 left-2 px-2 py-1 rounded-full bg-white border border-[#EEDFE3] text-xs text-[#800020] font-semibold">

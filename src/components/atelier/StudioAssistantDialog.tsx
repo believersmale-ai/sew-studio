@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { MessageCircle, Sparkles, X } from "lucide-react";
+import { ArrowLeft, MessageCircle, Settings2, Sparkles, X } from "lucide-react";
 import styles from "./StudioAssistantDialog.module.css";
 
 type Props = {
@@ -10,6 +10,10 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
   composer: ReactNode;
+  mode: "chat" | "voice" | "settings";
+  onBack: () => void;
+  onSettings: () => void;
+  settingsDisabled?: boolean;
 };
 
 // Keep the launcher out of normal document flow. Prefer the bottom right,
@@ -98,7 +102,7 @@ function useClearLauncher(open: boolean) {
   return ref;
 }
 
-export function StudioAssistantDialog({open,onOpenChange,children,composer}:Props) {
+export function StudioAssistantDialog({open,onOpenChange,children,composer,mode,onBack,onSettings,settingsDisabled}:Props) {
   const launcher=useClearLauncher(open);
   const close=useRef<HTMLButtonElement>(null);
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -111,13 +115,14 @@ export function StudioAssistantDialog({open,onOpenChange,children,composer}:Prop
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className={styles.overlay}/>
-      <Dialog.Content data-studio-assistant-dialog className={styles.dialog} onOpenAutoFocus={event=>{event.preventDefault();close.current?.focus({preventScroll:true});}}>
+      <Dialog.Content data-studio-assistant-dialog data-assistant-mode={mode} className={styles.dialog} onOpenAutoFocus={event=>{event.preventDefault();close.current?.focus({preventScroll:true});}}>
         <header className={styles.header}>
           <div className={styles.headerMain}>
-            <div className={styles.headerIcon} aria-hidden="true"><MessageCircle size={21} strokeWidth={1.8}/></div>
-            <div className={styles.titleWrap}><Dialog.Title className={styles.title}>Ask Sewsiness</Dialog.Title><Dialog.Description className={styles.description}>Check studio records or prepare unsaved forms. Studio facts stay in Sewsiness.</Dialog.Description></div>
+            {mode==="chat"?<div className={styles.headerIcon} aria-hidden="true"><Sparkles size={21} strokeWidth={1.8}/></div>:<button type="button" aria-label="Back to chat" className={styles.headerAction} onClick={onBack}><ArrowLeft size={22} aria-hidden="true"/></button>}
+            <div className={styles.titleWrap}><Dialog.Title className={styles.title}>Ask Sewsiness</Dialog.Title><p className={styles.description}>{mode==="voice"?"Voice conversation":mode==="settings"?"Assistant settings":"Your studio assistant"}</p><Dialog.Description className="sr-only">Check authorized studio records or prepare unsaved forms. Studio facts stay in Sewsiness. Optional AI and audio require separate permissions.</Dialog.Description></div>
           </div>
-          <Dialog.Close ref={close} aria-label="Close assistant" className={styles.close}><X size={22} aria-hidden="true"/></Dialog.Close>
+          <div className={styles.headerActions}>{mode==="chat"&&<button type="button" aria-label="Assistant settings" title="Assistant settings" className={styles.headerAction} disabled={settingsDisabled} onClick={onSettings}><Settings2 size={20} aria-hidden="true"/></button>}
+          <Dialog.Close ref={close} aria-label="Close assistant" className={styles.close}><X size={22} aria-hidden="true"/></Dialog.Close></div>
         </header>
         <div data-studio-assistant-scroll className={styles.body}>{children}</div>
         <footer className={styles.footer} data-studio-assistant-composer>{composer}</footer>
