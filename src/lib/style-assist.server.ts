@@ -4,7 +4,7 @@ import { loadRoleOverrides } from "@/lib/role-access.server";
 import { getPlanEntitlements } from "@/lib/plans";
 import type { Pool } from "pg";
 import { trialSketchWindow } from "@/lib/studio-trial";
-import { configuredCount } from "@/lib/style-assist-policy";
+import { configuredCount, TRIAL_IMAGE_MONTHLY_MAX } from "@/lib/style-assist-policy";
 import { StyleProviderError, styleConfiguration } from "@/lib/style-assist-provider";
 import {cloudSpeechApproved} from "@/lib/cloud-speech-policy";
 import {sharedBudgetIfActive} from "@/lib/cloud-speech-budget.server";
@@ -27,7 +27,7 @@ export async function stylePlan(ctx: TenantContext) {
   return getPlanEntitlements(shop.plan,shop.trial_ends_at?.toISOString?.() ?? shop.trial_ends_at).plan;
 }
 function allowance(c: Config, plan: string, kind: Kind) {
-  return plan==="trial" ? configuredCount(kind==="image"?c.cfg.style_trial_image_limit:c.cfg.style_trial_text_limit,kind==="image"?4:12)
+  return plan==="trial" ? configuredCount(kind==="image"?c.cfg.style_trial_image_limit:c.cfg.style_trial_text_limit,kind==="image"?TRIAL_IMAGE_MONTHLY_MAX:12)
     : configuredCount(kind==="image"?c.cfg.style_paid_image_limit:c.cfg.style_paid_text_limit,kind==="image"?100:200);
 }
 function globalAllowance(c: Config, kind: Kind) {

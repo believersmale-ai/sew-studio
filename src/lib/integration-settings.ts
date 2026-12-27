@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 import { getPool } from "@/lib/db/pool";
+import { TRIAL_IMAGE_MONTHLY_MAX } from "@/lib/style-assist-policy";
 
 /**
  * Integration settings a platform admin can edit in /admin/integrations:
@@ -62,7 +63,7 @@ export const SETTING_DEFS: SettingDef[] = [
   { key: "style_cloudflare_free_confirmed", env: "STYLE_CLOUDFLARE_FREE_CONFIRMED", group: "ai", kind: "bool", label: "Cloudflare Free plan verified", default:"false", help:"Only confirm after checking Workers Free account in Cloudflare, with no paid Workers or AI Gateway credits. Require server variable STYLE_CLOUDFLARE_FREE_APPROVED_ACCOUNT matching this verified account. Switch off before changing plans." },
   { key: "openai_style_model", env: "OPENAI_STYLE_MODEL", group: "ai", kind: "text", label: "OpenAI concept model", default: "gpt-6-luna", help: "Supported cost-controlled model: gpt-6-luna." },
   { key: "style_trial_text_limit", env: "STYLE_TRIAL_TEXT_LIMIT", group: "ai", kind: "number", label: "Trial concept requests (entire trial)", default: "12", help: "0–12 per studio; each request returns three written concepts." },
-  { key: "style_trial_image_limit", env: "STYLE_TRIAL_IMAGE_LIMIT", group: "ai", kind: "number", label: "Trial sketch requests per trial month", default: "4", help: "0–4 per studio in each of the three registration-anniversary UTC months, up to 12 total; no rollover or extension allowance." },
+  { key: "style_trial_image_limit", env: "STYLE_TRIAL_IMAGE_LIMIT", group: "ai", kind: "number", label: "Trial sketch requests per trial month", default: String(TRIAL_IMAGE_MONTHLY_MAX), help: "0–12 per studio in each of the three registration-anniversary UTC months, up to 36 total; no rollover or extension allowance. Shared free AI limits still apply." },
   { key: "style_paid_text_limit", env: "STYLE_PAID_TEXT_LIMIT", group: "ai", kind: "number", label: "Paid studio concept requests per month", default: "0", help: "0–200. Leave at 0 until subscription pricing is approved." },
   { key: "style_paid_image_limit", env: "STYLE_PAID_IMAGE_LIMIT", group: "ai", kind: "number", label: "Paid studio sketch requests per month", default: "0", help: "0–100. Leave at 0 until subscription pricing is approved." },
   { key: "style_platform_text_limit", env: "STYLE_PLATFORM_TEXT_LIMIT", group: "ai", kind: "number", label: "Platform concept requests per month", default: "200", help: "0–5000 across every studio. Request count is not a dollar guarantee; set a separate provider budget." },
@@ -227,7 +228,7 @@ export function validateSetting(def: SettingDef, raw: string): string | null {
   const v = raw.trim();
   if (v === "") return null;
   const aiLimits: Record<string, number> = {
-    style_trial_text_limit:12,style_trial_image_limit:4,style_paid_text_limit:200,style_paid_image_limit:100,
+    style_trial_text_limit:12,style_trial_image_limit:TRIAL_IMAGE_MONTHLY_MAX,style_paid_text_limit:200,style_paid_image_limit:100,
     style_platform_text_limit:5000,style_platform_image_limit:1000,
   };
   if (Object.hasOwn(aiLimits, def.key)) {

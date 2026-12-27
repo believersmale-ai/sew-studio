@@ -88,6 +88,9 @@ export function localGuide(b: Brief): StyleResult {
   };
 }
 
+// Each of the first three registration-anniversary trial months is independent.
+export const TRIAL_IMAGE_MONTHLY_MAX = 12;
+
 export function configuredCount(raw: string, max: number): number {
   if (!/^\d+$/.test(raw)) return 0;
   const n = Number(raw);
