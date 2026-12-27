@@ -24,7 +24,8 @@ async function api(c,path,method="GET",data){return c.request.fetch(new URL(path
  r=await api(c,path,"DELETE",withdraw);assert.equal(r.status(),200,await r.text());assert.equal((await r.json()).marketing.email_marketing.decision,"withdrawn");
  for(const [route,method,data] of [[path,"PATCH",{}],["/api/customers/"+owner.customer,"PATCH",{name:"Must not change"}],["/api/customers","POST",{name:"Must not add"}],["/api/orders","POST",{}]]){const x=await api(c,route,method,data);assert.equal(x.status(),403,route+" "+await x.text());assert.equal((await x.json()).code,"PLAN_VIEW_ONLY");}
  assert.equal((await api(c,"/api/customers/"+foreign.customer+"/privacy")).status(),404);
- assert.equal((await api(c,"/api/customers/"+foreign.customer+"/privacy","DELETE",withdraw)).status(),404);
+ assert.equal((await api(c,"/api/customers/"+foreign.customer+"/privacy","DELETE",withdraw)).status(),409);
+ assert.equal((await api(c,"/api/customers/"+foreign.customer+"/privacy","DELETE",{...withdraw,scope:hash("customer-privacy:"+owner.id+":"+owner.shop+":"+foreign.customer),expectedRevision:null})).status(),404);
  const self={scope:hash("privacy-rights:"+owner.id+":"+owner.shop),subject:"self",type:"access",category:"account_profile",confirm:true};
  r=await api(c,"/api/auth/privacy-rights","POST",self);assert.equal(r.status(),200,await r.text());const record=(await r.json()).request;
  assert.equal((await pool.query("select name from public.customers where id=$1",[owner.customer])).rows[0].name,"Synthetic fixture customer");

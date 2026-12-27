@@ -27,7 +27,7 @@ test("restored legacy plan routes preserve ledger rows and trial dates and refus
   const {migrate}=await import("../scripts/migrate.mjs");await migrate(db,()=>{});
   const adminId=randomUUID();await pool.query("insert into auth.users(id,email) values($1,$2)",[adminId,adminId+"@example.invalid"]);
   await pool.query("insert into public.system_admins(id,email,full_name,is_super) values($1,$2,'Fixture',true)",[adminId,adminId+"@example.invalid"]);
-  systemAdmin={adminId,email:adminId+"@example.invalid",isSuper:true};
+  systemAdmin={adminId,email:adminId+"@example.invalid",isSuper:true,areas:[]};
   async function fixture(){
    const shopId=randomUUID(),userId=randomUUID(),email=userId+"@example.invalid";
    await pool.query("insert into public.shops(id,name,slug,trial_started_at,trial_ends_at) values($1,'Fixture',$2,now()-interval '3 months 1 day',now()-interval '1 day')",[shopId,shopId]);
@@ -58,8 +58,13 @@ test("restored legacy plan routes preserve ledger rows and trial dates and refus
   const created=await createRequest("pro");assert.equal(created.status,201);const request=(await created.json()).id;
   assert.equal((await createRequest("pro")).status,409);
   assert.equal((await review(request,b.shopId)).status,409);
-  systemAdmin={...systemAdmin,isSuper:false};assert.equal((await review(request)).status,403);
-  systemAdmin={...systemAdmin,isSuper:true};
+  const originalAdmin=systemAdmin;
+  systemAdmin=null;assert.equal((await review(request)).status,401);
+  systemAdmin={...originalAdmin,isSuper:false,areas:undefined};assert.equal((await review(request)).status,403);
+  systemAdmin={...originalAdmin,isSuper:true,areas:undefined};assert.equal((await review(request)).status,403);
+  systemAdmin={...originalAdmin,isSuper:false,areas:[]};assert.equal((await review(request)).status,403);
+  systemAdmin={...originalAdmin,isSuper:false,areas:["studios"]};assert.equal((await review(request)).status,403);
+  systemAdmin=originalAdmin;
   const responses=await Promise.all([review(request),review(request)]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]); // legacy manual assignment
   const active=await saved();assert.equal(active.plan,"pro");assert.equal(active.subscription_payment_id,null);
