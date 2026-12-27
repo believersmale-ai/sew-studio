@@ -83,6 +83,10 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
      await page.evaluate(()=>{const d=document.querySelector("[data-studio-assistant-dialog]");d.style.removeProperty("--mobile-visible-height");d.style.removeProperty("--mobile-keyboard-inset");});
    }
    // Voice is explicit opt-in, no automatic send. Close aborts local mock.
+   await nav.getByRole("button",{name:"Open voice conversation"}).click();
+   assert.equal(await page.evaluate(()=>window.__voiceMock.starts),0,"opening the dedicated view does not capture audio");
+   assert.equal(await nav.getByRole("button",{name:/Personalize your assistant/}).count(),0);
+   if(process.env.STYLE_CAPTURE_DIR)await page.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/assistant-voice-"+width+".png"});
    await nav.getByRole("button",{name:"Start voice session"}).click();
    assert.equal(await nav.getByRole("region",{name:"Optional cloud microphone"}).count(),0,"cloud fallback remains hidden with its flag off");
    const consent=nav.getByRole("checkbox",{name:/Allow the microphone locally/});
@@ -100,9 +104,17 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    assert.equal(await launcher.evaluate(e=>document.activeElement===e),true,"focus restored to launcher");
    await open();
    assert.equal(await nav.getByRole("textbox",{name:"Review your command"}).inputValue(),"");
-   assert.ok(await nav.getByRole("button",{name:"Start voice session"}).isVisible());
+   await nav.getByRole("button",{name:"Open voice conversation"}).click();
+   await nav.getByRole("button",{name:"Start voice session"}).click();
+   await consent.check();await speak.click();await page.waitForFunction(()=>window.__voiceMock.starts===2);
+   await nav.getByRole("button",{name:"Back to chat"}).click();
+   assert.equal(await page.evaluate(()=>window.__voiceMock.aborts),2,"back releases microphone");
+   assert.equal(await nav.getByRole("region",{name:"In-app voice session"}).count(),0);
+   assert.ok(await nav.getByRole("button",{name:"Open voice conversation"}).isVisible());
+   assert.equal(await nav.getByRole("button",{name:"Start voice session"}).count(),0);
+   await nav.getByRole("button",{name:"Assistant settings"}).click();
    const memory=nav.getByRole("button",{name:/Personalize your assistant/});await memory.waitFor();await memory.click();
-   await nav.getByRole("checkbox",{name:/I choose to remember/}).waitFor();assert.equal(await nav.getByRole("checkbox",{name:/I choose to remember/}).isChecked(),false);assert.equal(await nav.getByRole("button",{name:"Save preferences"}).isEnabled(),false);await memory.click();
+   await nav.getByRole("checkbox",{name:/I choose to remember/}).waitFor();assert.equal(await nav.getByRole("checkbox",{name:/I choose to remember/}).isChecked(),false);assert.equal(await nav.getByRole("button",{name:"Save preferences"}).isEnabled(),false);await memory.click();await nav.getByRole("button",{name:"Back to chat"}).click();
    await send("How many orders are overdue?");await log.getByText(/3 overdue orders/).waitFor();assert.equal(requests.length,1);
    await send("What about tomorrow?");await log.getByText(/1 order due tomorrow/).waitFor();assert.equal(requests.length,2);
    if(process.env.STYLE_CAPTURE_DIR)await page.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/assistant-conversation-"+width+".png"});

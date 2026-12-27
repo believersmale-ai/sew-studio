@@ -64,7 +64,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3291");assert.
    identity=user;await open();assert.ok(memory.has(originalScope));
    wrongScope=true;await send("Keep replies brief");await log.getByText(/Preference remembering is unavailable/).waitFor();assert.equal(await proposal.count(),0);wrongScope=false;
    // Existing opt-out delete works without changing business access; next response is unpersonalized.
-   available=false;await nav.getByRole("button",{name:/Personalize your assistant/}).click();await nav.getByRole("button",{name:"Turn off and delete my preferences"}).click();await page.waitForFunction(()=>!document.querySelector("[aria-label='Private assistant preferences']"));assert.equal(memory.has(originalScope),false);
+   available=false;await nav.getByRole("button",{name:"Assistant settings"}).click();await nav.getByRole("button",{name:/Personalize your assistant/}).click();await nav.getByRole("button",{name:"Turn off and delete my preferences"}).click();await page.waitForFunction(()=>!document.querySelector("[aria-label='Private assistant preferences']"));assert.equal(memory.has(originalScope),false);await nav.getByRole("button",{name:"Back to chat"}).click();
    await send("Keep replies brief");await log.getByText(/Preference remembering is unavailable/).last().waitFor();assert.equal(await proposal.count(),0);
    await send("How many orders are overdue?");await log.getByText("You have 3 overdue orders (Ghana time). Say “show them” to open the relevant list.",{exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
