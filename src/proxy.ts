@@ -7,12 +7,18 @@ import { menuForApiPath, menuForPagePath, ACADEMY_MENU_KEYS } from "@/lib/menu-c
 import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { effectiveAccess } from "@/lib/role-access.server";
 import { adminAreaForPath, adminHasArea } from "@/lib/admin-access";
+import { syntheticFeedbackEnabled } from "@/lib/pilot-feedback-gate";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // Refuse the synthetic lab before any normal admin/auth/database checks
+  // in a production build; Next streaming notFound alone can return HTTP 200.
+  if (/^\/(?:api\/)?admin\/pilot-feedback(?:\/|$)/.test(pathname) && !syntheticFeedbackEnabled(process.env)) {
+    return NextResponse.json({error:"Not found."},{status:404,headers:{"Cache-Control":"private, no-store"}});
+  }
   // Opt-in dedicated application host. Keep existing deployments unchanged.
   const appHost = process.env.SEW_APP_HOST?.trim().toLowerCase();
   if (appHost && request.nextUrl.hostname.toLowerCase() === appHost && pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
