@@ -39,6 +39,7 @@ test("actual proxy keeps expired trial writes paused, previous paid studios writ
   "@/lib/menu-config":menu,"@/lib/plans":plans,
   "@/lib/role-access.server":{effectiveAccess:async()=>role},
   "@/lib/admin-access":{adminAreaForPath:()=>null,adminHasArea:()=>true},
+  "@/lib/pilot-feedback-gate":load("src/lib/pilot-feedback-gate.ts"),
  });
  const req=(pathname,method="POST")=>proxy({nextUrl:{pathname},method,cookies:{get:()=>({value:"test"})}});
  for(const p of ["/api/orders","/api/measurements","/api/financial-house/expenses","/api/design-plans","/api/style-assist","/api/quotes"]){assert.equal((await req(p)).status,403,p);assert.equal((await req(p,"GET")).status,200,p);}
@@ -46,4 +47,29 @@ test("actual proxy keeps expired trial writes paused, previous paid studios writ
  shop={...shop,plan:"pro"};
  assert.equal((await req("/api/orders")).status,200);assert.equal((await req("/api/style-assist")).status,200);assert.equal((await req("/api/quotes")).status,200);
  role={view:true,edit:false};assert.equal((await req("/api/orders")).status,403);assert.equal((await req("/api/orders","GET")).status,200);
+});
+
+test("synthetic feedback routes reject production flag before authentication or database access",async()=>{
+ const {proxy}=load("src/proxy.ts",{
+  "@/lib/db/pool":{getPool:()=>{throw Error("database must not be accessed");}},
+  "@/lib/db/studio-session-idle":{studioSessionNotIdle:()=>"true"},
+  "@/lib/menu-config":menu,"@/lib/plans":plans,
+  "@/lib/role-access.server":{effectiveAccess:async()=>{throw Error("role checks must not be reached");}},
+  "@/lib/admin-access":{adminAreaForPath:()=>{throw Error("admin session must not be checked");},adminHasArea:()=>false},
+  "@/lib/pilot-feedback-gate":load("src/lib/pilot-feedback-gate.ts"),
+ });
+ const previousNode=process.env.NODE_ENV,previousFlag=process.env.SEW_SYNTHETIC_FEEDBACK_LAB;
+ try{
+  for(const [node,flag] of [["production","1"],["development",undefined]]){
+   process.env.NODE_ENV=node;
+   if(flag===undefined)delete process.env.SEW_SYNTHETIC_FEEDBACK_LAB;else process.env.SEW_SYNTHETIC_FEEDBACK_LAB=flag;
+   for(const pathname of ["/admin/pilot-feedback","/api/admin/pilot-feedback"]){
+    const result=await proxy({nextUrl:{pathname},method:"GET",cookies:{get:()=>{throw Error("session must not be checked");}}});
+    assert.equal(result.status,404,pathname);assert.match(result.headers.get("cache-control"),/no-store/);
+   }
+  }
+ }finally{
+  if(previousNode===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previousNode;
+  if(previousFlag===undefined)delete process.env.SEW_SYNTHETIC_FEEDBACK_LAB;else process.env.SEW_SYNTHETIC_FEEDBACK_LAB=previousFlag;
+ }
 });
