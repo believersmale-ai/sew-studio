@@ -13,7 +13,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const pool = getPool();
   const { rows } = await pool.query(
     `select l.course_id, l.quiz, c.pass_mark from public.academy_lessons l join public.academy_courses c on c.id = l.course_id
-      where l.id = $1 and l.kind = 'quiz' and c.published`, [id]);
+      where l.id = $1 and l.kind = 'quiz' and c.published and exists(select 1 from public.academy_enrollments e where e.course_id=c.id and e.learner_id=$2)`, [id,learner.id]);
   const row = rows[0];
   const quiz = row ? parseQuiz(row.quiz) : null;
   if (!row || !quiz) return json({ error: "Quiz not found." }, 404);

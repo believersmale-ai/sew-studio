@@ -22,6 +22,7 @@ function doPost(e) {
       (mode !== 'transactional' || props.getProperty('SEWSINESS_DAILY_DIGEST_ENABLED') !== 'true')) {
     return reply(false, 'digest_not_enabled');
   }
+  if (p.type === 'studio_registration_verification' && (mode !== 'transactional' || props.getProperty('SEWSINESS_STUDIO_REGISTRATION_ENABLED') !== 'true')) return reply(false, 'registration_not_enabled');
   if (p.type === 'studio_owner_welcome' && mode === 'live') return reply(false, 'template_not_enabled');
   // Pilot blocks real customer delivery even if an application setting is changed by mistake.
   if (mode === 'pilot') {
@@ -93,6 +94,12 @@ function validTransactional_(p) {
   var textLine = function(s, limit) { return typeof s === 'string' && s.length > 0 && s.length <= limit && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(s) && !/https?:\/\//i.test(s); };
   var host = 'https://www.sewsiness.com';
   if (p.type === 'daily_digest') return validDailyDigest_(p, parts);
+  if (p.type === 'studio_registration_verification') {
+    return parts.length === 3 && p.title === 'Confirm your Sewsiness studio email' &&
+      parts[0] === 'Confirm your studio email to finish registering. This link works once and expires in 24 hours. You will sign in with the password you chose.' &&
+      /^https:\/\/www\.sewsiness\.com\/studio\/confirm\?token=[A-Za-z0-9_-]{43}$/.test(parts[1]) &&
+      parts[2] === 'If you did not create this account, ignore this message.';
+  }
   if (p.type === 'studio_owner_welcome') {
     var name = p.title.slice('Welcome to Sewsiness, '.length, -1);
     return textLine(name,120) && p.title === 'Welcome to Sewsiness, ' + name + '!' &&
@@ -211,14 +218,14 @@ function brandedEmail_(p) {
   var host = 'https://www.sewsiness.com';
   var label = {
     password_reset:'Reset password', platform_studio_recovery:'Choose new password',
-    admin_password_reset:'Reset password', studio_owner_welcome:'Open your studio',
+    admin_password_reset:'Reset password', studio_owner_welcome:'Open your studio', studio_registration_verification:'Confirm studio email',
     studio_invitation:'Open your studio', 'academy-sign-in':'Open learning portal',
     freelancer_verification:'Verify account', 'training-registration':'Open training',
     daily_digest:'Open Dashboard'
   }[p.type] || 'Open secure link';
   var section = ({
     password_reset:'ACCOUNT SECURITY', platform_studio_recovery:'ACCOUNT SECURITY',
-    admin_password_reset:'ACCOUNT SECURITY', studio_owner_welcome:'STUDIO ACCOUNT',
+    admin_password_reset:'ACCOUNT SECURITY', studio_owner_welcome:'STUDIO ACCOUNT', studio_registration_verification:'STUDIO ACCOUNT',
     studio_invitation:'STUDIO TEAM', 'academy-sign-in':'ACADEMY',
     'training-registration':'ACADEMY', freelancer_verification:'FREELANCER ACCOUNT',
     'customer-verification':'CUSTOMER ACCOUNT', 'customer-studio-invitation':'CUSTOMER ACCOUNT',

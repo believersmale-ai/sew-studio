@@ -37,7 +37,7 @@ async function save(req:Request, edit:boolean) {
     await client.query("begin");
     let id:string;
     if(edit){
-      const {rows}=await client.query("select id,template_revision from public.training_programs where id=$1 and shop_id=$2 and origin_template_id is not null and withdrawn_at is null for update",[b.id,ctx.shopId]);
+      const {rows}=await client.query("select id,template_revision from public.training_programs where id=$1 and shop_id=$2 and withdrawn_at is null for update",[b.id,ctx.shopId]);
       if(!rows.length){await client.query("rollback");return reply({error:"Studio curriculum copy not found."},404);}
       if(!Number.isInteger(b.revision)||b.revision!==rows[0].template_revision){await client.query("rollback");return reply({error:"The copy changed. Refresh and try again."},409);}
       id=rows[0].id;

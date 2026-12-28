@@ -25,6 +25,12 @@ export async function listPublishedCoursesStrict(limit: number | null = null): P
   return rows;
 }
 
+export async function listEnrolledCourses(learnerId:string): Promise<CourseCard[]> {
+  const { rows } = await getPool().query(
+    `select ${CARD} from public.academy_courses c join public.academy_enrollments e on e.course_id=c.id where c.published and e.learner_id=$1 order by c.sort_order,c.created_at desc,c.id`, [learnerId]);
+  return rows;
+}
+
 export async function listPublishedCourses(limit = 50): Promise<CourseCard[]> {
   try { return await listPublishedCoursesStrict(limit); }
   catch (e) { console.error("[academy] could not list courses", e); return []; }
@@ -67,10 +73,10 @@ export async function getProgress(learnerId: string, courseId: string): Promise<
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => { const b = randomBytes(8); const s = Array.from(b, (x) => ALPHABET[x % ALPHABET.length]).join(""); return `SEW-${s.slice(0, 4)}-${s.slice(4)}`; };
 
-/** After a lesson is finished: enrol, and when every lesson is done, mark the course complete and issue a certificate. */
+/** After an enrolled learner finishes a lesson, when every lesson is done, mark the course complete and issue a certificate. */
 export async function afterLessonComplete(learnerId: string, courseId: string) {
   const pool = getPool();
-  await pool.query(`insert into public.academy_enrollments (learner_id, course_id) values ($1, $2) on conflict do nothing`, [learnerId, courseId]);
+  if (!(await pool.query("select 1 from public.academy_enrollments where learner_id=$1 and course_id=$2", [learnerId,courseId])).rowCount) return {courseCompleted:false,certificate:null as string|null};
   const { rows } = await pool.query(
     `select (select count(*)::int from public.academy_lessons where course_id = $2) as total,
             (select count(*)::int from public.academy_progress p join public.academy_lessons l on l.id = p.lesson_id
