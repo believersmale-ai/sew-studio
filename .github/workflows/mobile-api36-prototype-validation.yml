@@ -26,6 +26,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Use runner SDK command-line tools and verify Android SDK 36
         run: |
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"

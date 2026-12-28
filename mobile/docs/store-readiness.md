@@ -1,3 +1,6 @@
+# Store release readiness (review only)
+
+**Production release is still blocked.** This is a development milestone, not a generated Google Play or App Store release. The existing remote WebView is a development wrapper only. The standalone prototype bundles its startup and authenticated session UI, but does not yet contain the complete studio workroom. The native API routes exist behind the `SEW_NATIVE_AUTH_ENABLED=1` gate; this candidate neither activates nor exercises those live endpoints. The current production release guard must block both remote wrapper and prototype.
 # Sewsiness native store release readiness
 **Review date:** 28 December 2026 · **Status:** development/testing only
 
@@ -46,6 +49,14 @@ node verify-generated.cjs
 
 Use the existing app ID for package-identity verification in the candidate. Do not install it over an existing client-owned app or distribute it as production software. Do not set release flags to get around the existing guard.
 
+## Final go/no-go checklist
+
+1. **Native feature completeness:** implement/review a bundled, versioned API-driven workroom with studio switching, Orders, Customers, Measurements, Board, Finance, production/quality and role-permitted features; working authentication, account recovery, permissions and academy links. Confirm server session gates, token rotation/revocation, tenant isolation, access expiry and all negative tests. Verify the bridge cannot run in remote HTML; no passwords/auth tokens in plain local storage.
+2. **Device verification:** Android phone, tablet and foldable at API 36 and current OS; iPhone and iPad using current SDK; orientation and resize (do not opt out of adaptive support), keyboard, accessibility, text size, contrast, offline recovery, biometric opt-in/cancellation, secure logout, deep links, permission denial, install/update and startup performance. Test safe synthetic accounts only. Debug build success is not device acceptance.
+3. **Store privacy/commercial requirements:** documented data map, legal/CEO review including DPC registration, privacy/AI permissions, applicable account deletion, support contact, privacy disclosures, data safety/Apple privacy nutrition labels and required reason APIs; confirm billing and subscription store policies for actual app functionality before any billing activation. Prepare accurate native screenshots from tested builds; no mockups presented as a published app.
+4. **Android signing:** after review, approve company-owned Play Console account and application ID, version code/name and signing-key custody. Add a release workflow for the reviewed bundled client only, use protected runner secrets, build and verify signed AAB, run internal testing, validate store data safety/listing; require explicit permission before upload.
+5. **iOS signing:** after review, select approved company Apple Developer team and registered bundle ID, verified minimum Xcode/SDK, signing certificate and provisioning profile held by company; add a signed archive/export workflow only for reviewed bundled client, use protected runner secrets and ephemeral signing keychain, verify archive/export on authorized macOS runner. Existing iOS CI is an unsigned simulator build. No signed archive/export workflow is enabled because the full standalone client, sign-off and signing setup are not yet verified. No App Store or TestFlight upload without explicit approval.
+6. **Production guard:** future reviewed change may replace the guard only when actual native feature implementation, controlled API enablement, all security and device gates, legal and commercial clearance, exact signed artifact reviews and explicit publication approval are evidenced. No paid services, account signups, keys, uploads or guard bypass are authorized by this draft.
 ## Before requesting a final store build
 
 1. **Functional native client.** Approve the secure bundled architecture in [native-architecture.md](native-architecture.md). Verify the server-backed dedicated studio experience, tenant membership, role-based permissions, login/recovery and deep links; support all promised studio features, not just prototype demonstrations. Do not ship a remote privileged WebView.
