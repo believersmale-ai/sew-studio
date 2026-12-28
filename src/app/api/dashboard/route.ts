@@ -32,11 +32,14 @@ export async function GET() {
     );
     const featureEnabled = (key: MenuKey) =>
       menuEnabled.get(key) !== false && policy.access(key).view;
-    const operationalOrders = featureEnabled("orders") || featureEnabled("board");
+    const orderAccess = {orders:featureEnabled("orders"),board:featureEnabled("board")};
+    const operationalOrders = orderAccess.orders || orderAccess.board;
     let orderQuery = ctx.db.from("orders")
       .select(policy.owner || policy.orderMoney ? ORDER_SELECT : "id,customer_id,garment_design,design_image,order_date,delivery_date,status,production_stage,production_log,production_started_at,assigned_staff_id,notes,priority,created_at,updated_at, customer:customers(id,name)")
       .eq("shop_id",ctx.shopId);
-    if (!policy.allOrders) orderQuery = orderQuery.or(`assigned_staff_id.eq.${ctx.userId},assigned_staff_id.is.null`);
+    // Trainee home is an assigned-work summary, not the unassigned Board queue.
+    if (ctx.role==="trainee") orderQuery=orderQuery.eq("assigned_staff_id",ctx.userId);
+    else if (!policy.allOrders) orderQuery = orderQuery.or(`assigned_staff_id.eq.${ctx.userId},assigned_staff_id.is.null`);
     const orderIds = operationalOrders || featureEnabled("fittings") ? await orderQuery.order("created_at",{ascending:false}) : {data:[],error:null};
     if(orderIds.error) throw orderIds.error;
     const scopedIds = (orderIds.data ?? []).map(o=>o.id);
@@ -87,6 +90,7 @@ export async function GET() {
     if (settingsRes.error) throw settingsRes.error;
     const settings = settingsRes.data;
     return Response.json({
+      orderAccess,
       orders: !operationalOrders ? [] : (ordersRes.data ?? []).map(o=>scopedOrder(o,policy)),
       payments: (paymentsRes.data ?? []).map(serializePayment),
       fittings: !featureEnabled("fittings") ? [] : (fittingsRes.data ?? []).map((f) => ({

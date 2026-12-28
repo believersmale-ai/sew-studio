@@ -54,7 +54,8 @@ test("studio operational routes scope role data, grants and inactive sessions",a
     const settings=await ok(staff,"/api/settings");assert.equal(settings.overheadAmount,undefined);
     const tasks=await ok(staff,"/api/tasks");assert.equal(tasks.length,1);assert.doesNotMatch(JSON.stringify(tasks),/sellingPrice|fabricCost|SYNTHETIC-PRIVATE|@example.invalid/);
     const coach=await ok(trainer,"/api/dashboard");assert.equal(coach.orders.length,5);assert.equal(coach.payments.length,0);assert.equal(coach.tasks.length,2);
-    const pupil=await ok(trainee,"/api/dashboard");assert.equal(pupil.orders.length,0);assert.equal(pupil.tasks.length,1);assert.equal(pupil.payments.length,0);
+    const pupil=await ok(trainee,"/api/dashboard");assert.equal(pupil.orders.length,0);assert.equal(pupil.tasks.length,1);assert.equal(pupil.payments.length,0);assert.deepEqual(pupil.orderAccess,{orders:false,board:false});
+    let traineeAccess=await ok(trainee,"/api/role-access");assert.equal(traineeAccess.access.orders.view,false);assert.equal(traineeAccess.access.board.view,false);
     await denied(trainee,"/api/orders");
     await denied(trainee,"/api/orders?scope=board");
     const staffOrders=await ok(staff,"/api/orders");assert.equal(staffOrders.length,2);assert.doesNotMatch(JSON.stringify(staffOrders),/sellingPrice|PRIVATE PAYMENT|SYNTHETIC-PRIVATE/);
@@ -68,15 +69,22 @@ test("studio operational routes scope role data, grants and inactive sessions",a
     // Explicit personal grant is mirrored by membership, board-only enables stage updates ONLY.
     await Q("update public.profiles set can_access_board=true where id=$1",[trainee.id]);
     assert.equal((await ok(trainee,"/api/orders?scope=board")).length,2);
+    const boardHome=await ok(trainee,"/api/dashboard");assert.deepEqual(boardHome.orderAccess,{orders:false,board:true});assert.deepEqual(boardHome.orders.map(o=>o.id),[a.orders.trainee.id]);assert.equal(boardHome.payments.length,0);assert.equal(boardHome.customers.length,0);assert.doesNotMatch(JSON.stringify(boardHome),/sellingPrice|PRIVATE PAYMENT|SYNTHETIC-PRIVATE/);
+    traineeAccess=await ok(trainee,"/api/role-access");assert.equal(traineeAccess.access.orders.view,false);assert.equal(traineeAccess.access.board.view,true);
     await denied(trainee,"/api/orders");
     await denied(trainee,"/api/orders/"+a.orders.trainee.id+"?scope=board",403,"PATCH",{notes:"Should not be saved"});
     const boardMutation=await req(trainee,"/api/orders/"+a.orders.trainee.id+"?scope=board","PATCH",{status:"Confirmed"});assert.equal(boardMutation.status,200,boardMutation.raw);
     // Override denial wins immediately; explicit role-level grant is still supported.
     await Q("insert into public.system_role_access(role,menu_key,can_view,can_edit) values('trainee','board',false,false)");
     await denied(trainee,"/api/orders?scope=board");
+    const deniedHome=await ok(trainee,"/api/dashboard");assert.deepEqual(deniedHome.orderAccess,{orders:false,board:false});assert.equal(deniedHome.orders.length,0);
     await Q("insert into public.system_role_access(role,menu_key,can_view,can_edit) values('staff','payments',true,false),('trainee','orders',true,false)");
     const granted=await ok(staff,"/api/dashboard");assert.equal(granted.payments.length,2);
     assert.equal((await ok(trainee,"/api/orders")).length,2);
+    const orderHome=await ok(trainee,"/api/dashboard");assert.deepEqual(orderHome.orderAccess,{orders:true,board:false});assert.deepEqual(orderHome.orders.map(o=>o.id),[a.orders.trainee.id]);
+    traineeAccess=await ok(trainee,"/api/role-access");assert.deepEqual(traineeAccess.access.orders,{view:true,edit:false});assert.equal(traineeAccess.access.board.view,false);
+    await Q("update public.system_role_access set can_view=true,can_edit=false where role='trainee' and menu_key='board'");
+    const bothHome=await ok(trainee,"/api/dashboard");assert.deepEqual(bothHome.orderAccess,{orders:true,board:true});assert.deepEqual(bothHome.orders.map(o=>o.id),[a.orders.trainee.id]);
     await denied(trainee,"/api/orders/"+a.orders.trainee.id,403,"PATCH",{status:"In Production"});
     await Q("update public.shops set trial_ends_at=now()-interval '1 day' where id=$1",[a.shop]);
     await ok(madam,"/api/dashboard");await denied(madam,"/api/orders/"+a.orders.staff.id,403,"PATCH",{status:"In Production"});
