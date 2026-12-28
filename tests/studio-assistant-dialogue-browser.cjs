@@ -51,10 +51,16 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    await launcher.waitFor({state:"visible"});
    const box=await launcher.boundingBox();assert.ok(box.width>=44&&box.height>=44,"accessible launcher target");
    assert.ok(await page.evaluate(()=>{
-     const b=document.querySelector("[data-studio-assistant-launcher]").getBoundingClientRect();
+     const button=document.querySelector("[data-studio-assistant-launcher]"),b=button.getBoundingClientRect();
+     const main=document.querySelector("[data-workspace-main]").getBoundingClientRect(),shelf=document.querySelector("[data-studio-assistant-shelf]").getBoundingClientRect();
+     if(main.bottom>shelf.top+1||!button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))return false;
      return Array.from(document.querySelectorAll("main button,main a[href],main input,main textarea,main select,main summary,main [role=button]")).every(el=>{
-       if(el.matches("[data-studio-assistant-launcher]")||!el.getClientRects().length||getComputedStyle(el).visibility==="hidden")return true;
-       const r=el.getBoundingClientRect();return b.right<=r.left||b.left>=r.right||b.bottom<=r.top||b.top>=r.bottom;
+       if(!el.getClientRects().length||getComputedStyle(el).visibility==="hidden")return true;
+       // Scrolled-off content still has a layout rect; intersect the actual
+       // clipped workspace viewport before checking visual overlap.
+       const r=el.getBoundingClientRect(),left=Math.max(r.left,main.left),right=Math.min(r.right,main.right),top=Math.max(r.top,main.top),bottom=Math.min(r.bottom,main.bottom);
+       if(right<=left||bottom<=top)return true;
+       return b.right<=left||b.left>=right||b.bottom<=top||b.top>=bottom;
      });
    }),"launcher does not overlap visible studio controls");
    assert.equal(await page.getByRole("region",{name:"Studio voice navigation"}).count(),0,"no duplicate inline strip");
@@ -101,6 +107,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    await page.keyboard.press("Escape");await nav.waitFor({state:"hidden"});
    assert.equal(await page.evaluate(()=>window.__voiceMock.aborts),1,"closing stops local microphone");
    await launcher.waitFor({state:"visible"});
+   await page.waitForFunction(()=>document.activeElement===document.querySelector("[data-studio-assistant-launcher]"),null,{timeout:2000});
    assert.equal(await launcher.evaluate(e=>document.activeElement===e),true,"focus restored to launcher");
    await open();
    assert.equal(await nav.getByRole("textbox",{name:"Review your command"}).inputValue(),"");

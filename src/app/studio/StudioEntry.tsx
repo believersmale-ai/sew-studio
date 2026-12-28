@@ -282,7 +282,7 @@ function AuthGate({ release, voiceNavigationEnabled }: { release: string | null;
   if (status === "unauthenticated") return entry.showIntro && !introDismissed
     ? <StudioIntro onContinue={() => setIntroDismissed(true)} />
     : <PlatformLogin initialMode={entry.mode} />;
-  return <AppShell release={release}>{voiceNavigationEnabled && <StudioVoiceNavigation />}<CurrentView /></AppShell>;
+  return <AppShell release={release} assistant={voiceNavigationEnabled ? <StudioVoiceNavigation /> : undefined}><CurrentView /></AppShell>;
 }
 
 export default function StudioEntry({ release, voiceNavigationEnabled }: { release: string | null; voiceNavigationEnabled: boolean }) {

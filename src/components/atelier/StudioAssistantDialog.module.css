@@ -1,11 +1,6 @@
 .launcher {
-  position:fixed;
-  z-index:35;
-  top:var(--assistant-launcher-y,auto);
-  left:var(--assistant-launcher-x,auto);
-  right:14px;
-  bottom:calc(76px + env(safe-area-inset-bottom));
-  width:max-content;
+  position:relative;
+  flex:none;
   height:48px;
   min-width:48px;
   padding:0 13px;
@@ -13,7 +8,7 @@
   border-radius:9999px;
   background:linear-gradient(135deg,#8e173b,#580f2b);
   color:#fff;
-  box-shadow:0 5px 18px #4e142b4a,0 0 0 3px #fff8;
+  box-shadow:0 3px 10px #4e142b38;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -26,12 +21,10 @@
 }
 .launcher:hover { background:#650019; }
 .launcher:focus-visible,.close:focus-visible { outline:3px solid #c79a45;outline-offset:3px; }
-.launcher[data-obstructed="true"], .launcher[data-state="open"] {visibility:hidden;pointer-events:none;}
-.launcher[data-compact="true"] {width:48px;padding:0;gap:0;}
+.launcher[data-state="open"] {visibility:hidden;pointer-events:none;}
 .launchIcon {display:grid;place-items:center;width:26px;height:26px;position:relative;flex:none;color:#fff;}
 .launchIcon svg:last-child {position:absolute;right:-3px;top:-3px;color:#f4d28a;fill:#f4d28a22;background:#800020;border-radius:999px;}
 .launchLong {display:none;}
-.launcher[data-compact="true"] .launchShort,.launcher[data-compact="true"] .launchLong {display:none;}
 :global(body:has([role="dialog"][data-state="open"]:not([data-studio-assistant-dialog]))) .launcher,
 :global(body:has([role="alertdialog"][data-state="open"])) .launcher {visibility:hidden;pointer-events:none;}
 .overlay {position:fixed;inset:0;background:#2b142866;z-index:80;}
@@ -77,12 +70,9 @@
 .footer {flex:none;border-top:1px solid #eadde0;background:#fffdfc;padding:8px max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));}
 .footer textarea {font-size:16px;max-height:92px;resize:none;}
 @media (max-width:359px) {
- .launchShort {display:none;}
- .launcher {width:48px;gap:0;padding:0;}
  .description {font-size:10px;}
 }
 @media (min-width:768px) {
- .launcher {bottom:18px;}
  .launchShort {display:none;}
  .launchLong {display:inline;}
  .dialog {left:auto;right:max(20px,env(safe-area-inset-right));bottom:max(20px,var(--mobile-keyboard-inset,0px));width:min(460px,calc(100vw - 40px));height:min(690px,calc(min(100dvh,var(--mobile-visible-height,100dvh)) - 40px));max-height:calc(min(100dvh,var(--mobile-visible-height,100dvh)) - 40px);border-radius:20px;}
