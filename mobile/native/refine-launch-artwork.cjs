@@ -13,7 +13,7 @@ async function emblem(size) {
 async function refine(file) {
   const {width,height} = await sharp(file).metadata();
   const art = await emblem(Math.round(Math.min(width,height) * .42));
-  const output = await sharp({create:{width,height,channels:4,background:"#580f2b"}})
+  const output = await sharp({create:{width,height,channels:4,background:"#faf4ea"}})
     .composite([{input:art,gravity:"center"}]).png().toBuffer();
   await fs.writeFile(file,output);
 }

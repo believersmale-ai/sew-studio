@@ -7,7 +7,7 @@ const file = process.argv[2] || path.resolve(__dirname, "../../android/app/src/m
 const source = fs.readFileSync(file, "utf8");
 const launch = /(<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>)([\s\S]*?)(<\/style>)/;
 const theme = {
-  windowSplashScreenBackground: "#580F2B",
+  windowSplashScreenBackground: "#FAF4EA",
   windowSplashScreenAnimatedIcon: "@drawable/studio_launch_emblem",
   postSplashScreenTheme: "@style/AppTheme.NoActionBar",
 };
