@@ -90,8 +90,11 @@ try{
      for(const btn of await dashboard.locator("[data-dashboard-money-summary] button").all()){
        const b=await btn.boundingBox();assert.ok(b.width>=44&&b.height>=44,"supporting amount keeps full-cell touch area");
      }
-     const [a,b,c,d]=await Promise.all([logo.boundingBox(),title.boundingBox(),bell.boundingBox(),account.boundingBox()]);
-     assert.ok(a.width>=96&&a.x+a.width<=b.x&&b.x+b.width<=c.x&&c.x+c.width<=d.x&&d.x+d.width<=width);
+     const menu=header.getByRole("button",{name:"Workspace menu",exact:true});
+     const [m,a,b,c,d]=await Promise.all([menu.boundingBox(),logo.boundingBox(),title.boundingBox(),bell.boundingBox(),account.boundingBox()]);
+     assert.ok(m.width>=44&&m.height>=44,"workspace menu has its own accessible target");
+     // Approved five-element masthead uses a 55–82px wordmark, preserving its aspect ratio.
+     assert.ok(a.width>=55&&m.x>=0&&m.x+m.width<=a.x&&a.x+a.width<=b.x&&b.x+b.width<=c.x&&c.x+c.width<=d.x&&d.x+d.width<=width,JSON.stringify({m,a,b,c,d,width}));
      assert.ok(c.width>=44&&c.height>=44&&d.width>=44&&d.height>=44);
      // Emulate a 24px viewport-exposed inset, independent of the OS status
      // bar. Wait for CSS recalculation before measuring the one offset.

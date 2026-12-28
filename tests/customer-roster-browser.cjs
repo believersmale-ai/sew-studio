@@ -8,7 +8,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
   const browser = await chromium.launch({ executablePath: process.env.STUDIO_TEST_CHROMIUM || undefined });
   try {
     for (const width of [320,390,768,1440]) {
-      const mobile = width < 768;
+      const mobile = width < 1024;
       const page = await browser.newPage({ viewport: { width, height: 850 }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce", serviceWorkers: "block" });
       try {
         page.setDefaultTimeout(15000);
