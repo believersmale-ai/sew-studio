@@ -41,7 +41,7 @@ test("actual proxy keeps expired trial writes paused, previous paid studios writ
   "@/lib/admin-access":{adminAreaForPath:()=>null,adminHasArea:()=>true},
   "@/lib/pilot-feedback-gate":load("src/lib/pilot-feedback-gate.ts"),
  });
- const req=(pathname,method="POST")=>proxy({nextUrl:{pathname},method,cookies:{get:()=>({value:"test"})}});
+ const req=(pathname,method="POST")=>proxy({nextUrl:new URL(pathname,"https://fixture.test"),method,cookies:{get:()=>({value:"test"})}});
  for(const p of ["/api/orders","/api/measurements","/api/financial-house/expenses","/api/design-plans","/api/style-assist","/api/quotes"]){assert.equal((await req(p)).status,403,p);assert.equal((await req(p,"GET")).status,200,p);}
  assert.equal((await req("/api/plan/upgrade-request")).status,200);
  shop={...shop,plan:"pro"};
@@ -64,7 +64,7 @@ test("synthetic feedback routes reject production flag before authentication or 
    process.env.NODE_ENV=node;
    if(flag===undefined)delete process.env.SEW_SYNTHETIC_FEEDBACK_LAB;else process.env.SEW_SYNTHETIC_FEEDBACK_LAB=flag;
    for(const pathname of ["/admin/pilot-feedback","/api/admin/pilot-feedback"]){
-    const result=await proxy({nextUrl:{pathname},method:"GET",cookies:{get:()=>{throw Error("session must not be checked");}}});
+    const result=await proxy({nextUrl:new URL(pathname,"https://fixture.test"),method:"GET",cookies:{get:()=>{throw Error("session must not be checked");}}});
     assert.equal(result.status,404,pathname);assert.match(result.headers.get("cache-control"),/no-store/);
    }
   }
