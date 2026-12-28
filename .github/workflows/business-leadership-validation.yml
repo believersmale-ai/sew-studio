@@ -93,3 +93,4 @@ jobs:
           curl -fsS --noproxy '*' "${BUSINESS_TEST_BASE}management" >/dev/null || { cat "$RUNNER_TEMP/business-fixture.log"; exit 1; }
           node tests/business-portal-browser.cjs
           node tests/business-independent-browser.cjs
+          node tests/business-login-presentation-browser.cjs
