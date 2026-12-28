@@ -188,7 +188,8 @@ function GuardView({ view, children }: { view: "orders" | "board"; children: Rea
   const { user } = useAuth();
   const { go } = useNav();
   const isTrainee = user?.role === "trainee";
-  const permitted = view === "orders" ? user?.canAccessOrders : user?.canAccessBoard;
+  const access=useRoleAccess(s=>s.data);
+  const permitted=access ? access.access[view]?.view===true : view==="orders" ? user?.canAccessOrders : user?.canAccessBoard;
   if (isTrainee && !permitted) {
     return (
       <div className="p-5 md:p-8 max-w-md mx-auto w-full">

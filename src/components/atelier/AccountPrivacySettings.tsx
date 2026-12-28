@@ -29,12 +29,12 @@ function ChoiceEditor({state,userId,shopId,role,onChange}:{state:State;userId:st
   {error&&<p className="text-sm text-red-700" role="alert">{error}</p>}{stale&&<button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>onChange()}>Reload privacy choices</button>}
  </div>;
 }
-export function AccountPrivacySettings(){
- const user=useAuth(s=>s.user),qc=useQueryClient(),[open,setOpen]=useState(false),[reloadVersion,setReloadVersion]=useState(0);
+export function AccountPrivacySettings({initialOpen=false,onSaved}:{initialOpen?:boolean;onSaved?:()=>void}={}){
+ const user=useAuth(s=>s.user),qc=useQueryClient(),[open,setOpen]=useState(initialOpen),[reloadVersion,setReloadVersion]=useState(0);
  const key=["account-consent",user?.id??"none",user?.shopId??"none",user?.role??"none"];
  const q=useQuery<State>({queryKey:key,queryFn:async()=>validateAccountConsentState(await api<unknown>("/api/auth/account-consent",{cache:"no-store"}),user!.id,user!.shopId,user!.role),enabled:!!user&&open,staleTime:0,gcTime:0,retry:false,refetchOnWindowFocus:true});
  if(!user)return null;
  return <section className="rounded-2xl border border-[#E8DADE] bg-white p-3" aria-label="Privacy and AI permissions"><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[#800020]">Privacy and AI permissions <span className="text-xs font-normal">{open?"Close":"Manage"}</span></button>
-  {open&&(q.isPending?<p role="status" className="text-sm">Loading your privacy choices…</p>:q.isError||!q.data?<div className="space-y-2"><p role="alert" className="text-sm text-red-700">Privacy choices could not be verified.</p><button type="button" onClick={()=>void q.refetch()} className="min-h-11 rounded-lg border px-3 text-sm">Retry</button></div>:<ChoiceEditor key={q.data.scope+":"+(q.data.record?.revision??"initial")+":"+reloadVersion} state={q.data} userId={user.id} shopId={user.shopId} role={user.role} onChange={next=>{if(next)qc.setQueryData(key,next);else void q.refetch().then(result=>{if(result.isSuccess)setReloadVersion(v=>v+1);});}}/>)}
+  {open&&(q.isPending?<p role="status" className="text-sm">Loading your privacy choices…</p>:q.isError||!q.data?<div className="space-y-2"><p role="alert" className="text-sm text-red-700">Privacy choices could not be verified.</p><button type="button" onClick={()=>void q.refetch()} className="min-h-11 rounded-lg border px-3 text-sm">Retry</button></div>:<ChoiceEditor key={q.data.scope+":"+(q.data.record?.revision??"initial")+":"+reloadVersion} state={q.data} userId={user.id} shopId={user.shopId} role={user.role} onChange={next=>{if(next){qc.setQueryData(key,next);onSaved?.();}else void q.refetch().then(result=>{if(result.isSuccess)setReloadVersion(v=>v+1);});}}/>)}
  </section>;
 }

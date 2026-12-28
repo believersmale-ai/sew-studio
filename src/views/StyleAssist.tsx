@@ -4,6 +4,7 @@ import * as React from "react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { v4 as uuidv4 } from "uuid";
 import {
   Sparkles,
   ArrowLeft,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { useCurrentAIConsent, confirmStandingConsent } from "@/components/atelier/useCurrentAIConsent";
+import { AccountPrivacySettings } from "@/components/atelier/AccountPrivacySettings";
 import { StylistConversation } from "@/components/atelier/StylistConversation";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -93,6 +95,8 @@ interface ConceptDraft {
 }
 
 type DataConfidence = "Limited" | "Good" | "Complete";
+type StyleUsage = {plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;visualBatchRemaining?:number;visualBatchImagesPerRequest?:number;conversationEnabled?:boolean;sharedDailyCapacityLimited?:boolean;consentRequired?:boolean};
+type VisualBatch = {target:number;completed:number;active:boolean;stopping:boolean;message:string};
 
 interface CustomerDetail {
   customer: Customer;
@@ -164,6 +168,13 @@ function conceptGarmentContext(concept:ConceptFields,request:DesignRequest):{gar
   return {garmentAudience:request.garmentAudience,garmentType:request.garmentType};
 }
 
+const GARMENT_PRESETS: Record<GarmentAudience, string[]> = {
+  unspecified: ["Dress", "Kaftan", "Shirt", "Jacket"],
+  menswear: ["Kaftan", "Agbada", "Suit", "Shirt"],
+  womenswear: ["Kaba and slit", "Dress", "Gown", "Trouser suit"],
+  unisex: ["Shirt", "Tunic", "Jacket", "Trousers"],
+};
+
 const SEASONS = [
   "Dry Season",
   "Harmattan",
@@ -220,12 +231,13 @@ function initials(name: string): string {
 
 export default function StyleAssist() {
   const { selectedId, go } = useNav();
+  const user = useAuth(s=>s.user);
 
   if (!selectedId) {
     return <CustomerPicker onPick={(id) => go("style-assist", { id })} />;
   }
 
-  return <StyleAssistForCustomer key={selectedId} customerId={selectedId} />;
+  return <StyleAssistForCustomer key={[user?.id,user?.shopId,user?.role,selectedId].join(":")} customerId={selectedId} />;
 }
 
 // ============================================================
@@ -245,7 +257,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
         eyebrow="Design Studio"
         eyebrowIcon={Sparkles}
         title="Style assist"
-        subtitle="Generate bespoke concepts, visualize them, and convert to orders."
+        subtitle="Choose a customer to start designing."
       />
 
       <div className="flex items-start justify-center">
@@ -253,7 +265,7 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
           <SectionCard bodyClassName="p-0 overflow-hidden">
             <div className="border-b border-[#E4DEDD] pb-4">
               <h2 className="text-base font-semibold">Choose a customer</h2>
-              <p className="mt-1 text-sm text-stone-600">Use the garment brief to create concepts. Review the customer’s measurements separately.</p>
+              <p className="mt-1 text-sm text-stone-600">Start with a garment description. Choose an idea, then save it or make an order.</p>
             </div>
 
             {/* Picker body */}
@@ -316,13 +328,23 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   });
 
   // local UI state
-  const usage = useQuery<{plan:string;textProvider:string|null;imageProvider:string|null;period:string;imagePeriod:string;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;conversationEnabled?:boolean;sharedDailyCapacityLimited?:boolean;consentRequired?:boolean}>({
+  const usage = useQuery<StyleUsage>({
     queryKey:["style-assist-status",customerId,user?.id,user?.shopId],queryFn:()=>apiGet("/api/style-assist/status"),retry:false,staleTime:0,enabled:!!user,gcTime:0,
   });
   const privacy=useCurrentAIConsent();
   const textStanding=usage.data?.textProvider==="cloudflare"?privacy.revision("aiText"):null;
   const imageStanding=usage.data?.imageProvider==="cloudflare"?privacy.revision("aiDesign"):null;
   const [consent,setConsent]=useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const ideasRef = React.useRef<HTMLElement>(null);
+  const jumpToStep = (id:string) => {
+    const section=document.getElementById(id);
+    section?.scrollIntoView({block:"start",behavior:"instant"});
+    section?.focus({preventScroll:true});
+  };
+  const [visualBatch,setVisualBatch]=useState<VisualBatch|null>(null);
+  const batchStop=React.useRef(false), generationLock=React.useRef(false);
+  React.useEffect(()=>()=>{batchStop.current=true;},[]);
   const [source,setSource]=useState<"guide"|"ai"|null>(null);
   const [request, setRequest] = useState<DesignRequest>(EMPTY_REQUEST);
   const [drafts, setDrafts] = useState<ConceptDraft[]>([]);
@@ -352,25 +374,60 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         new Date(b.dateTaken).getTime() - new Date(a.dateTaken).getTime()
     )[0];
 
+  const requestSketchImage=async (concept:ConceptFields,brief:DesignRequest,revision:string|null,manual:boolean,signal:AbortSignal,batch?:{id:string;index:number})=>{
+    const res=await api<{imageUrl:string}>("/api/style-assist/visualize",{
+      method:"POST",signal,headers:revision?{"X-Sewsiness-Standing-Revision":revision}:undefined,
+      body:JSON.stringify({consent:Boolean(manual||revision),...(batch?{batch}:{}),concept:{
+        conceptName:concept.conceptName,silhouette:concept.silhouette??"",fabric:concept.fabric??"",colour:concept.colour??"",
+        neckline:concept.neckline??"",sleeveStyle:concept.sleeveStyle??"",length:concept.length??"",embellishment:concept.embellishment??"",
+        ...conceptGarmentContext(concept,brief)
+      }})
+    });
+    if(!res.imageUrl)throw Error("No concept image was returned.");
+    return res.imageUrl;
+  };
+
   // ---------- generate ----------
-  const handleGenerate = async (mode:"guide"|"ai") => {
-    if(mode==="ai" && ((!consent&&!textStanding) || !usage.data?.textRemaining || usage.data?.consentRequired)) return;
-    if (generating || savingKey || visualizingKeys.size) return;
+  const handleGenerate = async (mode:"guide"|"ai",withVisuals=false) => {
+    if(mode==="ai" && ((!consent&&!textStanding) || !usage.data?.textReady || (!withVisuals&&!usage.data?.textRemaining) || usage.data?.consentRequired)) return;
+    const target=mode==="ai"&&withVisuals?Math.min(3,Math.max(0,Math.floor(usage.data?.visualBatchImagesPerRequest??0))):0;
+    if(withVisuals&&(!target||!usage.data?.visualBatchRemaining||!usage.data?.imageReady||(!consent&&!imageStanding)))return;
+    if (generationLock.current || generating || savingKey || visualizingKeys.size) return;
     if (request.budget.trim() && (!Number.isFinite(Number(request.budget)) || Number(request.budget)<0)) { toast.error("Enter a valid non-negative budget."); return; }
     if (!request.garmentType.trim()) {
       toast.error("Please specify a garment type.");
       return;
     }
     if (drafts.length && !window.confirm("Replace unsaved concepts with a new generation?")) return;
-    const originalRequest={...request};
+    const originalRequest={...request}, initialImageRevision=imageStanding, manualPermission=consent, initialImageProvider=usage.data?.imageProvider;
+    generationLock.current=true;batchStop.current=false;
+    let imagesCompleted=0,manualBatchRevision:string|null=null;
+    const batchId=withVisuals?uuidv4():null;
+    let requestedImages=target;
+    setVisualBatch(withVisuals?{target,completed:0,active:true,stopping:false,message:"Preparing your style ideas…"}:null);
     setGenerationError("");
     setGenerating(true);
+    if(withVisuals)requestAnimationFrame(()=>jumpToStep("style-choose-style"));
     try {
       const signal=styleTimeout(60_000);
       const revision=mode==="ai"?textStanding:null;
       if(mode==="ai"&&(revision?!await confirmStandingConsent(privacy.current,revision,["aiText"],signal):!(await privacy.current(signal))?.adultEligible)){setGenerationError("Your AI privacy choice changed. Reopen the page and review your privacy settings.");return;}
+      if(withVisuals){
+        const fresh=await api<StyleUsage>("/api/style-assist/status",{signal,cache:"no-store"});
+        const ownConsent=await privacy.current(signal);
+        manualBatchRevision=ownConsent?.record?.revision??null;
+        const imageAllowed=Boolean(ownConsent?.adultEligible&&ownConsent.record&&(initialImageRevision
+          ?ownConsent.record.revision===initialImageRevision&&ownConsent.choices.aiDesign
+          :manualPermission&&manualBatchRevision));
+        if(batchStop.current||!sameScope()||!imageAllowed||fresh.consentRequired||!fresh.imageReady||fresh.imageProvider!==initialImageProvider||!fresh.visualBatchRemaining||!fresh.visualBatchImagesPerRequest){
+          setVisualBatch(prev=>prev?{...prev,active:false,message:"Visual generation stopped before requesting ideas. Review your permission and remaining allowance."}:prev);return;
+        }
+        requestedImages=Math.min(target,fresh.visualBatchImagesPerRequest);
+      }
+      if(!sameScope())return;
       const payload = {
         customerId,mode,consent:mode==="ai"?Boolean(consent||revision):consent,
+        ...(batchId?{visualBatch:{id:batchId,maxImages:requestedImages,designConsent:true}}:{}),
         request: {
           ...request,
           budget: request.budget ? Number(request.budget) : undefined,
@@ -381,7 +438,8 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         dataConfidence: DataConfidence;
         confidenceNote: string;
         concepts: Omit<ConceptDraft, "tempId">[];
-      }>("/api/style-assist/generate", {method:"POST",body:JSON.stringify(payload),signal,headers:revision?{"X-Sewsiness-Standing-Revision":revision}:undefined});
+        visualBatch?:{id:string;imageIndices:number[]};
+      }>("/api/style-assist/generate", {method:"POST",body:JSON.stringify(payload),signal,headers:{...(revision?{"X-Sewsiness-Standing-Revision":revision}:{}),...(batchId&&initialImageRevision?{"X-Sewsiness-Design-Revision":initialImageRevision}:{})}});
 
       if(!sameScope())return;
       setSource(res.source);
@@ -394,19 +452,61 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         originalConfidence: res.dataConfidence,
       }));
       setDrafts(newDrafts);
-      toast.success(
-        `Generated ${newDrafts.length} concept${
-          newDrafts.length === 1 ? "" : "s"
-        }.`,
-        { description: res.confidenceNote || undefined }
-      );
+      setReviewing(newDrafts.length > 0);
+      if (newDrafts.length > 0) requestAnimationFrame(() => { ideasRef.current?.scrollIntoView({block:"start", behavior:"instant"}); ideasRef.current?.focus({preventScroll:true}); });
+      if(withVisuals){
+        // Only the explicit batch action can trigger sketch requests. All
+        // dispatch uses the existing server quota and consent checks; never retry.
+        const allowedIndices=batchId&&res.visualBatch?.id===batchId&&Array.isArray(res.visualBatch.imageIndices)
+          ?[...new Set(res.visualBatch.imageIndices)].filter(i=>Number.isInteger(i)&&i>=0&&i<requestedImages&&i<newDrafts.length):[];
+        const planned=allowedIndices.length;
+        let stopReason=planned<requestedImages?"Some designs could not be authorized for a sketch.":"";
+        for(const index of allowedIndices){
+          const draft=newDrafts[index];
+          if(batchStop.current||!sameScope()){stopReason="Stopped after the current request.";break;}
+          const key=draft.tempId;
+          try{
+            const signal=styleTimeout(70_000);
+            // Refresh actual server availability: another studio user may have
+            // used allowance after the button displayed the original estimate.
+            const currentUsage=await api<StyleUsage>("/api/style-assist/status",{signal,cache:"no-store"});
+            if(batchStop.current||!sameScope()){stopReason="Stopped after the current request.";break;}
+            if(currentUsage.consentRequired||!currentUsage.imageReady||currentUsage.imageProvider!==initialImageProvider){stopReason="Sketch availability or permission changed. No further sketches were requested.";break;}
+            const ownConsent=await privacy.current(signal);
+            const allowed=Boolean(ownConsent?.adultEligible&&ownConsent.record&&(initialImageRevision
+              ?ownConsent.record.revision===initialImageRevision&&ownConsent.choices.aiDesign
+              :manualPermission&&manualBatchRevision&&ownConsent.record.revision===manualBatchRevision));
+            if(!allowed||batchStop.current||!sameScope()){stopReason="Sketch processing stopped. Review your permission before requesting another sketch.";break;}
+            setVisualBatch(prev=>prev?{...prev,message:`Creating sketch ${imagesCompleted+1} of ${planned}…`}:prev);
+            setVisualizingKeys(new Set([key]));
+            const imageUrl=await requestSketchImage(draft,originalRequest,initialImageRevision,manualPermission,signal,{id:batchId!,index});
+            if(!sameScope())break;
+            imagesCompleted++;
+            setDrafts(prev=>prev.map(d=>d.tempId===key?{...d,imageUrl}:d));
+            setVisualBatch(prev=>prev?{...prev,completed:imagesCompleted}:prev);
+          }catch(e){
+            stopReason=apiErrorMessage(e,"A sketch could not be generated.")+" No automatic retry was made. The visual batch is already spent, and attempted sketches may count toward shared capacity.";
+            break;
+          }finally{setVisualizingKeys(new Set());}
+        }
+        if(batchStop.current&&!stopReason)stopReason="Stopped after the current request.";
+        if(sameScope())setVisualBatch(prev=>prev?{...prev,completed:imagesCompleted,active:false,message:`${imagesCompleted} of ${target} sketches ready.${stopReason?" "+stopReason:""} Your written concepts remain available.`}:prev);
+        if(imagesCompleted>0)toast.success(`${imagesCompleted} sketch${imagesCompleted===1?"":"es"} ready.`);
+      }else{
+        toast.success(
+          `Generated ${newDrafts.length} concept${newDrafts.length === 1 ? "" : "s"}.`,
+          { description: res.confidenceNote || undefined }
+        );
+      }
     } catch (e) {
       setGenerationError(apiErrorMessage(e));
       toast.error("Could not generate concepts.", {
         description: apiErrorMessage(e),
       });
     } finally {
+      generationLock.current=false;
       setGenerating(false);
+      setVisualBatch(prev=>prev?.active?{...prev,active:false,message:"Visual generation ended. Review your ideas and remaining allowance before trying again."}:prev);
       void usage.refetch();
     }
   };
@@ -414,9 +514,9 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   // A disabled action must explain its actual blocker. The server remains authoritative.
   const sketchBlock = usage.isLoading ? "Checking sketch availability…" :
     !usage.data ? "Sketch availability could not be checked. Try refreshing." :
-    usage.data.consentRequired ? "Confirm your current privacy choices in Profile → Privacy and AI permissions." :
+    usage.data.consentRequired ? "Set up AI permission in your garment brief." :
     !usage.data.imageReady ? "AI sketches are not connected. Ask your platform administrator." :
-    !usage.data.imageRemaining ? "No sketches remaining in this allowance period." :
+    !usage.data.imageRemaining ? "No sketch capacity remaining in this allowance period." :
     !consent && !imageStanding ? "Review AI garment permission in your brief." :
     generating || savingKey || visualizingKeys.size ? "Another request is in progress." : null;
   const reviewSketchPermission = () => {
@@ -428,22 +528,13 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   // ---------- visualize ----------
   const handleVisualize = async (concept: ConceptFields) => {
     const key = conceptKey(concept);
-    if (!key || sketchBlock !== null) return;
+    if (!key || generationLock.current || sketchBlock !== null) return;
     setVisualizingKeys((prev) => new Set(prev).add(key));
     try {
       const signal=styleTimeout(70_000),revision=imageStanding;
       if(revision?!await confirmStandingConsent(privacy.current,revision,["aiDesign"],signal):!(await privacy.current(signal))?.adultEligible){toast.error("Your design privacy choice changed. Reopen the page and review your privacy settings.");return;}
-      const res = await api<{ imageUrl: string }>(
-        "/api/style-assist/visualize",
-        {method:"POST",signal,headers:revision?{"X-Sewsiness-Standing-Revision":revision}:undefined,body:JSON.stringify({consent:Boolean(consent||revision),
-          concept: {conceptName:concept.conceptName,silhouette:concept.silhouette??"",fabric:concept.fabric??"",
-            colour:concept.colour??"",neckline:concept.neckline??"",sleeveStyle:concept.sleeveStyle??"",
-            length:concept.length??"",embellishment:concept.embellishment??"",...conceptGarmentContext(concept,request)}
-        })}
-      );
+      const imageUrl=await requestSketchImage(concept,request,revision,consent,signal);
       if(!sameScope())return;
-      const imageUrl = res.imageUrl;
-      if (!imageUrl) throw new Error("No concept image was returned.");
 
       if (concept.id) {
         await apiPatch<StyleConcept>(`/api/style-concepts/${concept.id}`, {
@@ -612,51 +703,41 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
 
   return (
     <div className="p-3 sm:p-5 lg:p-7 max-w-[1300px] mx-auto w-full min-w-0">
-      {/* Back link */}
-      <button
-        onClick={() => go("customer", { id: customerId })}
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm text-[#800020] mb-1 transition group break-words text-left"
-      >
-        <ArrowLeft className="w-4 h-4 shrink-0 group-hover:-translate-x-0.5 transition-transform" />{" "}
-        Back to {customer.name}
-      </button>
-
       <div className="rounded-lg border border-[#ECDFD3] bg-[#FCF8F4] p-2.5 mb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-[#30161E]">Design studio</h2>
           <span role="status" className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-medium text-[#612139] border border-[#EAD8DD]">
             <span className="size-2 rounded-full bg-current" aria-hidden="true" />
-            {usage.isLoading ? "Checking AI" : usage.data?.textReady || usage.data?.imageReady ? "AI available" : "Free style guide"}
+            {usage.isLoading ? "Checking AI" : usage.data?.consentRequired ? "AI setup needed" : usage.data?.textReady || usage.data?.imageReady ? "AI available" : "Free style guide"}
           </span>
         </div>
         <ol aria-label="Style Assist workflow" data-keep-cols className="mt-2 grid grid-cols-3 gap-1 rounded-md bg-white border border-[#EADCD3] p-1 text-xs text-stone-700">
-          {["Brief","Concepts","Review"].map((step,i)=><li key={step} aria-current={(drafts.length?1:savedConcepts.length?2:0)===i?"step":undefined} className={cn("min-w-0 flex items-center justify-center gap-1 rounded-md py-1.5 text-center", (drafts.length?1:savedConcepts.length?2:0)===i && "bg-[#800020] text-white font-semibold")}>
-            <span className="font-semibold" aria-hidden="true">{String(i+1).padStart(2,"0")}</span>{step}
+          {["Describe","Get ideas","Choose style"].map((step,i)=><li key={step} aria-current={(generating?1:reviewing?2:0)===i?"step":undefined} className={cn("min-w-0 rounded-md text-center", (generating?1:reviewing?2:0)===i && "bg-[#800020] text-white font-semibold")}>
+            <button type="button" onClick={()=>jumpToStep(["style-describe","style-get-ideas","style-choose-style"][i])} className="flex min-h-11 w-full items-center justify-center gap-1 px-1 focus-visible:underline"><span className="font-semibold" aria-hidden="true">{String(i+1).padStart(2,"0")}</span>{step}</button>
           </li>)}
         </ol>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2.5fr)] gap-3 lg:gap-5 items-start">
         <aside className="min-w-0">
-          <div className="rounded-xl bg-white border border-[#EAD8DD] p-2.5 sm:p-4">
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F4E8EA] text-[#800020] font-semibold">{initials(customer.name)}</span>
-              <div className="min-w-0">
+          <div className="rounded-xl bg-white border border-[#EAD8DD] px-2.5 sm:p-4">
+            <div className="flex items-center gap-2">
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#F4E8EA] text-[#800020] font-semibold">{initials(customer.name)}</span>
+              <div className="min-w-0 flex-1">
                  <p className="text-xs font-medium text-stone-600">Selected customer</p>
-                 <h3 className="font-semibold text-[#30161E] break-words">{customer.name}</h3>
-                 <p className="text-xs text-stone-600">{latestSet?"Measurements on file":"No measurements on file"} · {orders.length} order{orders.length===1?"":"s"}</p>
+                 <h3 className="text-sm font-semibold text-[#30161E] break-words">{customer.name}</h3>
               </div>
+              <button type="button" aria-label={"Back to "+customer.name} onClick={()=>go("customer",{id:customerId})} className="min-h-11 shrink-0 flex items-center gap-1 text-xs font-medium text-[#800020]"><ArrowLeft className="size-3.5" aria-hidden="true"/> Profile</button>
             </div>
-            <details className="group mt-2">
-              <summary className="flex min-h-11 list-none cursor-pointer items-center justify-between gap-2 border-t border-[#EAD8DD] text-sm font-medium text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">Customer style reference <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"/></summary>
-              <p className="text-xs leading-relaxed text-stone-700 mb-2">Studio reference only. Measurements and personal details stay separate from the AI brief.</p>
+            <details className="group">
+              <summary className="flex min-h-11 list-none cursor-pointer items-center justify-between gap-2 border-t border-[#EAD8DD] text-xs font-medium text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">Customer style reference <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"/></summary>
+              <p className="text-xs leading-relaxed text-stone-700 mb-2">{latestSet?"Measurements on file":"No measurements on file"} · {orders.length} order{orders.length===1?"":"s"}. Studio reference only. Measurements and personal details stay separate from the AI brief.</p>
               <CustomerStyleProfile customer={customer} latestSet={latestSet} orders={orders} feedback={feedback} dataConfidence={dataConfidence} confidenceNote={confidenceNote} />
             </details>
           </div>
         </aside>
 
         <div className="min-w-0 space-y-4">
-          {usage.data?.conversationEnabled===true&&<StylistConversation customerId={customerId} briefGarmentAudience={request.garmentAudience} onUsageChanged={()=>{void usage.refetch();}} />}
           <DesignRequestForm
             value={request}
             onChange={setRequest}
@@ -665,14 +746,27 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
             consent={consent}
             textStanding={Boolean(textStanding)}
             imageStanding={Boolean(imageStanding)}
-            onConsent={setConsent}
+            onConsent={value=>{setConsent(value);if(!value)batchStop.current=true;}}
             usage={usage.data}
             usageLoading={usage.isLoading}
+            onPrivacySaved={()=>{setConsent(false);batchStop.current=true;void usage.refetch();}}
             generationError={generationError}
           />
 
-          <section aria-label="Concepts and review" className="space-y-4">
-            <div className="flex items-center gap-2"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">02</span><div><h2 className="font-semibold text-[#30161E]">Concepts & review</h2><p className="text-xs text-stone-700">Visual references are not sewing-ready patterns.</p></div></div>
+          {usage.data?.conversationEnabled===true&&<StylistConversation customerId={customerId} briefGarmentAudience={request.garmentAudience} onUsageChanged={()=>{void usage.refetch();}} />}
+          <section ref={ideasRef} id="style-choose-style" tabIndex={-1} aria-label="Concepts and review" className="space-y-4 scroll-mt-20 focus:outline-none">
+            <div className="flex items-center gap-2"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">03</span><div><h2 className="font-semibold text-[#30161E]">Choose a style</h2><p className="text-xs text-stone-700">Generate a sketch, save your preferred idea, or start an order.</p></div></div>
+          {visualBatch&&<div role="status" aria-live="polite" className="rounded-lg border border-[#EAD8DD] bg-[#FCF8F4] p-3">
+            <p className="text-sm font-semibold text-[#30161E]">{visualBatch.message}</p>
+            {visualBatch.active&&<><progress className="w-full mt-2 accent-[#800020]" aria-label="Generated sketches" max={visualBatch.target} value={visualBatch.completed}/><button type="button" disabled={visualBatch.stopping} onClick={()=>{batchStop.current=true;setVisualBatch(prev=>prev?{...prev,stopping:true,message:"Stopping after the current request…"}:prev);}} className="min-h-11 text-sm font-semibold text-[#800020] underline">{visualBatch.stopping?"Stopping…":"Stop after current request"}</button></>}
+          </div>}
+          {visualBatch&&drafts.some(d=>d.imageUrl)&&<div className="rounded-lg border border-[#EAD8DD] bg-white p-2.5">
+            <h3 className="mb-2 text-sm font-semibold text-[#30161E]">Your visual designs</h3>
+            <div className="grid grid-cols-3 gap-1.5" data-keep-cols>
+              {drafts.filter(d=>d.imageUrl).map(d=><button key={d.tempId} type="button" onClick={()=>jumpToStep(d.tempId)} aria-label={"Review "+d.conceptName} className="min-w-0 rounded-md border border-[#EAD8DD] overflow-hidden text-left bg-[#FCF8F4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]"><img src={d.imageUrl!} alt={"Preview of "+d.conceptName} className="aspect-[2/3] w-full object-contain"/><span className="block p-1.5 text-xs font-medium break-words text-[#30161E]">{d.conceptName}</span></button>)}
+            </div>
+            <p className="mt-1.5 text-xs text-stone-700">Tap an image to review, save or start an order. Designs are inspiration, not sewing-ready patterns.</p>
+          </div>}
           {/* Skeleton loaders while generating */}
           {generating && drafts.length === 0 && (
             <div role="status" aria-live="polite" className="rounded-xl border border-[#EAD8DD] p-4 bg-white">
@@ -690,7 +784,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                 <EmptyState
                   icon={Sparkles}
                   title="No concepts yet"
-                  description="Complete the brief above and generate suggestions to review."
+                  description="Describe a garment and choose AI concepts or the free style guide."
                 />
               </SectionCard>
             )}
@@ -708,7 +802,9 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
               {drafts.map((draft, idx) => (
                 <div
                   key={draft.tempId}
-                  className="animate-fade-in-up"
+                  id={draft.tempId}
+                  tabIndex={-1}
+                  className="animate-fade-in-up scroll-mt-20 focus:outline-none"
                   style={{ animationDelay: `${idx * 80}ms` }}
                 >
                   <ConceptCard
@@ -721,6 +817,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     visualizing={visualizingKeys.has(draft.tempId)}
                     canVisualize={sketchBlock === null}
                     visualizeReason={sketchBlock}
+                    sketchUnit={usage.data?.plan==="trial"&&usage.data?.visualBatchRemaining!==undefined?"Uses 1 visual batch":"Generate one AI sketch"}
                     onReviewPermission={(!consent&&!imageStanding||usage.data?.consentRequired) && usage.data?.imageReady && Boolean(usage.data?.imageRemaining) ? reviewSketchPermission : undefined}
                     saving={!!savingKey || generating}
                   />
@@ -753,8 +850,9 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     visualizing={visualizingKeys.has(concept.id)}
                     canVisualize={sketchBlock === null}
                     visualizeReason={sketchBlock}
+                    sketchUnit={usage.data?.plan==="trial"&&usage.data?.visualBatchRemaining!==undefined?"Uses 1 visual batch":"Generate one AI sketch"}
                     onReviewPermission={(!consent&&!imageStanding||usage.data?.consentRequired) && usage.data?.imageReady && Boolean(usage.data?.imageRemaining) ? reviewSketchPermission : undefined}
-                    saving={false}
+                    saving={generating}
                   />
                 </div>
               ))}
@@ -1104,39 +1202,46 @@ function DesignRequestForm({
   value,
   onChange,
   onGenerate,
-  generating,consent,textStanding,imageStanding,onConsent,usage,usageLoading,generationError,
+  generating,consent,textStanding,imageStanding,onConsent,usage,usageLoading,generationError,onPrivacySaved,
 }: {
   value: DesignRequest;
   onChange: (v: DesignRequest) => void;
-  onGenerate: (mode:"guide"|"ai") => void;
+  onGenerate: (mode:"guide"|"ai",withVisuals?:boolean) => void;
   generating: boolean;
   consent: boolean;
   textStanding:boolean;
   imageStanding:boolean;
   onConsent: (value:boolean)=>void;
-  usage?: {period:string;imagePeriod:string;textProvider:string|null;imageProvider:string|null;textReady:boolean;imageReady:boolean;textRemaining:number;imageRemaining:number;sharedDailyCapacityLimited?:boolean;consentRequired?:boolean};
+  usage?: StyleUsage;
   usageLoading:boolean;
   generationError:string;
+  onPrivacySaved:()=>void;
 }) {
   const set = <K extends keyof DesignRequest>(
     k: K,
     v: DesignRequest[K]
   ) => onChange({ ...value, [k]: v });
 
+  const [showPrivacy,setShowPrivacy]=useState(false);
+  const extraCount=[value.occasion,value.desiredLook,value.season,value.budget,value.fabricAvailable,value.colourPreference,value.designerDirection].filter(v=>v.trim()).length;
+  const batchLimit=Math.min(3,Math.max(0,Math.floor(usage?.visualBatchImagesPerRequest??0)));
+  const batchBlock=!usage?.imageReady||!usage.visualBatchRemaining||!batchLimit||(!consent&&!imageStanding);
+  const commonBlock=usageLoading?"Checking AI availability…":!usage?"AI availability could not be checked.":usage.consentRequired?"Set up AI permission first.":!usage.textReady?"AI ideas are not connected.":!consent&&!textStanding?"Confirm garment permission below.":null;
+  const aiBlock=commonBlock||(!usage?.textRemaining?"No standalone AI concept requests remaining.":null);
   return (
     <SectionCard
       className="rounded-xl border border-[#EAD8DD] px-3 sm:px-4 py-2"
     >
-      <div className="flex items-center gap-2 mb-3"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">01</span><div><h2 className="font-semibold text-[#30161E]">Garment brief</h2><p className="text-xs text-stone-700">Garment type is required. Other details are optional.</p></div></div>
+      <div id="style-describe" tabIndex={-1} className="flex items-center gap-2 mb-3 scroll-mt-20 focus:outline-none"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">01</span><div><h2 className="font-semibold text-[#30161E]">Describe the garment</h2><p className="text-xs text-stone-700">Only garment type is required.</p></div></div>
       <fieldset className="mb-3 min-w-0">
         <legend className="text-sm font-semibold text-[#30161E] mb-1.5">Garment collection <span className="font-normal text-xs text-stone-600">(optional)</span></legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-keep-cols>
           {GARMENT_AUDIENCES.map(option=><button key={option.value} type="button" aria-pressed={value.garmentAudience===option.value} onClick={()=>set("garmentAudience",option.value)}
             className={cn("min-h-11 min-w-0 break-words rounded-lg border px-2 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]",value.garmentAudience===option.value?"bg-[#800020] border-[#800020] text-white":"bg-white border-[#E4D3D7] text-[#612139] hover:bg-[#FCF8F9]")}>{option.label}</button>)}
         </div>
-        <p className="text-xs text-stone-700 mt-1.5">Choose the garment collection, not the customer's gender. All garment types remain available.</p>
+        <p className="text-xs text-stone-700 mt-1.5">Choose a garment collection or leave it as Any.</p>
       </fieldset>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3">
+      <div className="space-y-2">
         <Field
           id="sa-garment"
           label="Garment Type"
@@ -1151,7 +1256,13 @@ function DesignRequestForm({
             onChange={(e) => set("garmentType", e.target.value)}
           />
         </Field>
-
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Garment suggestions">
+          {GARMENT_PRESETS[value.garmentAudience].map(garment=><button key={garment} type="button" aria-label={"Use "+garment} aria-pressed={value.garmentType===garment} onClick={()=>set("garmentType",garment)} className={cn("min-h-11 rounded-full border px-3 text-xs font-medium",value.garmentType===garment?"bg-[#F5E9EB] border-[#800020] text-[#800020]":"bg-[#FCF8F4] border-[#ECDFD3] text-[#612139]")}>{garment}</button>)}
+        </div>
+      </div>
+      <details className="group mt-2 border-t border-[#EAD8DD]">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-sm text-[#800020] font-semibold [&::-webkit-details-marker]:hidden">Add details (optional){extraCount>0&&<span className="text-xs font-normal">· {extraCount} added</span>}<ChevronDown aria-hidden="true" className="ml-auto size-4 shrink-0 group-open:rotate-180"/></summary>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3 pb-2">
         <Field id="sa-occasion" label="Occasion">
           <Input
             id="sa-occasion"
@@ -1237,39 +1348,47 @@ function DesignRequestForm({
             />
           </Field>
         </div>
-      </div>
+        </div>
+      </details>
 
-      <div className="space-y-3 mt-4 pt-3 border-t border-[#EEDFE3]">
-        <div className="rounded-lg bg-[#FCF8F4] border border-[#ECDFD3] p-3">
-          <h3 className="text-sm font-semibold text-[#30161E]">AI allowance</h3>{usage?.sharedDailyCapacityLimited&&<p className="text-xs text-stone-600">Shared free capacity is limited today. A daily capacity rejection does not use a trial request.</p>}
-          {usage ? <div className="grid grid-cols-2 gap-2 mt-2" role="status" aria-live="polite">
-            <div className="min-w-0 rounded-md border border-[#ECDFD3] bg-white p-2"><p className="flex items-center gap-1 text-xs text-stone-700"><FileText aria-hidden="true" className="size-3 shrink-0"/> Concepts</p><p className="text-xl leading-tight text-[#800020] font-semibold tabular-nums">{usage.textRemaining}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.period}</p></div>
-            <div className="min-w-0 rounded-md border border-[#ECDFD3] bg-white p-2"><p className="flex items-center gap-1 text-xs text-stone-700"><ImageIcon aria-hidden="true" className="size-3 shrink-0"/> Sketches</p><p className="text-xl leading-tight text-[#800020] font-semibold tabular-nums">{usage.imageRemaining}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.imagePeriod}</p></div>
+      <div id="style-get-ideas" tabIndex={-1} className="space-y-2 mt-3 pt-3 border-t border-[#EEDFE3] scroll-mt-20 focus:outline-none">
+        <div className="flex items-center gap-2"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">02</span><div><h2 className="font-semibold text-[#30161E]">Get style ideas</h2><p className="text-xs text-stone-700">Choose AI or a free built-in guide.</p></div></div>
+        <div className="rounded-lg bg-[#FCF8F4] border border-[#ECDFD3] p-2.5">
+          <h3 className="text-xs font-semibold text-[#30161E]">AI allowance</h3>
+          {usage ? <div className="grid grid-cols-2 gap-2 mt-1" data-keep-cols role="status" aria-live="polite">
+            <div className="min-w-0"><p className="flex items-center gap-1 text-sm font-semibold text-[#800020]"><FileText aria-hidden="true" className="size-4 shrink-0"/> {usage.textRemaining} written requests</p><p className="text-xs break-words text-stone-700">Remaining · {usage.period}</p></div>
+            <div className="min-w-0"><p className="flex items-center gap-1 text-sm font-semibold text-[#800020]"><ImageIcon aria-hidden="true" className="size-4 shrink-0"/> {usage.plan==="trial"&&usage.visualBatchRemaining!==undefined?`${usage.visualBatchRemaining} visual batches`:`${usage.imageRemaining} sketches`}</p><p className="text-xs break-words text-stone-700">Remaining · {usage.imagePeriod}</p></div>
           </div> : <p role="status" className="mt-1 text-sm text-stone-700">{usageLoading?"Checking AI availability…":"AI allowance unavailable."}</p>}
-          <p className="mt-2 text-xs text-stone-700 leading-relaxed">Shared daily limits apply. Unused trial sketches do not roll over. Each sketch request uses one allowance, including uncertain provider failures.</p>
-          {!usage?.imageReady && !usageLoading && <p className="mt-2 text-xs font-medium text-[#800020]">AI sketches are not connected. Ask the platform administrator.</p>}
+          {usage?.sharedDailyCapacityLimited&&<p className="text-xs text-stone-600 mt-1">Shared free capacity is limited today. A daily capacity rejection does not use a trial request.</p>}
+          <details className="group"><summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-xs text-[#800020] font-medium [&::-webkit-details-marker]:hidden">How the allowance works <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary><p className="text-xs text-stone-700 leading-relaxed">Shared daily limits apply. During the trial, a visual batch includes one AI idea request and up to three sketches. Standalone AI ideas have their own trial allowance. A separately requested single sketch uses one visual batch. Unused batches do not roll over; attempts count, including uncertain provider failures.</p></details>
+          {!usage?.imageReady && !usageLoading && <p className="mt-1 text-xs font-medium text-[#800020]">AI sketches are not connected. Ask the platform administrator.</p>}
         </div>
-        {usage?.consentRequired&&<p role="status" className="text-sm text-[#800020]">To use AI, confirm adult eligibility and current privacy choices in your own Profile → Privacy and AI permissions. The free style guide remains available.</p>}<p className="text-sm text-stone-700 leading-relaxed"><span className="font-semibold text-[#30161E]">Free style guide:</span> No external AI or AI allowance needed.</p>
-        <div className="rounded-lg border border-[#EAD8DD] p-3" id="style-ai-permission" tabIndex={-1}>
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#30161E]"><ShieldCheck aria-hidden="true" className="size-4 text-[#800020]"/> AI privacy & permission</h3>
-          <p className="mt-1 text-xs text-stone-700 leading-relaxed">Only the non-identifying garment brief or selected garment description is sent. Do not enter names, contact details, sensitive notes or measurements.</p>
-          <details className="group mt-1">
-            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-xs font-medium text-[#800020] [&::-webkit-details-marker]:hidden">AI providers and data use <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary>
-            <p className="text-xs text-stone-700 leading-relaxed pb-2">Concepts: {usage?.textProvider??"the selected provider"}. Sketches: {usage?.imageProvider??"the selected provider"}. Confirm that the customer has agreed to this use.</p>
-          </details>
-          {(textStanding||imageStanding)&&<p className="mt-2 text-sm text-[#30161E]">Your saved Cloudflare permission covers {textStanding&&imageStanding?"concepts and sketches":textStanding?"concepts":"sketches"}. By choosing the AI action you confirm you reviewed the garment-only description and have the customer’s permission.</p>}
-          {(!textStanding||!imageStanding)&&<label className="flex items-start min-h-11 gap-2 text-sm leading-snug text-[#30161E] cursor-pointer rounded-md bg-[#FCF8F9] p-2">
+        <div className="rounded-lg border border-[#EAD8DD] p-2.5" id="style-ai-permission" tabIndex={-1}>
+          <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#30161E]"><ShieldCheck aria-hidden="true" className="size-4 text-[#800020]"/> AI permission</h3><button type="button" aria-expanded={showPrivacy} onClick={()=>setShowPrivacy(v=>!v)} className={cn("min-h-11 px-2 rounded-lg text-xs font-semibold",usage?.consentRequired&&!showPrivacy?"bg-[#800020] text-white":"text-[#800020] underline")}>{showPrivacy?"Close":usage?.consentRequired?"Set up AI access":"Manage"}</button></div>
+          <p className="text-xs text-stone-700 leading-relaxed">Garment descriptions only. Never include names, contact details, sensitive notes or measurements.</p>
+          {usage?.consentRequired&&<p role="status" className="mt-1 text-xs text-[#800020] font-medium">Review your own age eligibility and privacy choices once. The free guide works without AI permission.</p>}
+          {(textStanding||imageStanding)&&<p className="mt-1 text-xs text-[#30161E]">Your saved Cloudflare permission covers {textStanding&&imageStanding?"concepts and sketches":textStanding?"concepts":"sketches"}. By choosing AI, you confirm you have reviewed the garment-only description and have the customer’s permission.</p>}
+          {!usage?.consentRequired&&(!textStanding||!imageStanding)&&<label className="mt-2 flex items-start min-h-11 gap-2 text-sm leading-snug text-[#30161E] cursor-pointer rounded-md bg-[#FCF8F9] p-2">
             <input type="checkbox" checked={consent} onChange={e=>onConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#800020]" />
-            I have permission to send the non-identifying garment description to the AI provider.
+            I have permission to send the non-identifying garment description to the AI provider for the selected ideas and sketches.
           </label>}
+          {showPrivacy&&<div className="mt-2"><AccountPrivacySettings initialOpen onSaved={onPrivacySaved}/></div>}
+          <details className="group"><summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 list-none text-xs font-medium text-[#800020] [&::-webkit-details-marker]:hidden">AI providers and data use <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180"/></summary><p className="text-xs text-stone-700 leading-relaxed pb-1">Concepts: {usage?.textProvider??"the selected provider"}. Sketches: {usage?.imageProvider??"the selected provider"}. Confirm that the customer has agreed to this use. You can change your own permissions here or in your profile.</p></details>
         </div>
+        {usage?.plan==="trial"&&usage.visualBatchRemaining!==undefined&&batchLimit===0&&<p role="status" className="text-xs text-[#800020]">{usage.visualBatchRemaining?"Visual batches are temporarily unavailable within shared AI limits.":"No visual batches remaining in this trial month."}</p>}
+        {batchLimit>0&&usage?.imageReady&&<div className="space-y-1.5">
+          <PremiumButton className="w-full" onClick={()=>onGenerate("ai",true)} loading={generating} disabled={generating||!!commonBlock||batchBlock||!value.garmentType.trim()} size="lg"><Sparkles aria-hidden="true" className="size-4 shrink-0"/> Generate {batchLimit} visual design{batchLimit===1?"":"s"}</PremiumButton>
+          <p className="text-xs text-stone-700">One click uses 1 visual batch, including ideas and up to {batchLimit} sketch{batchLimit===1?"":"es"}. Sketches are created in turn; no automatic retries.</p>
+          {(!imageStanding&&!consent)&&!commonBlock&&<p className="text-xs text-[#800020]">Confirm sketch permission above before generating visual designs.</p>}
+        </div>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || (!consent&&!textStanding) || usage?.consentRequired || !usage?.textRemaining || !value.garmentType.trim()} size="lg"><Sparkles aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
+          <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !!aiBlock || !value.garmentType.trim()} variant="outline" size="lg"><FileText aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
           <PremiumButton onClick={()=>onGenerate("guide")} disabled={generating || !value.garmentType.trim()} variant="outline">Free style guide (not AI)</PremiumButton>
         </div>
+        <p className="text-xs text-stone-700">AI concepts uses your separate written-ideas allowance only.</p>
+        <p className="text-xs text-stone-700">The free style guide uses no AI allowance.</p>
         {generationError && <div role="alert" className="rounded-lg border border-[#E8B6B6] bg-[#FFF6F5] p-3 text-sm text-[#8A2020]"><p className="font-semibold">Could not generate concepts</p><p className="mt-1">{generationError} Your brief is still here. You can retry or use the free style guide.</p></div>}
-        {!value.garmentType.trim() && <p className="text-xs text-stone-700">Enter a garment type to begin.</p>}
-        {value.garmentType.trim() && !consent && !textStanding && <p className="text-xs text-stone-700">Confirm permission to enable AI concepts, or use the free style guide.</p>}
+        {!value.garmentType.trim() ? <p className="text-xs text-stone-700">Enter or choose a garment type to begin.</p> : aiBlock && <p className="text-xs text-stone-700">{aiBlock} You can use the free guide instead.</p>}
       </div>
     </SectionCard>
   );
@@ -1314,6 +1433,7 @@ function ConceptCard({
   visualizing,
   canVisualize,
   visualizeReason,
+  sketchUnit,
   onReviewPermission,
   saving,
 }: {
@@ -1326,6 +1446,7 @@ function ConceptCard({
   visualizing: boolean;
   canVisualize:boolean;
   visualizeReason:string|null;
+  sketchUnit:string;
   onReviewPermission?:()=>void;
   saving: boolean;
 }) {
@@ -1442,10 +1563,10 @@ function ConceptCard({
                 </div>
                 <div className="text-center">
                   <p className="text-xs text-[#800020] font-semibold">
-                    Visualize Concept
+                    Generate sketch
                   </p>
                   <p className="text-xs text-stone-700 max-w-[220px] mt-1 leading-snug">
-                    {canVisualize?"Generate one AI sketch":visualizeReason}
+                    {canVisualize?sketchUnit:visualizeReason}
                   </p>
                 </div>
               </button>
@@ -1605,6 +1726,7 @@ function ConceptCard({
               variant="primary"
               size="sm"
               onClick={onConvert}
+              disabled={saving||visualizing}
               className="w-full sm:w-auto sm:ml-auto"
             >
               <ShoppingBag className="w-3.5 h-3.5" /> Convert to Order

@@ -1,5 +1,6 @@
 import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import {effectiveMemberLimit} from "@/lib/member-limits.server";
+import { studioDataAccess } from "@/lib/studio-data-access";
 import { getTenant } from "@/lib/db/session";
 import { serializeUser } from "@/lib/db/serializers";
 import { createAdminClient } from "@/lib/db/adminClient";
@@ -21,7 +22,9 @@ export async function GET() {
     // RLS already scopes this to ctx.shopId — the explicit .eq is defense
     // in depth, matching the app's existing convention of never relying on
     // a single layer for tenant isolation.
-    const columns = "id, email, full_name, role, gender, phone, avatar_url, shop_id, mentor_id, training_duration_weeks, training_started_at, program_id, can_access_orders, can_access_board, can_manage_freelancers, created_at, updated_at";
+    const policy=await studioDataAccess(ctx);
+    if(!policy) return Response.json({error:"Unauthorized"},{status:401});
+    const columns = policy.access("team").view ? "id, email, full_name, role, gender, phone, avatar_url, shop_id, mentor_id, training_duration_weeks, training_started_at, program_id, can_access_orders, can_access_board, can_manage_freelancers, created_at, updated_at" : "id,full_name,role,avatar_url,mentor_id,training_duration_weeks,training_started_at,program_id";
     // Only current active profiles. Do not silently fall back to showing
     // removed accounts if an actual database error occurs.
     const { data: users, error } = await ctx.db.from("profiles").select(columns)

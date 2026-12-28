@@ -869,6 +869,7 @@ function timeAgo(iso: string) {
 
 function TraineeDashboard({ userId }: { userId: string }) {
   const { go } = useNav();
+  const shopId=useAuth(s=>s.user?.shopId);
 
   const tasksQ = useQuery<Task[]>({
     queryKey: ["tasks"],
@@ -879,10 +880,14 @@ function TraineeDashboard({ userId }: { userId: string }) {
     queryFn: () =>
       apiGet<TrainingLog[]>(`/api/training-logs?traineeId=${userId}`),
   });
-  const ordersQ = useQuery<Order[]>({
-    queryKey: ["orders"],
-    queryFn: () => apiGet<Order[]>("/api/orders"),
+  // The dashboard returns only this trainee's assigned work through the
+  // server-verified union of Orders and Board access. Do not call general Orders.
+  const ordersQ = useQuery<{orders:Order[];orderAccess:{orders:boolean;board:boolean}}>({
+    queryKey: ["dashboard","trainee-orders",shopId,userId],
+    queryFn: () => apiGet("/api/dashboard"),
   });
+  const orderAccess=ordersQ.data?.orderAccess;
+  const showAssigned=orderAccess?.orders===true || orderAccess?.board===true;
   const communityQ = useQuery<CommunityPost[]>({
     queryKey: ["community"],
     queryFn: () => apiGet<CommunityPost[]>("/api/community"),
@@ -902,7 +907,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
 
   const myOrders = useMemo(
     () =>
-      (ordersQ.data ?? [])
+      (ordersQ.data?.orders ?? [])
         .filter((o) => o.assignedStaffId === userId)
         .sort(
           (a, b) =>
@@ -1074,21 +1079,21 @@ function TraineeDashboard({ userId }: { userId: string }) {
       {/* My Assigned Orders + Recent Community */}
       <div className="grid grid-cols-1 xl:grid-cols-3 xl:items-start gap-4">
         {/* My Assigned Orders (NO prices) */}
-        <div className="xl:col-span-2">
+        {(showAssigned || ordersQ.isError) && <div className="xl:col-span-2">
           <SectionCard
             title="My Assigned Orders"
-            action={
+            action={showAssigned ? (
               <button
-                onClick={() => go("orders")}
+                onClick={() => go(orderAccess?.orders ? "orders" : "board")}
                 className="text-xs text-[#800020] font-medium hover:underline flex items-center gap-1"
               >
-                All orders
+                {orderAccess?.orders ? "All orders" : "Production board"}
                 <ChevronRight className="w-3 h-3" />
               </button>
-            }
+            ) : undefined}
             bodyClassName="p-0"
           >
-            {myOrders.length === 0 ? (
+            {ordersQ.isError ? <EmptyState icon={AlertCircle} title="Could not load assigned work" description="Retry to check your current access." action={<PremiumButton variant="outline" size="sm" onClick={()=>void ordersQ.refetch()}>Retry</PremiumButton>}/> : myOrders.length === 0 ? (
               <EmptyState
                 icon={ShoppingBag}
                 title="No orders assigned yet"
@@ -1101,7 +1106,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
                   return (
                     <button
                       key={o.id}
-                      onClick={() => go("order", { id: o.id })}
+                      onClick={() => orderAccess?.orders ? go("order", { id: o.id }) : go("board")}
                       className="w-full flex items-center gap-3 px-5 py-3.5 text-left hover:bg-[#FAF0F2] transition group"
                     >
                       <div className="w-11 h-11 rounded-md overflow-hidden bg-[#FAF0F2] border border-[#EEDFE3] flex items-center justify-center shrink-0">
@@ -1139,7 +1144,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
               </div>
             )}
           </SectionCard>
-        </div>
+        </div>}
 
         {/* Recent Community teaser */}
         <div>

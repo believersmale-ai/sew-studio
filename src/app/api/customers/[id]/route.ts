@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/db/database.types";
+import { studioDataAccess, scopedCustomerIds, scopedOrder } from "@/lib/studio-data-access";
 import { getTenant } from "@/lib/db/session";
 import {
   serializeCustomer,
@@ -17,6 +18,9 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+  const policy=await studioDataAccess(ctx);
+  if(!policy?.access("customers").view) return NextResponse.json({error:"Customer access is not enabled."},{status:403});
+  if(!policy.allOrders && !(await scopedCustomerIds(ctx)).includes(id)) return NextResponse.json({error:"Customer not found"},{status:404});
 
   const { data: customer } = await ctx.db
     .from("customers")
@@ -63,7 +67,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 
   // Load fittings through orders belonging to this customer and studio.
   // Quote visibility follows the existing owner-only policy.
-  const orderIds = (ordersRes.data ?? []).map((order) => order.id);
+  const orderIds = (ordersRes.data ?? []).filter(o=>policy.allOrders||o.assigned_staff_id===ctx.userId).map((order) => order.id);
   const [fittingsRes, quotesRes] = await Promise.all([
     orderIds.length
       ? ctx.db.from("fittings").select("*").in("order_id", orderIds)
@@ -89,7 +93,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   // loose Record<string, any>) is correct.
   type OrderWithStaffRow = Database["public"]["Tables"]["orders"]["Row"] & Record<string, unknown>;
 
-  const rows = (ordersRes.data ?? []) as unknown as OrderWithStaffRow[];
+  const rows = ((ordersRes.data ?? []) as unknown as OrderWithStaffRow[]).filter(o=>policy.allOrders||o.assigned_staff_id===ctx.userId);
   const paymentHistory = ctx.role === "madam" && rows.every(row => Array.isArray(row.payments))
     ? rows.flatMap(row => (row.payments as Database["public"]["Tables"]["payments"]["Row"][]).map(p => ({
       id: p.id, orderId: row.id, amount: Number(p.amount), method: p.method, date: p.date,
@@ -100,7 +104,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     paymentHistory,
     customer: serializeCustomer(customer),
     orders: rows.map((o) =>
-      { const order = serializeOrder({ ...o, assigned_staff: o.assigned_staff }); return { ...order, fittings: (fittingsByOrder.get(o.id) ?? []).map((f) => ({ id: f.id, orderId: f.order_id, date: f.date, status: f.status, notes: f.notes })) }; }
+      { const order = scopedOrder({ ...o, assigned_staff: o.assigned_staff },policy); return { ...order, fittings: (fittingsByOrder.get(o.id) ?? []).map((f) => ({ id: f.id, orderId: f.order_id, date: f.date, status: f.status, notes: f.notes })) }; }
     ),
     measurements: (measurementsRes.data ?? []).map((m) => ({
       ...serializeMeasurementSet(m),
@@ -118,6 +122,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+  const policy=await studioDataAccess(ctx);
+  if(!policy?.access("customers").edit) return NextResponse.json({error:"Customer editing is not enabled."},{status:403});
+  if(!policy.allOrders && !(await scopedCustomerIds(ctx)).includes(id)) return NextResponse.json({error:"Customer not found"},{status:404});
   const body: Record<string, unknown> = await req.json().catch(() => ({}));
 
   const { data: existing } = await ctx.db
