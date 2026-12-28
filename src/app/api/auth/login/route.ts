@@ -33,6 +33,7 @@ export async function POST(req: Request) {
       password: String(password),
     });
     if (error || !data.user) {
+      if(error?.message==="Confirm your studio email before signing in.") return NextResponse.json({error:error.message},{status:403});
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
 

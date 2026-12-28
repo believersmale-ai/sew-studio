@@ -21,7 +21,7 @@ export async function verifyNativeAccess(authorization: string | null) {
         and m.status = 'active' and m.role = p.role
         and p.role in ('madam','staff','trainer','trainee')
         and c.must_change_password is false
-        and (u.banned_until is null or u.banned_until <= now())`,
+        and not u.studio_activation_pending and (u.banned_until is null or u.banned_until <= now())`,
     [digest]
   );
   if (rows.length !== 1) return null;

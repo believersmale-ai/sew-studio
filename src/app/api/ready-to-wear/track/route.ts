@@ -1,5 +1,6 @@
 import { enforceShopRateLimit } from "@/lib/ready-to-wear-rate-limit";
 import { getPool } from "@/lib/db/pool";
+import { unstartedExpiryCondition } from "@/lib/ready-to-wear-reservation";
 import { privateJson,privateResponseHeaders } from "@/lib/private-response";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function POST(req:Request){
@@ -14,7 +15,7 @@ export async function POST(req:Request){
   if(limited){for(const [k,v] of Object.entries(privateResponseHeaders))limited.headers.set(k,v);return limited;}
  }
  try{
-  const {rows}=await getPool().query("select o.id,o.status,o.payment_status,o.payment_method,o.created_at,o.paid_at,o.dispatched_at,o.delivered_at,o.courier,o.tracking_number,o.quantity,o.total,p.title,v.size,v.color from public.rtw_orders o join public.rtw_products p on p.id=o.product_id and p.shop_id=o.shop_id join public.rtw_variants v on v.id=o.variant_id and v.product_id=p.id where o.id=$1 and o.customer_phone=$2",[id,phone]);
+  const {rows}=await getPool().query(`select o.id,o.status,o.payment_status,o.payment_method,coalesce((${unstartedExpiryCondition}),false) as reservation_expired,case when o.payment_reference is null and o.payment_init_started_at is null then o.reservation_expires_at end as reservation_expires_at,o.created_at,o.paid_at,o.dispatched_at,o.delivered_at,o.courier,o.tracking_number,o.quantity,o.total,p.title,v.size,v.color from public.rtw_orders o join public.rtw_products p on p.id=o.product_id and p.shop_id=o.shop_id join public.rtw_variants v on v.id=o.variant_id and v.product_id=p.id where o.id=$1 and o.customer_phone=$2`,[id,phone]);
   if(!rows.length)return privateJson({error:"Order not found. Check your order number and phone."},404);
   return privateJson(rows[0]);
  }catch{

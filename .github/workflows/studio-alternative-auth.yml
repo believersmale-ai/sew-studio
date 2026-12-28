@@ -1,7 +1,7 @@
 name: Studio alternative sign-in validation
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "review-base/consolidated-72157f48"]
     paths:
       - 'src/lib/alternative-auth/**'
       - 'src/app/api/auth/**'

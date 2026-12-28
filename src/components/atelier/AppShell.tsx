@@ -388,10 +388,12 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   // Trainee access to Orders + Board is gated by trainer-granted permissions.
   // Default trainee sees only Tasks in the Studio section; permitted trainees see the granted items.
   const traineeStudioItems: NavItem[] = [{ to: "tasks", label: "Tasks", icon: CheckSquare }];
-  if (user?.canAccessBoard) {
+  const traineeOrders=roleAccess ? roleAccess.access.orders?.view === true : user?.canAccessOrders === true;
+  const traineeBoard=roleAccess ? roleAccess.access.board?.view === true : user?.canAccessBoard === true;
+  if (traineeBoard) {
     traineeStudioItems.unshift({ to: "board", label: "Production board", icon: LayoutGrid });
   }
-  if (user?.canAccessOrders) {
+  if (traineeOrders) {
     traineeStudioItems.unshift({ to: "orders", label: "Orders", icon: ShoppingBag });
   }
 
@@ -403,7 +405,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           s.label === "Studio" ? { ...s, items: traineeStudioItems } : s
         )
       : baseSections;
-  const permitted = (item: NavItem) => canShowNavigationItem(item, menuForView, enabled, roleAccess?.access, role, { orders: user?.canAccessOrders, board: user?.canAccessBoard });
+  const permitted = (item: NavItem) => canShowNavigationItem(item, menuForView, enabled, roleAccess?.access, role, { orders: traineeOrders, board: traineeBoard });
   const visibleSections = roleSections
     .map(section => ({ ...section, items: section.items.filter(permitted) }))
     .filter(section => section.items.length > 0);

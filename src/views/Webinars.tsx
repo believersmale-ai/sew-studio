@@ -1,6 +1,5 @@
 "use client";
 
-import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
 import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -101,7 +100,6 @@ export default function Webinars() {
         actions={canSchedule ? <PremiumButton onClick={openNew}><Plus className="size-4" /> Schedule a session</PremiumButton> : undefined}
       />
 
-      <AcademyOnlineCourses source="webinars"/>
       <h2 className="mb-2 text-base font-semibold">Studio sessions</h2>
       {isError ? <CleanError title="Could not load studio training sessions" retry={()=>void refetch()}/> : <>
       <p className="mb-3 text-sm text-stone-600">{(sessions ?? []).filter(s=>s.status==="Live").length} live now</p>

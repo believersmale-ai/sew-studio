@@ -12,7 +12,7 @@
   "scripts": {
     "sync:android": "cap sync android",
     "sync:ios": "cap sync ios",
-    "assets:generate": "capacitor-assets generate --iconBackgroundColor '#580F2B' --iconBackgroundColorDark '#580F2B' --splashBackgroundColor '#580F2B' --splashBackgroundColorDark '#580F2B' --logoSplashScale 0.30",
+    "assets:generate": "capacitor-assets generate --iconBackgroundColor '#580F2B' --iconBackgroundColorDark '#580F2B' --splashBackgroundColor '#FAF4EA' --splashBackgroundColorDark '#FAF4EA' --logoSplashScale 0.30",
     "artwork:prepare": "node prepare-launch-artwork.cjs"
   },
   "devDependencies": {

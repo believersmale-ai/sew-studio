@@ -1,0 +1,9 @@
+# Ready-to-wear checkout safety (draft)
+
+No real payment calls, merchant settings changes, charges or refunds.
+
+- Existing merchant settings are system-level Paystack enable/key configuration. Checkout price is server-derived and stock reserved under transaction. Delivery fee column currently defaults to zero; checkout labels its total a garment subtotal and asks buyers to confirm delivery separately. Do not infer a fee or imply shipping is free.
+- Payment initialization uses one committed database claim per existing order. Repeated/concurrent requests reuse the verified stored checkout URL or report pending/uncertain initialization. A failed or timed-out provider request cannot safely be retried without provider-side reconciliation. Legacy rows with a reference are held without reinitialization.
+- Optional 30-minute expiry applies only to newly created online orders that never initialized payment. Keep RTW_RESERVATION_EXPIRY_ENABLED unset/false until policy approval. Catalogue availability includes eligible expired holds; next same-variant checkout atomically releases them with a stock ledger record. An authorized owner may release a single eligible order. No scheduled job or expiration of manual, initialized, paid or legacy orders.
+- Before manual cancellation the owner must check that funds have not arrived. Submitted payment references block cancellation until resolved. Reconcile uncertain provider references before any stock release; never mark a possible transfer refunded or restocked because an API operation timed out.
+- Remaining requirements: explicit approved delivery zones/fees and server quote/version validation; merchant refund policy and verified provider-issued refund identity and amount; separate owner-authorized refund and return inspection/stock disposition with audit; old reservations inventory/reconciliation; merchant sandbox/webhook/retry testing. No invented delivery charge or automatic refund.

@@ -1,7 +1,7 @@
 name: Release validation
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "review-base/consolidated-72157f48"]
   push:
     branches: [main]
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/academy-lms-navigation.test.cjs tests/academy-studio-auth.test.cjs tests/studio-idle.test.cjs tests/platform-studio-recovery.test.cjs tests/studio-owner-welcome.test.cjs tests/public-links.test.cjs tests/design-planner.test.cjs tests/subscription-transition.test.cjs
+      - run: node --test tests/academy-lms-navigation.test.cjs tests/academy-studio-auth.test.cjs tests/studio-idle.test.cjs tests/platform-studio-recovery.test.cjs tests/studio-owner-welcome.test.cjs tests/studio-entry.test.cjs tests/studio-registration-activation.test.cjs tests/public-links.test.cjs tests/design-planner.test.cjs tests/subscription-transition.test.cjs
       - run: npx --no-install next typegen
       - run: npx --no-install tsc --noEmit --incremental false
       - run: npm run build
@@ -275,3 +275,83 @@ jobs:
       - run: node --test tests/style-assist.test.cjs
         env:
           STYLE_ASSIST_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/style_assist_fixture
+
+
+  studio-registration-activation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: studio_registration_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d studio_registration_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/studio-registration-activation.test.cjs
+        env:
+          STUDIO_REGISTRATION_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/studio_registration_test
+
+  studio-role-access:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: studio_role_fixture
+        ports:
+          - 54981:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d studio_role_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:54981/studio_role_fixture
+      STUDIO_ROLE_TEST_DB: postgres://fixture:fixture@127.0.0.1:54981/studio_role_fixture
+      STUDIO_ROLE_TEST_URL: http://127.0.0.1:34981
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install independent Chromium fixture tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/role-browser" --no-save --no-package-lock playwright@1.57.0
+          "$RUNNER_TEMP/role-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify real migrated database, access and browser workflows
+        env:
+          NODE_PATH: ${{ runner.temp }}/role-browser/node_modules
+        run: |
+          set -euo pipefail
+          npm run db:migrate
+          npm run build
+          ./node_modules/.bin/next start --hostname 127.0.0.1 --port 34981 > "$RUNNER_TEMP/studio-role-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl --fail --silent --noproxy '*' --max-time 2 "$STUDIO_ROLE_TEST_URL/api/ready" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --noproxy '*' "$STUDIO_ROLE_TEST_URL/api/ready" >/dev/null || { cat "$RUNNER_TEMP/studio-role-server.log"; exit 1; }
+          node --test tests/studio-data-access-db.test.cjs
+          node tests/studio-role-browser.cjs

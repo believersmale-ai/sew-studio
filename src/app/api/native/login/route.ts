@@ -36,7 +36,7 @@ export async function POST(request: Request) {
        join private.credentials c on c.user_id=p.id
        where p.id=$1 and p.is_active is true and sh.suspended_at is null
        and m.status='active' and m.role=p.role and p.role in ('madam','staff','trainer','trainee')
-       and c.must_change_password is false and (u.banned_until is null or u.banned_until<=now())
+       and c.must_change_password is false and not u.studio_activation_pending and (u.banned_until is null or u.banned_until<=now())
        returning id`,
       [data.user.id,access.digest,refresh.digest,access.expiresAt,refresh.expiresAt]
     );
