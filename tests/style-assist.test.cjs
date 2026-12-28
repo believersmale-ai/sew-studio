@@ -2,7 +2,7 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 function load(path, deps={}, env={},fetch=()=>{throw Error("Unexpected external request")},logger=console) {
   const module={exports:{}};
   const code=ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{if(key==="@/lib/ai-dispatch-consent.server")return {aiAdultEligible:async()=>true,aiConsentMessage:"Review privacy choices.",validateAIDispatchConsent:async()=>true};assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,TextEncoder,process:{env},console:logger,fetch},{filename:path});
+  vm.runInNewContext(code,{module,exports:module.exports,require:key=>{if(Object.hasOwn(deps,key))return deps[key];if(key==="node:crypto")return require("node:crypto");if(key==="@/lib/ai-dispatch-consent.server")return {aiAdultEligible:async()=>true,aiConsentMessage:"Review privacy choices.",validateAIDispatchConsent:async()=>true};assert.ok(Object.hasOwn(deps,key),key);return deps[key]},Response,Request,AbortSignal,FormData,TextEncoder,process:{env},console:logger,fetch},{filename:path});
   return module.exports;
 }
 const policy=load("src/lib/style-assist-policy.ts",{zod:require("zod")});
@@ -99,6 +99,39 @@ test("actual route handlers guard tenant, customer, plan and consent before any 
   assert.equal(generated,0);assert.equal(reserved,0);
   assert.equal((await send("ai",true)).status,200);assert.equal(generated,1);assert.equal(reserved,1);
 });
+test("batch routes require both purposes and recheck exact receipt before dispatch; no standalone charge or repeat dispatch",async()=>{
+  const id=randomUUID(),customerId=randomUUID(),shopId=randomUUID(),revision=randomUUID();
+  const db={from:()=>({select:()=>({eq:()=>({eq:()=>({maybeSingle:async()=>({data:{id:customerId}})})})})})};
+  let designAllowed=false, failRevision=false, reserved=0, textCalls=0, imageCalls=0, slotUsed=false, standalone=0;
+  const rules=[];
+  const p=provider();
+  const server={
+    stylePlan:async()=>"trial",styleError:e=>Response.json({error:e.message},{status:e.status??503}),
+    reserveStyleAttempt:async()=>{standalone++},
+    reserveVisualBatch:async()=>{reserved++;return {id,maxImages:3,consentRevision:revision}},
+    completeVisualBatch:async()=>({id,imageIndices:[0,1,2]}),
+    reserveVisualBatchImage:async()=>{if(slotUsed)throw new p.StyleProviderError(409,"Already requested");slotUsed=true;return revision},
+    assertVisualBatchConsent:async(ctx,r)=>{assert.equal(r,revision);if(failRevision)throw new p.StyleProviderError(403,"Changed")}
+  };
+  const deps={"@/lib/db/session":{getTenant:async()=>({shopId,db})},"@/lib/style-assist-policy":policy,
+    "@/lib/ai-dispatch-consent.server":{aiAdultEligible:async()=>true,aiConsentMessage:"Review privacy",validateAIDispatchConsent:async(ctx,req,purpose,provider,automatic,header)=>{rules.push({purpose,header});return purpose==="aiText"||designAllowed}},
+    "@/lib/style-assist-provider":{styleConfiguration:async()=>({provider:"cloudflare",imageProvider:"cloudflare"}),generateStyleText:async()=>{textCalls++;return policy.localGuide(brief)},generateStyleImage:async()=>{imageCalls++;return "mock-image"}},
+    "@/lib/style-assist.server":server};
+  const generate=load("src/app/api/style-assist/generate/route.ts",deps);
+  const visualize=load("src/app/api/style-assist/visualize/route.ts",deps);
+  const request=body=>new Request("https://example.invalid",{method:"POST",body:JSON.stringify(body)});
+  const body={customerId,request:brief,mode:"ai",consent:true,visualBatch:{id,maxImages:3,designConsent:true}};
+  assert.equal((await generate.POST(request(body))).status,403);assert.equal(reserved,0);
+  designAllowed=true;failRevision=true;
+  assert.equal((await generate.POST(request(body))).status,403);assert.equal(textCalls,0);
+  failRevision=false;
+  const generated=await generate.POST(request(body));assert.equal(generated.status,200);assert.equal((await generated.json()).visualBatch.id,id);
+  assert.ok(rules.some(x=>x.purpose==="aiDesign"&&x.header==="x-sewsiness-design-revision"));
+  const sketch={consent:true,concept:{conceptName:"Fixture",silhouette:"A-line"},batch:{id,index:0}};
+  assert.equal((await visualize.POST(request(sketch))).status,200);
+  assert.equal((await visualize.POST(request(sketch))).status,409);
+  assert.equal(textCalls,1);assert.equal(imageCalls,1);assert.equal(standalone,0);
+});
 const dbUrl=process.env.STYLE_ASSIST_TEST_DB;
 test("UTC registration-anniversary windows clamp February and retain original date/time",()=>{
   const start=new Date("2027-01-31T15:32:41.123Z"),window=iso=>trialHelper.trialSketchWindow(start,new Date(iso));
@@ -119,7 +152,8 @@ test("database: lower legacy limit and 12 per trial window, 36 max, no rollover/
   const address=new URL(dbUrl);assert.ok(["127.0.0.1","localhost"].includes(address.hostname));assert.equal(address.pathname,"/style_assist_fixture");
   const {Pool}=require("pg"),pool=new Pool({connectionString:dbUrl,max:15});
   const p=provider();const cfg=await p.styleConfiguration();
-  const server=load("src/lib/style-assist.server.ts",{"@/lib/db/pool":{getPool:()=>pool},"@/lib/role-access.server":{loadRoleOverrides:async()=>new Map()},
+  let receiptRevision=randomUUID(),adultEligible=true;
+  const server=load("src/lib/style-assist.server.ts",{"@/lib/account-consent.server":{accountConsentState:async()=>({adultEligible,record:{revision:receiptRevision}})},"@/lib/db/pool":{getPool:()=>pool},"@/lib/role-access.server":{loadRoleOverrides:async()=>new Map()},
     "@/lib/plans":{getPlanEntitlements:()=>({plan:"trial",canWrite:()=>true})},"@/lib/studio-trial":trialHelper,"@/lib/style-assist-policy":policy,"@/lib/style-assist-provider":p,"@/lib/cloud-speech-policy":speechPolicy,"@/lib/cloud-speech-budget.server":speechBudget});
   const [a,b,c,legacy,late,second,third,extended,shortened]=Array.from({length:9},randomUUID);
   try {
@@ -207,7 +241,77 @@ test("database: lower legacy limit and 12 per trial window, 36 max, no rollover/
     assert.equal((await server.styleUsage({shopId:legacy},"trial",{...raised,cfg:{...raised.cfg,style_trial_image_limit:"13"}})).imageRemaining,0);
     await assert.rejects(server.reserveStyleAttempt({shopId:legacy},"pro",raised,"image"),{status:429});
     assert.equal((await server.styleUsage({shopId:extended},"trial",raised)).imageRemaining,0);
-    const client=await pool.connect();try{await client.query("set role authenticated");await assert.rejects(client.query("select * from private.style_assist_trial_usage"),{code:"42501"});await assert.rejects(client.query("select * from private.style_assist_trial_image_usage"),{code:"42501"});}
+    // Visual batch migration preserves existing charged attempt/batch units,
+    // and the standalone text allowance remains independent of batch text.
+    await pool.query("create schema auth; create table auth.users(id uuid primary key)");
+    await pool.query(fs.readFileSync("db/migrations/20270301_style_visual_batches.sql","utf8"));
+    await pool.query("delete from private.style_assist_platform_usage; delete from private.style_assist_platform_daily_usage");
+    const [batchStudio,otherStudio,legacyStudio,user,otherUser]=Array.from({length:5},randomUUID);
+    await pool.query("insert into public.shops(id) values($1),($2),($3)",[batchStudio,otherStudio,legacyStudio]);
+    await pool.query("insert into auth.users(id) values($1),($2)",[user,otherUser]);
+    const context={shopId:batchStudio,userId:user,role:"madam"},foreign={shopId:otherStudio,userId:user,role:"madam"},other={...context,userId:otherUser};
+    await pool.query("insert into private.style_assist_trial_usage(shop_id,kind,used) values($1,'text',12),($2,'image',2)",[batchStudio,legacyStudio]);
+    await pool.query("insert into private.style_assist_trial_image_usage(shop_id,window_no,used) values($1,1,2)",[legacyStudio]);
+    assert.equal((await server.styleUsage({shopId:legacyStudio},"trial",raised)).visualBatchRemaining,10);
+    const initial=await server.styleUsage(context,"trial",raised);assert.equal(initial.visualBatchRemaining,12);assert.equal(initial.visualBatchImagesPerRequest,3);assert.equal(initial.textRemaining,0);
+    const visualRequests=await Promise.allSettled(Array.from({length:16},()=>server.reserveVisualBatch(context,"trial",raised,{id:randomUUID(),maxImages:3})));
+    const batches=visualRequests.filter(r=>r.status==="fulfilled").map(r=>r.value);assert.equal(batches.length,12);
+    assert.equal((await server.styleUsage(context,"trial",raised)).visualBatchRemaining,0);
+    await assert.rejects(server.reserveStyleAttempt(context,"trial",raised,"image"),{status:429});
+    assert.equal((await pool.query("select used from private.style_assist_trial_usage where shop_id=$1 and kind='text'",[batchStudio])).rows[0].used,12);
+    assert.equal((await pool.query("select used from private.style_assist_platform_usage where kind='text'")).rows[0].used,12);
+    assert.equal((await pool.query("select used from private.style_assist_trial_image_usage where shop_id=$1 and window_no=1",[batchStudio])).rows[0].used,12);
+    const generated=policy.localGuide(brief).concepts;
+    const imageBrief=(index)=>policy.imageSchema.parse({consent:true,concept:{...generated[index],garmentType:brief.garmentType,garmentAudience:brief.garmentAudience}}).concept;
+    const first=batches[0];
+    await assert.rejects(server.reserveVisualBatchImage(context,"trial",raised,{id:first.id,index:0},imageBrief(0)),{status:403});
+    const completed=await server.completeVisualBatch(context,first,generated,brief);assert.equal(completed.imageIndices.length,3);
+    for(const wrong of [foreign,other])await assert.rejects(server.reserveVisualBatchImage(wrong,"trial",raised,{id:first.id,index:0},imageBrief(0)),{status:403});
+    await assert.rejects(server.reserveVisualBatchImage(context,"trial",raised,{id:first.id,index:0},imageBrief(1)),{status:403});
+    const replay=await Promise.allSettled(Array.from({length:8},()=>server.reserveVisualBatchImage(context,"trial",raised,{id:first.id,index:0},imageBrief(0))));
+    assert.equal(replay.filter(r=>r.status==="fulfilled").length,1);
+    assert.ok(replay.filter(r=>r.status==="rejected").every(r=>r.reason.status===409));
+    await server.reserveVisualBatchImage(context,"trial",raised,{id:first.id,index:1},imageBrief(1));
+    await server.reserveVisualBatchImage(context,"trial",raised,{id:first.id,index:2},imageBrief(2));
+    await assert.rejects(server.reserveVisualBatchImage(context,"trial",raised,{id:first.id,index:3},imageBrief(2)),{status:403});
+    for(const batch of batches.slice(1,10)){
+      await server.completeVisualBatch(context,batch,generated,brief);
+      for(let i=0;i<3;i++)await server.reserveVisualBatchImage(context,"trial",raised,{id:batch.id,index:i},imageBrief(i));
+    }
+    assert.equal((await pool.query("select used from private.style_assist_platform_daily_usage where kind='image'")).rows[0].used,30);
+    await server.completeVisualBatch(context,batches[10],generated,brief);
+    await assert.rejects(server.reserveVisualBatchImage(context,"trial",raised,{id:batches[10].id,index:0},imageBrief(0)),{status:429});
+    // New synthetic day retains monthly attempt counts, permits remaining actual images.
+    await pool.query("update private.style_assist_platform_daily_usage set day=day-1 where kind='image'");
+    for(const batch of batches.slice(10)){
+      await server.completeVisualBatch(context,batch,generated,brief);
+      for(let i=0;i<3;i++)await server.reserveVisualBatchImage(context,"trial",raised,{id:batch.id,index:i},imageBrief(i));
+    }
+    assert.equal((await pool.query("select used from private.style_assist_platform_usage where kind='image'")).rows[0].used,36);
+    assert.equal((await pool.query("select used from private.style_assist_trial_usage where shop_id=$1 and kind='image'",[batchStudio])).rows[0].used,12);
+    // New batch IDs cannot be replayed even when an unsuccessful text attempt
+    // never became ready. Standalone sketches also consume one batch.
+    const abandoned=await server.reserveVisualBatch(foreign,"trial",raised,{id:randomUUID(),maxImages:3});
+    await assert.rejects(server.reserveVisualBatch(foreign,"trial",raised,{id:abandoned.id,maxImages:3}),{status:409});
+    assert.equal((await server.styleUsage(foreign,"trial",raised)).visualBatchRemaining,11);
+    await server.reserveStyleAttempt(foreign,"trial",raised,"image");
+    assert.equal((await server.styleUsage(foreign,"trial",raised)).visualBatchRemaining,10);
+    await server.completeVisualBatch(foreign,abandoned,generated,brief);
+    await pool.query("update private.style_assist_visual_batches set created_at=now()-interval '10 minutes',expires_at=now()-interval '4 minutes' where id=$1",[abandoned.id]);
+    await assert.rejects(server.reserveVisualBatchImage(foreign,"trial",raised,{id:abandoned.id,index:0},imageBrief(0)),{status:403});
+    const revokedBatch=await server.reserveVisualBatch(foreign,"trial",raised,{id:randomUUID(),maxImages:3});
+    await server.completeVisualBatch(foreign,revokedBatch,generated,brief);
+    receiptRevision=randomUUID();
+    await assert.rejects(server.reserveVisualBatchImage(foreign,"trial",raised,{id:revokedBatch.id,index:0},imageBrief(0)),{status:403});
+    adultEligible=false;
+    await assert.rejects(server.reserveVisualBatch(foreign,"trial",raised,{id:randomUUID(),maxImages:3}),{status:403});
+    adultEligible=true;
+    const nextWindow=await server.reserveVisualBatch(foreign,"trial",raised,{id:randomUUID(),maxImages:3});
+    await server.completeVisualBatch(foreign,nextWindow,generated,brief);
+    await pool.query("update public.shops set created_at=now()-interval '1 month 3 days' where id=$1",[otherStudio]);
+    await assert.rejects(server.reserveVisualBatchImage(foreign,"trial",raised,{id:nextWindow.id,index:0},imageBrief(0)),{status:403});
+    assert.equal((await server.styleUsage(foreign,"trial",raised)).visualBatchRemaining,12);
+    const client=await pool.connect();try{await client.query("set role authenticated");await assert.rejects(client.query("select * from private.style_assist_trial_usage"),{code:"42501"});await assert.rejects(client.query("select * from private.style_assist_trial_image_usage"),{code:"42501"});await assert.rejects(client.query("select * from private.style_assist_visual_batches"),{code:"42501"});}
     finally {await client.query("reset role");client.release();}
   }finally{await pool.end();}
 });
