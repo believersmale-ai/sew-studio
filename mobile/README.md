@@ -1,6 +1,6 @@
 # Sewsiness mobile development
 
-The Capacitor wrapper is for Android and iOS development testing only. It opens the dedicated HTTPS application at `/app`. Production native releases are intentionally blocked until a reviewed bundled client is implemented. See [native architecture and release gates](docs/native-architecture.md).
+The existing remote Capacitor wrapper remains development-only. The separate standalone prototype bundles a local studio renderer, with scoped native APIs and a synthetic test path; it does not load the public website. Native production releases remain blocked until the connected bundled client, signed packaging and physical devices are verified. See [native architecture and release gates](docs/native-architecture.md).
 
 ## Local preparation
 

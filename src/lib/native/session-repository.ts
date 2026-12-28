@@ -1,5 +1,6 @@
 import { getPool } from "@/lib/db/pool";
 import { digestNativeToken, issueNativeToken } from "./session-token";
+import {studioNativeFactorGuard} from "../studio-mfa.server";
 
 // Internal only. Callers must verify current account and studio membership
 // before issuing credentials or authorizing any protected operation.
@@ -24,9 +25,18 @@ export async function rotateNativeRefresh(token: unknown) {
       await client.query("commit");
       return null;
     }
-    const found = await client.query("select id, user_id, shop_id, refresh_expires_at from private.native_device_sessions where refresh_digest = $1 and revoked_at is null and refresh_expires_at > now() for update", [digest]);
+    const found = await client.query(
+      `select s.id,s.user_id,s.shop_id,s.refresh_expires_at,
+         s.last_user_activity_at > now()-interval '20 minutes 35 seconds' as activity_valid,
+         ${studioNativeFactorGuard("s")} as factor_valid
+       from private.native_device_sessions s
+       where s.refresh_digest=$1 and s.revoked_at is null and s.refresh_expires_at>now() for update`,[digest]);
     const session = found.rows[0];
     if (!session) { await client.query("commit"); return null; }
+    if (session.activity_valid !== true || session.factor_valid !== true) {
+      await client.query("update private.native_device_sessions set revoked_at=coalesce(revoked_at,now()) where id=$1",[session.id]);
+      await client.query("commit"); return null;
+    }
     const eligible = await client.query(
       `select p.id from public.profiles p
        join public.shops sh on sh.id=p.shop_id

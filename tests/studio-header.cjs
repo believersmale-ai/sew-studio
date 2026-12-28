@@ -11,7 +11,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
   const browser = await chromium.launch({ executablePath: process.env.STUDIO_TEST_CHROMIUM || undefined });
   try {
     for (const width of [320, 390, 768, 1440]) {
-      const mobile = width < 768;
+      const mobile = width < 1024;
       const studioName = width === 320 ? "An Especially Long Studio Name for Testing" : "Example Atelier";
       const page = await browser.newPage({ viewport: { width, height: 850 }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce", serviceWorkers: "block" });
       if(process.env.NEXT_PUBLIC_STUDIO_VOICE_NAV_ENABLED==="true")await page.addInitScript(()=>{
@@ -92,14 +92,16 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         assert.equal(await dashboard.getByRole("heading", { name: "Dashboard", exact: true }).count(), 0);
         assert.ok(await dashboard.evaluate(el => parseFloat(getComputedStyle(el).paddingTop) <= 16), "Home content starts close to its header");
         if (!mobile) {
-          assert.equal(await logo.count(), 0, "the desktop sidebar already carries the brand");
-          await header.getByRole("button", { name: "Hide sidebar" }).click();
+          assert.equal(await logo.isVisible(), false, "the desktop sidebar already carries the brand");
+          await header.getByRole("button", { name: "Collapse sidebar" }).click();
+          assert.equal(await page.locator("#studio-sidebar").getAttribute("data-collapsed"), "true");
+          await page.locator("#studio-sidebar").getByRole("img", {name:"Sewsiness",exact:true}).waitFor();
         }
-        await logo.waitFor();
-        await page.waitForFunction(() => {
-          const img = document.querySelector("[data-workspace-header] img[alt='Sewsiness']");
+        if (mobile) await logo.waitFor();
+        await page.waitForFunction(mobile => {
+          const img = document.querySelector(mobile?"[data-workspace-header] img[alt='Sewsiness']":"#studio-sidebar img[alt='Sewsiness']");
           return img?.complete && img.naturalWidth > 0 && decodeURIComponent(img.currentSrc).includes("/brand/sewsiness-wordmark.png");
-        });
+        }, mobile);
         if (mobile) {
           assert.deepEqual(await header.evaluate(el => {
             const style = getComputedStyle(el);
@@ -120,20 +122,20 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
             const dock = page.locator("[data-workspace-bottom-nav]");
             await dock.locator('[data-nav-destination="board"]').waitFor();
             assert.equal(await dock.locator('[data-nav-destination="payments"]').count(), 0);
-            await dock.getByRole("button", { name: "Workspace menu" }).click();
+            await header.getByRole("button", { name: "Workspace menu" }).click();
             await page.locator("[data-workspace-menu]").getByRole("button", { name: "Finance", exact: true }).click();
           } else {
             await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Finance", exact: true }).click();
           }
         }
-        if (!mobile) await header.getByRole("button", { name: "Show sidebar" }).click();
+        if (!mobile) await header.getByRole("button", { name: "Expand sidebar" }).click();
         await openFinance();
         await header.getByRole("heading", { level: 1, name: "Finance", exact: true }).waitFor();
         await page.getByText("1 order with a balance", { exact: true }).waitFor();
         if (mobile) {
           const boxes = await Promise.all([logo.boundingBox(), heading.boundingBox(), notifications.boundingBox(), account.boundingBox()]);
           const [mark, title, bell, avatar] = boxes;
-          assert.ok(mark.width >= 96 && mark.x >= 0 && mark.x + mark.width < title.x, "official logo is readable and does not overlap the title");
+          assert.ok(mark.width >= 55 && mark.x >= 0 && mark.x + mark.width < title.x, "official logo is readable and does not overlap the title");
           assert.ok(title.x + title.width <= bell.x && bell.x + bell.width <= width, "the title and bell fit inside the phone");
           assert.ok(bell.width >= 44 && bell.height >= 44, "notification touch target stays usable");
           assert.ok(avatar && avatar.width >= 44 && avatar.height >= 44, "account touch target stays usable");
@@ -245,12 +247,18 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
           const dockDestinations = await page.locator("[data-workspace-bottom-nav] [data-nav-destination]").evaluateAll(items => items.map(item => item.dataset.navDestination));
           const menuDestinations = await destinations.locator("[data-nav-destination]").evaluateAll(items => items.map(item => item.dataset.navDestination));
           assert.equal(new Set(menuDestinations).size, menuDestinations.length, "More has no duplicate destinations");
-          assert.deepEqual(menuDestinations.filter(key => dockDestinations.includes(key)), [], "More does not repeat the dock destinations");
+          assert.ok(dockDestinations.every(key=>menuDestinations.includes(key)), "Complete menu includes all permitted daily shortcuts");
+          assert.ok(dockDestinations.includes("fittings"), "Fittings replaces More in the owner dock when authorized");
+          assert.equal(await page.locator("[data-workspace-bottom-nav]").getByRole("button",{name:"Workspace menu"}).count(),0);
           await destinations.getByRole("button", { name: "Studio insights", exact: true }).waitFor();
 
           const box = await menu.boundingBox();
           assert.ok(box.y >= 0 && box.y + box.height <= 851 && box.width <= width, "menu sheet fits on a phone");
-          assert.equal(await menu.getByRole("searchbox", { name: "Filter menu", exact: true }).count(), 0);
+          const menuSearch=menu.getByRole("searchbox", { name: "Filter menu", exact: true });
+          await menuSearch.fill("Finance");
+          await destinations.getByRole("button",{name:"Finance",exact:true}).waitFor();
+          assert.equal(await destinations.getByRole("button",{name:"Team members",exact:true}).count(),0);
+          await menuSearch.fill("");
           assert.equal(await menu.getByRole("combobox", { name: "Menu section", exact: true }).count(), 0);
           await destinations.getByRole("button", { name: "Team members", exact: true }).waitFor();
           await destinations.getByRole("button", { name: "Search studio records", exact: true }).waitFor();

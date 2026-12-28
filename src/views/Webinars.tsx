@@ -155,8 +155,8 @@ export default function Webinars() {
                     {s.status === "Scheduled" && <PremiumButton size="sm" variant="outline" onClick={() => setStatus.mutate({ id: s.id, status: "Live" })}>Go live</PremiumButton>}
                     {(s.status === "Scheduled" || s.status === "Live") && <PremiumButton size="sm" variant="outline" onClick={() => setStatus.mutate({ id: s.id, status: "Completed" })}>Mark done</PremiumButton>}
                     {s.status === "Scheduled" && <PremiumButton size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: s.id, status: "Cancelled" })}>Cancel</PremiumButton>}
-                    <button type="button" aria-label="Edit session" onClick={() => openEdit(s)} className="grid size-9 place-items-center rounded-md text-stone-500 hover:bg-[#FBF1F3] hover:text-[#650019]"><Pencil className="size-4" /></button>
-                    <button type="button" aria-label="Delete session" onClick={() => { if (window.confirm(`Delete "${s.title}"?`)) remove.mutate(s.id); }} className="grid size-9 place-items-center rounded-md text-stone-500 hover:bg-red-50 hover:text-red-700"><Trash2 className="size-4" /></button>
+                    <button type="button" aria-label="Edit session" onClick={() => openEdit(s)} className="grid size-11 place-items-center rounded-md text-stone-500 hover:bg-[#FBF1F3] hover:text-[#650019]"><Pencil className="size-4" /></button>
+                    <button type="button" aria-label="Delete session" onClick={() => { if (window.confirm(`Delete "${s.title}"?`)) remove.mutate(s.id); }} className="grid size-11 place-items-center rounded-md text-stone-500 hover:bg-red-50 hover:text-red-700"><Trash2 className="size-4" /></button>
                   </span>
                 )}
               </div>

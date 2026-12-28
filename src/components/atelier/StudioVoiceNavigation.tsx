@@ -162,17 +162,17 @@ function StudioConversation(){
       {mode==="chat"&&<button type="button" aria-label="Open voice conversation" title="Voice conversation" className={styles.voiceButton} disabled={busy} onClick={()=>setMode("voice")}><AudioLines size={22} aria-hidden="true"/></button>}
       <button type="button" aria-label="Review action" title="Send" className={styles.sendButton} disabled={!text.trim()||busy} onClick={()=>void send()}><ArrowUp size={23} aria-hidden="true"/></button>
     </div>
-    {mode==="voice"&&<p className={styles.helper}>Review voice text before sending. Automatic turns require separate permission.</p>}
+    {mode==="voice"&&call&&<p className={styles.helper}>Review voice text before sending.</p>}
     {error&&<p role="alert" className="text-red-700 mt-1">{error}</p>}
    </div>
   }>
   <div className="space-y-3 text-sm">
    {mode==="voice"&&<>
-    <div className={styles.voiceStage}>
+    {call&&<div className={styles.voiceStage}>
       <div className={styles.voiceOrb} data-active={String(call||handsBusy)} aria-hidden="true"><AudioLines size={46} strokeWidth={1.8}/></div>
       <p className={styles.voiceTitle}>Talk to Sewsiness</p><p className={styles.voiceStatus} role="status">{voiceStatus}</p>
-      <p className={styles.voiceStatus}>Voice controls depend on your device and saved permissions.</p>
-    </div>
+      <p className={styles.voiceStatus}>Manual voice input</p>
+    </div>}
     <div className={styles.voiceControls}>
       {!call&&<HandsFreeStudio disabled={waiting||speech.recording||speech.speaking||cloudBusy||professionalBusy||preferenceBusy} stopSignal={call} onBusy={setHandsBusy} onTurn={autoTurn}/>}
       {!handsBusy&&<VoiceSessionControls active={call} compact onStart={()=>{callRef.current=true;setCall(true);}} onEnd={backToChat} onListen={()=>{if(callRef.current)void speech.start(micConsent);}} onStopListening={speech.stop} recording={speech.recording} speaking={speech.speaking} waiting={waiting||professionalBusy||preferenceBusy} localMic={!!speech.language} localVoice={speech.localVoice} micConsent={micConsent} onMicConsent={b=>{setMicConsent(b);if(!b)speech.cancel();}} readAloud={readAloud} onReadAloud={b=>{setReadAloud(b);if(!b)speech.stopAudio();}} onStopAudio={speech.stopAudio} cloudInput={<CloudSpeechInput disabled={waiting||speech.speaking||professionalBusy||preferenceBusy} onBusy={setCloudBusy} onText={value=>{if(callRef.current){setText(value.slice(0,240));setCandidate(null);}}}/>}/>}
