@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
-import {Send} from "lucide-react";
+import {ArrowUp, CalendarDays, ClipboardList, Clock3, Plus, Sparkles, AudioLines} from "lucide-react";
+import styles from "./StudioAssistantDialog.module.css";
 import {useWorkspaceNavigation} from "@/components/atelier/clean/WorkspaceNavigationContext";
 import {useAuth} from "@/stores/auth";
 import {useMenuSettings} from "@/stores/menu-settings";
@@ -34,13 +35,14 @@ function StudioConversation(){
  const sections=useWorkspaceNavigation(),user=useAuth(s=>s.user),enabled=useMenuSettings(s=>s.enabled),menuError=useMenuSettings(s=>s.error),roleAccess=useRoleAccess(s=>s.data),academyPaidUntil=useMenuSettings(s=>s.academyPaidUntil),go=useNav(s=>s.go);
  const privacy=useCurrentAIConsent();
  const [open,setOpen]=useState(false),[text,setText]=useState(""),[micConsent,setMicConsent]=useState(false),[error,setError]=useState(""),[candidate,setCandidate]=useState<Candidate|null>(null),[call,setCall]=useState(false),[readAloud,setReadAloud]=useState(false),[waiting,setWaiting]=useState(false),[cloudBusy,setCloudBusy]=useState(false),[handsBusy,setHandsBusy]=useState(false),[professionalBusy,setProfessionalBusy]=useState(false),[messages,setMessages]=useState<Message[]>([]),[last,setLast]=useState<Fact|null>(null);
+ const [mode,setMode]=useState<"chat"|"voice"|"settings">("chat");
  const [proposal,setProposal]=useState<PreferenceProposal|null>(null),[preferenceBusy,setPreferenceBusy]=useState(false);
  const proposalRef=useRef<PreferenceProposal|null>(null);
  const clearProposal=()=>{proposalRef.current=null;setProposal(null);setPreferenceBusy(false);};
  const callRef=useRef(false),request=useRef<AbortController|null>(null),pending=useRef(false);
  const logRef=useRef<HTMLDivElement>(null),candidateRef=useRef<HTMLDivElement>(null);
  const speech=useLocalStudioSpeech(t=>{if(callRef.current){setText(t.slice(0,240));setCandidate(null);}},setError);
- const end=()=>{clearProposal();request.current?.abort();request.current=null;pending.current=false;callRef.current=false;setCall(false);setText("");setCandidate(null);setError("");setMicConsent(false);setReadAloud(false);setWaiting(false);setCloudBusy(false);setHandsBusy(false);setProfessionalBusy(false);setMessages([]);setLast(null);speech.cancel();speech.stopAudio();};
+ const end=()=>{clearProposal();request.current?.abort();request.current=null;pending.current=false;callRef.current=false;setCall(false);setMode("chat");setText("");setCandidate(null);setError("");setMicConsent(false);setReadAloud(false);setWaiting(false);setCloudBusy(false);setHandsBusy(false);setProfessionalBusy(false);setMessages([]);setLast(null);speech.cancel();speech.stopAudio();};
  useEffect(()=>{const hide=()=>{if(document.hidden)end();};document.addEventListener("visibilitychange",hide);return()=>{request.current?.abort();document.removeEventListener("visibilitychange",hide);};},[]);
  useEffect(()=>{if(open&&logRef.current)logRef.current.scrollTop=logRef.current.scrollHeight;},[open,messages,waiting]);
  useEffect(()=>{if(open&&candidate)candidateRef.current?.scrollIntoView({block:"nearest"});},[open,candidate]);
@@ -142,27 +144,49 @@ function StudioConversation(){
   if(!sameScope())return;
   end();setOpen(false);go(next.command.destination,{params:next.command.params});
  };
- const prompts=[{label:"Overdue orders",text:"How many orders are overdue?"},{label:"Tomorrow’s fittings",text:"What fittings are due tomorrow?"},{label:"Today’s tasks",text:"How many tasks are due today?"},{label:"New order",text:"Prepare a new order for tomorrow"}];
- return <StudioAssistantDialog open={open} onOpenChange={next=>{if(!next&&open)end();setOpen(next);}} composer={
-   <div className="space-y-1.5 text-sm">
-    <label className="block font-medium" htmlFor="studio-assistant-command">Review your command</label>
-    <div className="flex gap-2 items-end"><textarea rows={2} className="min-w-0 flex-1 min-h-11 rounded-xl border p-2.5" id="studio-assistant-command" placeholder="Ask or type a request…" value={text} maxLength={240} disabled={waiting||speech.recording||cloudBusy||handsBusy||professionalBusy||preferenceBusy} onChange={e=>{setText(e.target.value);setCandidate(null);setError("");}}/><button type="button" aria-label="Review action" className="min-h-11 rounded-xl bg-[#800020] text-white px-3 flex gap-2 items-center disabled:opacity-40" disabled={!text.trim()||waiting||speech.recording||speech.speaking||cloudBusy||handsBusy||professionalBusy||preferenceBusy} onClick={()=>void send()}><Send size={16}/><span>Send</span></button></div>
-    {error&&<p role="alert" className="text-red-700">{error}</p>}
+ const prompts=[{label:"Overdue orders",text:"How many orders are overdue?",icon:Clock3},{label:"Tomorrow’s fittings",text:"What fittings are due tomorrow?",icon:CalendarDays},{label:"Today’s tasks",text:"How many tasks are due today?",icon:ClipboardList},{label:"New order",text:"Prepare a new order for tomorrow",icon:Plus}];
+ const busy=waiting||speech.recording||speech.speaking||cloudBusy||handsBusy||professionalBusy||preferenceBusy;
+ // Returning to chat stops all capture/audio and cancels in-flight voice work.
+ // A reviewed draft and same-scope conversation remain available until the entire assistant closes.
+ const backToChat=()=>{
+  if(mode==="voice") {callRef.current=false;setCall(false);setMicConsent(false);setReadAloud(false);speech.cancel();speech.stopAudio();request.current?.abort();request.current=null;pending.current=false;setWaiting(false);setCloudBusy(false);setHandsBusy(false);}
+  setMode("chat");
+ };
+ const voiceStatus=speech.recording?"Listening locally…":speech.speaking?"Reading reply aloud…":handsBusy?"Hands-free session in progress":cloudBusy?"Voice input in progress":waiting?"Checking your studio…":"Microphone off";
+
+ return <StudioAssistantDialog open={open} mode={mode} onBack={backToChat} onSettings={()=>setMode("settings")} settingsDisabled={busy} onOpenChange={next=>{if(!next&&open)end();setOpen(next);}} composer={
+   <div className="text-sm">
+    <label className="sr-only" htmlFor="studio-assistant-command">Review your command</label>
+    <div className={styles.composer}>
+      <textarea rows={1} id="studio-assistant-command" placeholder={mode==="voice"?"Review or type…":"Ask Sewsiness…"} value={text} maxLength={240} disabled={waiting||speech.recording||cloudBusy||handsBusy||professionalBusy||preferenceBusy} onChange={e=>{setText(e.target.value);setCandidate(null);setError("");}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/>
+      {mode==="chat"&&<button type="button" aria-label="Open voice conversation" title="Voice conversation" className={styles.voiceButton} disabled={busy} onClick={()=>setMode("voice")}><AudioLines size={22} aria-hidden="true"/></button>}
+      <button type="button" aria-label="Review action" title="Send" className={styles.sendButton} disabled={!text.trim()||busy} onClick={()=>void send()}><ArrowUp size={23} aria-hidden="true"/></button>
+    </div>
+    {mode==="voice"&&<p className={styles.helper}>Review voice text before sending. Automatic turns require separate permission.</p>}
+    {error&&<p role="alert" className="text-red-700 mt-1">{error}</p>}
    </div>
   }>
   <div className="space-y-3 text-sm">
-   <div ref={logRef} aria-label="Conversation" role="log" aria-live="polite" className="space-y-2 max-h-[19rem] overflow-y-auto overscroll-contain rounded-xl bg-[#fcf8f8] p-3">
-    {!messages.length?<p className="max-w-[90%] rounded-2xl border bg-white p-3 text-[#3b0010]">Hello! What would you like to do in your studio today?</p>:messages.map((m,i)=><div key={i} role={m.alert?"alert":undefined} className={m.side==="you"?"ml-auto w-fit max-w-[90%] rounded-2xl bg-[#800020] p-3 text-white":"max-w-[90%] w-fit rounded-2xl border bg-white p-3 text-stone-800"}>{m.text}</div>)}
-    {waiting&&<p role="status">Checking your studio…</p>}
+   {mode==="voice"&&<>
+    <div className={styles.voiceStage}>
+      <div className={styles.voiceOrb} data-active={String(call||handsBusy)} aria-hidden="true"><AudioLines size={46} strokeWidth={1.8}/></div>
+      <p className={styles.voiceTitle}>Talk to Sewsiness</p><p className={styles.voiceStatus} role="status">{voiceStatus}</p>
+      <p className={styles.voiceStatus}>Voice controls depend on your device and saved permissions.</p>
+    </div>
+    <div className={styles.voiceControls}>
+      {!call&&<HandsFreeStudio disabled={waiting||speech.recording||speech.speaking||cloudBusy||professionalBusy||preferenceBusy} stopSignal={call} onBusy={setHandsBusy} onTurn={autoTurn}/>}
+      {!handsBusy&&<VoiceSessionControls active={call} compact onStart={()=>{callRef.current=true;setCall(true);}} onEnd={backToChat} onListen={()=>{if(callRef.current)void speech.start(micConsent);}} onStopListening={speech.stop} recording={speech.recording} speaking={speech.speaking} waiting={waiting||professionalBusy||preferenceBusy} localMic={!!speech.language} localVoice={speech.localVoice} micConsent={micConsent} onMicConsent={b=>{setMicConsent(b);if(!b)speech.cancel();}} readAloud={readAloud} onReadAloud={b=>{setReadAloud(b);if(!b)speech.stopAudio();}} onStopAudio={speech.stopAudio} cloudInput={<CloudSpeechInput disabled={waiting||speech.speaking||professionalBusy||preferenceBusy} onBusy={setCloudBusy} onText={value=>{if(callRef.current){setText(value.slice(0,240));setCandidate(null);}}}/>}/>}
+    </div>
+   </>}
+   {mode==="settings"&&<div className="space-y-3"><p className={styles.settingsTitle}>Make it yours</p><p className="text-xs text-stone-600">Choose private preferences or optional professional advice. You remain in control of actions.</p><AssistantMemoryPanel/><ProfessionalAssistantPanel text={text} disabled={waiting||speech.recording||speech.speaking||cloudBusy||preferenceBusy||Boolean(candidate)||Boolean(proposal)} onBusy={setProfessionalBusy} onUse={command=>{clearProposal();setCandidate(null);setText(command);setMode("chat");}} onAnswer={(question,answer)=>{setMessages(m=>[...m,{side:"you" as const,text:question}].slice(-12));reply(answer);}}/></div>}
+   <div ref={logRef} aria-label="Conversation" role="log" aria-live="polite" className={styles.chatLog}>
+    {!messages.length?(mode==="chat"?<div className={styles.welcome}><div className={styles.welcomeMark} aria-hidden="true"><Sparkles size={21}/></div><p className={styles.welcomeTitle}>How can I help with your studio?</p><p className={styles.welcomeSub}>Ask a question or get a task ready.</p></div>:null):messages.map((m,i)=><div key={i} role={m.alert?"alert":undefined} className={m.side==="you"?styles.userBubble:styles.assistantBubble}>{m.text}</div>)}
+    {waiting&&<p role="status" className="text-stone-600 text-xs">Checking your studio…</p>}
    </div>
-   {privacy.state&&!privacy.state.adultEligible&&<p className="text-xs text-stone-600">For optional AI and voice, review your own Profile → Privacy and AI permissions. Local studio questions remain available.</p>}
-   {!call&&<HandsFreeStudio disabled={waiting||speech.recording||speech.speaking||cloudBusy||professionalBusy||preferenceBusy} stopSignal={call} onBusy={setHandsBusy} onTurn={autoTurn}/>}
-   {!messages.length&&!handsBusy&&<div className="flex flex-wrap gap-2">{prompts.map(p=><button key={p.label} type="button" className="min-h-11 rounded-full border border-[#800020]/20 px-3 text-[#800020]" onClick={()=>{setText(p.text);setCandidate(null);}}>{p.label}</button>)}</div>}
+   {mode==="chat"&&!messages.length&&<div className={styles.suggestions}>{prompts.map(p=><button key={p.label} type="button" className={styles.suggestion} onClick={()=>{setText(p.text);setCandidate(null);}}><p.icon size={16} aria-hidden="true"/>{p.label}</button>)}</div>}
+   {privacy.state&&!privacy.state.adultEligible&&<p className="text-xs text-stone-600">Optional AI and voice: manage permissions in Profile → Privacy and AI. Local studio questions remain available.</p>}
    {candidate&&<div ref={candidateRef} className="rounded-xl border border-[#800020]/20 bg-[#f8f0f1] p-3"><p>{candidate.review}</p><div className="flex gap-2 flex-wrap"><button type="button" className="mt-2 min-h-11 rounded-xl bg-[#800020] px-4 text-white disabled:opacity-50" disabled={waiting||handsBusy||professionalBusy||preferenceBusy} onClick={()=>void confirm()}>Open page</button><button type="button" className="mt-2 min-h-11 rounded-xl border px-4" disabled={waiting||handsBusy||professionalBusy||preferenceBusy} onClick={()=>{setCandidate(null);setText("");}}>Cancel</button></div></div>}
    {!handsBusy&&proposal&&<StudioPreferenceSuggestion key={proposal.state.scope+":"+(proposal.state.memory?.revision??"empty")+":"+proposal.change.field} proposal={proposal} userId={user.id} shopId={user.shopId} isCurrent={()=>sameScope()&&proposalRef.current===proposal} onDone={()=>{clearProposal();reply("Preference saved for your account in this studio. You can review or delete it in Personalize your assistant.");}} onCancel={clearProposal} onBusy={setPreferenceBusy}/>}
-   {!handsBusy&&<ProfessionalAssistantPanel text={text} disabled={waiting||speech.recording||speech.speaking||cloudBusy||preferenceBusy||Boolean(candidate)||Boolean(proposal)} onBusy={setProfessionalBusy} onUse={command=>{clearProposal();setCandidate(null);setText(command);}} onAnswer={(question,answer)=>{setMessages(m=>[...m,{side:"you" as const,text:question}].slice(-12));reply(answer);}}/>}
-   {!handsBusy&&<VoiceSessionControls active={call} onStart={()=>{callRef.current=true;setCall(true);}} onEnd={end} onListen={()=>{if(callRef.current)void speech.start(micConsent);}} onStopListening={speech.stop} recording={speech.recording} speaking={speech.speaking} waiting={waiting||professionalBusy||preferenceBusy} localMic={!!speech.language} localVoice={speech.localVoice} micConsent={micConsent} onMicConsent={b=>{setMicConsent(b);if(!b)speech.cancel();}} readAloud={readAloud} onReadAloud={b=>{setReadAloud(b);if(!b)speech.stopAudio();}} onStopAudio={speech.stopAudio} cloudInput={<CloudSpeechInput disabled={waiting||speech.speaking||professionalBusy||preferenceBusy} onBusy={setCloudBusy} onText={value=>{if(callRef.current){setText(value.slice(0,240));setCandidate(null);}}}/>}/>}
-   {!handsBusy&&<AssistantMemoryPanel/>}
   </div>
  </StudioAssistantDialog>;
 }

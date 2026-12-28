@@ -150,6 +150,13 @@ try{
    if(await consent.count())await consent.uncheck();
    await page.getByRole("button",{name:"Free style guide (not AI)",exact:true}).click();
    await page.getByText("Style guide (not AI-generated)",{exact:false}).waitFor();
+   if(!savedDesign){
+     const guideSketch=page.getByRole("button",{name:"Visualize concept",exact:true});
+     await guideSketch.waitFor();assert.equal(await guideSketch.isEnabled(),false);
+     await page.getByText("Review AI garment permission in your brief.",{exact:true}).waitFor();
+     await page.getByRole("button",{name:"Review sketch permission",exact:true}).click();
+     assert.equal(await page.evaluate(()=>document.activeElement?.id),"style-ai-permission");
+   }
    await page.getByRole("button",{name:"Reject",exact:true}).click();
    await page.getByRole("button",{name:"Too bold",exact:true}).click();
    await page.getByRole("button",{name:"Confirm Dismiss",exact:false}).click();

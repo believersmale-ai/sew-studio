@@ -163,8 +163,8 @@ export async function POST(req: Request) {
           );
         }
         if (programId) {
-          const program = await client.query("select id from public.training_programs where id=$1 and (shop_id=$2 or shop_id is null) and withdrawn_at is null for share", [programId,ctx.shopId]);
-          if (!program.rowCount) throw new Error("REGISTRATION: Choose a training programme available in this studio.");
+          const program = await client.query("select id from public.training_programs p where id=$1 and shop_id=$2 and withdrawn_at is null and exists(select 1 from public.competency_units u where u.program_id=p.id and u.shop_id=p.shop_id) for share", [programId,ctx.shopId]);
+          if (!program.rowCount) throw new Error("REGISTRATION: Choose a studio apprenticeship with at least one competency unit.");
         }
         if (finalMentorId) {
           const mentor = await client.query("select id from public.profiles where id=$1 and shop_id=$2 and is_active and role in ('madam','trainer') for share",[finalMentorId,ctx.shopId]);

@@ -49,7 +49,7 @@ async function openDb(){
     await q("update public.profiles set program_id=$1 where id=$2",[targets[0],traineeA]);
     for(const [i,title] of ["GROW","GROW Tools","RUN","RUN Tools","START","START Tools","Other course"].entries())
       await q("insert into public.academy_courses(slug,title,sort_order,published) values($1,$2,$3,true)",[title.toLowerCase().replaceAll(" ","-"),title,i]);
-    for(const f of migrations.filter(f=>f>"20270131_academy_wide_curriculum.sql"))await db.exec(fs.readFileSync(path.join(dir,f),"utf8"));
+    for(const f of migrations.filter(f=>f>"20270131_academy_wide_curriculum.sql"&&f<"20270301_apprenticeship_academy_isolation.sql"))await db.exec(fs.readFileSync(path.join(dir,f),"utf8"));
     assert.equal((await q("select count(*)::int n from public.training_programs where withdrawn_at is not null")).rows[0].n,4);
     assert.equal((await q("select withdrawn_at from public.training_programs where id=$1",[localStart])).rows[0].withdrawn_at,null);
     assert.equal((await q("select program_id from public.profiles where id=$1",[traineeA])).rows[0].program_id,targets[0]);
@@ -120,6 +120,7 @@ async function openDb(){
     await q("insert into auth.users(id,email) values($1,$2)",[newUser,"new@fixture.test"]);
     await q("insert into public.profiles(id,shop_id,role,full_name,email) values($1,$2,'staff','New staff',$3)",[newUser,shopC,"new@fixture.test"]);
     await q("update public.profiles set program_id=$1 where id in ($2,$3)",[globalId,traineeA,traineeB]);
+    await db.exec(fs.readFileSync(path.join(dir,"20270301_apprenticeship_academy_isolation.sql"),"utf8"));
     const {QueryBuilder}=load("lib/db/query");
     const makeTenant=(userId,shopId,role)=>({userId,shopId,role,db:{
       from(table){return new QueryBuilder({async run(sql,params){
@@ -161,8 +162,33 @@ async function openDb(){
       for(const t of [makeTenant(trainerA,shopA,"trainer"),makeTenant(trainerB,shopB,"trainer")]){
         tenant=t;let r=await programRoute.GET();assert.equal(r.status,200,await r.clone().text());const rows=await r.json();assert.equal(rows.filter(p=>p.id===globalId).length,1);assert.equal(rows.some(p=>p.id===existing),t.shopId===shopA);
         r=await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:globalId})});assert.equal(r.status,200);const d=await r.json();assert.equal(d.scope,"academy");assert.equal(d.units.length,1);assert.deepEqual(d.trainees.map(t=>t.id),t.shopId===shopA?[traineeA]:t.shopId===shopB?[traineeB]:[]);
-        assert.equal((await programRoute.POST()).status,403);
+        assert.equal((await programRoute.POST(request("POST",{name:"Custom apprenticeship",level:"Beginner",durationWeeks:12,description:"Synthetic",shopId:shopC}))).status,201);
       }
+    });
+    await expect("custom studio programme requires competency units before new enrolment",async()=>{
+      tenant=makeTenant(trainerA,shopA,"trainer");
+      const res=await programRoute.POST(request("POST",{name:"Independent programme",level:"Foundation",durationWeeks:4,description:"Synthetic"}));
+      assert.equal(res.status,201);const created=await res.json();
+      const testTrainee=randomUUID();await q("insert into auth.users(id,email) values($1,$2)",[testTrainee,testTrainee+"@fixture.test"]);
+      await q("insert into public.profiles(id,shop_id,role,full_name,email) values($1,$2,'trainee','Example apprentice',$3)",[testTrainee,shopA,testTrainee+"@fixture.test"]);
+      await assert.rejects(()=>q("update public.profiles set program_id=$1 where id=$2",[created.id,testTrainee]), /Choose an available studio apprenticeship/);
+      const unitRoute=load("app/api/training-programs/[id]/units/route");
+      assert.equal((await unitRoute.POST(request("POST",{title:"Workshop safety",learningOutcomes:"Safe setup",assessmentCriteria:"Demo"}),{params:Promise.resolve({id:created.id})})).status,201);
+      await q("update public.profiles set program_id=$1 where id=$2",[created.id,testTrainee]);
+      assert.equal((await unitRoute.POST(request("POST",{title:"Another unit",learningOutcomes:"Outcome",assessmentCriteria:"Demo"}),{params:Promise.resolve({id:created.id})})).status,409);
+    });
+    await expect("new assignments cannot select official Academy rows; existing cohorts remain scoped",async()=>{
+      await assert.rejects(()=>q("update public.profiles set program_id=$1 where id=$2",[globalId,staffB]), /Choose an available studio apprenticeship/);
+      tenant=makeTenant(traineeA,shopA,"trainee");
+      const rows=await (await programRoute.GET()).json();assert.deepEqual(rows.map(p=>p.id),[globalId]);
+      const detail=await (await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:globalId})})).json();
+      assert.deepEqual(detail.trainees.map(t=>t.id),[traineeA]);
+      assert.equal((await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:existing})})).status,404);
+      tenant=makeTenant(staffB,shopB,"staff");assert.deepEqual(await (await programRoute.GET()).json(),[]);
+      tenant=makeTenant(trainerA,shopA,"trainer");const unknown=randomUUID();
+      await q("insert into public.training_programs(id,shop_id,name,level,duration_weeks) values($1,null,'Unassigned Academy programme','Foundation',4)",[unknown]);
+      assert.ok(!(await (await programRoute.GET()).json()).some(p=>p.id===unknown));
+      assert.equal((await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:unknown})})).status,404);
     });
     await expect("non-Academy studios can browse published outlines only",async()=>{
       const outlines=load("app/api/academy/curriculum-outlines/route");
@@ -171,10 +197,8 @@ async function openDb(){
       assert.equal((await programRoute.GET()).status,403);
       assert.equal((await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:globalId})})).status,403);
       const response=await outlines.GET();assert.equal(response.status,200);
-      const data=await response.json();const row=data.find(p=>p.id===globalId);assert.ok(row);assert.ok(data.some(p=>p.kind==="template"));assert.ok(!data.some(p=>targets.includes(p.id)));
-      assert.deepEqual(row.units,[{title:"Work tools",outcomes:"Identify tools"}]);
-      assert.equal("trainees" in row,false);
-      assert.equal("assessmentCriteria" in row.units[0],false);
+      const data=await response.json();const row=data.find(p=>p.id===globalId);assert.equal(row,undefined);assert.ok(data.some(p=>p.kind==="template"));assert.ok(!data.some(p=>targets.includes(p.id)));
+      assert.ok(data.every(p=>p.kind==="template" && !("trainees" in p) && p.units.every(u=>!("assessmentCriteria" in u))));
       await q("update public.shops set academy_enabled=false where id=$1",[shopB]);
       tenant=makeTenant(trainerB,shopB,"trainer");
       assert.equal((await programRoute.GET()).status,403);
@@ -238,7 +262,7 @@ async function openDb(){
       assert.equal((await route.PATCH(request("PATCH",{id:globalId,target:"programme",action:"withdraw",confirm:true}))).status,200);
       tenant=makeTenant(trainerA,shopA,"trainer");const list=await (await programRoute.GET()).json();assert.ok(list.some(p=>p.id===globalId&&p.withdrawnAt));
       assert.equal((await detailRoute.GET(new Request("https://fixture.test/api"),{params:Promise.resolve({id:globalId})})).status,200);
-      await assert.rejects(()=>q("update public.profiles set program_id=$1 where id=$2",[globalId,staffB]),/withdrawn or unavailable/);
+      await assert.rejects(()=>q("update public.profiles set program_id=$1 where id=$2",[globalId,staffB]),/Choose an available studio apprenticeship/);
       const outlines=await (await load("app/api/academy/curriculum-outlines/route").GET()).json();assert.ok(!outlines.some(p=>p.id===globalId));
       assert.equal((await route.PATCH(request("PATCH",{id:globalId,target:"programme",action:"restore",confirm:true}))).status,200);
     });

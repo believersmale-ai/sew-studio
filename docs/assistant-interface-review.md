@@ -1,0 +1,7 @@
+# Ask Sewsiness: compact conversation and dedicated voice screen
+
+This release candidate changes presentation only: a compact chat header, prompt suggestions, single-row composer, a separate voice screen and an optional settings screen. The existing floating launcher, account/studio/role isolation, current local voice and cloud microphone consent, preference controls, manual confirmation for prepared forms, and existing free provider limits are preserved. Leaving the voice screen cancels microphone/audio and pending requests; closing the assistant clears the current conversation as before. No paid AI, server flag, provider, quota, pricing, permission or schema changes are included. Hands-free and professional AI are still governed by their existing server gates and eligibility; the interface does not implement or imply a continuous real-time call.
+
+The Style Assist sketch action also displays the specific reason it is unavailable (checking, status error, consent eligibility, disconnected provider, allowance, permission or in-progress work), and offers a focusable jump back to the existing permission control. It never checks consent or consumes a sketch automatically. The server remains authoritative. Use dummy garment data only pending legal clearance.
+
+Local browser tests simulate providers and studio data; they do not establish actual mobile microphone/AI availability. Existing live user data, production settings, trial allowances and billing are untouched.
