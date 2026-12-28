@@ -147,8 +147,8 @@ export default function ProductionBoard() {
     error: ordersErrorValue,
     refetch: refetchOrders,
   } = useQuery<Order[]>({
-    queryKey: ["orders"],
-    queryFn: () => apiGet<Order[]>("/api/orders"),
+    queryKey: ["orders","board"],
+    queryFn: () => apiGet<Order[]>("/api/orders?scope=board"),
   });
   const { data: users } = useQuery<User[]>({
     queryKey: ["users"],
@@ -204,13 +204,13 @@ export default function ProductionBoard() {
   // Drag → PATCH status
   const statusMut = useMutation({
     mutationFn: ({ id, move }: { id: string; move: OrderMove }) =>
-      apiPatch<Order>(`/api/orders/${id}`, move),
+      apiPatch<Order>(`/api/orders/${id}?scope=board`, move),
     onMutate: async ({ id, move }) => {
       await qc.cancelQueries({ queryKey: ["orders"] });
-      const prev = qc.getQueryData<Order[]>(["orders"]);
+      const prev = qc.getQueryData<Order[]>(["orders","board"]);
       if (prev) {
         qc.setQueryData<Order[]>(
-          ["orders"],
+          ["orders","board"],
           prev.map((o) =>
             o.id === id
               ? (() => {
@@ -224,7 +224,7 @@ export default function ProductionBoard() {
       return { prev };
     },
     onError: (e: Error, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(["orders"], ctx.prev);
+      if (ctx?.prev) qc.setQueryData(["orders","board"], ctx.prev);
       toast.error(e.message);
     },
     onSuccess: (_updated, variables) => {

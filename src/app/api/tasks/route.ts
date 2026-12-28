@@ -1,6 +1,6 @@
 import type { Database } from "@/lib/db/database.types";
 import { getTenant } from "@/lib/db/session";
-import { serializeTask } from "@/lib/db/serializers";
+import { scopedTask } from "@/lib/studio-data-access";
 import { isActiveManualStaff } from "@/lib/manual-staff.server";
 import { isRosterId } from "@/lib/manual-staff";
 
@@ -38,7 +38,7 @@ export async function GET() {
     const { data: tasks, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
 
-    return Response.json(tasks.map(serializeTask));
+    return Response.json(tasks.map(task=>scopedTask(task,ctx.role==="madam")));
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });
@@ -104,7 +104,7 @@ export async function POST(req: Request) {
       .single();
     if (error) throw error;
 
-    return Response.json(serializeTask(task), { status: 201 });
+    return Response.json(scopedTask(task,ctx.role==="madam"), { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });
