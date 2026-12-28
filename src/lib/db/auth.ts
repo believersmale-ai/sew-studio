@@ -114,7 +114,7 @@ export class AuthApi {
     const client = await getPool().connect();
     try {
       await client.query("begin");
-      const identity = await client.query("select id from auth.users where id=$1 and (banned_until is null or banned_until<=now()) for update", [userId]);
+      const identity = await client.query("select id from auth.users where id=$1 and not studio_activation_pending and (banned_until is null or banned_until<=now()) for update", [userId]);
       if (!identity.rowCount) { await client.query("rollback"); return false; }
       const { rows } = await client.query("select password_hash from private.credentials where user_id=$1 for share", [userId]);
       if ("passwordHash" in proof && rows[0]?.password_hash !== proof.passwordHash) {
@@ -180,7 +180,7 @@ export class AuthApi {
     const failKeys = ipKey ? [acctKey, ipKey] : [acctKey];
 
     const { rows } = await getPool().query(
-      `select u.id, u.email, u.banned_until, c.password_hash
+      `select u.id, u.email, u.banned_until, u.studio_activation_pending, c.password_hash
          from auth.users u join private.credentials c on c.user_id = u.id
         where lower(u.email) = $1`,
       [email]
@@ -199,6 +199,7 @@ export class AuthApi {
       return fail();
     }
     if (row.banned_until && new Date(row.banned_until) > new Date()) return fail("This account has been deactivated.", 400);
+    if (row.studio_activation_pending) return fail("Confirm your studio email before signing in.", 403);
 
     if (!this.opts.verifyOnly) await clearAttempts(acctKey);
     if (this.opts.verifyOnly) {
@@ -246,7 +247,7 @@ export class AuthApi {
           and ${studioSessionNotIdle("sess")}
           and m.status='active' and sh.suspended_at is null
           and exists (select 1 from auth.users u where u.id=sess.user_id
-              and (u.banned_until is null or u.banned_until<=now()))`,
+              and not u.studio_activation_pending and (u.banned_until is null or u.banned_until<=now()))`,
       [sha256(token)]
     );
     return rows[0]?.shop_id ?? null;
@@ -266,7 +267,7 @@ export class AuthApi {
          from auth.users u
         where s.token_hash = $1 and s.user_id = u.id and s.expires_at > now()
           and ${studioSessionNotIdle("s")}
-          and (u.banned_until is null or u.banned_until <= now())`,
+          and not u.studio_activation_pending and (u.banned_until is null or u.banned_until <= now())`,
       [sha256(token), interaction]
     );
     return result.rowCount === 1;
@@ -281,7 +282,7 @@ export class AuthApi {
          from private.sessions s join auth.users u on u.id = s.user_id
         where s.token_hash = $1 and s.expires_at > now()
           and ${studioSessionNotIdle("s")}
-          and (u.banned_until is null or u.banned_until <= now())`,
+          and not u.studio_activation_pending and (u.banned_until is null or u.banned_until <= now())`,
       [sha256(token)]
     );
     const r = rows[0];
@@ -302,7 +303,7 @@ export class AuthApi {
       try {
         await client.query("begin");
         // An owner reset and a member password change cannot race each other.
-        const identity = await client.query("select id from auth.users where id=$1 and (banned_until is null or banned_until<=now()) for update", [user.id]);
+        const identity = await client.query("select id from auth.users where id=$1 and not studio_activation_pending and (banned_until is null or banned_until<=now()) for update", [user.id]);
         await client.query("select user_id from private.credentials where user_id=$1 for update", [user.id]);
         const session = token && await client.query(`select 1 from private.sessions s where user_id=$1 and token_hash=$2 and expires_at>now() and ${studioSessionNotIdle("s")}`, [user.id, sha256(token)]);
         if (!identity.rowCount || !session || !session.rowCount) {
@@ -324,7 +325,7 @@ export class AuthApi {
   }
 
   async resetPasswordForEmail(email: string, opts: { redirectTo?: string } = {}) {
-    const { rows } = await getPool().query(`select id, email from auth.users where lower(email) = $1`, [
+    const { rows } = await getPool().query(`select id, email from auth.users where lower(email) = $1 and not studio_activation_pending`, [
       String(email).toLowerCase().trim(),
     ]);
     const u = rows[0];

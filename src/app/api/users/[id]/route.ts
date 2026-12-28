@@ -125,11 +125,11 @@ export async function PATCH(
         if (String(programId) !== existing.program_id && !(await studioAcademyAccess(ctx,true))) return Response.json({error:"Academy access is required to enrol a trainee in a programme."},{status:403});
         const { data: program } = await ctx.db
           .from("training_programs")
-          .select("id, withdrawn_at")
+          .select("id, withdrawn_at, units:competency_units(id)")
           .eq("id", String(programId))
-          .or(`shop_id.eq.${ctx.shopId},shop_id.is.null`)
+          .eq("shop_id",ctx.shopId)
           .maybeSingle();
-        if (String(programId) !== existing.program_id && (!program || program.withdrawn_at)) return Response.json({error:"This programme is unavailable for new enrolments."},{status:409});
+        if (String(programId) !== existing.program_id && (!program || program.withdrawn_at || !program.units?.length)) return Response.json({error:"This programme is unavailable for new enrolments."},{status:409});
         data.program_id = String(programId) === existing.program_id ? existing.program_id : String(programId);
       } else {
         data.program_id = null;

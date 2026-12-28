@@ -58,7 +58,7 @@ export const phoneButton =
 
 export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}) {
   const { login, register, hydrate, status } = useAuth();
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const mode = initialMode;
 
   // shared / login state
   const [email, setEmail] = useState("");
@@ -67,6 +67,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [emailConfirmed,setEmailConfirmed]=useState(false);
 
   // register-only state
   const [shopName, setShopName] = useState("");
@@ -86,14 +87,9 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
   useEffect(() => {
     if (status === "loading") hydrate();
   }, [status, hydrate]);
-
-  const switchMode = (m: Mode) => {
-    if(submitting||registrationInFlight.current||m===mode)return;
-    setMode(m);
-    setError("");
-    setPassword("");setConfirmPassword("");setShowPassword(false);
-    setStep(0);setConsent(emptyConsentDraft());
-  };
+  useEffect(()=>{
+    if(mode==="login" && new URLSearchParams(window.location.search).get("activation")==="confirmed")setEmailConfirmed(true);
+  },[mode]);
 
   const submitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,6 +146,10 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
         shopName:shopName.trim(),fullName:fullName.trim(),email:email.trim(),password,gender,
         phone:ownerPhone.trim()||undefined,registration:registration.details,...contact.contact,consent:consentSubmission(consent),
       });
+      if ("activationRequired" in user) {
+        window.location.replace("/studio/registration-sent");
+        return;
+      }
       toast.success(`Welcome to ${user.shop?.name||shopName.trim()}!`);
     }catch(err){
       const msg=extractApiError(err,"Could not create your studio.");
@@ -159,14 +159,16 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
 
   return (
     <>
-      <PhoneTabs mode={mode} onSwitch={switchMode} />
       {mode === "login" ? (
-        <section key="login" id="panel-login" role="tabpanel" aria-labelledby="tab-login" className="animate-fade-in motion-reduce:animate-none">
-          <h2 className="font-sans text-[28px] font-semibold tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-[42px]">
+        <section key="login" id="panel-login" aria-labelledby="studio-signin-heading" className="animate-fade-in motion-reduce:animate-none">
+          <p className="text-[10px] font-semibold uppercase tracking-[.19em] text-[#B68C3E] max-sm:text-[#F2D49A]">Your studio workspace</p>
+          <h2 id="studio-signin-heading" className="mt-1 font-sans text-[28px] font-semibold tracking-tight text-[#2F151B] max-sm:text-white! sm:mt-2 sm:text-[42px]">
             Sign in
           </h2>
+          <p className="mt-1 hidden text-sm leading-6 text-[#776267] sm:block">Welcome back. Design, manage and grow your business.</p>
           
 
+          {emailConfirmed&&<p role="status" className="mt-3 rounded-xl border border-[#D5DEC7] bg-[#F3F8EE] px-3 py-2 text-sm text-[#36542B]">Email confirmed. Sign in to finish opening your studio.</p>}
           <form onSubmit={submitLogin} className="mt-2 space-y-2.5 sm:mt-8 sm:space-y-5">
             <Field label="Email address" htmlFor="email" icon={Mail}>
               <input
@@ -214,6 +216,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
             </div>
 
             {error && <ErrorNote>{error}</ErrorNote>}
+          {error.includes("Confirm your studio email") && <a href="/studio/registration-sent" className={authLinkClass}>Request another confirmation link</a>}
 
             <PremiumButton
               type="submit"
@@ -230,13 +233,9 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
               <p className="text-[13px] leading-5 text-[#776267] max-sm:hidden sm:text-sm sm:leading-6">
                 New to Sewsiness?
               </p>
-            <button
-              type="button"
-              onClick={() => switchMode("register")}
-              className="mt-2 text-sm font-semibold text-[#800020] underline-offset-4 hover:underline max-sm:hidden"
-            >
+            <a href="/studio/register" className={cn(authLinkClass, "mt-1 min-h-10 text-sm")}>
               Create a studio account
-            </button>
+            </a>
             <nav aria-label="Freelancer account" className="mt-2 flex flex-wrap items-center justify-center gap-x-4 text-sm max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] max-sm:items-stretch max-sm:gap-3 max-sm:border-t max-sm:border-white/20 max-sm:pt-1 max-sm:text-left max-sm:text-[13px] sm:mt-4 sm:justify-start">
               <a href="/freelancer" className={authLinkClass}>Freelancer sign in</a>
               <a href="/freelancer?mode=register" className={cn(authLinkClass, "max-sm:justify-end max-sm:text-right")}>Create freelancer account</a>
@@ -244,8 +243,9 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
           </div>
         </section>
       ) : (
-        <section key="register" id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="min-w-0 animate-fade-in text-[#30272A] motion-reduce:animate-none max-sm:rounded-2xl max-sm:bg-white max-sm:p-4 max-sm:shadow-[0_12px_36px_rgba(31,7,14,0.2)]">
-          <h2 className="font-sans text-[28px] font-semibold leading-tight tracking-tight text-[#2F151B] sm:text-[36px]">Create your studio</h2>
+        <section key="register" id="panel-register" aria-labelledby="studio-register-heading" className="min-w-0 animate-fade-in text-[#30272A] motion-reduce:animate-none max-sm:rounded-2xl max-sm:bg-white max-sm:p-4 max-sm:shadow-[0_12px_36px_rgba(31,7,14,0.2)]">
+          <p className="text-[10px] font-semibold uppercase tracking-[.17em] text-[#926D26]">New studio registration</p>
+          <h2 id="studio-register-heading" className="mt-1 font-sans text-[28px] font-semibold leading-tight tracking-tight text-[#2F151B] sm:text-[36px]">Create your studio</h2>
           <p className="mt-1 text-xs text-stone-600">Complete your business and owner details.</p>
           <div className="mt-4 border-b border-[#EDE5E7] pb-3 sm:mt-5 sm:pb-4">
             <RegistrationSteps labels={stepLabels} current={step} activeRef={activeStep}/>
@@ -316,7 +316,7 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: Mode } = {}
               <PremiumButton type="submit" size="lg" loading={submitting} className="min-h-12 flex-1 rounded-lg">{submitting?"Creating studio…":step<stepLabels.length-1?"Continue":"Create studio account"}</PremiumButton>
             </div>
           </form>
-          <p className="mt-5 text-center text-sm text-stone-600 max-sm:hidden">Already have a studio?{" "}<button type="button" disabled={submitting} onClick={()=>switchMode("login")} className="font-semibold text-[#800020] underline-offset-4 hover:underline">Sign in</button></p>
+          <p className="mt-4 text-center text-sm text-stone-600">Already have a studio?{" "}<a href="/app?activation=signin" className="inline-flex min-h-11 items-center font-semibold text-[#800020] underline-offset-4 hover:underline">Sign in</a></p>
         </section>
       )}
     </>

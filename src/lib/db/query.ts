@@ -389,7 +389,7 @@ export class QueryBuilder implements PromiseLike<DbResult> {
       }
       case "in": {
         const list = parseList(val);
-        s = list.length ? `${ref} = any(array[${list.map((x) => this.push(params, x)).join(", ")}])` : "false";
+        s = list.length ? `${ref} in (${list.map((x) => this.push(params, x)).join(", ")})` : "false";
         break;
       }
       default:

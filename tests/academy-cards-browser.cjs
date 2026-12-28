@@ -12,7 +12,7 @@ const workshops = [
   { id: "two", slug: "sample-business", title: "Sample business workshop", subtitle: "Another sample description for layout testing.", level: "Intermediate", category: "Business", lessonCount: 3 },
 ];
 const outlines = [
-  { id: "alpha", kind: "programme", name: "Sample studio programme", level: "Introductory", durationWeeks: 2, description: "Sample outline for layout testing.", units: [{ title: "Example learning outcome", outcomes: "Example text for preview only." }] },
+  { id: "alpha", kind: "template", name: "Sample sewing template", level: "Introductory", durationWeeks: 2, description: "Sample outline for layout testing.", units: [{ title: "Example learning outcome", outcomes: "Example text for preview only." }] },
   { id: "beta", kind: "template", name: "Sample adaptable template", level: "Introductory", durationWeeks: 4, description: null, units: [] },
 ];
 
@@ -51,14 +51,13 @@ const outlines = [
         const nav = page.getByRole("navigation", { name: mobile ? "Workspace destinations" : "Primary", exact: true });
         await nav.getByRole("button", { name: "Curriculum", exact: true }).click();
         const cards = page.locator("[data-academy-card]");
-        await cards.nth(3).waitFor();
-        assert.deepEqual(await cards.getByRole("heading").allTextContents(), [...workshops.map(x=>x.title), ...outlines.map(x=>x.name)]);
+        await cards.nth(1).waitFor();
+        assert.deepEqual(await cards.getByRole("heading").allTextContents(), outlines.map(x=>x.name));
         await page.waitForFunction(() => {
           const images = Array.from(document.querySelectorAll("[data-academy-card] img"));
-          return images.length === 4 && images.every(img => img.complete && img.naturalWidth > 0);
+          return images.length === 2 && images.every(img => img.complete && img.naturalWidth > 0);
         });
-        const course = cards.first().getByRole("link", { name: "Open course: Sample measurement workshop", exact: true });
-        assert.equal(await course.getAttribute("href"), "/academy/learn/sample-measurement");
+        assert.equal(await page.getByText("Sample measurement workshop").count(),0);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no horizontal page overflow");
         assert.ok(await cards.nth(1).evaluate(el => (el.offsetTop === el.parentElement.firstElementChild.offsetTop) === (el.parentElement.clientWidth >= 540)));
         const previewDir = process.env.STUDIO_TEST_ACADEMY_PREVIEW_DIR;
@@ -66,15 +65,28 @@ const outlines = [
           await fs.mkdir(previewDir, { recursive: true });
           await page.screenshot({ fullPage: true, path: path.join(previewDir, `academy-${width}.png`) });
         }
-        const outline = cards.getByRole("button", { name: "View outline: Sample studio programme", exact: true });
+        const outline = cards.getByRole("button", { name: "View outline: Sample sewing template", exact: true });
         await outline.focus();
         await page.keyboard.press("Enter");
         await page.getByText("Example learning outcome", { exact: true }).waitFor();
-        assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Sample studio programme");
+        assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Sample sewing template");
         await page.getByRole("button", { name: "All programme outlines", exact: true }).click();
-        await cards.nth(3).waitFor();
+        await cards.nth(1).waitFor();
         assert.equal(await page.evaluate(() => document.activeElement?.id), "academy-outline-grid");
-        console.log(`${width}px: cards, course order, images, learner route, and keyboard outline verified`);
+        fixtures["/api/menu-settings"].modes.curriculum="available";
+        const programme={id:"studio-programme",scope:"studio",name:"Bespoke tailoring apprenticeship",level:"Foundation",durationWeeks:24,description:"Studio-created practical programme",units:[{id:"unit-one",title:"Machine control",order:0,nominalHours:12,learningOutcomes:"Practise safe machine control",assessmentCriteria:"Demonstrate a clean seam",programId:"studio-programme"}],_count:{trainees:1}};
+        fixtures["/api/training-programs"]=[programme];
+        fixtures["/api/academy/curriculum-templates"]=[{id:"template",name:"Sewing apprenticeship",level:"Foundation",durationWeeks:24,description:"Adapt a suggested curriculum to your studio.",units:[{title:"Workshop safety",outcomes:"Prepare the workspace",criteria:"Demonstrate safe operation"}]}];
+        fixtures["/api/users"]=[{id:"learner",role:"trainee",fullName:"Sample apprentice",programId:programme.id}];
+        await page.reload();
+        await page.locator("[data-workspace-header]").getByRole("heading",{name:"Dashboard",exact:true}).waitFor();
+        if(mobile)await page.getByRole("button",{name:"Workspace menu",exact:true}).click();
+        await page.getByRole("navigation",{name:mobile?"Workspace destinations":"Primary",exact:true}).getByRole("button",{name:"Curriculum",exact:true}).click();
+        await page.getByRole("button",{name:"New studio programme"}).waitFor();
+        await page.getByText(programme.name,{exact:true}).waitFor();
+        assert.equal(await page.getByText("Sample measurement workshop").count(),0);
+        if(previewDir)await page.screenshot({fullPage:true,path:path.join(previewDir,`studio-apprenticeship-${width}.png`)});
+        console.log(`${width}px: template cards, absent Academy courses, images and keyboard outline verified`);
       } finally { await page.close(); }
     }
   } finally { await browser.close(); }

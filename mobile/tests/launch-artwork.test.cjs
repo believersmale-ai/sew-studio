@@ -19,7 +19,7 @@ test("native and offline launch shell bundle only official local artwork", () =>
     const html = read(dir, "www", file).toString();
     assert.match(html, /Sewsiness – Fashion Atelier Management/);
     assert.match(html, /Design · Manage · Grow/);
-    assert.match(html, /src="brand-emblem.png"/);
+    assert.match(html, /src="brand-wordmark.png"/);
     assert.doesNotMatch(html, /https?:\/\//);
   }
   assert.match(read(dir, "www", "startup.css").toString(), /prefers-reduced-motion/);
@@ -34,7 +34,7 @@ test("Android system splash theme is scoped and idempotent", () => {
     const apply = () => execFileSync(process.execPath, [path.join(dir, "native/android/apply-launch-theme.cjs"), file]);
     apply();
     const changed = readFileSync(file, "utf8");
-    assert.match(changed, /<item name="windowSplashScreenBackground">#580F2B<\/item>/);
+    assert.match(changed, /<item name="windowSplashScreenBackground">#FAF4EA<\/item>/);
     assert.match(changed, /<item name="windowSplashScreenAnimatedIcon">@drawable\/studio_launch_emblem<\/item>/);
     assert.match(changed, /<item name="postSplashScreenTheme">@style\/AppTheme\.NoActionBar<\/item>/);
     assert.match(changed, /<item name="android:background">@drawable\/splash<\/item>/);
@@ -56,8 +56,8 @@ test("refined bitmap preserves dimensions and brand backdrop; transparent modern
     const {data,info} = await sharp(file).raw().toBuffer({resolveWithObject:true});
     assert.equal(info.width,390);
     assert.equal(info.height,844);
-    assert.deepEqual([...data.subarray(0,4)], [88,15,43,255]);
-    assert.deepEqual([...data.subarray(data.length-4)], [88,15,43,255]);
+    assert.deepEqual([...data.subarray(0,4)], [250,244,234,255]);
+    assert.deepEqual([...data.subarray(data.length-4)], [250,244,234,255]);
     const mark = await sharp(await emblem(256)).raw().toBuffer({resolveWithObject:true});
     assert.equal(mark.data[3],0);
     assert.ok(mark.data[(128*256+128)*4+3] > 200);

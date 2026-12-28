@@ -11,10 +11,10 @@ new Function("exports", js)(entry);
 const { getStudioEntry, studioRegistrationHref } = entry;
 
 test("studio sign-up links preserve the destination and other parameters", () => {
-  assert.equal(studioRegistrationHref("/app"), "/app?mode=register");
-  assert.equal(studioRegistrationHref("https://studio.example/app?ref=home&mode=login#start"), "https://studio.example/app?ref=home&mode=register#start");
-  assert.equal(studioRegistrationHref("#start"), "/app?mode=register");
-  assert.equal(studioRegistrationHref("mailto:owner@example.com"), "/app?mode=register");
+  assert.equal(studioRegistrationHref("/app"), "/studio/register");
+  assert.equal(studioRegistrationHref("https://studio.example/app?ref=home&mode=login#start"), "https://studio.example/studio/register?ref=home#start");
+  assert.equal(studioRegistrationHref("#start"), "/studio/register");
+  assert.equal(studioRegistrationHref("mailto:owner@example.com"), "/studio/register");
 });
 
 test("studio sign-up skips the intro but ordinary app sign-in keeps it", () => {
@@ -22,4 +22,6 @@ test("studio sign-up skips the intro but ordinary app sign-in keeps it", () => {
   assert.deepEqual(getStudioEntry("/studio", "?mode=register"), { mode: "register", showIntro: false });
   assert.deepEqual(getStudioEntry("/app/", "?ref=footer"), { mode: "login", showIntro: true });
   assert.deepEqual(getStudioEntry("/studio", "?mode=unknown"), { mode: "login", showIntro: false });
+  assert.deepEqual(getStudioEntry("/studio/register", ""), {mode:"register",showIntro:false});
+  assert.deepEqual(getStudioEntry("/app", "?activation=confirmed"), {mode:"login",showIntro:false});
 });

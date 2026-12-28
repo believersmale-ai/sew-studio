@@ -10,10 +10,12 @@ permissions:
 jobs:
   configuration:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install mobile artwork dependencies
+        run: npm install --prefix mobile --no-audit --no-fund
       - run: node --test mobile/tests/config.test.cjs mobile/tests/launch-artwork.test.cjs
