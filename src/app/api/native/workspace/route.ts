@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const disabled = new Set(settings.rows.filter(row => row.enabled === false).map(row => row.menu_key));
     const navigation = MENU_DEFINITIONS.filter(({key}) => !disabled.has(key) && access[key]?.view)
       .map(({key,label,section}) => ({key,label:key === "accra-runs" ? "Market Runs" : label,section}));
-    return reply({ userId: identity.userId, shopId: identity.shopId, role: identity.role, navigation }, 200);
+    return reply({ userId: identity.userId, shopId: identity.shopId, studioName: identity.studioName, role: identity.role, navigation }, 200);
   } catch {
     return reply({ error: "Service unavailable" }, 503);
   }

@@ -42,3 +42,37 @@ body:has(#workspace:not([hidden])) #auth{background:transparent;border-radius:0;
 .workspace-nav button{flex:1;min-width:0;background:transparent;color:var(--burgundy);font-size:12px;padding:4px;min-height:48px}
 .workspace-nav button:active{background:#f3e8ec}
 body:has(#workspace:not([hidden])) #auth{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+
+/* In-app, locally bundled studio shell. No remote web content or fallback. */
+body:has(#workspace:not([hidden])) #auth{padding-top:18px}
+body:has(#workspace:not([hidden])) .brand{position:sticky;top:0;z-index:5;background:#fff;color:var(--burgundy);border-bottom:1px solid #eadfe3;padding-right:max(18px,env(safe-area-inset-right));padding-left:max(18px,env(safe-area-inset-left))}
+body:has(#workspace:not([hidden])) .brand img{background:white;border-radius:10px;width:48px;height:48px}
+body:has(#workspace:not([hidden])) .brand h1{font-size:24px;font-weight:600}
+#workspace .workspace-heading{padding:6px 0 8px;display:grid;gap:5px}
+#workspace .workspace-kicker{font-weight:700;font-size:10px;letter-spacing:1.3px;color:#8b6c37}
+#workspace .workspace-heading h3{font:600 clamp(28px,8vw,36px) Georgia,serif;line-height:1.12;color:var(--burgundy)}
+#workspace .section-note{font-size:13px;color:var(--muted);line-height:1.5}
+#workspace .metric-card{background:#fff;border:1px solid #eadfe3;color:var(--burgundy);padding:15px;border-radius:14px}
+#workspace .metric-card p{color:var(--muted)}
+#workspace .metric-card strong{font-size:30px;margin-top:9px}
+#workspace .metric-card:first-child{background:linear-gradient(135deg,#580f2b,#800020);color:#fff}
+#workspace .metric-card:first-child p{color:var(--gold)}
+#workspace .quick-links{padding:18px;border:1px solid #e9e1e4;background:#fff;border-radius:16px}
+#workspace .quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#workspace .quick-grid button{background:#f9f2f5;color:var(--burgundy);border:1px solid #eadfe3}
+#workspace .directory-list button{text-align:left;padding:14px;background:#fff;color:var(--ink);border:1px solid #e7dce1}
+#workspace .directory-list button:hover{border-color:var(--burgundy)}
+#workspace .order-card{border-left:4px solid var(--burgundy)}
+#workspace .tool-list li{background:#fff;border:1px solid #e9e1e4;border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+#workspace .pending-badge{color:#765e67;font-size:11px;flex:none;border:1px solid #eadfe3;border-radius:99px;padding:3px 8px}
+.workspace-nav button{display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;font-size:11px;color:#765e67;border-radius:10px}
+.workspace-nav button .nav-symbol{font-size:24px;line-height:1;letter-spacing:-1px;font-weight:600}
+.workspace-nav button[aria-current="page"]{background:#f5e7ee;color:var(--burgundy);font-weight:700}
+#workspace button:disabled,.workspace-nav button:disabled{opacity:.6}
+body:has(#workspace:not([hidden])) #logout{background:transparent;color:var(--burgundy);border:1px solid #dfcbd2;margin-top:20px}
+@media(min-width:620px){#workspace section[aria-label="Studio statistics"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.workspace-nav button .nav-symbol{width:22px;height:22px}
+#workspace section[aria-label="Studio statistics"]:has(.metric-card:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#workspace section[aria-label="Studio statistics"]:has(.metric-card:nth-child(3):last-child) .metric-card{padding:14px 10px}
+#workspace section[aria-label="Studio statistics"]:has(.metric-card:nth-child(3):last-child) .metric-card p{font-size:11px;overflow-wrap:normal}
+#workspace section[aria-label="Studio statistics"]:has(.metric-card:nth-child(3):last-child) .metric-card strong{font-size:clamp(23px,6vw,30px)}
