@@ -51,7 +51,13 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
      const req=route.request(),url=new URL(req.url());
      if(url.origin!==base.origin)return route.abort();
      if(url.pathname==="/api/auth/account-consent"){assert.equal(req.method(),"GET");return route.fulfill({json:accountConsentFixture(user,{adult:!revoked,standing:true,design:!scenario.textOnly&&!scenario.manual,revision:revoked||revisionChanged?"22222222-2222-4222-8222-222222222222":revision})});}
-     if(url.pathname==="/api/style-assist/status"){assert.equal(req.method(),"GET");return route.fulfill({json:viewStatus()});}
+     if(url.pathname==="/api/style-assist/status"){
+      assert.equal(req.method(),"GET");
+      // The completion message can render before the independent allowance
+      // refresh returns; exercise a slow response rather than assuming CI timing.
+      if(remaining<scenario.remaining)await delay(300);
+      return route.fulfill({json:viewStatus()});
+     }
      if(url.pathname==="/api/style-assist/generate"){
       textCount++;const data=req.postDataJSON();
       assert.equal(data.mode,"ai");assert.equal(data.consent,true);assert.equal(req.headers()["x-sewsiness-standing-revision"],revision);
@@ -125,7 +131,12 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       assert.equal(maxInFlight,1);
       assert.equal(remaining,scenario.remaining-1,"one batch credit used regardless of images");
       assert.equal(standaloneText,scenario.noText?0:12,"standalone text remains separate");
-      assert.ok(await page.getByText(`${remaining} visual batches`,{exact:false}).isVisible());
+      // The independent server refresh is asynchronous, unlike the completed-sketch message.
+      const allowance=page.getByText("AI allowance",{exact:true}).locator("..");
+      const refreshed=allowance.getByText(`${remaining} visual batches`,{exact:true});
+      await refreshed.waitFor({state:"visible",timeout:5000});
+      assert.ok(await refreshed.isVisible());
+      assert.equal(await allowance.getByText(`${scenario.remaining} visual batches`,{exact:true}).count(),0);
       for(const c of concepts)await page.getByRole("heading",{name:c.conceptName,exact:true}).waitFor();
       assert.equal(await page.getByAltText(/^Preview of/).count(),scenario.expected);
       if(scenario.fail)assert.ok(await page.getByText(/No automatic retry was made/).isVisible());
