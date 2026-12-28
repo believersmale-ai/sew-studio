@@ -63,6 +63,8 @@ assert.equal(base.hostname,"127.0.0.1");
    assert.equal(await filter.inputValue(),"all");
    if(width===320){console.log("320px: nonoverlapping search and garment filters, one new design action passed");await page.close();continue;}
    await page.getByRole("button",{name:"New design",exact:true}).click();
+   await page.getByRole("button",{name:"Skip to drawing board",exact:true}).click();
+   await page.getByRole("button",{name:"Start blank canvas",exact:true}).click();
    await page.getByRole("textbox",{name:"Design name"}).fill("Independent sample dress");
    // Copy a specific original customer set before any order exists.
    await page.getByRole("button",{name:"Copy confirmed customer measurements",exact:true}).click();

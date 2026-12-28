@@ -28,11 +28,21 @@ export const elementSchema = z.object({
 export type DesignElement = z.infer<typeof elementSchema>;
 const image = z.string().max(240000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).nullable();
 const face = z.array(elementSchema).max(100);
+// Optional studio planning metadata: old drawings remain valid without it.
+export const designPlanningSchema = z.object({
+ customerId:uuid.nullable(), audience:z.enum(["unspecified","menswear","womenswear","unisex"]),
+ occasion:z.string().max(120), budget:z.string().max(80), inspiration:z.string().max(1200),
+ conceptName:z.string().max(100), silhouette:z.string().max(120), fit:z.string().max(150),
+ frontDirection:z.string().max(300), backDirection:z.string().max(300), detailing:z.string().max(300),
+ material:z.string().max(150), trims:z.string().max(300), colourNotes:z.string().max(150),
+}).strict();
+export type DesignPlanning = z.infer<typeof designPlanningSchema>;
+export const blankPlanning = ():DesignPlanning => ({customerId:null,audience:"unspecified",occasion:"",budget:"",inspiration:"",conceptName:"",silhouette:"",fit:"",frontDirection:"",backDirection:"",detailing:"",material:"",trims:"",colourNotes:""});
 export const designDocumentSchema = z.object({
  title:z.string().trim().min(1).max(100), garment:z.enum(GARMENTS), status:z.enum(DESIGN_STATUSES),
  neckline:z.string().max(50), sleeve:z.string().max(50), length:z.string().max(50), fabricNeeded:z.string().max(50), notes:z.string().max(2000),
  colour, tint:colour, tintStrength:z.number().finite().min(0).max(.7),
- front:face, back:face, fabric:image, reference:image, measurements:designMeasurementsSchema.optional()
+ front:face, back:face, fabric:image, reference:image, measurements:designMeasurementsSchema.optional(), planning:designPlanningSchema.optional()
 }).strict().superRefine((v,ctx)=>{
  const items=[...v.front,...v.back];if(items.reduce((n,s)=>n+s.points.length,0)>12000)ctx.addIssue({code:"custom",message:"The sketch has too many points."});
  if(new Set(items.map(x=>x.id)).size!==items.length)ctx.addIssue({code:"custom",message:"Duplicate drawing element."});

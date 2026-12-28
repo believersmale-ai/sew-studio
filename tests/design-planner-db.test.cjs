@@ -60,6 +60,22 @@ test("design drafts are owner and active-studio isolated, with no orders created
   assert.equal((await api.GET(new Request(root+"?measurementCustomer="+otherCustomer))).status,404);
   assert.equal((await api.GET(new Request(root+"?measurementCustomer="+otherCustomer+"&measurementSet="+older.id))).status,404);
   assert.deepEqual((await pool.query("select id,bust,waist,status from public.measurement_sets where customer_id=$1 order by date_taken,id",[customer])).rows,records);
+  // Legacy document saved before planning metadata still reopens, then receives
+  // scoped planning metadata without changing existing illustration or order.
+  const old=(await (await api.GET(new Request(root+"?id="+planId))).json()).design;
+  assert.equal(old.document.planning,undefined);assert.equal(old.document.front[0].id,first.document.front[0].id);
+  const planning={...domain.blankPlanning(),customerId:customer,audience:"menswear",occasion:"Ceremonial dress",silhouette:"Relaxed tailored",material:"Linen",frontDirection:"Centre placket",backDirection:"Clean yoke"};
+  const invalid=await put({...payload,revision:old.revision,document:{...old.document,planning:{...planning,customerId:otherCustomer}}});assert.equal(invalid.status,400);
+  const valid=await put({...payload,revision:old.revision,document:{...old.document,planning}});assert.equal(valid.status,200);
+  const planned=(await valid.json()).design;assert.deepEqual(planned.document.planning,planning);
+  assert.equal(planned.document.front[0].id,old.document.front[0].id);
+  assert.equal((await put({...payload,revision:old.revision,document:{...old.document,planning}})).status,409);
+  const reopened=await api.GET(new Request(root+"?id="+planId));assert.deepEqual((await reopened.json()).design.document.planning,planning);
+  assert.equal((await as(b)("select document from public.studio_design_plans where id=$1",[planId])).length,0);
+  assert.equal((await as(staff)("select document from public.studio_design_plans where id=$1",[planId])).length,0);
+  assert.equal((await as(a,b.shop)("select document from public.studio_design_plans where id=$1",[planId])).length,0);
+  // Removing the optional association keeps the design and existing drawing.
+  const independent=await put({...payload,revision:planned.revision,document:{...planned.document,planning:{...planning,customerId:null}}});assert.equal(independent.status,200);assert.equal((await independent.json()).design.document.planning.customerId,null);
   await pool.query("delete from public.orders where id in ($1,$2)",[order,otherOrder]);
   await pool.query("delete from public.customers where id in ($1,$2)",[customer,otherCustomer]);
   await pool.query("update public.studio_memberships set status='removed',removed_at=now() where shop_id=$1 and user_id=$2",[a.shop,a.owner]);
