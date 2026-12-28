@@ -1,0 +1,13 @@
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#580f2b;color:#fff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center;background:linear-gradient(180deg,rgba(40,7,19,.78),rgba(40,7,19,.94)),url(atelier-login.jpg) 62% center/cover no-repeat}
+main{width:100%;max-width:440px}
+.startup-brand{display:flex;width:max-content;max-width:100%;align-items:center;gap:12px;margin:0 auto 32px;text-align:left}.startup-brand img{height:72px;width:auto;filter:drop-shadow(0 2px 4px rgba(20,0,5,.65))}.startup-brand strong{display:block;font:600 32px/1 Georgia,serif;color:#f2d49a;letter-spacing:-.03em}.startup-brand span{display:block;margin-top:4px;font-size:10px;font-weight:500;letter-spacing:.025em;color:#fff4f0}
+.eyebrow{color:#f2d49a;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
+h1{font:600 clamp(28px,8vw,40px)/1.1 system-ui,sans-serif;margin:12px 0 0;letter-spacing:-.03em}
+.rule{width:54px;height:1px;background:#e6c58d;margin:24px auto}
+p{line-height:1.6;color:#fff4f5;font-size:16px;margin:18px auto}
+button{min-height:52px;width:min(100%,320px);border:1px solid #f2d49a;border-radius:12px;background:#e6c58d;color:#35121d;font:600 16px system-ui;padding:12px 20px}
+button:focus-visible{outline:3px solid white;outline-offset:4px}
+small{display:block;margin-top:24px;color:#f2d49a}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
