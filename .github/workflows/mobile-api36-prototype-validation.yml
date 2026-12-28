@@ -43,7 +43,7 @@ jobs:
         working-directory: mobile
         run: |
           node --test tests/config.test.cjs api36/preflight.test.cjs
-          node --experimental-default-type=module --test tests/secure-session.test.mjs
+          node --experimental-default-type=module --test tests/secure-session.test.mjs tests/workspace-model.test.mjs
       - name: Install pinned candidate dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Generate isolated local prototype and register native bridge
