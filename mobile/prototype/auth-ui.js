@@ -1,5 +1,6 @@
 import {createDeviceSession} from "./device-session.js";
 import {createSessionClient} from "./session-client.js";
+import {workspaceModel,nativeErrorMessage} from "./workspace-model.js";
 const el = id => document.getElementById(id);
 try {
   const storage = createDeviceSession();
@@ -21,7 +22,11 @@ try {
     el("auth").setAttribute("aria-busy","true");
     for(const button of el("auth").querySelectorAll("button")) button.disabled=true;
     try { await action(); status.textContent=success; }
-    catch(error) { if(error.status===401)clearWorkspace(); status.textContent = [404,503].includes(error.status) ? "Mobile sign-in is currently unavailable. Please use the Sewsiness website." : error.status === 429 ? "Too many attempts. Please try again later." : error.status === 401 ? "Sign-in unsuccessful. Check your credentials or sign in again." : "Unable to complete sign-in. Check your connection or use your password."; }
+    catch(error) {
+      if(error.status===401) { clearWorkspace(); await storage.clear().catch(()=>{}); }
+      else if(error.status===403) { workspace.replaceChildren(); }
+      status.textContent=nativeErrorMessage(error);
+    }
     finally {
       busy=false;
       el("auth").setAttribute("aria-busy","false");
@@ -45,31 +50,47 @@ try {
     workspace.hidden=true;workspace.replaceChildren();
     form.hidden=false;resume.hidden=false;logout.hidden=true;el("account-links").hidden=false;
   }
+  function markActive(key){
+    logout.hidden=key!=="more";
+    for(const button of nav.querySelectorAll("button")) {
+      if(button.dataset.tab===key) button.setAttribute("aria-current","page");
+      else button.removeAttribute("aria-current");
+    }
+  }
   function configureNavigation(data){
-    const allowed=key=>data.navigation.some(item=>item.key===key);
-    const tabs=[["Home",signedIn]];
-    if(allowed("customers")&&data.role==="madam")tabs.push(["Customers",()=>showCustomers()]);
-    if(allowed("orders"))tabs.push(["Orders",()=>showOrders()]);
-    tabs.push(["More",()=>showMore(data)]);
+    const model=workspaceModel(data);
+    const actions={dashboard:signedIn,customers:()=>showCustomers(),orders:()=>showOrders(),more:()=>showMore(data)};
+    const icons={dashboard:"M3 11l9-8 9 8M5.5 10v10h13V10M10 20v-6h4v6",customers:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 20v-1a7 7 0 0 1 7-5h2a7 7 0 0 1 7 5v1",orders:"M6 3h12l2 4v14H4V7l2-4ZM4 8h16M9 12h6M9 16h6",more:"M4 12h1M11.5 12h1M19 12h1"};
     nav.replaceChildren();
-    for(const [label,action] of tabs){
+    for(const {key,label} of model.tabs){
       const button=document.createElement("button");
-      button.type="button";button.textContent=label;
-      button.addEventListener("click",()=>run(action,""));
+      button.type="button";button.dataset.tab=key;
+      const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");icon.setAttribute("class","nav-symbol");icon.setAttribute("aria-hidden","true");icon.setAttribute("viewBox","0 0 24 24");icon.setAttribute("fill","none");icon.setAttribute("stroke","currentColor");icon.setAttribute("stroke-width","1.8");icon.setAttribute("stroke-linejoin","round");icon.setAttribute("stroke-linecap","round");
+      const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",icons[key]);icon.append(path);
+      const text=document.createElement("span");text.textContent=label;
+      button.append(icon,text);
+      button.addEventListener("click",()=>run(async()=>{await actions[key]();markActive(key);},""));
       nav.append(button);
     }
     nav.hidden=false;
+    markActive("dashboard");
   }
   function showMore(data){
-    const heading=document.createElement("h3");heading.textContent="More";
-    const list=document.createElement("ul");
-    for(const item of data.navigation){
-      if(typeof item.label!=="string")continue;
-      const li=document.createElement("li");li.textContent=item.label;list.append(li);
+    const model=workspaceModel(data);
+    const heading=document.createElement("h3");heading.textContent="Studio tools";
+    const note=document.createElement("p");note.className="section-note";note.textContent="Additional studio tools not available in this native build.";
+    const list=document.createElement("ul");list.className="tool-list";
+    for(const item of model.unsupported){
+      const li=document.createElement("li");
+      const label=document.createElement("span");label.textContent=item.label;
+      const badge=document.createElement("span");badge.className="pending-badge";badge.textContent="Planned";
+      li.append(label,badge);list.append(li);
     }
-    const link=document.createElement("a");link.href="https://www.sewsiness.com/app";
-    link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open full studio in browser";
-    workspace.replaceChildren(heading,list,link);
+    if(!model.unsupported.length)note.textContent="No additional tools are available for your role.";
+    const role=document.createElement("p");role.className="section-note";role.textContent=model.name+" · "+model.role;
+    const message=document.createElement("p");message.className="section-note";message.textContent="Studio switching is not yet supported on this device.";
+    workspace.replaceChildren(heading,role,note,list,message);
+    markActive("more");
   }
   function showCustomerEditor(customer,search,offset){
     if(busy)return;
@@ -107,7 +128,7 @@ try {
           if(response.status!==(editing?200:201)){
             if([400,401,403,404].includes(response.status))uncertain=false;
             feedback.textContent=response.status===403?"Your studio cannot save customers.":uncertain?"Save not confirmed. Return to the directory and check before retrying.":"Customer details could not be saved. Check your entries.";
-            throw new Error("Customer save failed");
+            const error=new Error("Customer save failed");error.status=response.status;throw error;
           }
           saved=true;save.remove();feedback.textContent="Customer saved.";
           const result=await response.json();
@@ -170,7 +191,7 @@ try {
             headers:{"Content-Type":"application/json",Authorization:"Bearer "+await client.access()},
             body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
           });
-          if(response.status!==201){feedback.textContent=response.status===403?"Saving is not permitted for this studio.":"Save not confirmed. Check measurement history before retrying.";throw new Error("Save not confirmed");}
+          if(response.status!==201){feedback.textContent=response.status===403?"Saving is not permitted for this studio.":"Save not confirmed. Check measurement history before retrying.";const error=new Error("Save not confirmed");error.status=response.status;throw error;}
           saved=true;
           feedback.textContent="Draft saved.";
           save.remove();
@@ -259,8 +280,6 @@ try {
     const data=await response.json();
     if(!Array.isArray(data.customers)) throw new Error("Invalid directory");
     const heading=document.createElement("h3");heading.textContent="Customers";
-    const back=document.createElement("button");back.type="button";back.textContent="Back to dashboard";
-    back.addEventListener("click",()=>run(signedIn,"Workspace loaded."));
     const label=document.createElement("label");label.textContent="Search customers";
     const input=document.createElement("input");input.type="search";input.maxLength=100;input.value=search;label.append(input);
     const find=document.createElement("button");find.type="button";find.textContent="Search";
@@ -281,7 +300,9 @@ try {
     if(Number.isSafeInteger(data.nextOffset)&&data.nextOffset>offset){const next=document.createElement("button");next.textContent="Next";next.addEventListener("click",()=>run(()=>showCustomers(search,data.nextOffset),"Page loaded."));controls.append(next);}
     const add=document.createElement("button");add.type="button";add.textContent="Add customer";
     add.addEventListener("click",()=>showCustomerEditor(null,search,offset));
-    workspace.replaceChildren(back,heading,add,label,find,list,controls);
+    list.className="directory-list";
+    workspace.replaceChildren(heading,add,label,find,list,controls);
+    markActive("customers");
   }
   async function showOrders(search="",offset=0){
     const response=await fetch("https://www.sewsiness.com/api/native/orders",{
@@ -293,8 +314,6 @@ try {
     const data=await response.json();
     if(!Array.isArray(data.orders))throw new Error("Invalid order directory");
     const heading=document.createElement("h3");heading.textContent="Orders";
-    const back=document.createElement("button");back.type="button";back.textContent="Back to dashboard";
-    back.addEventListener("click",()=>run(signedIn,"Workspace loaded."));
     const filter=document.createElement("form");
     const label=document.createElement("label");label.textContent="Search by customer or garment";
     const input=document.createElement("input");input.type="search";input.maxLength=100;input.value=search;label.append(input);
@@ -316,7 +335,9 @@ try {
     const controls=document.createElement("div");
     if(offset>0){const previous=document.createElement("button");previous.type="button";previous.textContent="Previous";previous.addEventListener("click",()=>run(()=>showOrders(search,Math.max(0,offset-50)),"Orders loaded."));controls.append(previous);}
     if(Number.isSafeInteger(data.nextOffset)&&data.nextOffset>offset){const next=document.createElement("button");next.type="button";next.textContent="Next";next.addEventListener("click",()=>run(()=>showOrders(search,data.nextOffset),"Orders loaded."));controls.append(next);}
-    workspace.replaceChildren(back,heading,filter,list,controls);
+    list.className="order-list";
+    workspace.replaceChildren(heading,filter,list,controls);
+    markActive("orders");
   }
   async function signedIn(){
     const access = await client.access();
@@ -327,41 +348,35 @@ try {
     });
     if(!response.ok){const error=new Error("Workspace unavailable");error.status=response.status;throw error;}
     const data=await response.json();
-    if(!Array.isArray(data.navigation)) throw new Error("Invalid workspace");
-    const heading=document.createElement("h3");
-    heading.textContent="Your studio";
-    const role=document.createElement("p");
-    role.textContent="Signed in as "+({madam:"Studio owner",staff:"Staff",trainer:"Trainer",trainee:"Apprentice"}[data.role] || "Studio member");
-    const list=document.createElement("ul");
-    for(const item of data.navigation){
-      if(typeof item.label!=="string") continue;
-      const entry=document.createElement("li");
-      if(item.key==="customers" && data.role==="madam"){
-        const button=document.createElement("button");
-        button.type="button";button.textContent="Customers";
-        button.addEventListener("click",()=>run(()=>showCustomers(),"Customer directory loaded."));
-        entry.append(button);
-      } else if(item.key==="orders"){
-        const button=document.createElement("button");button.type="button";button.textContent="Orders";
-        button.addEventListener("click",()=>run(()=>showOrders(),"Orders loaded."));
-        entry.append(button);
-      } else entry.textContent=item.label;
-      list.append(entry);
+    const model=workspaceModel(data);
+    const hero=document.createElement("div");hero.className="workspace-heading";
+    const kicker=document.createElement("p");kicker.className="workspace-kicker";kicker.textContent="STUDIO WORKSPACE";
+    const heading=document.createElement("h3");heading.textContent=model.name;
+    const role=document.createElement("p");role.className="section-note";role.textContent=model.role+" · Current studio";
+    hero.append(kicker,heading,role);
+    const shortcuts=document.createElement("section");shortcuts.className="quick-links";
+    const quickHeading=document.createElement("h4");quickHeading.textContent="Quick access";
+    shortcuts.append(quickHeading);
+    const cardGrid=document.createElement("div");cardGrid.className="quick-grid";
+    const actions={customers:()=>showCustomers(),orders:()=>showOrders()};
+    for(const tab of model.tabs){
+      if(!actions[tab.key]) continue;
+      const button=document.createElement("button");button.type="button";button.textContent=tab.label;
+      button.addEventListener("click",()=>run(actions[tab.key],""));
+      cardGrid.append(button);
     }
-    const web=document.createElement("a");
-    web.href="https://www.sewsiness.com/app";
-    web.target="_blank";web.rel="noopener noreferrer";
-    web.textContent="Open full studio in browser";
+    if(!cardGrid.children.length){const note=document.createElement("p");note.className="section-note";note.textContent="No additional native tools are available for your role.";cardGrid.append(note);}
+    shortcuts.append(cardGrid);
     const metrics=document.createElement("section");
     metrics.setAttribute("aria-label","Studio statistics");
-    if(data.navigation.some(item=>item.key==="dashboard")){
+    if(model.hasDashboard){
       try {
         const result=await fetch("https://www.sewsiness.com/api/native/dashboard",{
           method:"POST",credentials:"omit",cache:"no-store",redirect:"error",
           headers:{"Content-Type":"application/json",Authorization:"Bearer "+await client.access()},
           body:"{}",signal:AbortSignal.timeout(15000)
         });
-        if(!result.ok) throw new Error("Statistics unavailable");
+        if(!result.ok) {const error=new Error("Statistics unavailable");error.status=result.status;throw error;}
         const payload=await result.json();
         if(!Array.isArray(payload.metrics)) throw new Error("Invalid statistics");
         for(const metric of payload.metrics){
@@ -375,20 +390,22 @@ try {
           card.append(label,value);
           metrics.append(card);
         }
-      } catch {
+      } catch(error) {
+        if([401,403].includes(error.status)) throw error;
         const message=document.createElement("p");
-        message.textContent="Statistics unavailable. Sign in again to retry.";
+        message.textContent="Statistics unavailable. Refresh Home to retry.";
         metrics.append(message);
       }
     }
-    workspace.replaceChildren(heading,role,metrics,list,web);
+    if(!metrics.children.length){const note=document.createElement("p");note.className="section-note";note.textContent="No studio statistics available for your role.";metrics.append(note);}
+    workspace.replaceChildren(hero,metrics,shortcuts);
     configureNavigation(data);
     workspace.hidden=false;
-    form.hidden=true;resume.hidden=true;logout.hidden=false;el("account-links").hidden=true;
+    form.hidden=true;resume.hidden=true;logout.hidden=true;el("account-links").hidden=true;
   }
   form.addEventListener("submit",event=>{
     event.preventDefault();
-    run(async()=>{await client.login(el("email").value,el("password").value, !el("biometric-option").hidden && el("biometric-consent").checked);await signedIn();},"Workspace loaded.");
+    run(async()=>{await client.login(el("email").value,el("password").value, !el("biometric-option").hidden && el("biometric-consent").checked);await signedIn();},"");
   });
   resume.addEventListener("click",()=>run(async()=>{await client.access();await signedIn();},"Session authenticated."));
   logout.addEventListener("click",()=>run(async()=>{
@@ -397,4 +414,4 @@ try {
     if(!result.remote) throw new Error("Remote revocation unconfirmed");
   },"Signed out."));
   el("auth").hidden=false;
-} catch { el("auth").hidden=false; el("login").hidden=true; el("resume").hidden=true; el("auth-status").textContent="Secure mobile sign-in is unavailable on this device. Use the account options below."; }
+} catch { el("auth").hidden=false; el("login").hidden=true; el("resume").hidden=true; el("auth-status").textContent="Secure sign-in is unavailable on this device."; }
