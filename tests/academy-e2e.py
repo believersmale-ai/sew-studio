@@ -53,6 +53,8 @@ r=anon.post(B+"/api/academy/auth/verify",json={"email":"ama@example.com","code":
 psql(f"update public.academy_auth_codes set code_hash='{hashlib.sha256((lid+':123456').encode()).hexdigest()}', attempts=0 where learner_id='{lid}'")
 r=anon.post(B+"/api/academy/auth/verify",json={"email":"ama@example.com","code":"123456"}); adopt(anon,r); check("right code signs in",r.status_code==200 and "sew_learner" in anon.headers.get("Cookie",""),r.text)
 check("me endpoint",anon.get(B+"/api/academy/me").json()["learner"]["fullName"]=="Ama Mensah")
+r=anon.get(B+f"/api/academy/media/{mid}"); check("unenrolled video denied",r.status_code==404)
+r=anon.post(B+f"/api/academy/courses/{slug}/enroll",json={}); check("explicit enrolment",r.status_code==200)
 r=anon.get(B+f"/api/academy/media/{mid}"); check("video served to learner",r.status_code==200 and r.content==data)
 r=anon.get(B+f"/api/academy/media/{mid}",headers={"Range":"bytes=10-19"}); check("range 206",r.status_code==206 and r.content==data[10:20] and r.headers["Content-Range"].startswith("bytes 10-19/"),str(r.headers))
 r=anon.get(B+f"/api/academy/media/{mid}",headers={"Range":"bytes=999999-"}); check("range 416",r.status_code==416)

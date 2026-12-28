@@ -34,7 +34,7 @@ export default async function MyLearning() {
         </div>
         <CleanSection title="My courses">
           {d.courses.length === 0 ? (
-            <CleanEmpty title="No courses started" description="Choose a published course to start learning." action={<Link className={outlineLink} href="/academy/learn">Browse courses</Link>}/>
+            <CleanEmpty title="No courses started" description="Choose a published course and enrol to start learning." action={<Link className={outlineLink} href="/academy">Browse courses</Link>}/>
           ) : (
             <div>{d.courses.map(c => {
               const pct = c.lessonCount ? Math.round((c.done / c.lessonCount) * 100) : 0;

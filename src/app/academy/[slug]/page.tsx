@@ -39,7 +39,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
               {course.certificateEnabled && <span className="flex items-center gap-2"><Award className="size-4 text-[#800020]" />Free certificate</span>}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              {resume && <Link href={`/academy/learn/${course.slug}?lesson=${resume.id}`} className="inline-flex h-14 items-center gap-3 rounded-full bg-[#800020] px-8 text-sm font-bold text-white shadow-lg shadow-[#800020]/20 transition hover:-translate-y-0.5 hover:bg-[#650019]">Start the course <ArrowRight className="size-4" /></Link>}
+              {resume && <Link href={`/academy/learn/${course.slug}?lesson=${resume.id}`} className="inline-flex h-14 items-center gap-3 rounded-full bg-[#800020] px-8 text-sm font-bold text-white shadow-lg shadow-[#800020]/20 transition hover:-translate-y-0.5 hover:bg-[#650019]">Enrol in this course <ArrowRight className="size-4" /></Link>}
             </div>
             <p className="mt-4 text-xs text-[#6F565D]">Free. You sign in with your email, and there is no password.</p>
           </div>

@@ -127,7 +127,7 @@ export async function PATCH(
           .from("training_programs")
           .select("id, withdrawn_at")
           .eq("id", String(programId))
-          .or(`shop_id.eq.${ctx.shopId},shop_id.is.null`)
+          .eq("shop_id",ctx.shopId)
           .maybeSingle();
         if (String(programId) !== existing.program_id && (!program || program.withdrawn_at)) return Response.json({error:"This programme is unavailable for new enrolments."},{status:409});
         data.program_id = String(programId) === existing.program_id ? existing.program_id : String(programId);
