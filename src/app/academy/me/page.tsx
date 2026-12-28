@@ -1,19 +1,14 @@
-import { MaterialLibrary } from "@/components/academy/MaterialLibrary";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AcademyLearningUnavailable } from "@/components/academy/AcademyLearningUnavailable";
 import { AcademyLearningShell } from "@/components/academy/AcademyLearningShell";
-import { CleanScreen, CleanSection, CleanEmpty, CleanListRow } from "@/components/atelier/clean/WorkspaceUI";
 import { getTenant } from "@/lib/db/session";
-import { SignOutButton } from "@/components/academy/SignOutButton";
 import { getLearner } from "@/lib/academy/auth";
 import { getLearnerDashboard } from "@/lib/academy/data";
+import { LearnerDashboard } from "@/components/academy/LearnerDashboard";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "My learning", robots: { index: false } };
-
-const outlineLink = "inline-flex min-h-11 items-center justify-center rounded-lg border border-[#800020] px-3 py-2 text-sm font-semibold text-[#800020] hover:bg-[#FAF5F6]";
 
 export default async function MyLearning() {
   const studio = await getTenant();
@@ -34,7 +29,7 @@ export default async function MyLearning() {
         </div>
         <CleanSection title="My courses">
           {d.courses.length === 0 ? (
-            <CleanEmpty title="No courses started" description="Choose a published course to start learning." action={<Link className={outlineLink} href="/academy/learn">Browse courses</Link>}/>
+            <CleanEmpty title="No courses started" description="Choose a published course and enrol to start learning." action={<Link className={outlineLink} href="/academy">Browse courses</Link>}/>
           ) : (
             <div>{d.courses.map(c => {
               const pct = c.lessonCount ? Math.round((c.done / c.lessonCount) * 100) : 0;
@@ -54,6 +49,7 @@ export default async function MyLearning() {
           )}
         </CleanSection>
       </CleanScreen>
+      <LearnerDashboard learner={learner} data={d}/>
     </AcademyLearningShell>
   );
 }

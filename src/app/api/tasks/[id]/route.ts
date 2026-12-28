@@ -1,7 +1,7 @@
 import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import { getTenant } from "@/lib/db/session";
 import type { Database } from "@/lib/db/database.types";
-import { serializeTask } from "@/lib/db/serializers";
+import { scopedTask } from "@/lib/studio-data-access";
 import { isActiveManualStaff } from "@/lib/manual-staff.server";
 import { isRosterId } from "@/lib/manual-staff";
 
@@ -158,7 +158,7 @@ export async function PATCH(
       .single();
     if (error) throw error;
 
-    return Response.json(serializeTask(task));
+    return Response.json(scopedTask(task,ctx.role==="madam"));
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });

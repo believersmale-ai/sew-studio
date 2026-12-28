@@ -1,7 +1,8 @@
 import { getTenant } from "@/lib/db/session";
+import { reservationExpiryEnabled } from "@/lib/ready-to-wear-reservation";
 import { getPool } from "@/lib/db/pool";
 type Ctx={params:Promise<{id:string}>};
-const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const transitions:Record<string,string[]>={Paid:["Processing"],Processing:["Dispatched"],Dispatched:["Delivered"],Delivered:[],Cancelled:[]};
 export async function PATCH(req:Request,{params}:Ctx){
  const ctx=await getTenant();if(!ctx)return Response.json({error:"Unauthorized"},{status:401});
@@ -25,6 +26,14 @@ export async function POST(req:Request,{params}:Ctx){
  const ctx=await getTenant();if(!ctx)return Response.json({error:"Unauthorized"},{status:401});
  if(ctx.role!=="madam")return Response.json({error:"Only the studio owner can verify payments"},{status:403});
  const {id}=await params,b=await req.json().catch(()=>({}));
+ if(uuid.test(id)&&b?.action==="release_expired_reservation"&&b.confirmExpired===true){
+  if(!reservationExpiryEnabled())return Response.json({error:"Reservation expiry is not enabled"},{status:409});
+  try{
+   const result=await getPool().query("select private.rtw_expire_unstarted(o.shop_id,o.product_id,o.variant_id,o.id) as released from public.rtw_orders o where o.id=$1 and o.shop_id=$2",[id,ctx.shopId]);
+   if(result.rows[0]?.released!==1)return Response.json({error:"Order is not eligible for expiry release"},{status:409});
+   return Response.json({released:true});
+  }catch{return Response.json({error:"Unable to release reservation"},{status:500});}
+ }
  if(!uuid.test(id)||b?.action!=="confirm_manual_payment"||b.confirmReceived!==true)return Response.json({error:"Explicit payment receipt confirmation is required"},{status:400});
  const client=await getPool().connect();
  try{
@@ -49,7 +58,7 @@ export async function DELETE(_req:Request,{params}:Ctx){
   const {rows}=await client.query("select variant_id,quantity,status,payment_status,payment_method from public.rtw_orders where id=$1 and shop_id=$2 for update",[id,ctx.shopId]);
   if(!rows.length){await client.query("ROLLBACK");return Response.json({error:"Order not found"},{status:404})}
   const o=rows[0];
-  if(o.status!=="Pending payment"||o.payment_status==="Paid"||o.payment_method!=="manual"){await client.query("ROLLBACK");return Response.json({error:"Only unpaid manual orders can be cancelled here"},{status:409})}
+  if(o.status!=="Pending payment"||o.payment_status!=="Unpaid"||o.payment_method!=="manual"){await client.query("ROLLBACK");return Response.json({error:"Only unpaid manual orders with no submitted payment details can be cancelled here"},{status:409})}
   await client.query("update public.rtw_orders set status='Cancelled',updated_at=now() where id=$1 and shop_id=$2",[id,ctx.shopId]);
   await client.query("select set_config('rtw.stock_reason',$1,true)",["Order cancellation"]);
   const restored=await client.query("update public.rtw_variants v set stock=v.stock+$2 from public.rtw_products p where v.id=$1 and v.product_id=p.id and p.shop_id=$3",[o.variant_id,o.quantity,ctx.shopId]);

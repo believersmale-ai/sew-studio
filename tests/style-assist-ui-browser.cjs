@@ -27,7 +27,7 @@ try{
    const keys=["dashboard","orders","payments","customers","board","fittings","tasks","team","settings","costing","quote","style-assist","messages","projection","assets","contacts","asset-register","accra-runs","community","curriculum","webinars","progress","portfolio","certificate"];
    const enabled=Object.fromEntries(keys.map(k=>[k,true]));
    const access=Object.fromEntries(keys.map(k=>[k,{view:true,edit:true}]));
-   const savedText=width===1440||width===768,savedDesign=width===1440,wrongProvider=width===320;let revoked=false,aiRequests=0;
+   let needsSetup=width===390, savedText=width===1440||width===768,savedDesign=width===1440;const wrongProvider=width===320;let revoked=false,aiRequests=0,setupWrites=0;
    const fixtures={"/api/auth/me":{user},"/api/menu-settings":enabled,"/api/role-access":{role:"madam",access},"/api/dashboard":{orders:[order,second,missing],payments:[],fittings:[],tasks:[],users:[],customers:[customer],settings,styleConcepts:[]},"/api/settings":settings,"/api/platform-settings":{},"/api/orders":[order,second,missing],"/api/customers":[customer],"/api/customers/fixture-customer":{customer,orders:[order],measurements:[{id:"fixture-measurement",dateTaken:"2026-12-20",unit:"in",bust:36,waist:30,hip:39}],feedback:[],styleConcepts:[]},"/api/style-assist/status":{conversationEnabled:false,plan:"trial",textProvider:wrongProvider?"openai":"cloudflare",imageProvider:wrongProvider?"openai":"cloudflare",period:"entire trial",imagePeriod:"trial month 1 of 3",textReady:true,imageReady:true,textRemaining:9,imageRemaining:3},"/api/plan":{plan:"enterprise"}};
    let rejectFirstAI=true, mockedWrites=0, mockedPatches=0, unexpectedWrites=0, savedConcepts=[];
    const detail=fixtures["/api/customers/fixture-customer"];
@@ -39,7 +39,19 @@ try{
      const req=route.request(),url=new URL(req.url());
      if(url.origin!==base.origin)return route.abort();
      assert.ok(!["/api/style-assist/conversation","/api/auth/assistant-preferences"].includes(url.pathname),"Disabled conversation does not mount or query preferences");
-     if(url.pathname==="/api/auth/account-consent")return route.fulfill({json:accountConsentFixture(user,{standing:savedText||wrongProvider,design:savedDesign||wrongProvider,adult:!revoked,revision:revoked?"22222222-2222-4222-8222-222222222222":"11111111-1111-4111-8111-111111111111"})});
+     if(url.pathname==="/api/auth/account-consent"){
+       if(req.method()==="PUT"){
+         assert.equal(needsSetup,true);const body=req.postDataJSON();
+         assert.equal(body.expectedRevision,null);assert.equal(body.consent.termsAccepted,true);assert.equal(body.consent.privacyAcknowledged,true);assert.equal(body.consent.adultConfirmed,true);
+         assert.deepEqual(body.consent.choices,{aiText:true,aiDesign:true,cloudAudio:false,automaticTurns:false,privateMemory:false});
+         needsSetup=false;savedText=true;savedDesign=true;setupWrites++;
+       }
+       const state=accountConsentFixture(user,{standing:savedText||wrongProvider,design:savedDesign||wrongProvider,adult:!revoked&&!needsSetup,revision:revoked?"22222222-2222-4222-8222-222222222222":"11111111-1111-4111-8111-111111111111"});
+       if(needsSetup){state.record=null;state.policiesCurrent=false;state.aiCurrent=false;}
+       if(width===390&&setupWrites){state.record.choices.cloudAudio=false;state.record.choices.automaticTurns=false;state.choices.cloudAudio=false;state.choices.automaticTurns=false;}
+       return route.fulfill({json:state});
+     }
+     if(url.pathname==="/api/style-assist/status")return route.fulfill({json:{...fixtures[url.pathname],consentRequired:needsSetup||revoked}});
      if(req.method()==="POST" && url.pathname==="/api/style-assist/generate"){
        const data=req.postDataJSON();assert.equal(data.customerId,"fixture-customer");assert.equal(data.request.garmentType,garment);assert.equal(data.request.garmentAudience,audience);
        if(data.mode==="ai"){
@@ -86,7 +98,17 @@ try{
    const category=page.getByRole("button",{name:audienceLabel,exact:true});
    await category.click();assert.equal(await category.getAttribute("aria-pressed"),"true");
    assert.match(await page.locator("#sa-garment").getAttribute("placeholder"),audience==="menswear"?/Kaftan/:/Kaba and slit/);
+   await page.getByRole("button",{name:audience==="menswear"?"Use Kaftan":"Use Dress",exact:true}).click();
+   assert.equal(await page.locator("#sa-garment").inputValue(),audience==="menswear"?"Kaftan":"Dress");
    await page.getByLabel(/Garment Type/).fill(garment);
+   assert.equal(await page.getByPlaceholder("Wedding Guest, Corporate Event…").isVisible(),false);
+   const details=page.locator("summary").filter({hasText:"Add details (optional)"});
+   if(process.env.STYLE_CAPTURE_DIR){
+     await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
+     await page.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/"+width+"-beginner.png",fullPage:false});
+     await page.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/"+width+"-beginner-full.png",fullPage:true});
+   }
+   await details.click();
    await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");
    const root=process.env.STYLE_CAPTURE_DIR;
    await page.evaluate(()=>document.fonts.ready);
@@ -99,7 +121,16 @@ try{
    await summary.focus();await page.keyboard.press("Enter");
    assert.equal(await page.getByText("36 in",{exact:true}).isVisible(),false);
    for(const label of ["Garment Type","Occasion","Desired Look","Season","Budget (GHS)","Fabric Available","Colour Preference","Designer Direction"]){const field=page.getByLabel(label,{exact:label!=="Garment Type"});assert.ok(await field.isVisible(),label);const b=await field.boundingBox();assert.ok(b.height>=44&&b.width>=44,label+" target size");}
-   assert.equal(await page.getByRole("list",{name:"Style Assist workflow"}).getByRole("listitem").count(),3);
+   const workflow=page.getByRole("list",{name:"Style Assist workflow"});
+   assert.equal(await workflow.getByRole("listitem").count(),3);
+   await workflow.getByRole("button",{name:"Get ideas",exact:true}).click();
+   assert.equal(await page.evaluate(()=>document.activeElement?.id),"style-get-ideas");
+   await workflow.getByRole("button",{name:"Describe",exact:true}).click();
+   assert.equal(await page.evaluate(()=>document.activeElement?.id),"style-describe");
+   await details.click();
+   assert.equal(await page.getByPlaceholder("Wedding Guest, Corporate Event…").isVisible(),false);
+   assert.equal(await page.getByPlaceholder("Wedding Guest, Corporate Event…").inputValue(),"Wedding guest");
+
    assert.ok(await page.getByText("Remaining · trial month 1 of 3",{exact:true}).isVisible());
    assert.ok(await page.getByText("Remaining · entire trial",{exact:true}).isVisible());
    if(root){
@@ -113,9 +144,26 @@ try{
    assert.ok(metrics.width<=width+1);
    const generate=page.getByRole("button",{name:"Generate AI concepts"});
    const consent=page.getByLabel(/I have permission to send the non-identifying garment description/);
+   if(needsSetup){
+     assert.equal(await generate.isEnabled(),false);
+     await page.getByRole("button",{name:"Set up AI access",exact:true}).click();
+     const editor=page.getByRole("region",{name:"Privacy and AI permissions"});
+     await editor.getByText("No personal consent receipt is on file.",{exact:false}).waitFor();
+     const required=editor.getByRole("checkbox",{name:/I accept the Terms of Use/});const adult=editor.getByRole("checkbox",{name:/I confirm I am 18/});
+     const text=editor.getByRole("checkbox",{name:/AI text and garment advice/}),design=editor.getByRole("checkbox",{name:/AI garment illustrations/});
+     assert.equal(await required.isChecked(),false);assert.equal(await adult.isChecked(),false);assert.equal(await text.isChecked(),false);assert.equal(await text.isEnabled(),false);assert.equal(await design.isChecked(),false);assert.equal(setupWrites,0);
+     if(root){await editor.scrollIntoViewIfNeeded();await page.screenshot({path:root+"/"+width+"-privacy-setup.png",fullPage:false});}
+     await required.check();await adult.check();await text.check();await design.check();
+     await editor.getByRole("button",{name:"Save privacy choices",exact:true}).click();
+     await page.getByText(/Your saved Cloudflare permission covers concepts and sketches/).waitFor();
+     assert.equal(setupWrites,1);
+     await page.locator("#style-ai-permission").getByRole("button",{name:"Close",exact:true}).click();
+     assert.equal(await generate.isEnabled(),true);
+     assert.equal(await page.locator("#sa-garment").inputValue(),garment);
+   }
    if(savedText){await page.getByText(/Your saved Cloudflare permission covers/).waitFor();assert.ok(await generate.isEnabled());if(savedDesign)assert.equal(await consent.count(),0);else await consent.check();}
    else{assert.equal(await generate.isEnabled(),false);await consent.check();assert.ok(await generate.isEnabled());}
-   if(width===1440){revoked=true;await generate.click();await page.getByRole("alert").filter({hasText:/privacy choice changed/}).waitFor();assert.equal(aiRequests,0);revoked=false;await page.reload();await page.getByRole("button",{name:"Style assist",exact:true}).click();await page.getByRole("combobox",{name:"Choose a customer"}).click();await page.getByRole("option",{name:/Sample customer/}).click();await page.getByRole("button",{name:audienceLabel,exact:true}).click();await page.getByLabel(/Garment Type/).fill(garment);await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");await page.getByText(/Your saved Cloudflare permission covers concepts and sketches/).waitFor();}
+   if(width===1440){revoked=true;await generate.click();await page.getByRole("alert").filter({hasText:/privacy choice changed/}).waitFor();assert.equal(aiRequests,0);revoked=false;await page.reload();await page.getByRole("button",{name:"Style assist",exact:true}).click();await page.getByRole("combobox",{name:"Choose a customer"}).click();await page.getByRole("option",{name:/Sample customer/}).click();await page.getByRole("button",{name:audienceLabel,exact:true}).click();await page.getByLabel(/Garment Type/).fill(garment);await page.locator("summary").filter({hasText:"Add details (optional)"}).click();await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");await page.getByText(/Your saved Cloudflare permission covers concepts and sketches/).waitFor();}
    await generate.click();
    await page.getByRole("alert").filter({hasText:"Your brief is still here."}).waitFor();
    assert.equal(await page.getByRole("textbox",{name:/Garment Type/}).inputValue(),garment);

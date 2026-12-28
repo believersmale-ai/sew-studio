@@ -48,7 +48,7 @@ export async function reserveAttempt(request: Request) {
 // Same lock order as password change/recovery. Alternate sign-in must never
 // bypass suspension, forced password replacement, or deactivation.
 export async function lockAccount(db: PoolClient, userId: string) {
-  const u = await db.query("select email from auth.users where id=$1 and (banned_until is null or banned_until<=now()) for update", [userId]);
+  const u = await db.query("select email from auth.users where id=$1 and not studio_activation_pending and (banned_until is null or banned_until<=now()) for update", [userId]);
   if (u.rowCount !== 1) throw new Error("unavailable");
   const c = await db.query("select password_hash from private.credentials where user_id=$1 and must_change_password is false for share", [userId]);
   if (c.rowCount !== 1) throw new Error("unavailable");

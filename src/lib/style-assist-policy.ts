@@ -16,10 +16,13 @@ export const requestSchema = z.object({
 export const generationSchema = z.object({
   customerId: z.string().uuid(), consent: z.boolean().optional(),
   mode: z.enum(["guide", "ai"]), request: requestSchema,
-});
+  visualBatch: z.object({id:z.string().uuid(),maxImages:z.number().int().min(1).max(3),designConsent:z.literal(true)}).optional(),
+}).refine(v=>!v.visualBatch||v.mode==="ai"&&v.consent===true,"Visual batches require design and text permission.");
 const imageField = z.string().trim().max(700).refine(privateSafe,"Remove contact details.").default("");
 export const imageSchema = z.object({
-  consent: z.literal(true), concept: z.object({
+  consent: z.literal(true),
+  batch: z.object({id:z.string().uuid(),index:z.number().int().min(0).max(2)}).optional(),
+  concept: z.object({
     conceptName: imageField, silhouette: imageField, fabric: imageField, colour: imageField,
     neckline: imageField, sleeveStyle: imageField, length: imageField, embellishment: imageField,
     garmentType: imageField, garmentAudience: garmentAudienceSchema.optional(),

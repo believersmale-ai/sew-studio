@@ -1,7 +1,7 @@
 name: Multi-studio schema audit
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "review-base/consolidated-72157f48"]
     paths:
       - 'db/migrations/**'
       - 'tests/db-layer.test.ts'

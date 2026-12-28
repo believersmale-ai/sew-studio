@@ -8,7 +8,7 @@ const { randomUUID } = require("node:crypto");
 const ts = require("typescript");
 const { Pool } = require("pg");
 
-test("published online courses appear across studio types without leaking drafts or lesson content", async () => {
+test("published official courses never appear in the studio catalogue", async () => {
   const connectionString = process.env.STUDIO_CATALOGUE_TEST_DB;
   assert.ok(connectionString, "Set STUDIO_CATALOGUE_TEST_DB to the isolated test database");
   const url = new URL(connectionString);
@@ -70,10 +70,8 @@ test("published online courses appear across studio types without leaking drafts
         assert.equal(response.status, 200, await response.clone().text());
         assert.match(response.headers.get("cache-control"), /no-store/);
         const rows = await response.json();
-        assert.deepEqual(rows.map(row=>row.title), titles.slice(0,4));
-        assert.equal(rows[0].lessonCount, 1);
-        assert.deepEqual(Object.keys(rows[0]).sort(), ["id","slug","title","subtitle","level","category","lessonCount"].sort());
-        assert.doesNotMatch(JSON.stringify(rows), /UNPUBLISHED|INSTRUCTOR_PRIVATE_CONTENT|answers|media_id/);
+        assert.deepEqual(rows,[]);
+        assert.doesNotMatch(JSON.stringify(rows), /START|RUN|GROW|UNPUBLISHED|INSTRUCTOR_PRIVATE_CONTENT|answers|media_id/);
       }
     }
     tenant = studios[0];
@@ -90,14 +88,9 @@ test("published online courses appear across studio types without leaking drafts
     assert.equal((await route.GET(get("curriculum"))).status,403);
     assert.equal((await route.GET(get("webinars"))).status,200);
     tenant = studios[0];
-    // An admin publication/unpublication is visible on the very next catalogue read.
-    await pool.query("update public.academy_courses set published=false where title='START'");
-    await pool.query("update public.academy_courses set published=true where title='UNPUBLISHED'");
-    assert.deepEqual((await (await route.GET(get("curriculum"))).json()).map(row=>row.title), ["RUN","GROW","Staff Work Tools","UNPUBLISHED"]);
-    // Empty and database-error replies are distinct.
-    await pool.query("update public.academy_courses set published=false");
+    await pool.query("update public.academy_courses set published=true");
     assert.deepEqual(await (await route.GET(get("curriculum"))).json(), []);
-    await pool.query("drop table public.academy_lessons");
+    await pool.query("drop table public.system_menu_settings");
     assert.equal((await route.GET(get("curriculum"))).status,500);
   } finally {
     await pool.end();

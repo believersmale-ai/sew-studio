@@ -44,7 +44,7 @@ interface AuthState {
   hydrate: () => Promise<void>;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
   updateProfile: (patch: { fullName: string; phone: string | null; gender: string | null; avatarUrl?: string | null; certification?: string | null; yearsExperience?: string | number | null; country?: string | null }) => Promise<AuthUser>;
-  register: (data: StudioSignup) => Promise<AuthUser>;
+  register: (data: StudioSignup) => Promise<AuthUser | {activationRequired:true;delivery:"accepted"|"unconfirmed"}>;
   logout: (reason?: "idle") => Promise<void>;
 }
 
@@ -111,7 +111,8 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
   register: async (data) => {
     if (signOutRequest) await signOutRequest;
-    const res = await apiPost<{ user: AuthUser }>("/api/auth/register", data);
+    const res = await apiPost<{ user: AuthUser } | {activationRequired:true;delivery:"accepted"|"unconfirmed"}>("/api/auth/register", data);
+    if("activationRequired" in res) return res;
     set({ user: res.user, status: "authenticated" });
     syncRoleStore(res.user);
     return res.user;
