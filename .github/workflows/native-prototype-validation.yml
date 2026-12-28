@@ -60,6 +60,7 @@ jobs:
       - name: Generate official Sewsiness launcher artwork
         run: |
           npm run assets:generate -- --${{ matrix.platform }}
+          node native/refine-launch-artwork.cjs --${{ matrix.platform }}
           if [ "${{ matrix.platform }}" = "android" ]; then node native/android/apply-launch-theme.cjs; fi
       - name: Register Android secure storage
         if: matrix.platform == 'android'

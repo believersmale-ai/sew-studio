@@ -34,6 +34,7 @@ jobs:
       - name: Generate native branding assets
         run: |
           npm run assets:generate -- --android
+          node native/refine-launch-artwork.cjs --android
           node native/android/apply-launch-theme.cjs
       - name: Build release bundle
         working-directory: mobile/android

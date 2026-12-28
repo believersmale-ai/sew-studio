@@ -81,6 +81,7 @@ jobs:
           npx cap add android
           npx cap sync android
           npm run assets:generate -- --android
+          node native/refine-launch-artwork.cjs --android
           node native/android/apply-launch-theme.cjs
 
       - name: App icon and version

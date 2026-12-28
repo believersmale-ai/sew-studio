@@ -34,11 +34,31 @@ test("Android system splash theme is scoped and idempotent", () => {
     apply();
     const changed = readFileSync(file, "utf8");
     assert.match(changed, /<item name="windowSplashScreenBackground">#580F2B<\/item>/);
-    assert.match(changed, /<item name="windowSplashScreenAnimatedIcon">@mipmap\/ic_launcher<\/item>/);
+    assert.match(changed, /<item name="windowSplashScreenAnimatedIcon">@drawable\/studio_launch_emblem<\/item>/);
     assert.match(changed, /<item name="postSplashScreenTheme">@style\/AppTheme\.NoActionBar<\/item>/);
     assert.match(changed, /<item name="android:background">@drawable\/splash<\/item>/);
     assert.match(changed, /<style name="Other"><item name="colorAccent">#FFFFFF<\/item><\/style>/);
     apply();
     assert.equal(readFileSync(file, "utf8"), changed);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("refined bitmap preserves dimensions and brand backdrop; transparent modern emblem", async () => {
+  const sharp = require("sharp");
+  const fs = require("node:fs");
+  const { emblem, refine } = require("../native/refine-launch-artwork.cjs");
+  const tmp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "launch-bitmap-"));
+  try {
+    const file = path.join(tmp, "splash.png");
+    await sharp({create:{width:390,height:844,channels:4,background:"#ffffff"}}).png().toFile(file);
+    await refine(file);
+    const {data,info} = await sharp(file).raw().toBuffer({resolveWithObject:true});
+    assert.equal(info.width,390);
+    assert.equal(info.height,844);
+    assert.deepEqual([...data.subarray(0,4)], [88,15,43,255]);
+    assert.deepEqual([...data.subarray(data.length-4)], [88,15,43,255]);
+    const mark = await sharp(await emblem(256)).raw().toBuffer({resolveWithObject:true});
+    assert.equal(mark.data[3],0);
+    assert.ok(mark.data[(128*256+128)*4+3] > 200);
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });

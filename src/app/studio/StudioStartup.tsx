@@ -22,8 +22,8 @@ function StartupFrame({ children, loading = false }: { children: React.ReactNode
 
 function StartupBrand() {
   return (
-    <div className="inline-flex flex-col items-center rounded-2xl border border-[#E6C58D]/80 bg-[#FCF8F5] px-5 py-3 shadow-[0_8px_36px_rgba(30,0,8,.25)] sm:px-7 sm:py-4">
-      <BrandLogo width={212} className="max-w-full" />
+    <div className="inline-flex flex-col items-center rounded-xl border border-[#E6C58D]/70 bg-[linear-gradient(135deg,#F4DCB2,#D7AE72)] p-2 shadow-[0_8px_24px_rgba(30,0,8,.25)]">
+      <BrandLogo width={160} className="max-w-full" />
     </div>
   );
 }

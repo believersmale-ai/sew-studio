@@ -8,7 +8,7 @@ const source = fs.readFileSync(file, "utf8");
 const launch = /(<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>)([\s\S]*?)(<\/style>)/;
 const theme = {
   windowSplashScreenBackground: "#580F2B",
-  windowSplashScreenAnimatedIcon: "@mipmap/ic_launcher",
+  windowSplashScreenAnimatedIcon: "@drawable/studio_launch_emblem",
   postSplashScreenTheme: "@style/AppTheme.NoActionBar",
 };
 if (!launch.test(source)) throw new Error("Generated Capacitor launch theme not found; review the new platform template.");

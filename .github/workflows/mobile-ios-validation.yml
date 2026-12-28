@@ -29,6 +29,7 @@ jobs:
       - name: Generate native branding assets
         run: |
           npm run assets:generate -- --ios
+          node native/refine-launch-artwork.cjs --ios
       - name: Build unsigned simulator application
         run: |
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build
