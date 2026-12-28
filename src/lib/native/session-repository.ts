@@ -37,7 +37,7 @@ export async function rotateNativeRefresh(token: unknown) {
        and sh.suspended_at is null and m.status='active' and m.role=p.role
        and p.role in ('madam','staff','trainer','trainee')
        and c.must_change_password is false
-       and (u.banned_until is null or u.banned_until<=now())`,
+       and not u.studio_activation_pending and (u.banned_until is null or u.banned_until<=now())`,
       [session.user_id, session.shop_id]
     );
     if (eligible.rows.length !== 1) {

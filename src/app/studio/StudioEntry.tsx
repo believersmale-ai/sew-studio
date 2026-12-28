@@ -266,11 +266,22 @@ function AuthGate({ release, voiceNavigationEnabled }: { release: string | null;
   const [introDismissed, setIntroDismissed] = useState(false);
   const [entry, setEntry] = useState<ReturnType<typeof getStudioEntry> | null>(null);
   useEffect(() => {
-    setEntry(getStudioEntry(window.location.pathname, window.location.search));
+    const url = new URL(window.location.href);
+    const nextEntry = getStudioEntry(url.pathname, url.search);
+    if (nextEntry.mode === "register" && url.pathname.replace(/\/$/, "") !== "/studio/register") {
+      url.pathname = "/studio/register";
+      url.searchParams.delete("mode");
+      window.location.replace(url.pathname + url.search + url.hash);
+      return;
+    }
+    setEntry(nextEntry);
   }, []);
   useEffect(() => {
-    if (status === "authenticated") setIntroDismissed(true);
-  }, [status]);
+    if (status === "authenticated") {
+      setIntroDismissed(true);
+      if (entry?.mode === "register") window.location.replace("/app");
+    }
+  }, [status, entry]);
   useEffect(() => {
     if (status === "loading") return;
     const url = new URL(window.location.href);
@@ -323,7 +334,7 @@ function AuthGate({ release, voiceNavigationEnabled }: { release: string | null;
   // Load only the active view. Background module downloads compete with the
   // dashboard on mobile connections; navigation retains its lazy imports.
 
-  if (!entry || status === "loading") return <FullScreenLoader />;
+  if (!entry || status === "loading" || (status === "authenticated" && entry.mode === "register")) return <FullScreenLoader />;
   if (status === "unauthenticated") return entry.showIntro && !introDismissed
     ? <StudioIntro onContinue={() => setIntroDismissed(true)} />
     : <PlatformLogin initialMode={entry.mode} />;
