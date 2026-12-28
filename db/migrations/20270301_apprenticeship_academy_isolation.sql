@@ -11,7 +11,8 @@ begin
     if new.program_id is not distinct from old.program_id and new.shop_id is not distinct from old.shop_id then return new; end if;
   end if;
   if not exists(select 1 from public.training_programs p where p.id=new.program_id
-    and p.shop_id=new.shop_id and p.withdrawn_at is null for share) then
+    and p.shop_id=new.shop_id and p.withdrawn_at is null
+    and exists(select 1 from public.competency_units u where u.program_id=p.id and u.shop_id=p.shop_id) for share) then
     raise exception 'Choose an available studio apprenticeship programme' using errcode='23514';
   end if;
   return new;

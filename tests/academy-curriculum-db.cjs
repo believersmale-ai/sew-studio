@@ -165,6 +165,18 @@ async function openDb(){
         assert.equal((await programRoute.POST(request("POST",{name:"Custom apprenticeship",level:"Beginner",durationWeeks:12,description:"Synthetic",shopId:shopC}))).status,201);
       }
     });
+    await expect("custom studio programme requires competency units before new enrolment",async()=>{
+      tenant=makeTenant(trainerA,shopA,"trainer");
+      const res=await programRoute.POST(request("POST",{name:"Independent programme",level:"Foundation",durationWeeks:4,description:"Synthetic"}));
+      assert.equal(res.status,201);const created=await res.json();
+      const testTrainee=randomUUID();await q("insert into auth.users(id,email) values($1,$2)",[testTrainee,testTrainee+"@fixture.test"]);
+      await q("insert into public.profiles(id,shop_id,role,full_name,email) values($1,$2,'trainee','Example apprentice',$3)",[testTrainee,shopA,testTrainee+"@fixture.test"]);
+      await assert.rejects(()=>q("update public.profiles set program_id=$1 where id=$2",[created.id,testTrainee]), /Choose an available studio apprenticeship/);
+      const unitRoute=load("app/api/training-programs/[id]/units/route");
+      assert.equal((await unitRoute.POST(request("POST",{title:"Workshop safety",learningOutcomes:"Safe setup",assessmentCriteria:"Demo"}),{params:Promise.resolve({id:created.id})})).status,201);
+      await q("update public.profiles set program_id=$1 where id=$2",[created.id,testTrainee]);
+      assert.equal((await unitRoute.POST(request("POST",{title:"Another unit",learningOutcomes:"Outcome",assessmentCriteria:"Demo"}),{params:Promise.resolve({id:created.id})})).status,409);
+    });
     await expect("new assignments cannot select official Academy rows; existing cohorts remain scoped",async()=>{
       await assert.rejects(()=>q("update public.profiles set program_id=$1 where id=$2",[globalId,staffB]), /Choose an available studio apprenticeship/);
       tenant=makeTenant(traineeA,shopA,"trainee");
