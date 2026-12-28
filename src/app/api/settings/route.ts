@@ -1,4 +1,5 @@
 import { parseGarmentLabour, parseQuoteComplexities, validateQuotePricing } from "@/lib/quote-pricing";
+import { studioDataAccess } from "@/lib/studio-data-access";
 import { getTenant } from "@/lib/db/session";
 import type { Database } from "@/lib/db/database.types";
 import { serializeSettings } from "@/lib/db/serializers";
@@ -8,23 +9,15 @@ export async function GET() {
     const ctx = await getTenant();
     if (!ctx) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    let { data: settings, error: settingsReadError } = await ctx.db
-      .from("settings")
-      .select("*")
-      .eq("shop_id", ctx.shopId)
-      .maybeSingle();
-    if (settingsReadError) throw settingsReadError;
-
-    if (!settings) {
-      const { data: created, error } = await ctx.db
-        .from("settings")
-        .insert({ shop_id: ctx.shopId, owner_gender: "Female", studio_name: "Madam Studio" })
-        .select("*")
-        .single();
-      if (error) throw error;
-      settings = created;
-    }
-    return Response.json(serializeSettings(settings));
+    const policy=await studioDataAccess(ctx);
+    if(!policy) return Response.json({error:"Unauthorized"},{status:401});
+    const full=policy.access("settings").view || (ctx.role==="trainer" && policy.orderMoney);
+    const {data:settings,error}=await ctx.db.from("settings")
+      .select(full?"*":"studio_name,currency,owner_gender,invoice_prefix,typical_active_orders_per_staff")
+      .eq("shop_id",ctx.shopId).maybeSingle();
+    if(error) throw error;
+    if(!settings) return Response.json(null);
+    return Response.json(full?serializeSettings(settings):{studioName:settings.studio_name,currency:settings.currency,ownerGender:settings.owner_gender,invoicePrefix:settings.invoice_prefix,typicalActiveOrdersPerStaff:settings.typical_active_orders_per_staff},{headers:{"Cache-Control":"private, no-store"}});
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });
@@ -36,6 +29,8 @@ export async function PATCH(req: Request) {
     const ctx = await getTenant();
     if (!ctx) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
+    const policy=await studioDataAccess(ctx);
+    if(!policy?.access("settings").edit) return Response.json({error:"Settings editing is not enabled."},{status:403});
     const body: Record<string, any> = await req.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return Response.json({ error: "Invalid settings payload." }, { status: 400 });

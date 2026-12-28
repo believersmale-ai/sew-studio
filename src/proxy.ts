@@ -46,7 +46,8 @@ export async function proxy(request: NextRequest) {
       }
     }
   }
-  const menuKey = menuForApiPath(pathname) ?? menuForPagePath(pathname);
+  const boardScope = /^\/api\/orders(?:\/[^/]+)?$/.test(pathname) && request.nextUrl.searchParams.get("scope")==="board" && ["GET","PATCH"].includes(request.method);
+  const menuKey = boardScope ? "board" : menuForApiPath(pathname) ?? menuForPagePath(pathname);
   if (menuKey) {
     try {
       const { rows } = await getPool().query(
