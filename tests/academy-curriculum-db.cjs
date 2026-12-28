@@ -121,6 +121,7 @@ async function openDb(){
     await q("insert into public.profiles(id,shop_id,role,full_name,email) values($1,$2,'staff','New staff',$3)",[newUser,shopC,"new@fixture.test"]);
     await q("update public.profiles set program_id=$1 where id in ($2,$3)",[globalId,traineeA,traineeB]);
     await db.exec(fs.readFileSync(path.join(dir,"20270301_apprenticeship_academy_isolation.sql"),"utf8"));
+    await db.exec(fs.readFileSync(path.join(dir,"20270302_academy_completion_integrity.sql"),"utf8"));
     const {QueryBuilder}=load("lib/db/query");
     const makeTenant=(userId,shopId,role)=>({userId,shopId,role,db:{
       from(table){return new QueryBuilder({async run(sql,params){
