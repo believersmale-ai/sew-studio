@@ -230,7 +230,7 @@ function AuthGate({ release, voiceNavigationEnabled }: { release: string | null;
     if (status === "loading") return;
     const url = new URL(window.location.href);
     const result = url.searchParams.get("signin");
-    if (!result || !["linked", "signed-in", "failed"].includes(result)) return;
+    if (!result || !["linked", "signed-in", "failed", "mfa-required"].includes(result)) return;
     url.searchParams.delete("signin");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     setIntroDismissed(true);

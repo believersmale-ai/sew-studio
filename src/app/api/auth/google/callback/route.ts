@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const url=new URL(request.url);
   let result="failed";
   try{result=await googleFinish(url.searchParams.get("state"),url.searchParams.get("code"));}catch{/* no provider response, token or account data in logs */}
-  const destination=new URL("/app",config.origin);
+  const destination=new URL(result==="registration-verified"?"/studio/register":"/app",config.origin);
   destination.searchParams.set("signin",result);
   const response=NextResponse.redirect(destination,303);
   response.headers.set("Cache-Control","private, no-store");

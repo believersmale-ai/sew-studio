@@ -67,5 +67,6 @@ export async function passkeyFinish(state: unknown, response: unknown, enrollmen
       [assertion.id,result.authenticationInfo.newCounter,result.authenticationInfo.credentialBackedUp]);
     return newSession(db,uid);
   });
-  await writeSession(value);
+  await writeSession(value.token);
+  return {mfaRequired:value.pending};
 }

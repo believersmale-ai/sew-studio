@@ -105,7 +105,7 @@ async function main() {
     const title = name => page.locator("[data-workspace-header]").getByRole("heading", { level: 1, name, exact: true });
     const mobileNav = page.getByRole("navigation", { name: "Primary mobile navigation" });
     const openFinance = async () => {
-      await mobileNav.getByRole("button", { name: "Workspace menu" }).click();
+      await page.locator("[data-workspace-header]").getByRole("button", { name: "Workspace menu" }).click();
       await page.locator("[data-workspace-menu]").getByRole("button", { name: "Finance", exact: true }).click();
     };
     const checkNow = async () => {

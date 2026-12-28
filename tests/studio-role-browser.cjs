@@ -61,7 +61,7 @@ async function main(){
             else {
             const board=page.getByRole("button",{name:/^(Production board|Board)$/i}).filter({visible:true}).first();
             if(!await board.count()){
-              const more=page.getByRole("button",{name:/^More$/i}).filter({visible:true}).first();
+              const more=page.getByRole("button",{name:/^Workspace menu$/i}).filter({visible:true}).first();
               await more.click();
             }
             const button=page.getByRole("button",{name:/^(Production board|Board)$/i}).filter({visible:true}).first();

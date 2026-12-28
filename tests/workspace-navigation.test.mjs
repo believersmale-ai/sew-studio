@@ -35,11 +35,11 @@ test("Trainee orders and board cannot surface without the existing trainer grant
   }
   assert.equal(canShowNavigationItem(rows[3],menuForView,{board:false},{},"trainee",{board:true}),false);
 });
-test("Bottom navigation reserves the fifth position for More, even with duplicate or denied priorities",()=>{
-  assert.deepEqual(primaryNavigation(rows,["dashboard","dashboard","settings","customers","orders","payments","fittings","tasks"]).map(x=>x.to),["dashboard","customers","orders","payments"]);
+test("Bottom navigation allows five authorized destinations, even with duplicate or denied priorities",()=>{
+  assert.deepEqual(primaryNavigation(rows,["dashboard","dashboard","settings","customers","orders","payments","fittings","tasks"]).map(x=>x.to),["dashboard","customers","orders","payments","fittings"]);
   assert.deepEqual(primaryNavigation(rows,["dashboard","settings"]).map(x=>x.to),["dashboard"]);
 });
-test("Complete menu includes all permitted destinations even when the bottom bar only shows four",()=>{
+test("Complete menu includes all permitted destinations even when the bottom bar shows up to five",()=>{
   assert.deepEqual(filterNavigationSections(sections).flatMap(s=>s.items).map(i=>i.to),rows.map(i=>i.to));
   assert.deepEqual(filterNavigationSections(sections,"","Finance")[0].items.map(i=>i.to),["quote","payments","costing"]);
 });

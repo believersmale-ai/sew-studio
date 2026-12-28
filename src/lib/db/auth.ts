@@ -11,6 +11,7 @@ import type { PoolClient } from "pg";
 import { getPool } from "./pool";
 import { sendEmail } from "../mailer";
 import { studioSessionNotIdle } from "./studio-session-idle";
+import { activeStudioFactor, checkStudioFactorLocked, factorError, verifiedPhoneDigest } from "../studio-mfa.server";
 
 export const SESSION_COOKIE = "sew_session";
 
@@ -109,17 +110,24 @@ export class AuthApi {
 
   // Serialize login/recovery session creation with credential updates. A password
   // verified just before an owner reset must not mint a new session afterward.
-  private async createSession(userId: string, ttlMs: number, persistent: boolean, proof: { passwordHash: string } | { resetTokenHash: string }): Promise<boolean> {
+  private async createSession(userId: string, ttlMs: number, persistent: boolean, proof: { passwordHash: string; mfaCode?: unknown } | { resetTokenHash: string }): Promise<{ok:true;restricted:boolean}|{ok:false;error?:AuthError}> {
     const token = newToken();
+    let restricted=false;
     const client = await getPool().connect();
     try {
       await client.query("begin");
       const identity = await client.query("select id from auth.users where id=$1 and not studio_activation_pending and (banned_until is null or banned_until<=now()) for update", [userId]);
-      if (!identity.rowCount) { await client.query("rollback"); return false; }
+      if (!identity.rowCount) { await client.query("rollback"); return {ok:false}; }
       const { rows } = await client.query("select password_hash from private.credentials where user_id=$1 for share", [userId]);
       if ("passwordHash" in proof && rows[0]?.password_hash !== proof.passwordHash) {
         await client.query("rollback");
-        return false;
+        return {ok:false};
+      }
+      let factorVersion:string|null=null;
+      if ("passwordHash" in proof) {
+        const factor=await checkStudioFactorLocked(client,userId,proof.mfaCode);
+        if(factor.status!=="ok"){await client.query("commit");return {ok:false,error:factorError(factor.status)};}
+        factorVersion=factor.version;
       }
       if ("resetTokenHash" in proof) {
         const redeemed = await client.query(
@@ -127,11 +135,13 @@ export class AuthApi {
              where token_hash=$1 and user_id=$2 and used_at is null and expires_at>now() returning user_id`,
           [proof.resetTokenHash, userId]
         );
-        if (!redeemed.rowCount) { await client.query("rollback"); return false; }
+        if (!redeemed.rowCount) { await client.query("rollback"); return {ok:false}; }
+        const factor=await activeStudioFactor(client,userId);
+        if(factor){restricted=true;factorVersion=factor.version;ttlMs=Math.min(ttlMs,10*60_000);}
       }
       await client.query(
-        `insert into private.sessions (token_hash, user_id, expires_at) values ($1, $2, now() + ($3 || ' milliseconds')::interval)`,
-        [sha256(token), userId, String(ttlMs)]
+        `insert into private.sessions (token_hash, user_id, expires_at,studio_mfa_version,studio_recovery_only) values ($1, $2, now() + ($3 || ' milliseconds')::interval,$4,$5)`,
+        [sha256(token), userId, String(ttlMs),factorVersion,restricted]
       );
       await client.query("commit");
     } catch (error) {
@@ -149,7 +159,7 @@ export class AuthApi {
         ...(persistent ? { maxAge: Math.floor(ttlMs / 1000) } : {}),
       });
     }
-    return true;
+    return {ok:true,restricted};
   }
 
   private currentToken(): string | undefined {
@@ -158,7 +168,7 @@ export class AuthApi {
 
   // ----- public API (db-js shaped) -----
 
-  async signInWithPassword(creds: { email: string; password: string }): Promise<{
+  async signInWithPassword(creds: { email: string; password: string; phone?: string; mfaCode?: unknown }): Promise<{
     data: { user: AuthUser | null; session: object | null };
     error: AuthError | null;
   }> {
@@ -168,9 +178,11 @@ export class AuthApi {
     });
     const email = String(creds.email || "").toLowerCase().trim();
     const password = String(creds.password || "");
-    if (!email || !password) return fail();
+    const usePhone=typeof creds.phone==="string";
+    const phoneDigest=usePhone?verifiedPhoneDigest(creds.phone!):null;
+    if ((!email&&!usePhone) || !password || (usePhone&&!phoneDigest)) return fail();
 
-    const acctKey = `acct:${email}`;
+    const acctKey = usePhone?`studio-phone:${phoneDigest}`:`acct:${email}`;
     const ipKey = this.opts.ip ? `ip:${this.opts.ip}` : null;
     const limits = [{ key: acctKey, max: LOGIN_LIMITS.account }];
     if (ipKey) limits.push({ key: ipKey, max: LOGIN_LIMITS.ip });
@@ -182,8 +194,8 @@ export class AuthApi {
     const { rows } = await getPool().query(
       `select u.id, u.email, u.banned_until, u.studio_activation_pending, c.password_hash
          from auth.users u join private.credentials c on c.user_id = u.id
-        where lower(u.email) = $1`,
-      [email]
+        where ${usePhone?"exists(select 1 from private.studio_verified_phone vp where vp.user_id=u.id and vp.phone_digest=$1)":"lower(u.email) = $1"}`,
+      [usePhone?phoneDigest:email]
     );
     const row = rows[0];
     if (!row) {
@@ -207,7 +219,8 @@ export class AuthApi {
       return { data: { user: { id: row.id, email: row.email }, session: null }, error: null };
     }
     const remember = this.opts.rememberMe === true;
-    if (!(await this.createSession(row.id, remember ? 30 * DAY : DAY, remember, { passwordHash: row.password_hash }))) return fail();
+    const session=await this.createSession(row.id, remember ? 30 * DAY : DAY, remember, { passwordHash: row.password_hash,mfaCode:creds.mfaCode });
+    if (!session.ok) return session.error?{data:{user:null,session:null},error:session.error}:fail();
     this.onUser?.(row.id);
     return { data: { user: { id: row.id, email: row.email }, session: {} }, error: null };
   }
@@ -355,10 +368,10 @@ export class AuthApi {
         where token_hash = $1 and used_at is null and expires_at > now()`,
       [tokenHash]
     );
-    if (!rows[0] || !(await this.createSession(rows[0].user_id, 60 * 60 * 1000, false, { resetTokenHash: tokenHash }))) {
-      return { error: { message: "Invalid or expired link", status: 400 } };
-    }
-    this.onUser?.(rows[0].user_id);
+    if (!rows[0]) return { error: { message: "Invalid or expired link", status: 400 } };
+    const session=await this.createSession(rows[0].user_id,60*60*1000,false,{resetTokenHash:tokenHash});
+    if(!session.ok)return {error:{message:"Invalid or expired link",status:400}};
+    if(!session.restricted)this.onUser?.(rows[0].user_id);
     return { error: null };
   }
 

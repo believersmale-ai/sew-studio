@@ -535,7 +535,7 @@ export default function CustomerProfile() {
 
       {/* Sections */}
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <div className="mb-2"><label htmlFor="customer-section" className="mb-1 block text-xs font-semibold text-stone-600">Customer section</label><select id="customer-section" value={tab} onChange={e=>setTab(e.target.value)} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{[
+        <div className="mb-2 lg:hidden"><label htmlFor="customer-section" className="mb-1 block text-xs font-semibold text-stone-600">Customer section</label><select id="customer-section" value={tab} onChange={e=>setTab(e.target.value)} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{[
             { v: "overview", l: "Overview", n: null },
             { v: "orders", l: "Orders", n: orders.length },
             { v: "measurements", l: "Measurements", n: measurements.length },
@@ -548,7 +548,7 @@ export default function CustomerProfile() {
             { v: "activity", l: "Activity", n: null },
             { v: "notes", l: "Notes", n: null },
           ].map(t=><option key={t.v} value={t.v}>{t.l}{t.n ? " ("+t.n+")" : ""}</option>)}</select></div>
-        <TabsList className="hidden">
+        <TabsList aria-label="Customer sections" className="hidden lg:flex lg:min-h-11 lg:w-full lg:flex-wrap lg:justify-start lg:gap-1 lg:h-auto">
           {[
             { v: "overview", l: "Overview", n: null },
             { v: "orders", l: "Orders", n: orders.length },
