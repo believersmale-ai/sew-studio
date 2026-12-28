@@ -73,7 +73,16 @@ test("owner default-on and durable opt-out, tenant-local counts, claim/rate limi
   }
   async function records(s, number = 1) {
     const { rows: [c] } = await pool.query("insert into public.customers(shop_id,name) values($1,'Sensitive Fixture Customer') returning id",[s.shop]);
-    const order = async (date, status) => (await pool.query("insert into public.orders(shop_id,customer_id,garment_design,order_date,delivery_date,status) values($1,$2,'Sensitive Fixture Garment',now(),$3,$4) returning id", [s.shop,c.id,date,status])).rows[0].id;
+    const order = async (date, status) => {
+      const released=["Ready","Completed"].includes(status);
+      const {rows:[row]}=await pool.query("insert into public.orders(shop_id,customer_id,garment_design,order_date,delivery_date,status,production_stage) values($1,$2,'Sensitive Fixture Garment',now(),$3,$4,$5) returning id,quality_revision",[s.shop,c.id,date,released?"In Production":status,released?"Quality Check":null]);
+      if(released){
+        const {rows:[inspection]}=await pool.query("insert into private.order_quality_inspections(order_id,inspector_id,inspector_name,checks,outcome) values($1,$2,'Fixture', $3::jsonb,'passed') returning id",[row.id,s.owner,JSON.stringify(["Measurements and fit","Seams and stitching","Finishing and pressing","Fastenings and closures","Fabric condition and cleanliness","Design and client specifications"].map(label=>({label,result:"pass"})))]);
+        await pool.query("insert into private.order_quality_certifications(id,order_id,shop_id,inspection_id,quality_revision,approver_id,approver_name,exception_reason) values(gen_random_uuid(),$1,$2,$3,$4,$5,'Fixture','Synthetic single owner accountable exception')",[row.id,s.shop,inspection.id,row.quality_revision,s.owner]);
+        await pool.query("update public.orders set status=$2,production_stage=$3 where id=$1",[row.id,status,status==="Ready"?"Ready for Collection/Delivery":"Collected/Delivered"]);
+      }
+      return row.id;
+    };
     const first = await order("2027-01-10","In Production");
     for(let i=1;i<number;i++)await order("2027-01-10","In Production");
     await order(day,"Ready"); await order("2027-01-18","In Production"); await order("2027-01-19","In Production");

@@ -1,11 +1,12 @@
 "use client";
-import {useState,useRef} from "react";
+import {useId,useState,useRef} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {api,apiErrorMessage} from "@/lib/api";
 import {useAuth} from "@/stores/auth";
 import {categoryLabel,typeLabel,statusLabel,requestTypes,requestCategories,isOpenPrivacyRequest,validatePrivacyUserState,type RequestSubject,type RequestType,type RequestCategory,type PrivacyCase} from "@/lib/privacy-rights-policy";
 const selectClass="min-h-11 w-full rounded-lg border border-[#E8DADE] bg-white px-3 text-sm";
 export function PrivacyRightsPanel(){
+ const panelId=useId();
  const user=useAuth(s=>s.user),qc=useQueryClient(),[open,setOpen]=useState(false),[subject,setSubject]=useState<RequestSubject>("self"),[type,setType]=useState<RequestType>("access"),[category,setCategory]=useState<RequestCategory>("account_profile"),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[withdraw,setWithdraw]=useState<PrivacyCase|null>(null),[withdrawConfirmed,setWithdrawConfirmed]=useState(false);
  const pending=useRef(false),key=["privacy-rights",user?.id??"",user?.shopId??"",user?.role??""];
  const q=useQuery({queryKey:key,queryFn:async()=>validatePrivacyUserState(await api<unknown>("/api/auth/privacy-rights",{cache:"no-store"}),user!.id,user!.shopId),enabled:!!user&&open,staleTime:0,gcTime:0,retry:false,refetchOnWindowFocus:true});
@@ -23,8 +24,8 @@ export function PrivacyRightsPanel(){
   finally{pending.current=false;if(same())setBusy(false);}
  }
  return <section className="rounded-2xl border border-[#E8DADE] bg-white p-3" aria-label="Privacy rights requests">
-  <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[#800020]">Privacy rights requests <span className="text-xs font-normal">{open?"Close":"Manage"}</span></button>
-  {open&&<div className="space-y-3 text-sm">
+  <button type="button" data-studio-disclosure-trigger aria-controls={panelId} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[#800020]">Privacy rights requests <span className="text-xs font-normal">{open?"Close":"Manage"}</span></button>
+  <div id={panelId} data-studio-disclosure-content hidden={!open}>{open&&<div className="space-y-3 text-sm">
    <p className="text-xs leading-relaxed text-stone-600">Request access, correction, a copy, withdrawal or objection to processing, account closure or deletion. Nothing is exported, changed, closed or deleted automatically. Identity and authority must be verified separately. To withdraw AI permission now, use Privacy and AI permissions above.</p>
    <p className="rounded-lg bg-[#FBF7ED] p-2 text-xs text-[#6B5028]">Choose a category only. Do not enter names, IDs, measurements, contact details or documents. Use the existing privacy contact in our <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold underline">Privacy Policy</a> for a secure identity review or if you cannot sign in.</p>
    {q.isPending?<p role="status">Loading requests…</p>:q.isError||!q.data?<div><p role="alert">Could not verify your privacy requests.</p><button type="button" onClick={()=>void q.refetch()} className="min-h-11 underline">Retry</button></div>:<>
@@ -43,6 +44,6 @@ export function PrivacyRightsPanel(){
     {isOpenPrivacyRequest(r.status)&&<>{withdraw?.id===r.id?<div className="space-y-2"><label className="flex min-h-11 items-start gap-2"><input type="checkbox" className="mt-1 size-5 accent-[#800020]" checked={withdrawConfirmed} onChange={e=>setWithdrawConfirmed(e.target.checked)}/>Withdraw this request only.</label><button type="button" disabled={busy||!withdrawConfirmed} onClick={()=>void submit("withdraw")} className="min-h-11 rounded-lg border border-[#800020] px-3 font-semibold text-[#800020] disabled:opacity-40">Confirm withdrawal</button> <button type="button" disabled={busy} onClick={()=>setWithdraw(null)} className="min-h-11 px-2 underline">Cancel</button></div>:<button type="button" disabled={busy} onClick={()=>{setWithdraw(r);setWithdrawConfirmed(false);}} className="min-h-11 text-xs font-semibold text-[#800020] underline">Withdraw request</button>}</>}
    </div>)}
    </>}
-  </div>}
+  </div>}</div>
  </section>;
 }

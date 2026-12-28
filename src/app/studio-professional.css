@@ -35,16 +35,28 @@
  .studio-shell.studio-professional [data-workspace-title] h1{font-size:clamp(.94rem,4vw,1.12rem);line-height:1.2;white-space:normal;overflow-wrap:anywhere;letter-spacing:0;}
  .studio-shell.studio-professional [data-workspace-title] p{font-size:.68rem;}
  .studio-shell.studio-professional [data-workspace-header] [data-workspace-masthead]>div:last-child{gap:6px;}
- .studio-shell.studio-professional [data-workspace-bottom-nav]{background:#fff;box-shadow:0 -1px 0 #e7dfe1;}
- .studio-shell.studio-professional [data-workspace-nav-items]{max-width:44rem;height:64px;padding:4px 4px 3px;gap:2px;}
+ /* Restore the original moving, raised dock selection across phone and tablet.
+    The equal-width slots align the animated mask with each authorized tab. */
+ .studio-shell.studio-professional [data-atelier-motion-dock]{background:linear-gradient(to bottom,transparent 4px,#fffdfc 4px);transition:--atelier-dock-x .34s cubic-bezier(.22,.68,.24,1);}
+ .studio-shell.studio-professional [data-workspace-nav-items]{max-width:44rem;margin-inline:auto;height:64px;padding:0;gap:0;}
+ .studio-shell.studio-professional [data-atelier-dock-cradle]{position:absolute;z-index:-1;inset:5px 0 0;pointer-events:none;border-radius:18px 18px 0 0;background:#fffdfc;box-shadow:inset 0 1px #e2c9d2;mask-image:radial-gradient(ellipse 32px 24px at var(--atelier-dock-x) 1px,transparent 96%,#000 100%);}
+ .studio-shell.studio-professional [data-dock-current="false"] [data-atelier-dock-cradle]{mask-image:none;}
  .studio-shell.studio-professional [data-workspace-nav-items]>button{border-radius:.5rem;min-width:44px;min-height:48px;font-size:clamp(.625rem,2.65vw,.7rem);line-height:1.14;}
- .studio-shell.studio-professional [data-workspace-nav-items]>button[aria-current="page"]{color:#800020;background:#f6ecef;font-weight:700;}
- .studio-shell.studio-professional [data-workspace-nav-items]>button[aria-current="page"]>[data-atelier-dock-icon]{box-shadow:none;background:transparent;color:#800020;}
+ .studio-shell.studio-professional [data-workspace-nav-items]>button[aria-current="page"]{color:#800020;background:transparent;font-weight:700;}
+ .studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button>[data-atelier-dock-icon]{position:relative;isolation:isolate;height:34px;width:36px;border-radius:50%;background:transparent;color:#60424f;transform:translateY(0) scale(1);transition:transform .34s cubic-bezier(.22,.68,.24,1),color .18s ease-out;}
+ .studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button[data-active="true"]>[data-atelier-dock-icon]{color:#fff;background:transparent;transform:translateY(-8px) scale(1.13);box-shadow:none;}
+ /* A circular color layer fades in as the cradle and glyph move together;
+    use a restrained, non-bouncing press response without moving the tap area. */
+ .studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button>[data-atelier-dock-icon]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:radial-gradient(ellipse at 75% 18%,#a5315b,transparent 75%),#730d36;box-shadow:0 4px 8px rgb(99 13 49 / .25);opacity:0;transform:scale(.85);transition:opacity .18s ease-out,transform .34s cubic-bezier(.22,.68,.24,1);}
+ .studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button[data-active="true"]>[data-atelier-dock-icon]::before{opacity:1;transform:scale(1);}
+ .studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button:active>[data-atelier-dock-icon]{transform:scale(.95);transition-duration:.12s;}
+ .studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button[data-active="true"]:active>[data-atelier-dock-icon]{transform:translateY(-8px) scale(1.04);}
  .studio-shell.studio-professional [data-workspace-dock-label]{min-width:0;white-space:normal;overflow-wrap:normal;}
  .studio-shell.studio-professional [data-studio-view] .clean-screen{padding-inline:12px!important;padding-top:12px;}
  .studio-shell.studio-professional [data-studio-view] .clean-section:not(details):not(.clean-section *){padding-inline:.75rem;}
 }
 @media(max-width:359px){.studio-shell.studio-professional [data-workspace-masthead]{padding-inline:7px;gap:5px;}.studio-shell.studio-professional [data-workspace-header] [data-workspace-masthead]>div:last-child{gap:5px;}.studio-shell.studio-professional [data-workspace-title] h1{font-size:.91rem;}}
-@media(forced-colors:active){.studio-shell.studio-professional [data-workspace-nav-items]>button[aria-current="page"]{border:2px solid Highlight;}.studio-shell.studio-professional [data-workspace-header] :is(button,a):focus-visible,[data-workspace-menu] input:focus-visible{outline-color:Highlight;}}
+@media(prefers-reduced-motion:reduce){.studio-shell.studio-professional [data-atelier-motion-dock],.studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button>[data-atelier-dock-icon],.studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button>[data-atelier-dock-icon]::before{transition:none!important;}}
+@media(forced-colors:active){.studio-shell.studio-professional [data-atelier-dock-cradle]{background:Canvas;border-top:1px solid CanvasText;mask-image:none;}.studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button>[data-atelier-dock-icon]::before{display:none;}.studio-shell.studio-professional [data-workspace-nav-items]>button[aria-current="page"]{border:2px solid Highlight;}.studio-shell.studio-professional [data-workspace-header] :is(button,a):focus-visible,[data-workspace-menu] input:focus-visible{outline-color:Highlight;}}
 @media print{.studio-shell.studio-professional [data-studio-view] .clean-section{border:0;padding:0;}.studio-shell.studio-professional > main[data-workspace-main]{background:white;}.studio-shell.studio-professional [data-workspace-header]{box-shadow:none;}}
 .studio-shell.studio-professional [data-studio-shop] :is(section,form[id],details[id]){scroll-margin-top:5.5rem;}

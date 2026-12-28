@@ -2,7 +2,7 @@
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -442,6 +442,10 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   const mobileItems = primaryNavigation(allItems, MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff);
   // Complete role-authorized directory, including the five daily shortcuts.
   const mobileSections = filterNavigationSections(menuSections, menuSearch);
+  // Retain the familiar moving cradle for whichever authorized daily tab owns
+  // the current page. A secondary menu page has no selected bottom tab.
+  const dockIndex = mobileItems.findIndex(itemActive);
+  const dockPosition = `${100 * (Math.max(0, dockIndex) + 0.5) / Math.max(1, mobileItems.length)}%`;
   function navigate(item: NavItem) {
     changeMore(false);
     go(item.to, item.params ? { params: item.params } : undefined);
@@ -503,7 +507,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
       <main id="studio-main" tabIndex={-1} data-workspace-main data-sidebar-open={!sidebarHidden?"true":undefined} data-sidebar-collapsed={sidebarHidden?"true":undefined} className={cn("flex-1 pl-safe pr-safe pb-mobile-nav lg:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", sidebarHidden?"lg:pl-[72px]":"lg:pl-[240px] xl:pl-[272px]")}>
         <WorkspaceHeader showDesktopLogo={false} title={cleanOwnerDashboard?"Dashboard":view==="dashboard"?shopDisplayName:pageTitle} brand={cleanOwnerDashboard?shopDisplayName:view==="dashboard"?"Sewsiness":shopDisplayName} overview={cleanOwnerDashboard}
           mobileLeading={<DialogPrimitive.Trigger asChild><button type="button" data-workspace-menu-trigger aria-label="Workspace menu" title="Workspace menu" className="grid size-11 shrink-0 place-items-center rounded-lg border border-[#D8C8CE] bg-white text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]"><Menu className="size-5" aria-hidden="true" strokeWidth={1.8}/></button></DialogPrimitive.Trigger>}
-          leading={<button type="button" onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"} title={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"} className="grid size-11 shrink-0 place-items-center rounded-lg border border-[#D8C8CE] bg-white text-[#800020] hover:bg-[#F6ECEF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
+          leading={<button type="button" data-workspace-sidebar-toggle onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"} title={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"} className="grid size-11 shrink-0 place-items-center rounded-lg border border-[#D8C8CE] bg-white text-[#800020] hover:bg-[#F6ECEF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
             {sidebarHidden ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           </button>}
           actions={<><StudioNotificationCentre/>
@@ -598,8 +602,9 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
       </main>
 
       {/* A five-slot maximum on every phone. The complete authorized directory is always one tap away. */}
-      <nav data-workspace-bottom-nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E8DFE1] bg-white pb-safe pl-safe pr-safe lg:hidden">
+      <nav data-workspace-bottom-nav data-atelier-motion-dock data-dock-current={dockIndex >= 0 ? "true" : "false"} aria-label="Primary mobile navigation" style={{ "--atelier-dock-x": dockPosition } as CSSProperties} className="fixed inset-x-0 bottom-0 z-30 pb-safe pl-safe pr-safe lg:hidden">
           <div data-workspace-nav-items className="relative isolate flex h-16 items-stretch">
+            <span aria-hidden="true" data-atelier-dock-cradle />
             {mobileItems.map(item => {
               const Icon = item.icon;
               const active = itemActive(item);
@@ -611,7 +616,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           </div>
         </nav>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-[#24151a]/60 lg:hidden"/>
+          <DialogPrimitive.Overlay data-workspace-menu-overlay className="fixed inset-0 z-[70] bg-[#24151a]/60 lg:hidden"/>
           <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-y-0 left-0 z-[71] flex h-[min(100dvh,var(--mobile-visible-height,100dvh))] w-full max-w-[32rem] min-w-0 flex-col overflow-hidden bg-[#fffdfc] font-sans text-[#30272a] shadow-xl outline-none lg:hidden">
             <div data-workspace-menu-heading className="relative isolate shrink-0 overflow-hidden bg-[#520c24] px-4 pt-safe">
               <span data-menu-photo aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-[57%] bg-[linear-gradient(90deg,#520c24_0%,transparent_42%),url(/sewsiness-atelier-hero.webp)] bg-cover bg-[position:center,72%_68%]"/>
