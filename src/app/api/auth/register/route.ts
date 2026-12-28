@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import { createAdminClient } from "@/lib/db/adminClient";
 import { createRequestClient } from "@/lib/db/requestClient";
+import {googleSignupProof,consumeGoogleSignup,clearGoogleSignup} from "@/lib/alternative-auth/google-signup";
+import {requestPublicOrigin} from "@/lib/public-links";
 import { findIdentityConflict, identityErrorMessage, isPlausiblePhone, MESSAGES } from "@/lib/identity";
 import { validateStudioContact, validateStudioDetails, validStudioPhone } from "@/lib/studio-registration";
 
@@ -41,6 +43,12 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "A valid registration request is required." }, { status: 400 });
+    }
+    const googleSignup=body.googleSignup===true;
+    let providerProof:string|undefined;
+    if(googleSignup){
+      if(req.headers.get("sec-fetch-site")==="cross-site"||req.headers.get("origin")!==requestPublicOrigin(req))return NextResponse.json({error:"Invalid registration."},{status:403});
+      try{providerProof=await googleSignupProof();}catch{return NextResponse.json({error:"Verify Google again before continuing."},{status:400});}
     }
     const consent=validatePersonalConsent(body.consent,"madam");
     if(!consent)return NextResponse.json({error:"Review and acknowledge the current Terms of Use and Privacy Policy. Optional AI choices require your own adult eligibility confirmation."},{status:400});
@@ -98,6 +106,8 @@ export async function POST(req: Request) {
       password,
       email_confirm: true,
       provision: async (client: PoolClient, user) => {
+        await client.query("select pg_advisory_xact_lock(hashtextextended(public.normalize_email($1),98234))",[emailNorm]);
+        if(providerProof)await consumeGoogleSignup(client,providerProof,emailNorm,user.id);
         const baseSlug = slugify(shopName);
         await client.query("select pg_advisory_xact_lock(hashtext($1))", [baseSlug]);
 
@@ -159,6 +169,7 @@ export async function POST(req: Request) {
     const shop = authData.provisioned;
     if (!shop) throw new Error("Shop registration completed without a shop record.");
     createdShopId = shop.id;
+    if(providerProof)await clearGoogleSignup().catch(()=>{});
     if(verification) {
       // Account is pending. No session cookie, no user payload, no rollback if
       // mail delivery is uncertain. The resend path allows safe recovery.

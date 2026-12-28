@@ -7,7 +7,7 @@ import { serializeOrder,serializeTask } from "@/lib/db/serializers";
 /** Scoped read policy for operational data. Unrelated legacy tools are not
  * switched to new defaults in this isolated draft. Explicit platform denies
  * win over both default and personal grants; owner authorization is unchanged. */
-export async function studioDataAccess(ctx: TenantContext) {
+export async function studioDataAccess(ctx: Pick<TenantContext,"userId"|"shopId"|"role">) {
   const {rows:overrideRows}=await getPool().query("select menu_key,can_view,can_edit from public.system_role_access where role=$1",[ctx.role]);
   const overrides=new Map<string,AccessCell>(overrideRows.map(r=>[r.menu_key,{view:r.can_view===true,edit:r.can_view===true&&r.can_edit===true}]));
   const {rows: switches} = await getPool().query("select menu_key,enabled from public.system_menu_settings");

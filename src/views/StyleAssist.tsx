@@ -1385,8 +1385,7 @@ function DesignRequestForm({
           <PremiumButton onClick={()=>onGenerate("ai")} loading={generating} disabled={generating || !!aiBlock || !value.garmentType.trim()} variant="outline" size="lg"><FileText aria-hidden="true" className="size-4 shrink-0"/> Generate AI concepts</PremiumButton>
           <PremiumButton onClick={()=>onGenerate("guide")} disabled={generating || !value.garmentType.trim()} variant="outline">Free style guide (not AI)</PremiumButton>
         </div>
-        <p className="text-xs text-stone-700">AI concepts uses your separate written-ideas allowance only.</p>
-        <p className="text-xs text-stone-700">The free style guide uses no AI allowance.</p>
+        <details data-ateliers-quiet-details><summary>Written ideas and free guide</summary><p className="text-xs text-stone-700">AI concepts uses your separate written-ideas allowance only.</p><p className="text-xs text-stone-700">The free style guide uses no AI allowance.</p></details>
         {generationError && <div role="alert" className="rounded-lg border border-[#E8B6B6] bg-[#FFF6F5] p-3 text-sm text-[#8A2020]"><p className="font-semibold">Could not generate concepts</p><p className="mt-1">{generationError} Your brief is still here. You can retry or use the free style guide.</p></div>}
         {!value.garmentType.trim() ? <p className="text-xs text-stone-700">Enter or choose a garment type to begin.</p> : aiBlock && <p className="text-xs text-stone-700">{aiBlock} You can use the free guide instead.</p>}
       </div>

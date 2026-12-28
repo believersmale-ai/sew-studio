@@ -19,8 +19,9 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(()=>null);
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({error:"Invalid login request."},{status:400});
-    const { email, password, rememberMe } = body;
-    if (typeof email !== "string" || !email.trim() || email.length > 254 || typeof password !== "string" || !password || password.length > 1024) {
+    const { email, password, rememberMe, phone, mfaCode } = body;
+    const usePhone=typeof phone==="string"&&phone.trim().length>0;
+    if ((!usePhone && (typeof email !== "string" || !email.trim() || email.length > 254)) || (usePhone&&phone.length>40) || (mfaCode!==undefined&&(typeof mfaCode!=="string"||mfaCode.length>80)) || typeof password !== "string" || !password || password.length > 1024) {
       return NextResponse.json(
         { error: "Email and password are required." },
         { status: 400 }
@@ -29,10 +30,13 @@ export async function POST(req: Request) {
 
     const db = await createRequestClient({ rememberMe: rememberMe === true });
     const { data, error } = await db.auth.signInWithPassword({
-      email: String(email).toLowerCase().trim(),
-      password: String(password),
+      email: usePhone?"":String(email).toLowerCase().trim(),
+      ...(usePhone?{phone}:{}),
+      password: String(password),mfaCode,
     });
     if (error || !data.user) {
+      if(error?.code?.startsWith("mfa_"))return NextResponse.json({error:error.message,code:error.code},{status:error.status??401,headers:{"Cache-Control":"no-store"}});
+      if(error?.status===429)return NextResponse.json({error:"Too many attempts. Try again later."},{status:429});
       if(error?.message==="Confirm your studio email before signing in.") return NextResponse.json({error:error.message},{status:403});
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }

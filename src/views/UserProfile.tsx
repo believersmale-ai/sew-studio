@@ -23,6 +23,7 @@ import { PrivacyRightsPanel } from "@/components/atelier/PrivacyRightsPanel";
 import { AccountPrivacySettings } from "@/components/atelier/AccountPrivacySettings";
 import { AssistantMemoryPanel } from "@/components/atelier/AssistantMemoryPanel";
 import { AlternativeSignInSettings } from "@/components/atelier/AlternativeSignIn";
+import {StudioSecuritySettings} from "@/components/atelier/StudioSecuritySettings";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { ImageUpload } from "@/components/atelier/ImageUpload";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
@@ -103,6 +104,7 @@ export default function UserProfile() {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordMfa,setPasswordMfa]=useState(false),[passwordMfaCode,setPasswordMfaCode]=useState("");
 
   const profileQuery = useQuery<ProfileDetails>({
     queryKey: ["user-profile", isSelf ? currentUser?.id : selectedId],
@@ -160,13 +162,15 @@ export default function UserProfile() {
     }
     setChangingPassword(true);
     try {
-      await apiPost("/api/auth/change-password", { currentPassword, newPassword });
+      await apiPost("/api/auth/change-password", { currentPassword, newPassword,...(passwordMfa?{mfaCode:passwordMfaCode}:{}) });
+      setPasswordMfaCode("");
       toast.success("Password updated.");
       setShowPasswordForm(false);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (err) {
+      if(err instanceof Error&&/mfa_(required|invalid|throttled|unavailable)/.test(err.message))setPasswordMfa(true);setPasswordMfaCode("");
       toast.error(extractApiErrorMessage(err, "Could not update your password."));
     } finally {
       setChangingPassword(false);
@@ -350,13 +354,14 @@ export default function UserProfile() {
                           autoComplete="current-password"
                           value={currentPassword}
                           onChange={(event) => setCurrentPassword(event.target.value)}
-                          className="h-11 w-full rounded-md border border-[#EEDFE3] pl-3 pr-10 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
+                          className="h-11 w-full rounded-md border border-[#EEDFE3] pl-3 pr-12 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
                         />
                         <button
                           type="button"
                           onClick={() => setShowCurrent((v) => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                          tabIndex={-1}
+                          className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-[#685C60] hover:text-[#800020]"
+                          aria-label={showCurrent?"Hide current password":"Show current password"}
+                          aria-pressed={showCurrent}
                         >
                           {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
@@ -372,13 +377,14 @@ export default function UserProfile() {
                           autoComplete="new-password"
                           value={newPassword}
                           onChange={(event) => setNewPassword(event.target.value)}
-                          className="h-11 w-full rounded-md border border-[#EEDFE3] pl-3 pr-10 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
+                          className="h-11 w-full rounded-md border border-[#EEDFE3] pl-3 pr-12 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
                         />
                         <button
                           type="button"
                           onClick={() => setShowNew((v) => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                          tabIndex={-1}
+                          className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-[#685C60] hover:text-[#800020]"
+                          aria-label={showNew?"Hide new password":"Show new password"}
+                          aria-pressed={showNew}
                         >
                           {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
@@ -396,6 +402,7 @@ export default function UserProfile() {
                         className="mt-2 h-11 w-full rounded-md border border-[#EEDFE3] px-3 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
                       />
                     </label>
+                    {passwordMfa&&<label className="text-xs font-medium text-stone-600 sm:col-span-2">Authenticator or recovery code<input required autoComplete="one-time-code" maxLength={80} value={passwordMfaCode} onChange={e=>setPasswordMfaCode(e.target.value)} className="mt-2 h-11 w-full rounded-md border border-[#EEDFE3] pl-3 text-sm"/></label>}
                     <p className="text-xs text-stone-400 sm:col-span-2">Use at least 8 characters.</p>
                     <div className="sm:col-span-2 flex flex-wrap items-center justify-end gap-2">
                       <PremiumButton
@@ -416,11 +423,12 @@ export default function UserProfile() {
                     </div>
                   </form>
                 )}
+                <StudioSecuritySettings/>
                 <AlternativeSignInSettings/>
               </SectionCard>
             )}
-            {isSelf && <AccountPrivacySettings key={currentUser?.id+":"+currentUser?.shopId+":"+currentUser?.role}/>}
-            {isSelf && <PrivacyRightsPanel key={currentUser?.id+":"+currentUser?.shopId+":"+currentUser?.role}/>}
+            {isSelf && <AccountPrivacySettings key={"privacy-settings:"+currentUser?.id+":"+currentUser?.shopId+":"+currentUser?.role}/>}
+            {isSelf && <PrivacyRightsPanel key={"privacy-rights:"+currentUser?.id+":"+currentUser?.shopId+":"+currentUser?.role}/>}
             {isSelf && <AssistantMemoryPanel/>}
             {isSelf && <PremiumButton variant="outline" onClick={() => logout()} className="w-full"><LogOut className="size-4" /> Sign out</PremiumButton>}
           </div>

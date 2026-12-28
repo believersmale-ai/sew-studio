@@ -18,6 +18,8 @@ function ResetPasswordForm() {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     } else setRecoveryCode(current => current ?? null);
   }, [assisted]);
+  const [mfaRequired,setMfaRequired]=useState(false),[mfaCode,setMfaCode]=useState("");
+  useEffect(()=>{if(assisted)return;let active=true;fetch("/api/auth/studio-security",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(info=>{if(active&&info?.recoveryOnly)setMfaRequired(true);}).catch(()=>{});return()=>{active=false;};},[assisted]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,11 +40,13 @@ function ResetPasswordForm() {
     setLoading(true);
     try {
       if (assisted) await apiPost("/api/auth/assisted-password-reset", { password, code: recoveryCode });
-      else await apiPost("/api/auth/reset-password", { password });
+      else await apiPost("/api/auth/reset-password", { password,...(mfaRequired?{mfaCode}:{}) });
+      setMfaCode("");
       setRecoveryCode(null);
       setComplete(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message.split("—").at(-1)?.trim() || "Could not reset password." : "Could not reset password.");
+      if(err instanceof Error&&/mfa_(required|invalid|throttled|unavailable)/.test(err.message))setMfaRequired(true);setMfaCode("");
+      let message="Could not reset password.";if(err instanceof Error){try{message=JSON.parse(err.message.split("—").at(-1)?.trim()||"{}").error||message;}catch{}}setError(message);
     } finally {
       setLoading(false);
     }
@@ -72,6 +76,7 @@ function ResetPasswordForm() {
           </div>
           <label htmlFor="confirm-password" className="block text-[13px] font-medium text-[#2F151B]">Confirm password</label>
           <input id="confirm-password" type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="h-11 w-full rounded-md border border-[#EEDFE3] px-3 text-sm outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/15" />
+          {mfaRequired&&!assisted&&<label className="block text-[13px] font-medium text-[#2F151B]">Authenticator or unused recovery code<input className="mt-2 h-11 w-full rounded-md border border-[#EEDFE3] px-3 text-sm outline-none focus:border-[#800020]" autoComplete="one-time-code" maxLength={80} required value={mfaCode} onChange={e=>setMfaCode(e.target.value)}/></label>}
           {assisted && recoveryCode === null && <p role="alert" className="text-sm text-[#800020]">Open the original reset link in your email.</p>}
           {error && <p role="alert" className="rounded-md border border-[#800020]/20 bg-[#800020]/5 px-3.5 py-2.5 text-sm text-[#800020]">{error}</p>}
           <button disabled={loading || (assisted && !recoveryCode)} className="h-11 w-full rounded-md bg-[#800020] text-sm font-medium text-white hover:bg-[#650019] disabled:opacity-60">

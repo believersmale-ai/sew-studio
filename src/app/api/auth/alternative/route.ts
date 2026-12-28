@@ -3,6 +3,7 @@ import { getTenant } from "@/lib/db/session";
 import { getPool } from "@/lib/db/pool";
 import { authConfig } from "@/lib/alternative-auth/config";
 import { googleStart } from "@/lib/alternative-auth/google";
+import {pendingGoogleSignup,clearGoogleSignup} from "@/lib/alternative-auth/google-signup";
 import { passkeyStart, passkeyFinish } from "@/lib/alternative-auth/passkeys";
 import { inTransaction, passwordProof, requireProof, reserveAttempt } from "@/lib/alternative-auth/storage";
 export const dynamic="force-dynamic";
@@ -28,6 +29,7 @@ async function readBody(request: Request): Promise<Record<string,unknown>> {
 }
 export async function GET(request: Request) {
   const cfg=authConfig();
+  if(new URL(request.url).searchParams.get("signup")==="1"){try{return reply({googleRegistration:cfg.googleRegistration,email:await pendingGoogleSignup()});}catch{return reply({googleRegistration:false,email:null});}}
   if(new URL(request.url).searchParams.get("manage")!=="1")
     return reply({google:cfg.google,passkeys:cfg.passkeys});
   if(!cfg.google&&!cfg.passkeys) return reply({google:false,passkeys:false});
@@ -55,10 +57,12 @@ export async function POST(request: Request) {
     const b=await readBody(request);
     switch(b.action){
       case "google-login": if(!cfg.google)break; return reply({url:await googleStart()});
+      case "google-register": if(!cfg.googleRegistration)break; return reply({url:await googleStart(undefined,true)});
+      case "google-register-cancel": if(!cfg.googleRegistration)break;await clearGoogleSignup();return reply({ok:true});
       case "google-link": if(!cfg.google)break; return reply({url:await googleStart(await passwordProof(request,b.password))});
       case "passkey-login": if(!cfg.passkeys)break; return reply(await passkeyStart());
       case "passkey-enroll": if(!cfg.passkeys)break; return reply(await passkeyStart(await passwordProof(request,b.password)));
-      case "passkey-login-finish": if(!cfg.passkeys)break; await passkeyFinish(b.state,b.response,false);return reply({ok:true});
+      case "passkey-login-finish": if(!cfg.passkeys)break; {const completed=await passkeyFinish(b.state,b.response,false);return reply({ok:true,mfaRequired:completed?.mfaRequired===true});}
       case "passkey-enroll-finish": if(!cfg.passkeys)break; await passkeyFinish(b.state,b.response,true);return reply({ok:true});
       case "google-unlink":
       case "passkey-remove": {
