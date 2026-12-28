@@ -25,6 +25,7 @@ export function PlatformLogin({
 } = {}) {
   const settings = usePlatformSettings();
   const isStudio = children == null;
+  const isStudioRegistration = isStudio && initialMode === "register";
   return (
     <main
       className="clean-login h-[var(--mobile-visible-height,100dvh)] max-h-dvh overflow-y-auto bg-[#580F2B] p-0 text-[#2F151B] sm:bg-[var(--login-bg)] sm:p-3 md:p-4 lg:p-6"
@@ -53,13 +54,13 @@ export function PlatformLogin({
 
             <div className="hidden max-w-[540px] pt-10 sm:block">
               <p className="text-xs font-semibold tracking-wide text-white/75">
-                {eyebrow ?? "Made for the art of making"}
+                {eyebrow ?? (isStudioRegistration ? "Create your studio account" : "Made for the art of making")}
               </p>
               <h1 className="mt-3 font-sans text-4xl font-medium text-white! leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
-                {heading ?? settings.loginHeading}
+                {heading ?? (isStudioRegistration ? "Your craft. Your business." : settings.loginHeading)}
               </h1>
               <p className="mt-4 max-w-md text-sm leading-6 text-white/85 sm:text-base sm:leading-7">
-                {description ?? settings.loginDescription}
+                {description ?? (isStudioRegistration ? "Set up your studio and get ready to design, manage and grow with Sewsiness." : settings.loginDescription)}
               </p>
               <div className="mt-8 hidden items-center gap-3 text-xs tracking-wide text-white/80 sm:flex">
                 <span className="h-px w-9 bg-white/55" />

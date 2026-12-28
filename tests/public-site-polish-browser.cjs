@@ -41,7 +41,7 @@ assert.equal(base.hostname,"127.0.0.1");
      }
      if(path==="/"){
       const cta=p.getByRole("link",{name:"Create your studio account",exact:true}).first();
-      assert.equal(await cta.getAttribute("href"),"/app?mode=register");
+      assert.equal(await cta.getAttribute("href"),"/studio/register");
       const hero=p.locator("#atelier-image");
       if(width<1024){const [a,b]=await Promise.all([cta.boundingBox(),hero.boundingBox()]);assert.ok(a.y+a.height<b.y,"Mobile CTA precedes the hero image");}
      }

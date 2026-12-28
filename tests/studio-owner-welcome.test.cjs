@@ -57,7 +57,8 @@ function fixture({failure=false, enabled=true}={}) {
     "@/lib/identity":{findIdentityConflict:async()=>profiles.length?{message:"Duplicate"}:null},
     "@/lib/studio-registration":{validateStudioContact:()=>({contact:{contactEmail:"business@example.test",currency:"GHS"}})},
     "@/lib/account-consent-policy":consentPolicy,"@/lib/account-consent.server":{recordRegistrationConsent:async(_client,userId,shopId,consent)=>{assert.equal(userId,owner);assert.equal(shopId,shop);assert.equal(consent.adultConfirmed,false);assert.deepEqual({...consent.choices},{...consentPolicy.emptyAIChoices});}},
-    "@/lib/studio-trial":{trialEndDate:()=>new Date()}, "@/lib/studio-owner-welcome":welcome
+    "@/lib/studio-trial":{trialEndDate:()=>new Date()}, "@/lib/studio-owner-welcome":welcome,
+    "@/lib/studio-registration-activation":{studioActivationEnabled:()=>false}
   });
   const signup=()=>register.POST(new Request("https://www.sewsiness.com/api/auth/register",{method:"POST",body:JSON.stringify({shopName:studio,fullName:"Example Owner",email,password:"example-test-password",contactEmail:"business@example.test",consent:{versions:consentPolicy.CONSENT_VERSIONS,termsAccepted:true,privacyAcknowledged:true,adultConfirmed:false,choices:consentPolicy.emptyAIChoices}})}));
   return {signup,emails,welcome, notifications, setTenant:v=>{tenant=v;}, notice:()=>notice,cleanups:()=>cleanups};

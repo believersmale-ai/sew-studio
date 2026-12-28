@@ -57,9 +57,9 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         await page.getByText("GHS 1,400", { exact: true }).waitFor();
 
         const createStudio = page.getByRole("link", { name: "Create your studio account", exact: true }).first();
-        assert.equal(await createStudio.getAttribute("href"), "/app?mode=register");
+        assert.equal(await createStudio.getAttribute("href"), "/studio/register");
         await createStudio.click();
-        await page.waitForURL("**/app?mode=register");
+        await page.waitForURL("**/studio/register");
         await page.getByRole("heading", { name: "Create your studio" }).waitFor();
         assert.equal(await page.getByRole("button", { name: "Continue to sign in", exact: true }).count(), 0);
         assert.equal(await page.locator("#panel-login").count(), 0);
