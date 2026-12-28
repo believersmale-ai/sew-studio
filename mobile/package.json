@@ -12,7 +12,8 @@
   "scripts": {
     "sync:android": "cap sync android",
     "sync:ios": "cap sync ios",
-    "assets:generate": "capacitor-assets generate --iconBackgroundColor '#800020' --iconBackgroundColorDark '#800020' --splashBackgroundColor '#800020' --splashBackgroundColorDark '#800020'"
+    "assets:generate": "capacitor-assets generate --iconBackgroundColor '#580F2B' --iconBackgroundColorDark '#580F2B' --splashBackgroundColor '#580F2B' --splashBackgroundColorDark '#580F2B' --logoSplashScale 0.30",
+    "artwork:prepare": "node prepare-launch-artwork.cjs"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5"

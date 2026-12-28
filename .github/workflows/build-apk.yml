@@ -5,8 +5,8 @@ name: Build Android APK
 # Run it: GitHub > Actions > "Build Android APK" > Run workflow.
 # Setup:  Settings > Secrets and variables > Actions > Variables > New variable
 #         APP_URL = https://your-app.up.railway.app   (your site's https address)
-# Signed release APK (optional): add the secrets listed in mobile/README.md.
-# Tag a commit "v1.0.0" and push the tag to also publish the APK on the Releases page.
+# Debug APK development only. Native production release remains blocked
+# until the bundled client and store-readiness gates are approved.
 
 on:
   workflow_dispatch:
@@ -38,6 +38,7 @@ jobs:
     env:
       APP_URL: ${{ inputs.app_url || vars.APP_URL }}
       BUILD_TYPE: ${{ inputs.build_type || (startsWith(github.ref, 'refs/tags/') && 'release' || 'debug') }}
+      SEW_NATIVE_RELEASE: ${{ (inputs.build_type == 'release' || startsWith(github.ref, 'refs/tags/')) && '1' || '0' }}
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     defaults:
       run:
@@ -47,6 +48,10 @@ jobs:
 
       - name: Check the site address
         run: |
+          if [ "$SEW_NATIVE_RELEASE" = "1" ]; then
+            echo "::error::Native production release is blocked until the bundled client is reviewed. Use an untagged debug build for testing."
+            exit 1
+          fi
           if [ -z "$APP_URL" ]; then
             echo "::error::Set the APP_URL repository variable (Settings > Secrets and variables > Actions > Variables) to your site's https address, or type it in when you run the workflow."
             exit 1
@@ -72,8 +77,11 @@ jobs:
 
       - name: Create the Android project
         run: |
+          npm run artwork:prepare
           npx cap add android
           npx cap sync android
+          npm run assets:generate -- --android
+          node native/android/apply-launch-theme.cjs
 
       - name: App icon and version
         run: |

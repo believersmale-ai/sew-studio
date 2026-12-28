@@ -4,7 +4,7 @@ The Capacitor wrapper is for Android and iOS development testing only. It opens 
 
 ## Local preparation
 
-Use Node 22 and install dependencies in `mobile`. Set `APP_URL=https://www.sewsiness.com/app`. Before syncing, copy `../public/atelier-login.jpg` to `www/atelier-login.jpg` and `../public/icon-512.png` to `www/brand-icon.png`. Generate the platform project with `npx cap add android` or `npx cap add ios` if absent, then run the corresponding sync script. Android requires the Android SDK and Java; iOS requires macOS and Xcode.
+Use Node 22 and install dependencies in `mobile`. Set `APP_URL=https://www.sewsiness.com/app`. Before syncing run `npm run artwork:prepare` to bundle the official artwork in both local shells and prepare the native launcher source. Generate the platform project with `npx cap add android` or `npx cap add ios` if absent, then run the corresponding sync script and `npm run assets:generate -- --android` or `--ios` for the matching platform. On Android run `node native/android/apply-launch-theme.cjs` afterwards to apply the same launch identity on newer system splash screens. Android requires the Android SDK and Java; iOS requires macOS and Xcode.
 
 ## CI
 

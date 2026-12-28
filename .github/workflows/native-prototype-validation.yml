@@ -42,8 +42,7 @@ jobs:
           java-version: '21'
       - name: Prepare local artwork
         run: |
-          cp ../public/atelier-login.jpg prototype/atelier-login.jpg
-          cp ../public/icon-512.png prototype/brand-icon.png
+          npm run artwork:prepare
           test -s prototype/atelier-login.jpg
           test -s prototype/brand-icon.png
           node --check prototype/startup.js
@@ -60,9 +59,8 @@ jobs:
           npx cap sync "${{ matrix.platform }}"
       - name: Generate official Sewsiness launcher artwork
         run: |
-          mkdir -p assets
-          cp ../public/icon-512.png assets/icon-only.png
-          npx --no-install capacitor-assets generate --${{ matrix.platform }} --iconBackgroundColor '#580F2B' --iconBackgroundColorDark '#580F2B' --splashBackgroundColor '#580F2B' --splashBackgroundColorDark '#580F2B'
+          npm run assets:generate -- --${{ matrix.platform }}
+          if [ "${{ matrix.platform }}" = "android" ]; then node native/android/apply-launch-theme.cjs; fi
       - name: Register Android secure storage
         if: matrix.platform == 'android'
         run: |
