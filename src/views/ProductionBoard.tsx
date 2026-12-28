@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -117,7 +117,7 @@ function matchesPriority(o: Order, filter: string) {
 }
 
 export default function ProductionBoard() {
-  const { go } = useNav();
+  const { go, params } = useNav();
   const qc = useQueryClient();
   const { canSeeBusiness } = useRole();
   const authUser=useAuth(s=>s.user),roleGrant=useRoleAccess(s=>s.data),enabled=useMenuSettings(s=>s.enabled);
@@ -139,7 +139,9 @@ export default function ProductionBoard() {
   const [priorityFilter,setPriorityFilter]=useState("all");
   const [layout,setLayout]=useState<"board"|"list"|"quality">("board");
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [selectedStage,setSelectedStage]=useState("garment");
+  const requestedStage=BOARD_COLUMNS.some(column=>column.key===params.boardStage)?params.boardStage:"garment";
+  const [selectedStage,setSelectedStage]=useState(requestedStage);
+  useEffect(()=>{setSelectedStage(requestedStage);},[requestedStage]);
   const [showFilters,setShowFilters]=useState(false);
 
   const sensors = useSensors(

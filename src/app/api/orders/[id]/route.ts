@@ -223,10 +223,8 @@ export async function PATCH(
     .eq("id", id)
     .select(ORDER_SELECT)
     .single();
-  if (error) {
-    if(error.code==="23514"&&/quality|reinspect|Reopen production/i.test(error.message))return NextResponse.json({error:error.message},{status:409});
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
   if (statusChanged) {
     const msg = statusChangeMessage(existing.garment_design, existing.status, updated.status);
     const type =

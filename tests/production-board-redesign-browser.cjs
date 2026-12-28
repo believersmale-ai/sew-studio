@@ -38,6 +38,16 @@ const fixtures={'/api/auth/me':{user},'/api/menu-settings':enabled,'/api/role-ac
     await page.goto(new URL('/app',base).href);await page.addStyleTag({content:"nextjs-portal{display:none!important}"});
     if(!readOnly)await page.getByRole('heading',{name:'Dashboard',exact:true}).first().waitFor({timeout:90000});
     const board=width<1024?page.locator('[data-workspace-bottom-nav] [data-nav-destination="board"]'):page.getByRole('navigation',{name:'Primary',exact:true}).locator('[data-nav-destination="board"]');
+    if(width===390&&!readOnly){
+      const home=page.locator('[data-workspace-bottom-nav] [data-nav-destination="dashboard"]');
+      for(const [key,label] of [["waiting","Waiting"],["garment","Garment Production"],["quality","Quality Control"],["done","Done"],["collected","Collected"]]){
+        const summary=page.getByRole('heading',{name:'Production',exact:true}).locator('xpath=../..');
+        await summary.getByRole('button',{name:new RegExp(label+'$')}).click();
+        await page.locator('#board-col-'+key).waitFor({state:'visible'});
+        assert.equal(await page.getByRole('group',{name:'Production stages'}).getByRole('button',{name:new RegExp('^'+label)}).getAttribute('aria-pressed'),'true');
+        await home.click();await summary.waitFor();
+      }
+    }
     await board.waitFor({timeout:20000});await board.click();
     const grid=page.getByTestId('production-board-grid');await grid.waitFor({timeout:40000});
     const lanes=grid.locator(":scope > div");
