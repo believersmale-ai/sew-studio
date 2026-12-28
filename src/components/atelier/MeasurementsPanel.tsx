@@ -9,7 +9,7 @@
  * kept, so fit changes over time are visible as a change-vs-previous column.
  */
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { ChevronDown, Ruler } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,7 @@ export function MeasurementsPanel({
   const [unit, setUnit] = useState<Unit>(DEFAULT_MEASUREMENT_UNIT);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const guideId=useId();
   const [recordedOnly, setRecordedOnly] = useState(false);
 
   const sorted = useMemo(
@@ -272,13 +273,13 @@ export function MeasurementsPanel({
         <button
           type="button"
           onClick={() => setShowGuide((v) => !v)}
-          aria-expanded={showGuide}
+          data-studio-disclosure-trigger aria-controls={guideId} aria-expanded={showGuide}
           className="flex w-full items-center justify-between px-5 py-3 text-left text-sm font-medium text-[#2F151B] hover:bg-[#FAF0F2] sm:px-6"
         >
           How to take these measurements
           <ChevronDown className={cn("size-4 text-stone-400 transition-transform", showGuide && "rotate-180")} />
         </button>
-        {showGuide && (
+        <div id={guideId} data-studio-disclosure-content hidden={!showGuide}>{showGuide && (
           <div className="px-5 pb-5 sm:px-6">
             <div className="mb-5 rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4 md:hidden">
               <BodyDiagram variant={diagramVariant} className="mx-auto max-w-[180px]" />
@@ -300,7 +301,7 @@ export function MeasurementsPanel({
               ))}
             </div>
           </div>
-        )}
+        )}</div>
       </div>
     </section>
   );

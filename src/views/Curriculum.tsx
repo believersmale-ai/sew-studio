@@ -570,7 +570,7 @@ function UnitRow({
         <button
           type="button"
           onClick={onToggle}
-          aria-expanded={open}
+          data-studio-disclosure-trigger aria-expanded={open}
           aria-controls={panelId}
           className="flex w-full items-center gap-3 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#800020]/40 md:gap-4 md:p-5"
         >
@@ -604,8 +604,8 @@ function UnitRow({
         </button>
       </h3>
 
-      {open && (
-        <div id={panelId} role="region" aria-label={`${u.unit.title} details`} className="space-y-5 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
+      <div id={panelId} data-studio-disclosure-content hidden={!open}>{open && (
+        <div role="region" aria-label={`${u.unit.title} details`} className="space-y-5 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
           <div className="sm:hidden">
             <StatusPill status={u.status} />
           </div>
@@ -687,7 +687,7 @@ function UnitRow({
             )}
           </div>
         </div>
-      )}
+      )}</div>
     </div>
   );
 }
@@ -867,7 +867,7 @@ function ProgramCard({
         <button
           type="button"
           onClick={onToggle}
-          aria-expanded={expanded}
+          data-studio-disclosure-trigger="title" aria-expanded={expanded}
           aria-controls={panelId}
           className="min-w-0 flex-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/40"
         >
@@ -898,6 +898,7 @@ function ProgramCard({
           <button
             type="button"
             onClick={onToggle}
+            data-studio-disclosure-trigger aria-expanded={expanded} aria-controls={panelId}
             aria-label={expanded ? `Collapse ${program.name}` : `Expand ${program.name}`}
             tabIndex={-1}
             className="rounded-md p-2 text-slate-500"
@@ -907,8 +908,8 @@ function ProgramCard({
         </div>
       </div>
 
-      {expanded && (
-        <div id={panelId} className="space-y-6 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
+      <div id={panelId} data-studio-disclosure-content hidden={!expanded}>{expanded && (
+        <div className="space-y-6 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
           {program.scope==="studio"&&!program.withdrawnAt&&<div className="flex flex-wrap gap-2"><CleanButton variant="outline" onClick={onEdit}>Edit studio curriculum</CleanButton><CleanButton variant="outline" onClick={()=>setAddUnitOpen(true)}>Add competency unit</CleanButton></div>}
           <section aria-label="Trainee progress">
             <h4 className="mb-2 text-xs font-semibold text-slate-600">Trainee progress</h4>
@@ -947,7 +948,7 @@ function ProgramCard({
             <TrainerRecommendation programId={program.id}/>
           </section>
         </div>
-      )}
+      )}</div>
 
       <UnitFormDialog open={addUnitOpen} onOpenChange={setAddUnitOpen} programId={program.id} />
     </div>
