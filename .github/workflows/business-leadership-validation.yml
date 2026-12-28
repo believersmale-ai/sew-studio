@@ -1,0 +1,95 @@
+name: Business leadership validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/app/management/**'
+      - 'src/app/api/business/**'
+      - 'src/lib/business/**'
+      - 'src/proxy.ts'
+      - 'db/migrations/**'
+      - 'tests/business-*.test.ts'
+      - 'tests/business-*-browser.cjs'
+      - '.github/workflows/business-leadership-validation.yml'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-business-access:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: business_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d business_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/business_test
+      BUSINESS_TEST_DISPOSABLE_DB: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install pinned isolated fixture tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/business-tests" --no-save --no-package-lock tsx@4.21.0 playwright@1.57.0
+          "$RUNNER_TEMP/business-tests/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify complete schema and default-off production build
+        run: |
+          npm run db:migrate
+          npm run build
+          ./node_modules/.bin/next start --hostname 127.0.0.1 --port 3294 > "$RUNNER_TEMP/business-default.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS --noproxy '*' --max-time 2 http://127.0.0.1:3294/api/ready >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS --noproxy '*' http://127.0.0.1:3294/api/ready >/dev/null
+          for path in /management /api/business/overview /api/business/report; do
+            test "$(curl -sS --noproxy '*' -o /dev/null -w '%{http_code}' "http://127.0.0.1:3294$path")" = 404
+          done
+          for path in /api/business/auth /api/business/decision; do
+            test "$(curl -sS --noproxy '*' -X POST -H 'Content-Type: application/json' -d '{}' -o /dev/null -w '%{http_code}' "http://127.0.0.1:3294$path")" = 404
+          done
+          kill "$server_pid"
+          wait "$server_pid" || true
+          trap - EXIT
+      - name: Verify linked and independent principal authorization
+        run: |
+          node --import "$RUNNER_TEMP/business-tests/node_modules/tsx/dist/loader.mjs" tests/business-portal-db.test.ts
+          node --import "$RUNNER_TEMP/business-tests/node_modules/tsx/dist/loader.mjs" tests/business-independent-db.test.ts
+      - name: Verify actual responsive browser with synthetic keys and local database only
+        env:
+          NODE_PATH: ${{ runner.temp }}/business-tests/node_modules
+          BUSINESS_TEST_BASE: http://127.0.0.1:3295/
+        run: |
+          export SEW_BUSINESS_PORTAL_ENABLED=1 SEW_BUSINESS_INDEPENDENT_PRINCIPAL_ENABLED=1
+          export STUDIO_MFA_ENCRYPTION_KEY="$(printf '0d%.0s' {1..32})"
+          export STUDIO_MFA_RECOVERY_HMAC_KEY="$(printf '0e%.0s' {1..32})"
+          export BUSINESS_MFA_ENCRYPTION_KEY="$(printf '1f%.0s' {1..32})"
+          export BUSINESS_MFA_RECOVERY_HMAC_KEY="$(printf '20%.0s' {1..32})"
+          ./node_modules/.bin/next dev --hostname 127.0.0.1 --port 3295 > "$RUNNER_TEMP/business-fixture.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in {1..60}; do
+            if curl -fsS --noproxy '*' --max-time 2 "${BUSINESS_TEST_BASE}management" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS --noproxy '*' "${BUSINESS_TEST_BASE}management" >/dev/null || { cat "$RUNNER_TEMP/business-fixture.log"; exit 1; }
+          node tests/business-portal-browser.cjs
+          node tests/business-independent-browser.cjs

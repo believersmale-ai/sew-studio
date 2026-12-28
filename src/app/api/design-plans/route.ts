@@ -91,6 +91,10 @@ export async function PUT(req:Request){
    const match=await db.run("select id from public.orders where shop_id=$1 and id=$2",[shopId,draft.linkedOrderId]);
    if(!match.length)return json({error:"Choose an order from this studio."},400);
   }
+  if(draft.document.planning?.customerId){
+   const match=await db.run("select id from public.customers where shop_id=$1 and id=$2",[shopId,draft.document.planning.customerId]);
+   if(!match.length)return json({error:"Choose a customer from this studio."},400);
+  }
   const args=[shopId,userId,draft.id,draft.linkedOrderId,JSON.stringify(draft.document)];
   const rows=draft.revision===null
    ?await db.run("insert into public.studio_design_plans(shop_id,owner_id,id,linked_order_id,document) values($1,$2,$3,$4,$5::jsonb) on conflict(id) do nothing returning "+columns,args)

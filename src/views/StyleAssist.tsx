@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   ImageIcon,
   FileText,
+  PenTool,
 } from "lucide-react";
 
 import { useCurrentAIConsent, confirmStandingConsent } from "@/components/atelier/useCurrentAIConsent";
@@ -47,6 +48,11 @@ import {
 import { api, apiGet, apiPost, apiPatch, apiErrorMessage } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useAuth } from "@/stores/auth";
+import {useMenuSettings} from "@/stores/menu-settings";
+import {useRoleAccess} from "@/stores/role-access";
+import {getPlanEntitlements} from "@/lib/plans";
+import {blankPlanning,type DesignDocument} from "@/lib/design-planner";
+import {acceptedConceptSketch,queueDesignConcept} from "@/lib/design-planner-handoff";
 import type {
   Customer,
   Order,
@@ -107,6 +113,7 @@ interface CustomerDetail {
 }
 
 interface ConceptFields {
+  occasion?:string|null;
   originalRequest?: DesignRequest;
   garmentType?: string;
   id?: string;
@@ -320,6 +327,8 @@ function CustomerPicker({ onPick }: { onPick: (id: string) => void }) {
 function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   const { go } = useNav();
   const user = useAuth(s=>s.user);
+  const menu=useMenuSettings(s=>s.enabled),menuError=useMenuSettings(s=>s.error),academyPaidUntil=useMenuSettings(s=>s.academyPaidUntil),roleAccess=useRoleAccess(s=>s.data);
+  const canPlan=!!user?.shop&&user.role==="madam"&&!menuError&&menu?.orders===true&&roleAccess?.access.orders?.view===true&&roleAccess?.access.orders?.edit===true&&getPlanEntitlements(user.shop.plan,user.shop.trial_ends_at,new Date(),academyPaidUntil).canWrite("orders");
   const sameScope=()=>{const active=useAuth.getState().user;return !!user&&active?.id===user.id&&active?.shopId===user.shopId&&active?.role===user.role;};
 
   const { data, isLoading, isError, refetch } = useQuery<CustomerDetail>({
@@ -336,6 +345,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   const imageStanding=usage.data?.imageProvider==="cloudflare"?privacy.revision("aiDesign"):null;
   const [consent,setConsent]=useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [expandedConcept,setExpandedConcept]=useState<string|null>(null);
   const ideasRef = React.useRef<HTMLElement>(null);
   const jumpToStep = (id:string) => {
     const section=document.getElementById(id);
@@ -641,6 +651,17 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
     }
   };
 
+  // Transfer a selected garment concept locally, not the customer's identifying
+  // details, measurements, request history or any provider request.
+  const handlePlan=(concept:ConceptFields,includeSketch:boolean)=>{
+    if(!user?.shopId||!canPlan||!sameScope())return;
+    const gc=conceptGarmentContext(concept,request);
+    const text=(value:unknown,max:number)=>typeof value==="string"?value.slice(0,max):"";
+    const garment=(/trouser|pants/i.test(gc.garmentType)?"Trousers":/skirt|slit/i.test(gc.garmentType)?"Skirt":/jacket|blazer|coat|suit/i.test(gc.garmentType)?"Jacket":/shirt|blouse|top/i.test(gc.garmentType)?"Top":/dress|gown/i.test(gc.garmentType)?"Dress":"Other") as DesignDocument["garment"];
+    const planning={...blankPlanning(),audience:gc.garmentAudience,conceptName:text(concept.conceptName,100),occasion:text(concept.originalRequest?.occasion??concept.occasion,120),silhouette:text(concept.silhouette,120),fit:text(concept.fitConsiderations,150),detailing:text(concept.detailing,300),material:text(concept.fabric,150),colourNotes:text(concept.colour,150),trims:text(concept.embellishment,300),inspiration:text(concept.designDirection,1200)};
+    if(!queueDesignConcept({ownerId:user.id,studioId:user.shopId},{title:text(concept.conceptName,100)||"Style-inspired design",garment,neckline:text(concept.neckline,50),sleeve:text(concept.sleeveStyle,50),length:text(concept.length,50),planning,image:includeSketch?acceptedConceptSketch(concept.imageUrl):null}))return;
+    go("orders",{params:{designPlanner:"1"}});
+  };
   // ---------- convert to order ----------
   const handleConvert = (concept: ConceptFields) => {
     const garment = [
@@ -702,7 +723,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
   }
 
   return (
-    <div className="p-3 sm:p-5 lg:p-7 max-w-[1300px] mx-auto w-full min-w-0">
+    <div className="p-3 sm:p-5 lg:p-4 max-w-[1600px] mx-auto w-full min-w-0">
       <div className="rounded-lg border border-[#ECDFD3] bg-[#FCF8F4] p-2.5 mb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-[#30161E]">Design studio</h2>
@@ -718,9 +739,9 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
         </ol>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2.5fr)] gap-3 lg:gap-5 items-start">
+      <div className="grid grid-cols-1 gap-3 lg:gap-3 items-start">
         <aside className="min-w-0">
-          <div className="rounded-xl bg-white border border-[#EAD8DD] px-2.5 sm:p-4">
+          <div className="rounded-xl bg-white border border-[#EAD8DD] px-2.5 sm:p-4 lg:px-3 lg:py-2 lg:grid lg:grid-cols-[minmax(230px,0.45fr)_minmax(0,1fr)] lg:gap-3 lg:items-start">
             <div className="flex items-center gap-2">
               <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#F4E8EA] text-[#800020] font-semibold">{initials(customer.name)}</span>
               <div className="min-w-0 flex-1">
@@ -730,7 +751,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
               <button type="button" aria-label={"Back to "+customer.name} onClick={()=>go("customer",{id:customerId})} className="min-h-11 shrink-0 flex items-center gap-1 text-xs font-medium text-[#800020]"><ArrowLeft className="size-3.5" aria-hidden="true"/> Profile</button>
             </div>
             <details className="group">
-              <summary className="flex min-h-11 list-none cursor-pointer items-center justify-between gap-2 border-t border-[#EAD8DD] text-xs font-medium text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">Customer style reference <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"/></summary>
+              <summary className="flex min-h-11 list-none cursor-pointer items-center justify-between gap-2 border-t border-[#EAD8DD] lg:border-t-0 lg:border-l lg:pl-3 text-xs font-medium text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">Customer style reference <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"/></summary>
               <p className="text-xs leading-relaxed text-stone-700 mb-2">{latestSet?"Measurements on file":"No measurements on file"} · {orders.length} order{orders.length===1?"":"s"}. Studio reference only. Measurements and personal details stay separate from the AI brief.</p>
               <CustomerStyleProfile customer={customer} latestSet={latestSet} orders={orders} feedback={feedback} dataConfidence={dataConfidence} confidenceNote={confidenceNote} />
             </details>
@@ -763,7 +784,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
           {visualBatch&&drafts.some(d=>d.imageUrl)&&<div className="rounded-lg border border-[#EAD8DD] bg-white p-2.5">
             <h3 className="mb-2 text-sm font-semibold text-[#30161E]">Your visual designs</h3>
             <div className="grid grid-cols-3 gap-1.5" data-keep-cols>
-              {drafts.filter(d=>d.imageUrl).map(d=><button key={d.tempId} type="button" onClick={()=>jumpToStep(d.tempId)} aria-label={"Review "+d.conceptName} className="min-w-0 rounded-md border border-[#EAD8DD] overflow-hidden text-left bg-[#FCF8F4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]"><img src={d.imageUrl!} alt={"Preview of "+d.conceptName} className="aspect-[2/3] w-full object-contain"/><span className="block p-1.5 text-xs font-medium break-words text-[#30161E]">{d.conceptName}</span></button>)}
+              {drafts.filter(d=>d.imageUrl).map(d=><button key={d.tempId} type="button" onClick={()=>{setExpandedConcept(d.tempId);requestAnimationFrame(()=>jumpToStep(d.tempId));}} aria-label={"Review "+d.conceptName} className="min-w-0 rounded-md border border-[#EAD8DD] overflow-hidden text-left bg-[#FCF8F4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]"><img src={d.imageUrl!} alt={"Preview of "+d.conceptName} className="aspect-[2/3] w-full object-contain lg:aspect-auto lg:h-36"/><span className="block p-1.5 text-xs font-medium break-words text-[#30161E]">{d.conceptName}</span></button>)}
             </div>
             <p className="mt-1.5 text-xs text-stone-700">Tap an image to review, save or start an order. Designs are inspiration, not sewing-ready patterns.</p>
           </div>}
@@ -799,21 +820,26 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                 </span>
                 <Separator className="flex-1" />
               </div>
+              <div className={cn("grid grid-cols-1 lg:gap-3 gap-4 items-start",drafts.length===1||drafts.length===2&&drafts.some(d=>d.tempId===expandedConcept)?"lg:grid-cols-1":drafts.length===2||drafts.some(d=>d.tempId===expandedConcept)?"lg:grid-cols-2":"lg:grid-cols-2 xl:grid-cols-3")}>
               {drafts.map((draft, idx) => (
                 <div
                   key={draft.tempId}
                   id={draft.tempId}
                   tabIndex={-1}
-                  className="animate-fade-in-up scroll-mt-20 focus:outline-none"
+                  className={cn("min-w-0 animate-fade-in-up scroll-mt-20 focus:outline-none",expandedConcept===draft.tempId&&"lg:col-span-full")}
                   style={{ animationDelay: `${idx * 80}ms` }}
                 >
                   <ConceptCard
                     concept={draft}
+                    wide={drafts.length===1||expandedConcept===draft.tempId}
+                    onExpand={drafts.length>1?()=>setExpandedConcept(v=>v===draft.tempId?null:draft.tempId):undefined}
+                    expanded={expandedConcept===draft.tempId}
                     isDraft
                     onApprove={() => handleApprove(draft)}
                     onReject={(reason) => handleReject(draft, reason)}
                     onVisualize={() => handleVisualize(draft)}
                     onConvert={() => handleConvert(draft)}
+                    onPlan={canPlan?include=>handlePlan(draft,include):undefined}
                     visualizing={visualizingKeys.has(draft.tempId)}
                     canVisualize={sketchBlock === null}
                     visualizeReason={sketchBlock}
@@ -822,7 +848,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     saving={!!savingKey || generating}
                   />
                 </div>
-              ))}
+              ))}</div>
             </div>
           )}
 
@@ -836,17 +862,22 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                 </span>
                 <Separator className="flex-1" />
               </div>
+              <div className={cn("grid grid-cols-1 lg:gap-3 gap-4 items-start",savedConcepts.length===1||savedConcepts.length===2&&savedConcepts.some(c=>c.id===expandedConcept)?"lg:grid-cols-1":savedConcepts.length===2||savedConcepts.some(c=>c.id===expandedConcept)?"lg:grid-cols-2":"lg:grid-cols-2 xl:grid-cols-3")}>
               {savedConcepts.map((concept, idx) => (
                 <div
                   key={concept.id}
-                  className="animate-fade-in-up"
+                  className={cn("min-w-0 animate-fade-in-up",expandedConcept===concept.id&&"lg:col-span-full")}
                   style={{ animationDelay: `${idx * 80}ms` }}
                 >
                   <ConceptCard
                     concept={concept}
+                    wide={savedConcepts.length===1||expandedConcept===concept.id}
+                    onExpand={savedConcepts.length>1?()=>setExpandedConcept(v=>v===concept.id?null:concept.id):undefined}
+                    expanded={expandedConcept===concept.id}
                     isDraft={false}
                     onVisualize={() => handleVisualize(concept)}
                     onConvert={() => handleConvert(concept)}
+                    onPlan={canPlan?include=>handlePlan(concept,include):undefined}
                     visualizing={visualizingKeys.has(concept.id)}
                     canVisualize={sketchBlock === null}
                     visualizeReason={sketchBlock}
@@ -855,7 +886,7 @@ function StyleAssistForCustomer({ customerId }: { customerId: string }) {
                     saving={generating}
                   />
                 </div>
-              ))}
+              ))}</div>
             </div>
           )}
           </section>
@@ -1229,10 +1260,9 @@ function DesignRequestForm({
   const commonBlock=usageLoading?"Checking AI availability…":!usage?"AI availability could not be checked.":usage.consentRequired?"Set up AI permission first.":!usage.textReady?"AI ideas are not connected.":!consent&&!textStanding?"Confirm garment permission below.":null;
   const aiBlock=commonBlock||(!usage?.textRemaining?"No standalone AI concept requests remaining.":null);
   return (
-    <SectionCard
-      className="rounded-xl border border-[#EAD8DD] px-3 sm:px-4 py-2"
-    >
-      <div id="style-describe" tabIndex={-1} className="flex items-center gap-2 mb-3 scroll-mt-20 focus:outline-none"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">01</span><div><h2 className="font-semibold text-[#30161E]">Describe the garment</h2><p className="text-xs text-stone-700">Only garment type is required.</p></div></div>
+    <div className="min-w-0 rounded-xl border border-[#EAD8DD] bg-white px-3 sm:px-4 py-2 lg:border-0 lg:bg-transparent lg:p-0">
+      <div className="min-w-0 py-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start lg:p-0">
+      <div className="min-w-0 lg:rounded-lg lg:border lg:border-[#EAD8DD] lg:bg-white lg:p-3"><div id="style-describe" tabIndex={-1} className="flex items-center gap-2 mb-3 scroll-mt-20 focus:outline-none"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">01</span><div><h2 className="font-semibold text-[#30161E]">Describe the garment</h2><p className="text-xs text-stone-700">Only garment type is required.</p></div></div>
       <fieldset className="mb-3 min-w-0">
         <legend className="text-sm font-semibold text-[#30161E] mb-1.5">Garment collection <span className="font-normal text-xs text-stone-600">(optional)</span></legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" data-keep-cols>
@@ -1349,9 +1379,9 @@ function DesignRequestForm({
           </Field>
         </div>
         </div>
-      </details>
+      </details></div>
 
-      <div id="style-get-ideas" tabIndex={-1} className="space-y-2 mt-3 pt-3 border-t border-[#EEDFE3] scroll-mt-20 focus:outline-none">
+      <div id="style-get-ideas" tabIndex={-1} className="space-y-2 mt-3 pt-3 border-t border-[#EEDFE3] lg:mt-0 lg:rounded-lg lg:border lg:border-[#EAD8DD] lg:bg-white lg:p-3 scroll-mt-20 focus:outline-none">
         <div className="flex items-center gap-2"><span className="flex size-8 shrink-0 items-center justify-center bg-[#F5E9EB] rounded-full text-sm text-[#800020] font-semibold">02</span><div><h2 className="font-semibold text-[#30161E]">Get style ideas</h2><p className="text-xs text-stone-700">Choose AI or a free built-in guide.</p></div></div>
         <div className="rounded-lg bg-[#FCF8F4] border border-[#ECDFD3] p-2.5">
           <h3 className="text-xs font-semibold text-[#30161E]">AI allowance</h3>
@@ -1388,8 +1418,8 @@ function DesignRequestForm({
         <details data-ateliers-quiet-details><summary>Written ideas and free guide</summary><p className="text-xs text-stone-700">AI concepts uses your separate written-ideas allowance only.</p><p className="text-xs text-stone-700">The free style guide uses no AI allowance.</p></details>
         {generationError && <div role="alert" className="rounded-lg border border-[#E8B6B6] bg-[#FFF6F5] p-3 text-sm text-[#8A2020]"><p className="font-semibold">Could not generate concepts</p><p className="mt-1">{generationError} Your brief is still here. You can retry or use the free style guide.</p></div>}
         {!value.garmentType.trim() ? <p className="text-xs text-stone-700">Enter or choose a garment type to begin.</p> : aiBlock && <p className="text-xs text-stone-700">{aiBlock} You can use the free guide instead.</p>}
-      </div>
-    </SectionCard>
+      </div></div>
+    </div>
   );
 }
 
@@ -1424,11 +1454,15 @@ function Field({
 
 function ConceptCard({
   concept,
+  wide=false,
+  onExpand,
+  expanded=false,
   isDraft,
   onApprove,
   onReject,
   onVisualize,
   onConvert,
+  onPlan,
   visualizing,
   canVisualize,
   visualizeReason,
@@ -1437,11 +1471,15 @@ function ConceptCard({
   saving,
 }: {
   concept: ConceptFields;
+  wide?:boolean;
+  onExpand?:()=>void;
+  expanded?:boolean;
   isDraft: boolean;
   onApprove?: () => void;
   onReject?: (reason: string) => void;
   onVisualize: () => void;
   onConvert: () => void;
+  onPlan?: (includeSketch:boolean)=>void;
   visualizing: boolean;
   canVisualize:boolean;
   visualizeReason:string|null;
@@ -1452,6 +1490,7 @@ function ConceptCard({
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [includeSketch,setIncludeSketch]=useState(false);
 
   const status = concept.status;
   const showStatusBadge = !isDraft && !!status && status !== "Suggested";
@@ -1488,8 +1527,7 @@ function ConceptCard({
       <div className="flex flex-wrap items-start justify-between gap-2 px-3 sm:px-4 py-3 border-b border-[#EEDFE3]">
         <div className="flex-1 min-w-0">
           <h4
-            className="font-sans font-semibold text-[#2F151B] leading-snug break-words"
-            style={{ fontSize: "clamp(18px, 2vw, 22px)" }}
+            className="font-sans text-lg font-semibold text-[#2F151B] leading-snug break-words sm:text-xl lg:text-base"
           >
             {concept.conceptName}
           </h4>
@@ -1499,6 +1537,7 @@ function ConceptCard({
             </div>
           )}
         </div>
+        {onExpand&&<button type="button" onClick={onExpand} aria-label={(expanded?"Compact view: ":"Expand review: ")+concept.conceptName} aria-expanded={expanded} className="hidden lg:inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[#800020]">{expanded?"Compact view":"Expand review"}<ChevronDown className={cn("size-4",expanded&&"rotate-180")}/></button>}
         {concept.matchPercent != null && (
           <div className="relative shrink-0">
             {/* Burgundy gradient pill */}
@@ -1510,10 +1549,11 @@ function ConceptCard({
         )}
       </div>
 
-      <div className="p-3 sm:p-4 space-y-3">
+      <div className={cn("p-3 sm:p-4 lg:p-3 space-y-3",wide&&"lg:grid lg:grid-cols-[minmax(170px,0.7fr)_minmax(0,1.7fr)] lg:gap-3 lg:space-y-0 lg:items-start")}>
+        <div className="min-w-0 space-y-2">
         {/* Image area — premium lookbook frame */}
         <div className="relative">
-          <div className={cn("relative bg-[#FCF8F4] rounded-lg overflow-hidden border border-[#ECDFD3]",concept.imageUrl||visualizing?"aspect-[2/3] max-w-[340px] mx-auto":"min-h-[118px]")}>
+          <div className={cn("relative bg-[#FCF8F4] rounded-lg overflow-hidden border border-[#ECDFD3]",concept.imageUrl||visualizing?"aspect-[2/3] max-w-[340px] mx-auto lg:aspect-auto lg:h-44 lg:max-w-none":"min-h-[118px] lg:min-h-[100px]",wide&&concept.imageUrl&&"lg:h-[265px]")}>
             {concept.imageUrl ? (
               <>
                 {!imageLoaded && (
@@ -1581,12 +1621,13 @@ function ConceptCard({
           )}
         </div>
 
-        {concept.imageUrl && <p className="text-xs text-stone-700 text-center">AI visual · Design inspiration only, not a sewing-ready pattern.</p>}
+        {concept.imageUrl && <p className="text-xs text-stone-700 text-center">AI visual · Design inspiration only, not a sewing-ready pattern.</p>}</div>
+        <div className="min-w-0 space-y-3 lg:space-y-2">
         {/* Specs grid */}
         {specs.length > 0 && (
-          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5">
+          <dl className={cn("grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5 lg:grid-cols-2 lg:gap-y-2",wide&&"xl:grid-cols-3")}>
             {specs.map((s) => (
-              <div key={s.label} className="min-w-0">
+              <div key={s.label} className={cn("min-w-0",!wide&&!["Silhouette","Neckline","Fabric","Colour"].includes(s.label)&&"lg:hidden")}>
                 <dt className="flex items-center gap-1 text-xs text-stone-700 font-semibold">
                   {s.icon && <s.icon className="w-2.5 h-2.5 text-[#800020]/60" />}
                   {s.label}
@@ -1598,10 +1639,11 @@ function ConceptCard({
             ))}
           </dl>
         )}
+        {!wide&&onExpand&&<button type="button" onClick={onExpand} className="hidden lg:inline-flex min-h-11 items-center text-xs font-semibold text-[#800020] underline">View all specifications and fit notes</button>}
 
         {/* Why this may work */}
         {concept.whyThisMayWork && (
-          <div className="bg-[#800020]/4 border-l-2 border-[#800020]/30 pl-3 py-2 rounded-r-md">
+          <div className={cn("bg-[#800020]/4 border-l-2 border-[#800020]/30 pl-3 py-2 rounded-r-md",!wide&&"lg:hidden")}>
             <p className="text-[11px] text-[#800020] font-semibold mb-1">
               Why this may work
             </p>
@@ -1613,7 +1655,7 @@ function ConceptCard({
 
         {/* Fit considerations + Design direction */}
         {(concept.fitConsiderations || concept.designDirection) && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-2",wide?"lg:grid-cols-2":"lg:hidden")}>
             {concept.fitConsiderations && (
               <div>
                 <p className="flex items-center gap-1 text-[11px] text-stone-400 font-semibold mb-1">
@@ -1641,7 +1683,7 @@ function ConceptCard({
 
         {/* Actions */}
         {rejecting ? (
-          <div className="pt-4 border-t border-[#EEDFE3]/70 space-y-2.5">
+          <div className="pt-3 border-t border-[#EEDFE3]/70 space-y-2.5">
             <p className="text-[11px] text-stone-500 font-semibold">
               Reason for dismissal
             </p>
@@ -1697,7 +1739,13 @@ function ConceptCard({
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-[#EEDFE3]/70">
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#EEDFE3]/70">
+            {onPlan&&<div className={cn("w-full rounded-md border border-[#eadde0] bg-[#fcf7f8] p-3 lg:p-2",wide&&"lg:flex lg:flex-wrap lg:items-center lg:gap-2")}>
+              <p className="text-xs font-semibold text-[#624650]">Develop this design in the drawing studio</p>
+              {acceptedConceptSketch(concept.imageUrl)&&<label className="my-2 flex min-h-11 items-center gap-2 text-xs text-stone-700"><input type="checkbox" className="size-5 accent-[#800020]" checked={includeSketch} onChange={e=>setIncludeSketch(e.target.checked)}/> Include existing sketch as an optional reference</label>}
+              <PremiumButton className={cn("w-full mt-1",wide&&"lg:w-auto lg:mt-0")} variant="outline" size="sm" disabled={saving||visualizing} onClick={()=>onPlan(includeSketch)}><PenTool size={16}/> Use in Design Planner</PremiumButton>
+              <p className="mt-1 text-xs text-stone-600">Copies garment details only; no additional AI generation.</p>
+            </div>}
             {isDraft && (
               <>
                 <PremiumButton
@@ -1743,7 +1791,7 @@ function ConceptCard({
               </PremiumButton>
             )}
           </div>
-        )}
+        )}</div>
       </div>
     </div>
   );
