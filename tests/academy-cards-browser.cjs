@@ -20,7 +20,7 @@ const outlines = [
   const browser = await chromium.launch({ executablePath: process.env.STUDIO_TEST_CHROMIUM || undefined });
   try {
     for (const width of [390, 768, 1440]) {
-      const mobile = width < 768;
+      const mobile = width < 1024;
       const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
       try {
         const { origin } = base;

@@ -10,7 +10,7 @@ function load(path, dependencies, env = {}) {
   vm.runInNewContext(js, { module, exports: module.exports, require: key => {
     assert.ok(Object.hasOwn(dependencies,key), key);
     return dependencies[key];
-  }, Response, console, process:{env} }, {filename:path});
+  }, Response, URL, console, process:{env} }, {filename:path});
   return module.exports;
 }
 const welcomePath="src/lib/studio-owner-welcome.ts";
@@ -53,6 +53,11 @@ function fixture({failure=false, enabled=true}={}) {
   const consentPolicy=load("src/lib/account-consent-policy.ts",{zod:require("zod")});
   const register=load("src/app/api/auth/register/route.ts",{
     "next/server":{NextResponse:Response},"@/lib/db/adminClient":{createAdminClient:()=>client},
+    // These are ordinary password signups. An unexpected Google ticket
+    // operation must fail the fixture, not silently create or link identity.
+    "@/lib/alternative-auth/google-signup":Object.fromEntries(
+      ["googleSignupProof","consumeGoogleSignup","clearGoogleSignup"].map(key=>[key,()=>{assert.fail("Unexpected Google signup operation: "+key);}])),
+    "@/lib/public-links":load("src/lib/public-links.ts",{}),
     "@/lib/db/requestClient":{createRequestClient:()=>({auth:{signInWithPassword:async()=>({error:null})}})},
     "@/lib/identity":{findIdentityConflict:async()=>profiles.length?{message:"Duplicate"}:null},
     "@/lib/studio-registration":{validateStudioContact:()=>({contact:{contactEmail:"business@example.test",currency:"GHS"}})},

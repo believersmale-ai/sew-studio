@@ -8,7 +8,7 @@ assert.equal(base.hostname,"127.0.0.1");
 const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
  for(const [width,height] of [[320,700],[390,780],[768,850],[1440,900]]){
-  const phone=width<768;
+  const phone=width<1024;
   const audience=process.env.STYLE_AUDIENCE==="menswear"?"menswear":width===320||width===768?"menswear":"womenswear";
   const garment=audience==="menswear"?"Kaftan":"Evening dress";
   const audienceLabel=audience==="menswear"?"Menswear":"Womenswear";
@@ -87,8 +87,12 @@ try{
      return route.fulfill({json:fixtures[url.pathname]??[]});
    });
    await page.goto(new URL("/app",base).href);
-   if(phone) {await page.getByRole("button",{name:"Workspace menu",exact:true}).click();}
-   await page.getByRole("button",{name:"Style assist",exact:true}).click();
+   async function openStyleAssist(){
+     if(phone)await page.getByRole("button",{name:"Workspace menu",exact:true}).click();
+     const navigation=page.getByRole("navigation",{name:phone?"Workspace destinations":"Primary",exact:true});
+     await navigation.getByRole("button",{name:"Style assist",exact:true}).click();
+   }
+   await openStyleAssist();
    await page.getByRole("combobox",{name:"Choose a customer"}).click();
    await page.getByRole("option",{name:/Sample customer/}).click();
    assert.equal(await page.getByRole("region",{name:"Talk to the stylist"}).count(),0);
@@ -163,7 +167,7 @@ try{
    }
    if(savedText){await page.getByText(/Your saved Cloudflare permission covers/).waitFor();assert.ok(await generate.isEnabled());if(savedDesign)assert.equal(await consent.count(),0);else await consent.check();}
    else{assert.equal(await generate.isEnabled(),false);await consent.check();assert.ok(await generate.isEnabled());}
-   if(width===1440){revoked=true;await generate.click();await page.getByRole("alert").filter({hasText:/privacy choice changed/}).waitFor();assert.equal(aiRequests,0);revoked=false;await page.reload();await page.getByRole("button",{name:"Style assist",exact:true}).click();await page.getByRole("combobox",{name:"Choose a customer"}).click();await page.getByRole("option",{name:/Sample customer/}).click();await page.getByRole("button",{name:audienceLabel,exact:true}).click();await page.getByLabel(/Garment Type/).fill(garment);await page.locator("summary").filter({hasText:"Add details (optional)"}).click();await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");await page.getByText(/Your saved Cloudflare permission covers concepts and sketches/).waitFor();}
+   if(width===1440){revoked=true;await generate.click();await page.getByRole("alert").filter({hasText:/privacy choice changed/}).waitFor();assert.equal(aiRequests,0);revoked=false;await page.reload();await openStyleAssist();await page.getByRole("combobox",{name:"Choose a customer"}).click();await page.getByRole("option",{name:/Sample customer/}).click();await page.getByRole("button",{name:audienceLabel,exact:true}).click();await page.getByLabel(/Garment Type/).fill(garment);await page.locator("summary").filter({hasText:"Add details (optional)"}).click();await page.getByPlaceholder("Wedding Guest, Corporate Event…").fill("Wedding guest");await page.getByText(/Your saved Cloudflare permission covers concepts and sketches/).waitFor();}
    await generate.click();
    await page.getByRole("alert").filter({hasText:"Your brief is still here."}).waitFor();
    assert.equal(await page.getByRole("textbox",{name:/Garment Type/}).inputValue(),garment);
