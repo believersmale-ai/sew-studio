@@ -60,3 +60,43 @@
 @media(forced-colors:active){.studio-shell.studio-professional [data-atelier-dock-cradle]{background:Canvas;border-top:1px solid CanvasText;mask-image:none;}.studio-shell.studio-professional [data-atelier-motion-dock] [data-workspace-nav-items]>button>[data-atelier-dock-icon]::before{display:none;}.studio-shell.studio-professional [data-workspace-nav-items]>button[aria-current="page"]{border:2px solid Highlight;}.studio-shell.studio-professional [data-workspace-header] :is(button,a):focus-visible,[data-workspace-menu] input:focus-visible{outline-color:Highlight;}}
 @media print{.studio-shell.studio-professional [data-studio-view] .clean-section{border:0;padding:0;}.studio-shell.studio-professional > main[data-workspace-main]{background:white;}.studio-shell.studio-professional [data-workspace-header]{box-shadow:none;}}
 .studio-shell.studio-professional [data-studio-shop] :is(section,form[id],details[id]){scroll-margin-top:5.5rem;}
+
+/* Assistant occupies a dedicated shelf outside the scrollable workspace. The
+   launcher never searches for gaps or covers business controls; the five-tab
+   navigation and sticky title bar keep their existing layout. */
+.studio-shell.studio-professional[data-assistant-shelf-enabled="true"] {
+  --assistant-shelf-height:60px;
+  --assistant-dock-height:calc(64px + env(safe-area-inset-bottom,0px));
+  --assistant-sidebar-width:0px;
+  position:relative;min-height:0;height:min(100dvh,var(--mobile-visible-height,100dvh));
+  overflow:hidden;
+}
+.studio-shell.studio-professional[data-assistant-shelf-enabled="true"] > main[data-workspace-main] {
+  flex:0 0 auto;width:100%;min-height:0;
+  height:calc(100% - var(--assistant-shelf-height) - var(--assistant-dock-height));
+  padding-bottom:0!important;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior-y:contain;scroll-padding-top:72px;scroll-padding-bottom:12px;
+  scrollbar-width:thin;
+}
+.studio-shell.studio-professional [data-studio-assistant-shelf] {
+  position:absolute;z-index:29;left:var(--assistant-sidebar-width);right:0;
+  bottom:var(--assistant-dock-height);height:var(--assistant-shelf-height);
+  display:flex;align-items:flex-start;justify-content:flex-end;
+  padding:4px max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));
+  background:var(--studio-canvas);border-top:1px solid var(--studio-line);
+}
+.studio-shell.studio-professional[data-assistant-shelf-enabled="true"][data-assistant-keyboard="true"] {
+  --assistant-shelf-height:0px;--assistant-dock-height:0px;
+}
+.studio-shell.studio-professional[data-assistant-keyboard="true"] [data-studio-assistant-shelf]{visibility:hidden;pointer-events:none;}
+/* Existing non-owner dashboard add-order shortcut must stay above the shelf. */
+@media(max-width:767px){
+ .studio-shell.studio-professional[data-assistant-shelf-enabled="true"] [aria-label="New custom order"]{bottom:calc(var(--assistant-dock-height) + var(--assistant-shelf-height) + 16px);}
+}
+@media(min-width:1024px){
+ .studio-shell.studio-professional[data-assistant-shelf-enabled="true"]{--assistant-dock-height:0px;--assistant-sidebar-width:240px;}
+ .studio-shell.studio-professional[data-assistant-shelf-enabled="true"]:has(#studio-sidebar[data-collapsed="true"]){--assistant-sidebar-width:72px;}
+ .studio-shell.studio-professional[data-assistant-shelf-enabled="true"] [data-studio-assistant-shelf]{padding-right:24px;align-items:center;padding-bottom:4px;}
+}
+@media(min-width:1280px){.studio-shell.studio-professional[data-assistant-shelf-enabled="true"]{--assistant-sidebar-width:272px;}}
+@media print{.studio-shell.studio-professional[data-assistant-shelf-enabled="true"]{height:auto;overflow:visible}.studio-shell.studio-professional[data-assistant-shelf-enabled="true"]>main[data-workspace-main]{height:auto;overflow:visible}.studio-shell.studio-professional [data-studio-assistant-shelf]{display:none}}

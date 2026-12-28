@@ -2,7 +2,7 @@
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -336,9 +336,29 @@ function AccountPhoto({url,name}:{url?:string|null;name:string}) {
   return <Avatar className="size-full"><AvatarImage src={url || undefined} alt="" className="object-cover"/><AvatarFallback className="bg-transparent text-inherit">{name.trim().charAt(0).toUpperCase() || "?"}</AvatarFallback></Avatar>;
 }
 
-export function AppShell({ children, release = null }: { children: ReactNode; release?: string | null }) {
+export function AppShell({ children, release = null, assistant }: { children: ReactNode; release?: string | null; assistant?: ReactNode }) {
   const { role, studioName } = useRole();
   const { view, go, selectedId, params } = useNav();
+  const mainRef=useRef<HTMLElement>(null);
+  const [assistantKeyboard,setAssistantKeyboard]=useState(false);
+  const assistantEnabled=Boolean(assistant);
+  // The only visibility adjustment is a real raised keyboard while editing.
+  // No content queries, scroll listener or collision-driven movement.
+  useEffect(()=>{
+    if(!assistantEnabled)return;
+    const viewport=window.visualViewport;
+    const coarse=window.matchMedia("(pointer: coarse)");
+    const update=()=>{
+      const active=document.activeElement;
+      const editing=active?.closest("[data-workspace-main]")&&active.matches("input:not([type=button]):not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]");
+      setAssistantKeyboard(Boolean(editing&&coarse.matches&&viewport&&Math.abs(viewport.scale-1)<.05&&window.innerHeight-viewport.height-viewport.offsetTop>80));
+    };
+    viewport?.addEventListener("resize",update);
+    document.addEventListener("focusin",update);document.addEventListener("focusout",update);
+    update();
+    return ()=>{viewport?.removeEventListener("resize",update);document.removeEventListener("focusin",update);document.removeEventListener("focusout",update);};
+  },[assistantEnabled]);
+  useLayoutEffect(()=>{if(assistantEnabled)mainRef.current?.scrollTo({top:0,behavior:"instant"});},[view,assistantEnabled]);
   const { user, logout } = useAuth();
   const activities = useWorkspaceActivities();
   const personalized = role==="madam" && hasPersonalizedWorkspace(activities);
@@ -466,7 +486,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
 
   return (
     <DialogPrimitive.Root open={moreOpen} onOpenChange={changeMore}>
-    <div className="studio-shell studio-professional clean-workspace min-h-dvh flex flex-col md:flex-row" data-ui-clean-dashboard={cleanOwnerDashboard?"true":undefined}>
+    <div className="studio-shell studio-professional clean-workspace min-h-dvh flex flex-col md:flex-row" data-ui-clean-dashboard={cleanOwnerDashboard?"true":undefined} data-assistant-shelf-enabled={assistant?"true":undefined} data-assistant-keyboard={assistantKeyboard?"true":undefined}>
       <SkipLink target="studio-main" />
       <ForcePasswordChange />
       {/* ─── Large-screen navigation ─────────────────────────────
@@ -504,7 +524,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
       </aside>
 
       {/* One responsive title bar for the entire studio workspace. */}
-      <main id="studio-main" tabIndex={-1} data-workspace-main data-sidebar-open={!sidebarHidden?"true":undefined} data-sidebar-collapsed={sidebarHidden?"true":undefined} className={cn("flex-1 pl-safe pr-safe pb-mobile-nav lg:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", sidebarHidden?"lg:pl-[72px]":"lg:pl-[240px] xl:pl-[272px]")}>
+      <main ref={mainRef} id="studio-main" tabIndex={-1} data-workspace-main data-sidebar-open={!sidebarHidden?"true":undefined} data-sidebar-collapsed={sidebarHidden?"true":undefined} className={cn("flex-1 pl-safe pr-safe pb-mobile-nav lg:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", sidebarHidden?"lg:pl-[72px]":"lg:pl-[240px] xl:pl-[272px]")}>
         <WorkspaceHeader showDesktopLogo={false} title={cleanOwnerDashboard?"Dashboard":view==="dashboard"?shopDisplayName:pageTitle} brand={cleanOwnerDashboard?shopDisplayName:view==="dashboard"?"Sewsiness":shopDisplayName} overview={cleanOwnerDashboard}
           mobileLeading={<DialogPrimitive.Trigger asChild><button type="button" data-workspace-menu-trigger aria-label="Workspace menu" title="Workspace menu" className="grid size-11 shrink-0 place-items-center rounded-lg border border-[#D8C8CE] bg-white text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]"><Menu className="size-5" aria-hidden="true" strokeWidth={1.8}/></button></DialogPrimitive.Trigger>}
           leading={<button type="button" data-workspace-sidebar-toggle onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"} title={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"} className="grid size-11 shrink-0 place-items-center rounded-lg border border-[#D8C8CE] bg-white text-[#800020] hover:bg-[#F6ECEF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
@@ -600,6 +620,10 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           <WorkspaceNavigationContext.Provider value={menuSections}>{children}</WorkspaceNavigationContext.Provider>
         </div>
       </main>
+
+      {assistant&&<div data-studio-assistant-shelf aria-hidden={assistantKeyboard||undefined} inert={assistantKeyboard||undefined}>
+        <WorkspaceNavigationContext.Provider value={menuSections}>{assistant}</WorkspaceNavigationContext.Provider>
+      </div>}
 
       {/* A five-slot maximum on every phone. The complete authorized directory is always one tap away. */}
       <nav data-workspace-bottom-nav data-atelier-motion-dock data-dock-current={dockIndex >= 0 ? "true" : "false"} aria-label="Primary mobile navigation" style={{ "--atelier-dock-x": dockPosition } as CSSProperties} className="fixed inset-x-0 bottom-0 z-30 pb-safe pl-safe pr-safe lg:hidden">
