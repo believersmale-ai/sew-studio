@@ -76,7 +76,7 @@ export async function PUT(req:Request){
   const {rows}=await p.query(`select document->>'fabric' as fabric,document->>'reference' as reference from ${TABLE} where shop_id=$1 and author_id=$2 and id=$3 and revision=$4 and kind=$5 and state in ('draft','changes')`,[c.shopId,c.userId,id,rev,kind]);
   return rows[0]??null;
  });
- if(!draft||draft.studioId!==c.shopId||draft.linkedOrderId!==null)return json({error:"Invalid practice draft. Customer orders cannot be linked."},400);
+ if(!draft||draft.studioId!==c.shopId||draft.linkedOrderId!==null||draft.document.planning!==undefined)return json({error:"Invalid practice draft. Customer orders and studio planning cannot be linked."},400);
  const doc={...draft.document,status:"draft"};
  try{
   const args=[c.shopId,c.userId,draft.id,kind,JSON.stringify(doc)];

@@ -90,10 +90,11 @@ function dueSoon(o: Order) { if (!awaitingDelivery(o) || !o.deliveryDate || late
 export default function Orders() {
   const user = useAuth(s=>s.user);
   const [plannerOpen, setPlannerOpen] = useState(false);
+  const params=useNav(s=>s.params);const go=useNav(s=>s.go);
   const owner = user?.role === "madam";
   // Re-key the child on membership/studio change; editable drafts and query
   // state must never move across studio or account boundaries.
-  if (owner && plannerOpen && user?.shopId) return <DesignPlanner key={user.shopId+":"+user.id} studioId={user.shopId} ownerId={user.id} onBack={()=>setPlannerOpen(false)}/>;
+  if (owner && (plannerOpen||params.designPlanner==="1") && user?.shopId) return <DesignPlanner key={user.shopId+":"+user.id} studioId={user.shopId} ownerId={user.id} onBack={()=>{setPlannerOpen(false);if(params.designPlanner==="1")go("orders");}}/>;
   return <OrderList onDesignPlanner={owner ? ()=>setPlannerOpen(true):undefined}/>;
 }
 

@@ -26,7 +26,7 @@ test("isolated Academy practice: mentor publication, learner copy/submission, sc
  }
  try{
   const {migrate}=await import("../scripts/migrate.mjs");await migrate(db,()=>{});
-  const {blankDocument,outlineFactory}=load(path.join(root,"src/lib/design-planner.ts"));
+  const {blankDocument,blankPlanning,outlineFactory}=load(path.join(root,"src/lib/design-planner.ts"));
   const route=load(path.join(root,"src/app/api/academy/practice-designs/route.ts"));
   const origin="https://www.sewsiness.com",endpoint=origin+"/api/academy/practice-designs";
   const shop=await newShop(),otherShop=await newShop();
@@ -45,6 +45,8 @@ test("isolated Academy practice: mentor publication, learner copy/submission, sc
   for(const denied of [null,owner,staff])await expect(denied,"GET",null,"",403);
   await expect(trainer,"PUT",payload,"",403,"https://evil.example");
   await expect(trainer,"PUT",{...payload,linkedOrderId:randomUUID()},"",400);
+  await expect(trainer,"PUT",{...payload,document:{...document,planning:{...blankPlanning(),customerId:randomUUID()}}},"",400);
+  await expect(trainer,"PUT",{...payload,document:{...document,planning:blankPlanning()}},"",400);
   const exercise=(await expect(trainer,"PUT",payload,"")).design;
   assert.equal(exercise.kind,"exercise");assert.equal(exercise.state,"draft");
   await expect(trainee,"GET",null,"?id="+exercise.id,404);

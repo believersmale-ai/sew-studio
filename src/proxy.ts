@@ -14,6 +14,7 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (/^\/(?:management(?:\/|$)|api\/business(?:\/|$))/.test(pathname) && process.env.SEW_BUSINESS_PORTAL_ENABLED!=="1") return NextResponse.json({error:"Not found."},{status:404,headers:{"Cache-Control":"private, no-store"}});
   // Refuse the synthetic lab before any normal admin/auth/database checks
   // in a production build; Next streaming notFound alone can return HTTP 200.
   if (/^\/(?:api\/)?admin\/pilot-feedback(?:\/|$)/.test(pathname) && !syntheticFeedbackEnabled(process.env)) {

@@ -29,11 +29,12 @@ test("fabric and reference are verified raster JPEGs; malformed photos refused",
  assert.equal(await server.parseDesignRequest(req({...body,extra:"x".repeat(1_000_000)})),null);
 });
 test("owner routes reject wrong role, wrong studio and cross-studio order; all persisted reads/writes scoped",async()=>{
- let role="madam",auth=true,revision=null,row=null,queries=[],allowLink=false;
+ let role="madam",auth=true,revision=null,row=null,queries=[],allowLink=false,allowCustomer=false;
  const route=load("src/app/api/design-plans/route.ts",{
   "@/lib/role-access.guard":{requireAccess:async()=>auth?{ctx:{role,shopId:shop,userId:owner,db:{run:async(sql,args)=>{
    queries.push({sql,args});
    if(sql.includes("from public.orders"))return allowLink?[{id:args[1]}]:[];
+   if(sql.includes("from public.customers"))return allowCustomer?[{id:args[1]}]:[];
    if(sql.includes("insert into public.studio_design_plans")){if(row)return[];revision=randomUUID();row={id,revision,linkedOrderId:args[3],document:JSON.parse(args[4])};return[row];}
    if(sql.includes("update public.studio_design_plans")){if(args[5]!==revision)return[];revision=randomUUID();row={...row,revision,linkedOrderId:args[3],document:JSON.parse(args[4])};return[row];}
    if(sql.includes("select document->>$4"))return [];
@@ -48,9 +49,11 @@ test("owner routes reject wrong role, wrong studio and cross-studio order; all p
  role="staff";assert.equal((await route.PUT(req(write()))).status,403);role="madam";
  assert.equal((await route.PUT(req({...write(),studioId:other}))).status,409);
  assert.equal((await route.PUT(req({...write(),linkedOrderId:other}))).status,400);
+ assert.equal((await route.PUT(req(write({...doc(),planning:{...lib.blankPlanning(),customerId:other}})))).status,400);
+ assert.ok(lib.designDocumentSchema.safeParse(doc()).success,"legacy document without planning remains valid");
  const first=await route.PUT(req(write()));assert.equal(first.status,200);const saved=(await first.json()).design;assert.equal(saved.document.title,"Sample wrap");
  assert.equal((await route.PUT(req(write()))).status,409);
- const next=await route.PUT(req({...write(),revision:saved.revision,document:{...doc(),title:"Changed"}}));assert.equal(next.status,200);
+ allowCustomer=true;const next=await route.PUT(req({...write(),revision:saved.revision,document:{...doc(),title:"Changed",planning:{...lib.blankPlanning(),customerId:owner,audience:"unisex"}}}));assert.equal(next.status,200);assert.equal((await next.json()).design.document.planning.customerId,owner);assert.ok(queries.some(q=>q.sql.includes("from public.customers")&&q.args[0]===shop&&q.args[1]===owner));
  assert.equal((await route.PUT(req({...write(),revision:saved.revision}))).status,409);
  assert.equal((await route.GET(new Request(origin+"/api/design-plans?id="+id))).status,200);
  for(const q of queries.filter(x=>x.sql.includes("studio_design_plans"))){assert.equal(q.args[0],shop);assert.equal(q.args[1],owner);}

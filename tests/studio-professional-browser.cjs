@@ -87,6 +87,10 @@ async function check(page,key,width,role) {
         assert.equal(await menu.locator('[data-nav-destination="dashboard"]').count(),1);
         if(capture&&width===390)await page.screenshot({path:path.join(capture,`${role}-menu.png`),animations:"disabled"});
         await page.keyboard.press("Escape");await menu.waitFor({state:"hidden"});
+        // Radix FocusScope restores focus in its deferred unmount callback.
+        // A hidden drawer does not yet guarantee focus restoration; require the
+        // same precise target within a bounded time rather than racing it.
+        await page.waitForFunction(()=>document.activeElement===document.querySelector("[data-workspace-menu-trigger]"),null,{timeout:2000});
         assert.ok(await trigger.evaluate(el=>el===document.activeElement),"focus returns to menu trigger");
       }
       if(!mobile){
