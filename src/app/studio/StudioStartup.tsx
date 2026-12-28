@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { BrandMark } from "@/components/atelier/BrandMark";
 
 /** One consistent, public-facing brand treatment; no session or studio data. */
 function StartupFrame({ children, loading = false }: { children: React.ReactNode; loading?: boolean }) {
@@ -23,7 +22,9 @@ function StartupFrame({ children, loading = false }: { children: React.ReactNode
 function StartupBrand() {
   return (
     <div role="img" aria-label="Sewsiness" className="inline-flex items-center gap-3 text-left">
-      <BrandMark size={72} className="shrink-0 drop-shadow-[0_2px_4px_rgba(20,0,5,.65)]" />
+      {/* Static local asset: no responsive optimizer request can change or abort
+          its source during the loading-to-gateway transition. */}
+      <img src="/brand/sewsiness-mark.png" alt="" width={32} height={72} className="h-[72px] w-auto shrink-0 drop-shadow-[0_2px_4px_rgba(20,0,5,.65)]" decoding="async" fetchPriority="high" />
       <div aria-hidden="true">
         <p className="font-serif text-[2rem] font-semibold leading-none tracking-tight text-[#F2D49A]">Sewsiness</p>
         <p className="mt-1 text-[.65rem] font-medium leading-tight tracking-wide text-[#FFF4F0]">Fashion Atelier Management</p>

@@ -30,8 +30,16 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         });
         await page.goto(new URL("/app", base).href);
         const loading = page.locator('[data-studio-startup="loading"]');
+        // Wait for actual decoded local artwork, not a transient srcset candidate.
+        const decodedBrand = async (frame) => {
+          const image = frame.getByRole("img", { name: "Sewsiness" }).locator("img");
+          await image.waitFor();
+          await page.waitForFunction(el => el.complete && el.naturalWidth > 0, await image.elementHandle());
+          await image.evaluate(img => img.decode());
+          assert.equal(await image.getAttribute("src"), "/brand/sewsiness-mark.png");
+        };
         await loading.waitFor();
-        await loading.getByRole("img", { name: "Sewsiness" }).locator("img").evaluate(img => img.decode());
+        await decodedBrand(loading);
         assert.equal(await loading.getByRole("img", { name: "Sewsiness" }).count(), 1);
         assert.equal(await page.getByText("Synthetic Atelier", { exact: true }).count(), 0);
         assert.equal(await page.locator("#panel-login").count(), 0);
@@ -45,7 +53,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
         releaseSession();
         const intro = page.locator('[data-studio-startup="ready"]');
         await intro.waitFor();
-        await intro.getByRole("img", { name: "Sewsiness" }).locator("img").evaluate(img => img.decode());
+        await decodedBrand(intro);
         await intro.getByRole("heading", { name: "Your atelier, in focus." }).waitFor();
         const cta = intro.getByRole("button", { name: "Continue to sign in" });
         assert.equal(await cta.count(), 1);
