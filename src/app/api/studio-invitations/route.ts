@@ -5,6 +5,7 @@ import {sendEmailDetailed} from "@/lib/mailer";
 import {getSettings} from "@/lib/integration-settings";
 import {getAppBaseUrl} from "@/lib/website-content.server";
 import {normalizeEmail} from "@/lib/identity";
+import {isInvitationOriginAllowed} from "@/lib/invitation-origin";
 export async function GET(){
  const db=await createRequestClient();
  const user=await db.auth.lookup();
@@ -13,7 +14,7 @@ export async function GET(){
  return Response.json(rows,{headers:{"Cache-Control":"no-store"}});
 }
 export async function POST(req:Request){
- if(req.headers.get("origin")!==new URL(req.url).origin)return Response.json({error:"Invalid origin"},{status:403});
+ if(!isInvitationOriginAllowed(req))return Response.json({error:"Invalid origin"},{status:403});
  const ctx=await getTenant();
  if(!ctx||ctx.role!=="madam")return Response.json({error:"Owner access required"},{status:403});
  const b=await req.json().catch(()=>null);
@@ -55,7 +56,7 @@ export async function POST(req:Request){
  return Response.json({id:result.rows[0].id,status:"pending",delivery},{status:201});
 }
 export async function PATCH(req:Request){
- if(req.headers.get("origin")!==new URL(req.url).origin)return Response.json({error:"Invalid origin"},{status:403});
+ if(!isInvitationOriginAllowed(req))return Response.json({error:"Invalid origin"},{status:403});
  const user=await (await createRequestClient()).auth.lookup();
  if(!user)return Response.json({error:"Unauthorized"},{status:401});
  const b=await req.json().catch(()=>null);

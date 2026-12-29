@@ -1,0 +1,8 @@
+import {getTenant} from "@/lib/db/session";
+import {newPrivacyRequestSchema,withdrawPrivacyRequestSchema} from "@/lib/privacy-rights-policy";
+import {privacyUserState,submitPrivacyRequest,withdrawPrivacyRequest} from "@/lib/privacy-rights.server";
+import {privateResponse as out,validPrivacyMutation,boundedPrivacyBody,privacyFailure} from "@/lib/privacy-request-http";
+export const dynamic="force-dynamic";
+export async function GET(req:Request){try{if(req.headers.get("sec-fetch-site")==="cross-site")return out({error:"Invalid request origin."},403);const ctx=await getTenant();if(!ctx)return out({error:"Unauthorized"},401);return out(await privacyUserState(ctx));}catch(e){return privacyFailure(e);}}
+export async function POST(req:Request){try{if(!validPrivacyMutation(req))return out({error:"Invalid request origin."},403);const ctx=await getTenant();if(!ctx)return out({error:"Unauthorized"},401);const p=newPrivacyRequestSchema.safeParse(await boundedPrivacyBody(req));if(!p.success)return out({error:"Choose a supported request type and confirm."},400);return out(await submitPrivacyRequest(ctx,p.data));}catch(e){return privacyFailure(e);}}
+export async function PATCH(req:Request){try{if(!validPrivacyMutation(req))return out({error:"Invalid request origin."},403);const ctx=await getTenant();if(!ctx)return out({error:"Unauthorized"},401);const p=withdrawPrivacyRequestSchema.safeParse(await boundedPrivacyBody(req));if(!p.success)return out({error:"Review the withdrawal again."},400);return out(await withdrawPrivacyRequest(ctx,p.data.id,p.data.revision,p.data.scope));}catch(e){return privacyFailure(e);}}

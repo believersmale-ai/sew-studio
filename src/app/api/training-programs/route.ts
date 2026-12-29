@@ -1,108 +1,31 @@
+import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import { getTenant } from "@/lib/db/session";
+import { getPool } from "@/lib/db/pool";
+import { studioProgrammes } from "@/lib/academy/studio-programmes";
+import { validateCurriculum } from "@/lib/academy/curriculum";
 import { serializeTrainingProgram } from "@/lib/db/serializers";
+const reply = (body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 
-const PROGRAM_SELECT =
-  "*, units:competency_units(*), created_by:profiles!training_programs_created_by_id_fkey(id, full_name), trainees:profiles!profiles_program_id_fkey(count)";
-
-// GET /api/training-programs — list this shop's curriculum.
-// Everyone in the shop can view (a trainee needs to see the curriculum
-// they're enrolled in), but only trainer/madam can create or edit one.
 export async function GET() {
   try {
-    const ctx = await getTenant();
-    if (!ctx) return Response.json({ error: "Unauthorized" }, { status: 401 });
-
-    const { data: programs, error } = await ctx.db
-      .from("training_programs")
-      .select(PROGRAM_SELECT)
-      .eq("shop_id", ctx.shopId)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-
-    return Response.json(programs.map(serializeTrainingProgram));
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    return Response.json({ error: msg }, { status: 500 });
-  }
+    const ctx=await getTenant();
+    if(!ctx)return reply({error:"Unauthorized"},401);
+    if(!await studioAcademyAccess(ctx))return reply({error:"Apprenticeship access is required."},403);
+    return reply((await studioProgrammes(ctx)).map(({trainees,...p})=>p));
+  }catch{return reply({error:"Unable to load apprenticeship programmes."},500);}
 }
 
-// POST /api/training-programs — create a program (trainer/madam only),
-// optionally with an initial list of competency units.
-export async function POST(req: Request) {
+/** Managers may create their own studio programme; the authenticated scope cannot be overridden. */
+export async function POST(req:Request) {
+  const ctx=await getTenant();
+  if(!ctx)return reply({error:"Unauthorized"},401);
+  if(!["madam","trainer"].includes(ctx.role)||!await studioAcademyAccess(ctx,true))return reply({error:"Studio apprenticeship editing access is required."},403);
+  if(!req||req.headers.get("sec-fetch-site")==="cross-site"||!req.headers.get("content-type")?.startsWith("application/json"))return reply({error:"Invalid request."},400);
+  const b=await req.json().catch(()=>null);
+  const input=b&&validateCurriculum({scope:"studio",shopId:ctx.shopId,name:b.name,level:b.level,weeks:b.durationWeeks,description:b.description??"",units:[]});
+  if(!input||!input.level||!input.weeks)return reply({error:"Enter a name, level and valid duration."},400);
   try {
-    const ctx = await getTenant();
-    if (!ctx) return Response.json({ error: "Unauthorized" }, { status: 401 });
-    if (ctx.role !== "trainer" && ctx.role !== "madam") {
-      return Response.json(
-        { error: "Only a trainer or the studio owner can create a training program." },
-        { status: 403 },
-      );
-    }
-
-    const body = await req.json();
-    const name = String(body?.name ?? "").trim();
-    const level = String(body?.level ?? "").trim();
-    const durationWeeks = Number(body?.durationWeeks);
-    if (!name || !level || !durationWeeks || durationWeeks <= 0) {
-      return Response.json(
-        { error: "name, level and a positive durationWeeks are required." },
-        { status: 400 },
-      );
-    }
-
-    const units = Array.isArray(body?.units) ? body.units : [];
-
-    const { data: program, error } = await ctx.db
-      .from("training_programs")
-      .insert({
-        shop_id: ctx.shopId,
-        name,
-        level,
-        duration_weeks: durationWeeks,
-        description: body?.description ? String(body.description) : null,
-        created_by_id: ctx.userId,
-      })
-      .select("*")
-      .single();
-    if (error) throw error;
-
-    if (units.length > 0) {
-      const { error: unitsError } = await ctx.db.from("competency_units").insert(
-        units.map(
-          (
-            u: {
-              title?: string;
-              code?: string;
-              learningOutcomes?: string;
-              assessmentCriteria?: string;
-              nominalHours?: number;
-            },
-            i: number,
-          ) => ({
-            shop_id: ctx.shopId,
-            program_id: program.id,
-            title: String(u.title ?? "").trim(),
-            code: u.code ? String(u.code) : null,
-            learning_outcomes: String(u.learningOutcomes ?? ""),
-            assessment_criteria: String(u.assessmentCriteria ?? ""),
-            nominal_hours: u.nominalHours != null ? Number(u.nominalHours) : null,
-            order_index: i,
-          }),
-        ),
-      );
-      if (unitsError) throw unitsError;
-    }
-
-    const { data: withUnits, error: refetchError } = await ctx.db
-      .from("training_programs")
-      .select("*, units:competency_units(*)")
-      .eq("id", program.id)
-      .single();
-    if (refetchError) throw refetchError;
-
-    return Response.json(serializeTrainingProgram(withUnits), { status: 201 });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    return Response.json({ error: msg }, { status: 500 });
-  }
+    const {rows}=await getPool().query("insert into public.training_programs(shop_id,name,level,duration_weeks,description,created_by_id) values($1,$2,$3,$4,$5,$6) returning *",[ctx.shopId,input.name,input.level,input.weeks,input.description,ctx.userId]);
+    return reply(serializeTrainingProgram({...rows[0],units:[]}),201);
+  }catch{return reply({error:"Could not create studio programme."},500);}
 }

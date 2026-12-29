@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { ArrowRight, Award, BookOpen, ClipboardCheck, Clock3, PlayCircle } from "lucide-react";
 import { SiteShell, heading } from "@/components/site/SiteShell";
 import { CourseCover } from "@/components/academy/CourseCover";
-import { getLearner } from "@/lib/academy/auth";
-import { getCourse, getProgress } from "@/lib/academy/data";
+import { getVerifiedEmailLearner } from "@/lib/academy/auth";
+import { getTenant } from "@/lib/db/session";
+import { getCourse } from "@/lib/academy/data";
 
 export const dynamic = "force-dynamic";
 
@@ -20,15 +21,13 @@ const ICON = { video: PlayCircle, reading: BookOpen, quiz: ClipboardCheck } as c
 export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
   const course = await getCourse((await params).slug);
   if (!course) notFound();
-  const learner = await getLearner();
-  const progress = learner ? await getProgress(learner.id, course.id) : {};
-  const done = course.lessons.filter((l) => progress[l.id]?.completed).length;
-  const resume = course.lessons.find((l) => !progress[l.id]?.completed) ?? course.lessons[0];
+  const [learner, studio] = await Promise.all([getVerifiedEmailLearner(), getTenant()]);
+  if (learner || studio) redirect(`/academy/learn/${encodeURIComponent(course.slug)}`);
+  const resume = course.lessons[0];
   const sections = course.lessons.reduce<Record<string, typeof course.lessons>>((a, l) => { (a[l.section] ||= []).push(l); return a; }, {});
-  const cta = done === 0 ? "Start the course" : done === course.lessons.length ? "Review the course" : "Continue learning";
   return (
     <SiteShell>
-      <section className="px-5 py-12 sm:px-8 sm:py-20">
+      <section className="px-5 py-9 sm:px-8 sm:py-20">
         <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
           <div>
             <p className="text-sm font-bold text-[#800020]">{course.level}{course.category ? ` · ${course.category}` : ""}</p>
@@ -40,15 +39,14 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
               {course.certificateEnabled && <span className="flex items-center gap-2"><Award className="size-4 text-[#800020]" />Free certificate</span>}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              {resume && <Link href={`/academy/learn/${course.slug}?lesson=${resume.id}`} className="inline-flex h-14 items-center gap-3 rounded-full bg-[#800020] px-8 text-sm font-bold text-white shadow-lg shadow-[#800020]/20 transition hover:-translate-y-0.5 hover:bg-[#650019]">{cta} <ArrowRight className="size-4" /></Link>}
-              {learner && done > 0 && <span className="text-sm font-semibold text-[#5b303c]">{done} of {course.lessons.length} lessons done</span>}
+              {resume && <Link href={`/academy/learn/${course.slug}?lesson=${resume.id}`} className="inline-flex h-14 items-center gap-3 rounded-full bg-[#800020] px-8 text-sm font-bold text-white shadow-lg shadow-[#800020]/20 transition hover:-translate-y-0.5 hover:bg-[#650019]">Enrol in this course <ArrowRight className="size-4" /></Link>}
             </div>
-            {!learner && <p className="mt-4 text-xs text-[#6F565D]">Free. You sign in with your email, and there is no password.</p>}
+            <p className="mt-4 text-xs text-[#6F565D]">Free. You sign in with your email, and there is no password.</p>
           </div>
-          <CourseCover course={course} className="aspect-[5/4] w-full rounded-[1.8rem]" />
+          <CourseCover course={course} className="aspect-[5/4] w-full rounded-xl" />
         </div>
       </section>
-      <section className="bg-white px-5 py-16 sm:px-8 sm:py-24">
+      <section className="bg-white px-5 py-10 sm:px-8 sm:py-24">
         <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1fr_1.1fr]">
           <div>
             <h2 className={`${heading} text-4xl font-semibold text-[#35121d]`}>About this course</h2>

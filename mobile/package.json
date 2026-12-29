@@ -1,11 +1,22 @@
 {
-  "name": "sewsiness-android",
+  "name": "sewsiness-mobile",
   "private": true,
   "version": "1.0.0",
-  "description": "Android (APK) wrapper for the Sewsiness web app, built by GitHub Actions.",
+  "description": "Sewsiness iOS and Android development wrapper",
   "dependencies": {
     "@capacitor/android": "^7.4.0",
     "@capacitor/cli": "^7.4.0",
-    "@capacitor/core": "^7.4.0"
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/ios": "^7.4.0"
+  },
+  "scripts": {
+    "sync:android": "cap sync android",
+    "sync:ios": "cap sync ios",
+    "assets:generate": "capacitor-assets generate --iconBackgroundColor '#580F2B' --iconBackgroundColorDark '#580F2B' --splashBackgroundColor '#FAF4EA' --splashBackgroundColorDark '#FAF4EA' --logoSplashScale 0.30",
+    "artwork:prepare": "node prepare-launch-artwork.cjs"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "sharp": "^0.32.6"
   }
 }

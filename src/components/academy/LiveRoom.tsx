@@ -98,7 +98,7 @@ export function LiveRoom({ id }: { id: string }) {
         </span>
         {isHost && <span className="rounded-full bg-[#3b0a18] px-3 py-1.5 text-xs font-bold text-[#f2c14e]">You are the host</span>}
       </div>
-      <h1 className="mt-3 font-[family-name:var(--font-serif)] text-4xl font-semibold leading-tight text-[#35121d] sm:text-5xl">{s.title}</h1>
+      <h1 className="mt-3 font-[family-name:var(--font-sans)] text-4xl font-semibold leading-tight text-[#35121d] sm:text-5xl">{s.title}</h1>
       <p className="mt-2 text-sm text-[#6F565D]">{when} · {s.durationMinutes} minutes{s.presenter ? ` · with ${s.presenter}` : ""}</p>
 
       {!signedIn ? (
@@ -112,7 +112,7 @@ export function LiveRoom({ id }: { id: string }) {
               <div className="rounded-2xl bg-[#3b0a18] p-8 text-center text-white sm:p-12">
                 <p className="text-sm text-white/70">This class opens in</p>
                 <div className="mt-5 flex justify-center gap-3 sm:gap-5" role="timer" aria-live="off">
-                  {parts.map(([n, label]) => <div key={label} className="min-w-16 rounded-xl bg-white/10 px-3 py-4"><p className="font-[family-name:var(--font-serif)] text-4xl font-semibold tabular-nums sm:text-5xl">{pad(n)}</p><p className="mt-1 text-xs text-white/70">{label}</p></div>)}
+                  {parts.map(([n, label]) => <div key={label} className="min-w-16 rounded-xl bg-white/10 px-3 py-4"><p className="font-[family-name:var(--font-sans)] text-4xl font-semibold tabular-nums sm:text-5xl">{pad(n)}</p><p className="mt-1 text-xs text-white/70">{label}</p></div>)}
                 </div>
                 {s.startsAt && <a href={ics(s)} download="sewsiness-class.ics" className="mt-8 inline-flex h-11 items-center gap-2 rounded-full bg-[#f2c14e] px-6 text-sm font-bold text-[#3b0a18]"><CalendarPlus className="size-4" /> Add to my calendar</a>}
                 <p className="mx-auto mt-5 max-w-md text-xs leading-6 text-white/65">Keep this page open. The class starts by itself at the time above, and the chat is already open for early questions.</p>

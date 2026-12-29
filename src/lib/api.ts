@@ -14,6 +14,21 @@ export function setOnSessionExpired(cb: () => void) {
 // a slow connection but still finite.
 const DEFAULT_TIMEOUT_MS = 20_000;
 
+// Older mobile WebViews may not implement AbortSignal.timeout.
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), ms);
+  return controller.signal;
+}
+
+export class ApiHttpError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiHttpError";
+  }
+}
+
 export async function api<T>(
   path: string,
   init?: RequestInit
@@ -22,7 +37,7 @@ export async function api<T>(
   try {
     res = await fetch(path, {
       ...init,
-      signal: init?.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+      signal: init?.signal ?? timeoutSignal(DEFAULT_TIMEOUT_MS),
       credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
@@ -47,7 +62,7 @@ export async function api<T>(
       onSessionExpired();
     }
     const text = await res.text().catch(() => "");
-    throw new Error(`${res.status} ${res.statusText} — ${text}`);
+    throw new ApiHttpError(res.status, `${res.status} ${res.statusText} — ${text}`);
   }
   return res.json() as Promise<T>;
 }
@@ -78,5 +93,6 @@ export function apiErrorMessage(err: unknown, fallback = "Something went wrong. 
       /* not JSON */
     }
   }
+  if (raw === "That\u0027s taking too long — check your connection and try again." || raw === "Couldn\u0027t reach the server. Check your connection and try again.") return raw;
   return fallback;
 }

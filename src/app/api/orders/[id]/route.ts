@@ -3,8 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/db/database.types";
 import { getPool } from "@/lib/db/pool";
 import { getTenant } from "@/lib/db/session";
+import { studioDataAccess, scopedOrder, scopedTask, type StudioDataPolicy } from "@/lib/studio-data-access";
 import { notifyCustomer, statusChangeMessage } from "@/lib/notify";
-import { serializeOrder, serializeTask } from "@/lib/db/serializers";
 import {
   ALL_STAGES,
   applyStageState,
@@ -22,16 +22,17 @@ function sortByDate<T extends { date: string }>(rows: T[] | null | undefined) {
   return [...(rows ?? [])].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 }
 
-function serializeFullOrder(o: Record<string, any>) {
+function serializeFullOrder(o: Record<string, any>,policy: StudioDataPolicy,userId:string) {
   return {
-    ...serializeOrder({
+    ...scopedOrder({
       ...o,
       payments: sortByDate(o.payments),
       fittings: sortByDate(o.fittings),
-    }),
+    },policy),
     tasks: [...(o.tasks ?? [])]
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .map(serializeTask),
+      .filter(t=>policy.allOrders || t.staff_id===userId)
+      .map(t=>scopedTask(t,policy.owner)),
   };
 }
 
@@ -44,7 +45,10 @@ export async function GET(
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  const canSeeAll = ctx.role === "madam" || ctx.role === "trainer";
+  const policy = await studioDataAccess(ctx);
+  const key = req.nextUrl.searchParams.get("scope")==="board" ? "board" : "orders";
+  if (!policy?.access(key).view) return NextResponse.json({error:"Order access is not enabled."},{status:403});
+  const canSeeAll = policy.allOrders;
   let query = ctx.db.from("orders").select(ORDER_SELECT).eq("id", id).eq("shop_id", ctx.shopId);
   if (!canSeeAll) {
     query = query.or(`assigned_staff_id.eq.${ctx.userId},assigned_staff_id.is.null`);
@@ -53,7 +57,7 @@ export async function GET(
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
-  return NextResponse.json(serializeFullOrder(order));
+  return NextResponse.json(serializeFullOrder(order,policy,ctx.userId));
 }
 
 // PATCH /api/orders/[id] — partial update (esp. status)
@@ -65,7 +69,10 @@ export async function PATCH(
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  const canSeeAll = ctx.role === "madam" || ctx.role === "trainer";
+  const policy = await studioDataAccess(ctx);
+  const key = req.nextUrl.searchParams.get("scope")==="board" ? "board" : "orders";
+  if (!policy?.access(key).edit) return NextResponse.json({error:"Order editing is not enabled."},{status:403});
+  const canSeeAll = policy.allOrders;
   let existingQuery = ctx.db
     .from("orders")
     .select("id, status, production_stage, production_log, customer_id, garment_design")
@@ -83,6 +90,7 @@ export async function PATCH(
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "A valid update is required." }, { status: 400 });
   }
+  if (key==="board" && !policy.owner && Object.keys(body).some(k=>!["status","productionStage","stageUpdate"].includes(k))) return NextResponse.json({error:"Board may only change production status."},{status:403});
   // Production roles (staff/trainer/trainee) move orders along; money, customer,
   // assignment, scheduling and priority stay owner-only. Enforced here, not just in the UI.
   if (ctx.role !== "madam") {
@@ -237,7 +245,7 @@ export async function PATCH(
     });
   }
 
-  return NextResponse.json(serializeFullOrder(updated));
+  return NextResponse.json(serializeFullOrder(updated,policy,ctx.userId));
 }
 
 // DELETE /api/orders/[id] → { ok: true }

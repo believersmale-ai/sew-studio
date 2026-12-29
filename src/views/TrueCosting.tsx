@@ -84,12 +84,12 @@ export default function TrueCosting() {
 
   if (!canSee) {
     return (
-      <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[820px] mx-auto w-full">
-        <PageHeader eyebrow="Pricing" eyebrowIcon={Calculator} title="True Costing" />
+      <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[820px] mx-auto w-full">
+        <PageHeader eyebrow="Pricing" eyebrowIcon={Calculator} title="True cost" />
         <SectionCard>
           <EmptyState
             icon={Lock}
-            title="True Costing is for the studio owner"
+            title="True cost is for the studio owner"
             description="Costs and prices are only shown to the owner."
           />
         </SectionCard>
@@ -111,12 +111,12 @@ export default function TrueCosting() {
   const blended = totalCost > 0 ? (totalPrice / totalCost - 1) * 100 : null;
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1180px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1180px] mx-auto w-full">
       <PageHeader
         eyebrow="Pricing"
         eyebrowIcon={Calculator}
-        title="True Costing"
-        subtitle="Compare each order’s current selling price with recorded costs, allocated overhead and estimated profit or loss."
+        title="True cost"
+        subtitle="Profit estimates include recorded costs and allocated overhead."
         actions={
           <div className="flex flex-wrap gap-2">
             <PremiumButton variant="outline" size="md" onClick={() => go("settings")}>
@@ -129,7 +129,7 @@ export default function TrueCosting() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-4 mb-5">
         <Tile icon={Percent} label="Default mark-up" value={`${markup}%`} note="On top of true cost. Change it in Settings." />
         <Tile
           icon={Coins}
@@ -150,7 +150,7 @@ export default function TrueCosting() {
         />
       </div>
 
-      <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-4 @min-[620px]:grid-cols-3">
         <Tile icon={Coins} label="Estimated order profit" value={formatCurrency(netEstimatedProfit,currency)} note="Selling prices less entered production costs and allocated overhead." warn={netEstimatedProfit<0}/>
         <Tile icon={TrendingUp} label="Orders in profit" value={String(profitableCount)} note="Based on currently recorded costs and prices."/>
         <Tile icon={Calculator} label="Orders at a loss" value={String(lossCount)} note="Review pricing and any missing costs." warn={lossCount>0}/>
@@ -162,7 +162,7 @@ export default function TrueCosting() {
           <div className="flex flex-wrap items-baseline gap-3"><strong className="text-2xl text-[#800020]">{accuracy?.accuracyPercent==null?"—":`${accuracy.accuracyPercent}%`}</strong><span className="text-sm text-stone-600">of reconciled orders were within 10% of their original estimated cost ({accuracy?.accurate??0} of {accuracy?.total??0})</span></div>
           {!!accuracy?.trend.length && <div className="space-y-2">
             <h3 className="text-sm font-semibold text-[#35121d]">Quote accuracy over time</h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{accuracy.trend.map(month=><div key={month.month} className="rounded-xl border border-[#EADDE0] p-3">
+            <div className="grid min-w-0 gap-3 @min-[440px]:grid-cols-2 @min-[760px]:grid-cols-3">{accuracy.trend.map(month=><div key={month.month} className="min-w-0 break-words rounded-xl border border-[#EADDE0] p-3">
               <p className="text-xs font-semibold text-stone-500">{month.month} · {month.total} reconciled</p>
               <p className="mt-1 text-xl font-semibold text-[#800020]">{month.accuracyPercent}% within 10%</p>
               <p className="mt-1 text-xs text-stone-600">Final profit: {formatCurrency(month.profit,currency)}</p>
@@ -172,8 +172,8 @@ export default function TrueCosting() {
         </div>
       </SectionCard>}
       <SectionCard title="Orders: cost vs price and estimated profit">
-        <div className="grid gap-2 p-3 sm:grid-cols-2"><input aria-label="Search costed orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 rounded-lg border p-2 text-sm"/><select aria-label="Profitability filter" value={filter} onChange={e=>setFilter(e.target.value)} className="rounded-lg border p-2 text-sm"><option value="all">All orders</option><option value="profit">Profitable</option><option value="loss">Loss-making</option><option value="even">Break-even</option></select></div>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 text-sm text-stone-600"><span role="status">{shown.length} of {rows.length} costed orders</span><button type="button" className="min-h-10 text-[#800020] underline" onClick={()=>{setSearch("");setFilter("all")}}>Reset filters</button></div>
+        <div className="grid gap-2 p-3 sm:grid-cols-2"><input aria-label="Search costed orders" placeholder="Search garment or customer" value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 min-h-12 rounded-xl border p-2 text-base"/><select aria-label="Profitability filter" value={filter} onChange={e=>setFilter(e.target.value)} className="w-full min-w-0 min-h-12 rounded-xl border p-2 text-base"><option value="all">All orders</option><option value="profit">Profitable</option><option value="loss">Loss-making</option><option value="even">Break-even</option></select></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 text-sm text-stone-600"><span role="status">{shown.length} of {rows.length} costed orders</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setFilter("all")}}>Reset filters</button></div>
         {rows.length > 0 && shown.length === 0 && <p className="p-3 text-sm text-stone-500">No orders match these filters.</p>}
         {isLoading ? (
           <p className="p-6 text-sm text-stone-400">Loading…</p>
@@ -189,8 +189,10 @@ export default function TrueCosting() {
             }
           />
         ) : (
-          <div className="overflow-x-auto" role="region" aria-label="Cost versus price by order" tabIndex={0}>
-            <table className="w-full text-sm">
+          <div className="min-w-0 max-w-full">
+            <p className="px-4 pb-2 text-sm text-stone-600 lg:hidden">Swipe sideways to see all cost columns.</p>
+            <div className="min-w-0 max-w-full overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]" role="region" aria-label="Cost versus price by order" tabIndex={0}>
+            <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="text-left">
                   <th className="px-4 py-2.5">Order</th>
@@ -244,6 +246,7 @@ export default function TrueCosting() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </SectionCard>
@@ -265,7 +268,7 @@ function Tile({
   warn?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-[#E4DEDD] bg-white p-4">
+    <div className="rounded-lg border border-[#E4DEDD] bg-white p-4 clean-surface">
       <div className="flex items-center gap-2 text-sm font-medium text-stone-600">
         <Icon className="w-4 h-4 text-stone-400" /> {label}
       </div>

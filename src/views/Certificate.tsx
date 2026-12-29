@@ -1,5 +1,6 @@
 "use client";
 
+import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -118,7 +119,7 @@ export default function Certificate() {
   const { isTrainee, isOwner, isTrainer } = useRole();
 
   return (
-    <div className="p-5 md:p-8 max-w-[1200px] mx-auto w-full">
+    <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
       <style dangerouslySetInnerHTML={{ __html: PRINT_STYLES }} />
       {user && isTrainee() ? (
         <TraineeCertificate traineeId={user.id} />
@@ -156,12 +157,13 @@ function TraineeCertificate({ traineeId }: { traineeId: string }) {
 
   const cert = certsQ.data?.[0] ?? null;
 
+  if(certsQ.isError)return <CleanError title="Could not load your certificate" retry={()=>void certsQ.refetch()}/>;
   return (
     <>
       <PageHeader
         eyebrow="My apprenticeship"
         eyebrowIcon={Award}
-        title="My Certificate"
+        title="My certificate"
         subtitle="Your official certificate of apprenticeship completion."
       />
       <LearningTabs current="certificate" />
@@ -232,6 +234,7 @@ function OwnerCertificate() {
     },
   });
 
+  if(usersQ.isError)return <CleanError title="Could not load trainees" retry={()=>void usersQ.refetch()}/>;
   return (
     <>
       <PageHeader
@@ -298,7 +301,7 @@ function OwnerCertificate() {
         ) : (
           <>
             {/* Mobile: Select dropdown */}
-            <div className="md:hidden">
+            <div className="w-full">
               <Select
                 value={activeTraineeId ?? undefined}
                 onValueChange={(v) => go("certificate", { id: v })}
@@ -326,52 +329,7 @@ function OwnerCertificate() {
               </Select>
             </div>
 
-            {/* Desktop: chips row */}
-            <div className="hidden md:flex gap-3 overflow-x-auto pb-1">
-              {trainees.map((t) => {
-                const active = t.id === activeTraineeId;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => go("certificate", { id: t.id })}
-                    aria-pressed={active}
-                    className={cn(
-                      "group shrink-0 flex items-center gap-3 rounded-xl border px-3 py-2 transition-all duration-200",
-                      active
-                        ? "bg-[#800020] border-[#650019] text-white"
-                        : "bg-white border-[#EEDFE3] text-[#2F151B] hover:border-[#800020]/30 hover:bg-[#FCF8F9] elevate-sm lift"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "w-9 h-9 rounded-full flex items-center justify-center font-display font-semibold text-sm shrink-0",
-                        active
-                          ? "bg-white/15 text-white"
-                          : "bg-gradient-to-br text-white " +
-                            gradientFor(t.fullName)
-                      )}
-                    >
-                      {initialOf(t.fullName)}
-                    </span>
-                    <span className="text-left">
-                      <span className="block text-sm font-medium leading-tight">
-                        {t.fullName}
-                      </span>
-                      <span
-                        className={cn(
-                          "block text-[11px] uppercase tracking-[0.16em]",
-                          active ? "text-white/70" : "text-stone-400"
-                        )}
-                      >
-                        Trainee
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
+            </>
         )}
       </SectionCard>
 
@@ -397,7 +355,7 @@ function OwnerCertificate() {
             <EmptyState
               icon={Award}
               title="Pick a trainee to begin"
-              description="Choose an apprentice above to view, issue, or revoke their apprenticeship certificate."
+              description="Select an apprentice."
             />
           </SectionCard>
         )
@@ -414,7 +372,7 @@ function SelectedTraineeHeader({
   onClear: () => void;
 }) {
   return (
-    <div className="surface-premium border border-[#EEDFE3] rounded-lg elevate-sm lift p-5 mb-6 flex items-center gap-4 animate-fade-in-up no-print">
+    <div className="surface-premium border border-[#EEDFE3] rounded-lg elevate-sm lift p-5 mb-6 flex items-center gap-4 animate-fade-in-up motion-reduce:animate-none no-print">
       <div
         className={cn(
           "w-14 h-14 rounded-full bg-gradient-to-br flex items-center justify-center text-white font-display font-semibold text-xl shrink-0 shadow-sm",
@@ -426,7 +384,7 @@ function SelectedTraineeHeader({
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <h2 className="font-display font-semibold text-[#2F151B] text-xl leading-tight">
+          <h2 className="font-sans font-semibold text-[#2F151B] text-xl leading-tight">
             {trainee.fullName}
           </h2>
           <StatusBadge status="Trainee" />
@@ -520,6 +478,7 @@ function CertificateForTrainee({
     },
   });
 
+  if(certsQ.isError||logsQ.isError)return <CleanError title="Could not load certificate information" retry={()=>{void certsQ.refetch();void logsQ.refetch()}}/>;
   if (certsQ.isLoading || logsQ.isLoading) {
     return (
       <div className="grid gap-4">
@@ -615,7 +574,7 @@ function IssuePanel({
       title="Apprenticeship status"
       bodyClassName="p-5 sm:p-6"
       accent
-      className="no-print animate-fade-in-up"
+      className="no-print animate-fade-in-up motion-reduce:animate-none"
       action={
         <PremiumButton
           size="sm"
@@ -626,7 +585,7 @@ function IssuePanel({
         </PremiumButton>
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6 items-start">
+      <div className="grid grid-cols-1 @min-[720px]:grid-cols-[auto_minmax(0,1fr)] gap-6 items-start">
         {/* Trainee identity */}
         <div className="flex items-center gap-3">
           <div
@@ -639,7 +598,7 @@ function IssuePanel({
             {initialOf(trainee.fullName)}
           </div>
           <div>
-            <div className="font-display font-semibold text-[#2F151B] text-lg leading-tight">
+            <div className="font-sans font-semibold text-[#2F151B] text-lg leading-tight">
               {trainee.fullName}
             </div>
             <div className="text-xs uppercase tracking-[0.18em] text-stone-400 mt-1">
@@ -649,7 +608,7 @@ function IssuePanel({
         </div>
 
         {/* Training summary */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-3">
           <SummaryStat label="Training logs" value={totalLogs} />
           <SummaryStat
             label="Proficient skills"
@@ -711,7 +670,7 @@ function SummaryStat({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-[#EEDFE3] bg-white p-3">
+    <div className="rounded-lg border border-[#EEDFE3] bg-white p-3 clean-surface">
       <div className="text-[11px] uppercase tracking-[0.18em] text-stone-400">
         {label}
       </div>
@@ -786,7 +745,7 @@ function IssueDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg no-print">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl text-[#2F151B] flex items-center gap-2">
+          <DialogTitle className="font-sans text-xl text-[#2F151B] flex items-center gap-2">
             <Award className="w-5 h-5 text-[#800020]" />
             Issue certificate
           </DialogTitle>
@@ -908,7 +867,7 @@ function CertificateStage({
   revoking: boolean;
 }) {
   return (
-    <div className="animate-fade-in-up">
+    <div className="animate-fade-in-up motion-reduce:animate-none">
       <div className="print-area">
         <CertificateCard cert={cert} />
       </div>
@@ -999,7 +958,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
             <Scissors className="w-5 h-5 text-[#800020]" />
           </div>
           <div
-            className="font-display font-semibold text-[#2F151B] mt-2.5"
+            className="font-sans font-semibold text-[#2F151B] mt-2.5"
             style={{ fontSize: "clamp(20px, 2.4vw, 26px)" }}
           >
             Madam Studio
@@ -1012,12 +971,12 @@ function CertificateCard({ cert }: { cert: Certificate }) {
         {/* Title block */}
         <div className="mt-8 sm:mt-10">
           <h1
-            className="font-display font-semibold text-[#800020] leading-[1.05]"
+            className="font-sans font-semibold text-[#800020] leading-[1.05]"
             style={{ fontSize: "clamp(30px, 4.2vw, 48px)" }}
           >
             Certificate of Apprenticeship
           </h1>
-          <p className="text-xs sm:text-xs uppercase tracking-[0.22em] text-stone-500 mt-3">
+          <p className="text-xs sm:text-xs text-stone-500 mt-3">
             This is to certify that
           </p>
         </div>
@@ -1025,7 +984,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
         {/* Trainee name */}
         <div className="mt-5 sm:mt-6">
           <div
-            className="font-display font-semibold text-[#2F151B] leading-tight"
+            className="font-sans font-semibold text-[#2F151B] leading-tight"
             style={{ fontSize: "clamp(24px, 3.2vw, 38px)" }}
           >
             {cert.trainee?.fullName ?? "Trainee"}
@@ -1084,7 +1043,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
               </div>
               <div className="h-px bg-[#2F151B]/40 w-full max-w-[180px] mb-1.5" />
               <div
-                className="font-display font-semibold text-[#2F151B] leading-tight"
+                className="font-sans font-semibold text-[#2F151B] leading-tight"
                 style={{ fontSize: "clamp(13px, 1.1vw, 16px)" }}
               >
                 {cert.issuedBy?.fullName ?? "—"}
@@ -1104,12 +1063,12 @@ function CertificateCard({ cert }: { cert: Certificate }) {
                 <div className="absolute inset-1 rounded-full border border-[#800020]/30" />
                 <div className="flex flex-col items-center">
                   <span
-                    className="font-display font-semibold text-[#800020] leading-none"
+                    className="font-sans font-semibold text-[#800020] leading-none"
                     style={{ fontSize: "clamp(16px, 1.8vw, 20px)" }}
                   >
                     MS
                   </span>
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-[#800020] mt-0.5">
+                  <span className="text-[11px] text-[#800020] mt-0.5">
                     {year}
                   </span>
                 </div>

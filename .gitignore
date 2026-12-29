@@ -59,3 +59,7 @@ server.log
 # local SQLite database (development only)
 /db/*.db
 /db/*.db-journal
+
+# Local synthetic backup drill evidence (not production backup)
+synthetic-backup-evidence.json
+backup-attempt-evidence.json

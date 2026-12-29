@@ -1,4 +1,5 @@
 "use client";
+import {usePage,PageControls} from "@/components/atelier/PageControls";
 
 /**
  * Portfolio — a luxury lookbook gallery of the atelier's finished pieces.
@@ -79,6 +80,7 @@ export default function Portfolio() {
 
   const portfolio = portfolioQuery.data ?? [];
   const users = usersQuery.data ?? [];
+  const galleryPage=usePage(portfolio,2,effectiveStaffId);
 
   const stats = useMemo(() => {
     const total = portfolio.length;
@@ -99,7 +101,7 @@ export default function Portfolio() {
   const isError = portfolioQuery.isError;
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-[1300px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full">
       <PageHeader
         eyebrow="Our work"
         eyebrowIcon={ImageIcon}
@@ -109,7 +111,7 @@ export default function Portfolio() {
           canSeeAll ? (
             <Select value={staffFilter} onValueChange={setStaffFilter}>
               <SelectTrigger
-                className="w-full sm:w-[200px] h-9 bg-white"
+                className="w-full sm:w-[200px] min-h-12 bg-white"
                 aria-label="Filter by staff member"
               >
                 <SelectValue placeholder="All staff" />
@@ -129,7 +131,7 @@ export default function Portfolio() {
       <LearningTabs current="portfolio" />
 
       {/* Premium stat strip */}
-      <div data-keep-cols className="grid grid-cols-3 gap-3 md:gap-4 mb-6 animate-fade-in-up">
+      <div data-keep-cols className="grid grid-cols-3 gap-3 md:gap-4 mb-6">
         <PremiumMetric
           label="Total Pieces"
           value={<AnimatedNumber value={stats.total} />}
@@ -158,7 +160,7 @@ export default function Portfolio() {
           />
         </SectionCard>
       ) : isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
             <SkeletonCard
               key={i}
@@ -183,15 +185,15 @@ export default function Portfolio() {
           />
         </SectionCard>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {portfolio.map((order, idx) => (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
+          {galleryPage.items.map((order) => (
             <GalleryCard
               key={order.id}
               order={order}
-              index={idx}
               onClick={() => go("order", { id: order.id })}
             />
           ))}
+          <div className="col-span-full"><PageControls {...galleryPage}/></div>
         </div>
       )}
     </div>
@@ -202,11 +204,9 @@ export default function Portfolio() {
 
 function GalleryCard({
   order,
-  index,
   onClick,
 }: {
   order: Order;
-  index: number;
   onClick: () => void;
 }) {
   const garment = order.garmentDesign || "Untitled piece";
@@ -216,22 +216,21 @@ function GalleryCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-left rounded-lg overflow-hidden border border-[#EEDFE3] surface-premium elevate-sm lift group hover:border-[#800020]/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/30 animate-fade-in-up"
-      style={{ animationDelay: `${index * 50}ms` }}
+      className="w-full text-left rounded-lg overflow-hidden border border-[#EEDFE3] bg-white group hover:border-[#800020]/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/30 animate-fade-in-up motion-reduce:animate-none"
       aria-label={`View ${garment} for ${customerName}`}
     >
       {/* Image area — 3/4 portrait lookbook frame */}
       <div className="aspect-[3/4] bg-[#FCF8F9] relative overflow-hidden">
         {order.designImage ? (
           <>
-            <img
+            <img decoding="async"
               src={order.designImage}
               alt={garment}
               loading="lazy"
-              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+              className="absolute inset-0 w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-500 ease-out"
             />
             {/* subtle gradient overlay on hover */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+
           </>
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-3 text-center">
@@ -248,7 +247,7 @@ function GalleryCard({
         <div className="absolute top-2 right-2">
           <StatusBadge
             status={order.status}
-            className="bg-white/95 backdrop-blur-sm shadow-sm"
+            className="bg-white"
           />
         </div>
       </div>

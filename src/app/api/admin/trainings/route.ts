@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
+import { adminHasArea } from "@/lib/admin-access";
 import { getPool } from "@/lib/db/pool";
 import { TRAINING_KINDS, TRAINING_STATUSES, clean, pick, safeUrl } from "@/lib/public-trainings";
 
@@ -13,6 +14,7 @@ const ROW = `select t.id, t.title, t.description, t.presenter, t.kind, t.starts_
 export async function GET() {
   const session = await getSystemAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!adminHasArea(session, "trainings")) return NextResponse.json({ error: "Training administration access required." }, { status: 403 });
   const { rows } = await getPool().query(`${ROW} order by t.starts_at desc nulls first`);
   return NextResponse.json(rows, { headers: { "Cache-Control": "no-store" } });
 }
@@ -20,6 +22,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const session = await getSystemAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!adminHasArea(session, "trainings")) return NextResponse.json({ error: "Training administration access required." }, { status: 403 });
   const b = await req.json().catch(() => ({}));
   const title = clean(b.title, 150);
   if (!title) return NextResponse.json({ error: "Give the session a title." }, { status: 400 });

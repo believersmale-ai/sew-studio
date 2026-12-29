@@ -1,6 +1,8 @@
 import type { Database } from "@/lib/db/database.types";
 import { getTenant } from "@/lib/db/session";
-import { serializeTask } from "@/lib/db/serializers";
+import { scopedTask } from "@/lib/studio-data-access";
+import { isActiveManualStaff } from "@/lib/manual-staff.server";
+import { isRosterId } from "@/lib/manual-staff";
 
 const TASK_SELECT =
   "*, order:orders(*, customer:customers(*)), staff:profiles!tasks_staff_id_fkey(*), graded_by:profiles!tasks_graded_by_id_fkey(id, full_name)";
@@ -36,7 +38,7 @@ export async function GET() {
     const { data: tasks, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
 
-    return Response.json(tasks.map(serializeTask));
+    return Response.json(tasks.map(task=>scopedTask(task,ctx.role==="madam")));
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });
@@ -71,12 +73,17 @@ export async function POST(req: Request) {
       if (!order) return Response.json({ error: "Order not found" }, { status: 404 });
       data.order_id = String(body.orderId);
     }
-    if (body.staffId) {
+    if (body.manualStaffId !== undefined && ctx.role !== "madam") return Response.json({error:"Only the studio owner can assign manual staff"},{status:403});
+    if (body.manualStaffId && body.staffId) return Response.json({error:"Choose one assignee"},{status:400});
+    if (body.manualStaffId) {
+      if (!isRosterId(body.manualStaffId) || !(await isActiveManualStaff(ctx.shopId,body.manualStaffId))) return Response.json({error:"Manual staff member not found"},{status:404});
+      data.manual_staff_id=body.manualStaffId;
+    } else if (body.staffId) {
       const { data: staff } = await ctx.db
         .from("profiles")
         .select("id, role, mentor_id")
         .eq("id", String(body.staffId))
-        .eq("shop_id", ctx.shopId)
+        .eq("shop_id", ctx.shopId).eq("is_active",true)
         .maybeSingle();
       if (staff) {
         // A trainer may only hand out work to trainees they personally mentor.
@@ -97,7 +104,7 @@ export async function POST(req: Request) {
       .single();
     if (error) throw error;
 
-    return Response.json(serializeTask(task), { status: 201 });
+    return Response.json(scopedTask(task,ctx.role==="madam"), { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });

@@ -7,16 +7,15 @@ export const SITE = {
   name: "Sewsiness",
   line: "The brand behind the business of sewing",
   /**
-   * Public address of the app, used in emails and sign-in links. Leave empty to
-   * use the address the site is being served from (always correct). A platform
-   * admin can set it in /admin/website without redeploying.
+   * Optional public website address for Studio entry. Transactional emails
+   * and certificate links always use the canonical public Sewsiness domain.
    */
   appUrl: "",
   /** Where "Create your studio account" buttons go. Empty = the /studio page on this site. */
   studioUrl: "",
   /**
    * Link to the free webinar sign-up form. Leave empty until the form is
-   * ready: the button then shows "Sign-up opens soon" instead of a dead link.
+   * ready: the button then links to the Academy training interest form.
    */
   webinarFormUrl: "",
   lastUpdated: "11 November 2026",
@@ -46,7 +45,7 @@ export const AUDIENCE = [
 
 export const APP_FEATURES = [
   {
-    name: "True Costing",
+    name: "True cost",
     text: "Price every job from your real costs (materials, trims, labour and overhead). When you add an order, the price comes from your costing, and you can still change it.",
   },
   {
@@ -54,7 +53,7 @@ export const APP_FEATURES = [
     text: "Keep everything in one place, with a production board to see each job's stage. Clients can follow their order with a private link.",
   },
   {
-    name: "Accra Run",
+    name: "Market Runs",
     text: "Plan your fabric-buying trip, then record what you actually bought.",
   },
   {
@@ -63,7 +62,7 @@ export const APP_FEATURES = [
   },
   {
     name: "Inventory",
-    text: "A forecast of your studio.",
+    text: "Know your fabric and stock.",
   },
 ] as const;
 
@@ -73,7 +72,7 @@ export const PRODUCT_GROUPS: { title: string; products: Product[] }[] = [
   {
     title: "New designers",
     products: [
-      { name: "Basic Client Measurement Sheet", price: "Free", href: "https://selar.com/sep969m755" },
+      { name: "Basic Client Measurement Sheet", price: "Free", href: "https://selar.com/xd3v04g404" },
       { name: "Fashion Business Blueprint Workbook", price: "GHS 50", href: "https://selar.com/r1x83r5v28" },
       { name: "New Designer Starter Pack", price: "GHS 100", href: "https://selar.com/61666p848q" },
       { name: "Sewsiness Ebook Series", price: "GHS 150", href: "https://selar.com/4w37z5r057" },
