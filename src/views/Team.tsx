@@ -2,7 +2,7 @@
 import {InviteExistingAccount} from "@/components/atelier/StudioInvitations";
 
 import { ImageUpload } from "@/components/atelier/ImageUpload";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -31,6 +31,7 @@ import {
   ShoppingBag,
   LayoutGrid,
   Copy,
+  KeyRound,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/atelier/PageHeader";
@@ -41,6 +42,8 @@ import { PremiumMetric } from "@/components/atelier/PremiumMetric";
 import { AnimatedNumber } from "@/components/atelier/AnimatedNumber";
 import { EmptyState, SkeletonList } from "@/components/atelier/EmptyState";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
+import { TeamPasswordResetDialog } from "@/components/atelier/TeamPasswordResetDialog";
+import { canOfferTeamPasswordReset } from "@/lib/team-password-reset";
 import { StatusBadge } from "@/components/atelier/StatusBadge";
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -76,6 +79,11 @@ import { Switch } from "@/components/ui/switch";
 
 import { apiDelete, apiGet, apiPatch, apiPost, apiErrorMessage, ApiHttpError } from "@/lib/api";
 import { traineeTeamState, validateMemberIdentity } from "@/lib/trainee-registration";
+import { emptyRegistration, validateRegistration, validateTrainingSchedule, type RegistrationDetails } from "@/lib/trainee-registration-details";
+import { RegistrationFields, TraineeRegistrationDialog } from "@/components/atelier/TraineeRegistrationFields";
+import { firstInvalidRegistrationStep } from "@/lib/registration-steps";
+import { RegistrationError, RegistrationField, RegistrationSection, RegistrationSteps, registrationControl, registrationGrid, registrationDialog, registrationDialogHeader, registrationDialogBody, registrationDialogFooter, registrationButtons } from "@/components/atelier/RegistrationForm";
+import { validStudioPhone } from "@/lib/studio-registration";
 import { upsertRosterMember, type ManualStaff } from "@/lib/manual-staff";
 import { formatDate } from "@/lib/format";
 import type { Freelancer, FreelanceJob, TrainingLog, TrainingProgram, User } from "@/lib/types";
@@ -171,6 +179,7 @@ export default function Team() {
   const [availability,setAvailability]=useState("all");
   const [tab, setTab] = useState("staff");
   const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsId=useId();
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [initialManual, setInitialManual] = useState(false);
   const openMember = (manual: boolean) => { setInitialManual(manual); setAddMemberOpen(true); };
@@ -179,6 +188,7 @@ export default function Team() {
   const [createdFreelancerCredentials, setCreatedFreelancerCredentials] =
     useState<{ email: string; password: string } | null>(null);
   const [editMember, setEditMember] = useState<User | null>(null);
+  const [resetMember, setResetMember] = useState<User | null>(null);
   const [removeMember, setRemoveMember] = useState<User | null>(null);
   const [removeManual, setRemoveManual] = useState<RosterUser | null>(null);
 
@@ -273,78 +283,50 @@ export default function Team() {
       <PageHeader
         eyebrow="Sewsiness · Studio"
         eyebrowIcon={UsersRound}
-        title="Team"
+        title="Team members"
        
 
       />
 
-      {role.isOwner() && <div className="rounded-2xl border border-[#EEDFE3] bg-white p-3 shadow-sm sm:p-4">
+      {role.isOwner() && <div className="border-b border-[#E4DEDD] pb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <PremiumButton onClick={() => openMember(false)}><UserPlus className="w-4 h-4" /> Add Staff</PremiumButton>
-          {traineeState.canAdd && <PremiumButton variant="outline" onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton>}
-          <button type="button" aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="inline-flex min-h-10 items-center rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-4 text-sm font-medium text-[#800020] hover:bg-[#F5E9ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{actionsOpen ? "Fewer options" : "More options"}</button>
-        </div>
-        {actionsOpen && <div className="mt-3 grid gap-2 border-t border-[#EEDFE3] pt-3 sm:grid-cols-2">
+          <PremiumButton variant={tab==="staff"?"primary":"outline"} onClick={() => openMember(false)}>Add staff</PremiumButton>
           <PremiumButton variant="outline" onClick={() => openMember(true)}>Add existing account</PremiumButton>
+          {traineeState.canAdd && <PremiumButton variant={tab==="trainees"?"primary":"outline"} onClick={openTrainee}>Add trainee</PremiumButton>}
+          <button type="button" data-studio-disclosure-trigger aria-controls={actionsId} aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="inline-flex min-h-11 items-center rounded-lg border border-[#EEDFE3] bg-white px-4 text-sm font-medium text-[#800020] hover:bg-[#F5E9ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{actionsOpen ? "Fewer options" : "More options"}</button>
+        </div>
+        <div id={actionsId} data-studio-disclosure-content hidden={!actionsOpen}>{actionsOpen && <div className="mt-3 grid gap-2 border-t border-[#EEDFE3] pt-3 sm:grid-cols-2">
           <PremiumButton variant="outline" onClick={() => go("tasks")}>Manage staff tasks</PremiumButton>
           <details className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-3 sm:col-span-2">
             <summary className="cursor-pointer py-3 text-sm font-medium text-[#800020]">Invite a team member</summary>
             <div className="pb-3"><InviteExistingAccount/></div>
           </details>
-        </div>}
+        </div>}</div>
       </div>}
-      {!role.isOwner() && traineeState.canAdd && <div className="mb-4"><PremiumButton onClick={openTrainee}><GraduationCap className="w-4 h-4" /> Add Trainee</PremiumButton></div>}
-      {/* Premium stat strip */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        <PremiumMetric
-          label="Staff"
-          value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":<AnimatedNumber value={stats.staff} />}
-          icon={UsersRound}
-          accent
-        />
-        <PremiumMetric
-          label="Trainers"
-          value={usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":<AnimatedNumber value={stats.trainers} />}
-          icon={GraduationCap}
-        />
-        <div className="relative min-w-0">
-          <PremiumMetric
-            label="Trainees"
-            value={traineeState.roster !== "ready" ? "—" : <AnimatedNumber value={stats.trainees} />}
-            icon={GraduationCap}
-          />
-          <button type="button" aria-label="View trainees" aria-pressed={tab === "trainees"} onClick={() => {setTab("trainees");setSearch("");}} className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-[#800020]" />
-        </div>
-        <PremiumMetric
-          label="Freelancers"
-          value={freelancersQ.isLoading||freelancersQ.isError?"—":<AnimatedNumber value={stats.freelancers} />}
-          icon={Briefcase}
-        />
-      </div>
-
+      {!role.isOwner() && traineeState.canAdd && <div className="mb-4"><PremiumButton onClick={openTrainee}>Add trainee</PremiumButton></div>}
       <Tabs value={tab} onValueChange={v=>{setTab(v);setSearch("");}} className="min-w-0 w-full">
-        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl border border-[#EEDFE3] bg-white p-1 sm:inline-flex sm:w-auto">
+        <TabsList data-keep-cols className="team-tabs grid h-auto w-full grid-cols-3 gap-1 border-b border-[#E4DEDD] bg-white p-0">
           <TabsTrigger
             value="staff"
-            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-3 py-2 text-sm font-medium text-stone-600 whitespace-nowrap"
+            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-1 py-2 text-xs font-medium text-stone-600 whitespace-normal sm:px-3 sm:text-sm"
           >
-            Staff &amp; Trainers
+            Team ({usersQ.isLoading||usersQ.isError||(role.isOwner()&&(manualStaffQ.isLoading||manualStaffQ.isError))?"—":stats.staff+stats.trainers+users.filter(u=>u.role==="madam").length})
           </TabsTrigger>
           <TabsTrigger
             value="trainees"
-            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-3 py-2 text-sm font-medium text-stone-600 whitespace-nowrap"
+            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-1 py-2 text-xs font-medium text-stone-600 whitespace-normal sm:px-3 sm:text-sm"
           >
-            Trainees
+            Trainees ({traineeState.roster !== "ready"?"—":stats.trainees})
           </TabsTrigger>
           <TabsTrigger
             value="freelancers"
-            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-3 py-2 text-sm font-medium text-stone-600 whitespace-nowrap"
+            className="rounded-md data-[state=active]:bg-[#F5E9ED] data-[state=active]:text-[#800020] min-h-11 px-1 py-2 text-xs font-medium text-stone-600 whitespace-normal sm:px-3 sm:text-sm"
           >
-            Freelancers
+            Freelancers ({freelancersQ.isLoading||freelancersQ.isError?"—":stats.freelancers})
           </TabsTrigger>
         </TabsList>
 
-        <div className="mt-4 grid min-w-0 gap-2 rounded-xl border border-[#EEDFE3] bg-white p-3 sm:grid-cols-2"><div className="relative min-w-0"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"/><Input className="min-h-11 pl-9" aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/></div>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
+        <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2"><div className="relative min-w-0"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"/><Input className="min-h-11 pl-9" aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/></div>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
         {((tab==="staff"&&usersQ.isError)||(tab==="trainees"&&usersQ.isError)||(tab==="freelancers"&&freelancersQ.isError))&&<p role="alert" className="mt-3 rounded-md border p-3 text-sm">Some team information could not load. <button className="underline text-[#800020]" onClick={()=>{if(tab==="freelancers")void freelancersQ.refetch();else{void usersQ.refetch();}}}>Retry</button></p>}
         <TabsContent value="staff" className="mt-5">
           {role.isOwner() && manualStaffQ.isError && <p role="alert" className="mb-3 rounded-md border p-3 text-sm">Manual staff could not load. <button className="underline text-[#800020]" onClick={()=>void manualStaffQ.refetch()}>Retry</button></p>}
@@ -355,6 +337,7 @@ export default function Team() {
             onAdd={() => openMember(false)}
             isOwnerViewer={role.isOwner()}
             onEdit={(u) => setEditMember(u)}
+            onResetPassword={setResetMember}
             onRemove={(u) => u.manual ? setRemoveManual(u) : setRemoveMember(u)}
             onToggleFreelancerAccess={(id, v) =>
               permissionMutation.mutate({ id, canManageFreelancers: v })
@@ -377,6 +360,8 @@ export default function Team() {
             canAdd={traineeState.canAdd}
             canEdit={canEditTrainees}
             isOwnerViewer={role.isOwner()}
+            ownerId={owner?.id}
+            onResetPassword={setResetMember}
             rosterState={traineeState.roster}
             progressState={traineeState.progress}
             onAdd={openTrainee}
@@ -419,6 +404,7 @@ export default function Team() {
       {traineeState.canAdd && addTraineeOpen && <AddTraineeDialog
         open={addTraineeOpen}
         defaultMentorId={owner?.role === "trainer" ? owner.id : ""}
+        isOwnerViewer={role.isOwner()}
         onOpenChange={setAddTraineeOpen}
         onDone={(member) => {
           showAddedMember(member);
@@ -426,6 +412,7 @@ export default function Team() {
         }}
         mentors={mentors}
       />}
+      {role.isOwner() && resetMember && <TeamPasswordResetDialog key={resetMember.id} member={resetMember} onClose={() => setResetMember(null)} />}
       <RemoveMemberDialog member={removeMember} onClose={() => setRemoveMember(null)} />
       <EditMemberDialog
         key={editMember?.id ?? "none"}
@@ -516,6 +503,7 @@ function StaffTrainersCard({
   onAdd,
   isOwnerViewer,
   onEdit,
+  onResetPassword,
   onRemove,
   onToggleFreelancerAccess,
   togglingId,
@@ -526,6 +514,7 @@ function StaffTrainersCard({
   onAdd: () => void;
   isOwnerViewer: boolean;
   onEdit: (u: User) => void;
+  onResetPassword: (u: User) => void;
   onRemove: (u: RosterUser) => void;
   onToggleFreelancerAccess: (id: string, value: boolean) => void;
   togglingId?: string | null;
@@ -541,13 +530,7 @@ function StaffTrainersCard({
 
   return (
     <SectionCard
-      title={`Atelier Roster · ${users.length}`}
       bodyClassName="p-0"
-      action={isOwnerViewer ? (
-        <PremiumButton size="sm" onClick={onAdd}>
-          <UserPlus className="w-4 h-4" /> Add Member
-        </PremiumButton>
-      ) : undefined}
     >
       {isLoading ? (
         <SkeletonList rows={4} />
@@ -556,11 +539,6 @@ function StaffTrainersCard({
           icon={UsersRound}
           title="No members yet"
           description="Add your first staff member or trainer to start building the atelier roster."
-          action={isOwnerViewer ? (
-            <PremiumButton size="sm" onClick={onAdd}>
-              <UserPlus className="w-4 h-4" /> Add Member
-            </PremiumButton>
-          ) : undefined}
         />
       ) : (
         <div className="divide-y divide-[#EEDFE3]/70">
@@ -584,12 +562,12 @@ function StaffTrainersCard({
                       {u.fullName}
                     </span>
                     {isOwner && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#800020] bg-[#800020]/8 border border-[#800020]/15 px-1.5 py-0.5 rounded-md">
-                        <Crown className="w-3 h-3" /> Owner
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#800020] bg-[#800020]/8 border border-[#800020]/15 px-1.5 py-0.5 rounded-md">
+                        Owner
                       </span>
                     )}
                     {isMe && !isOwner && (
-                      <span className="inline-flex items-center text-[11px] font-medium uppercase tracking-[0.18em] text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded-md">
+                      <span className="inline-flex items-center text-[11px] font-medium text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded-md">
                         You
                       </span>
                     )}
@@ -605,12 +583,7 @@ function StaffTrainersCard({
                         <Phone className="w-3 h-3" /> {u.phone}
                       </span>
                     )}
-                    {u.gender && (
-                      <span className="inline-flex items-center rounded-md bg-[#FAF0F2] border border-[#EEDFE3] px-1.5 py-0.5 text-[11px] uppercase tracking-[0.14em] text-stone-500">
-                        {u.gender}
-                      </span>
-                    )}
-                    {!u.email && !u.phone && !u.gender && (
+                    {!u.email && !u.phone && (
                       <span className="italic text-stone-400">
                         No contact details
                       </span>
@@ -631,10 +604,10 @@ function StaffTrainersCard({
                       Freelancers
                     </label>
                   )}
-                  <StatusBadge status={roleLabel(u.role)} />
+                  {!isOwner && <StatusBadge status={roleLabel(u.role)} />}
                   {u.manual && <span className="text-xs text-stone-600 rounded border px-2 py-1">Other studio · assigned tasks only</span>}
                   {isOwner && (
-                    <span className="hidden sm:inline text-[11px] uppercase tracking-[0.18em] text-stone-500">
+                    <span className="hidden sm:inline text-[11px] text-stone-500">
                       Permanent
                     </span>
                   )}
@@ -648,6 +621,13 @@ function StaffTrainersCard({
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">Edit</span>
+                    </button>
+                  )}
+                  {canOfferTeamPasswordReset(isOwnerViewer, ownerId, u) && (
+                    <button type="button" onClick={() => onResetPassword(u)}
+                      aria-label={`Reset password for ${u.fullName}`}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-[#EEDFE3] bg-white px-2.5 text-xs font-medium text-[#800020] hover:bg-[#FAF0F2]">
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Reset password
                     </button>
                   )}
                   {isOwnerViewer && !isOwner && (
@@ -716,7 +696,7 @@ function FreelancersCard({
       bodyClassName="p-0"
       action={canAdd ? (
         <PremiumButton size="sm" onClick={onAdd}>
-          <Plus className="w-4 h-4" /> Add Freelancer
+          <Plus className="w-4 h-4" /> Add freelancer
         </PremiumButton>
       ) : undefined}
     >
@@ -729,7 +709,7 @@ function FreelancersCard({
           description="Freelancers added to your studio will appear here. Ask a team member with freelancer-management access if you need someone added."
           action={canAdd ? (
             <PremiumButton size="sm" onClick={onAdd}>
-              <Plus className="w-4 h-4" /> Add Freelancer
+              <Plus className="w-4 h-4" /> Add freelancer
             </PremiumButton>
           ) : undefined}
         />
@@ -756,7 +736,7 @@ function FreelancersCard({
                     </span>
                     {f.verified && <VerifiedBadge />}
                     {f.specialty && (
-                      <span className="inline-flex items-center rounded-md bg-[#800020]/8 text-[#800020] px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] border border-[#800020]/15">
+                      <span className="inline-flex items-center rounded-md bg-[#800020]/8 text-[#800020] px-1.5 py-0.5 text-[11px] font-semibold border border-[#800020]/15">
                         {f.specialty}
                       </span>
                     )}
@@ -894,6 +874,8 @@ function TraineesCard({
   canAdd,
   canEdit,
   isOwnerViewer,
+  ownerId,
+  onResetPassword,
   onAdd,
   onView,
 }: {
@@ -905,10 +887,13 @@ function TraineesCard({
   canAdd: boolean;
   canEdit: boolean;
   isOwnerViewer: boolean;
+  ownerId?: string;
+  onResetPassword: (u: User) => void;
   onAdd: () => void;
   onView: (id: string) => void;
 }) {
   const [editTrainee, setEditTrainee] = useState<User | null>(null);
+  const [registrationTrainee, setRegistrationTrainee] = useState<User | null>(null);
 
   const trainees = useMemo(
     () =>
@@ -948,13 +933,7 @@ function TraineesCard({
   return (
     <>
       <SectionCard
-        title={rosterState === "ready" ? `Apprentices · ${trainees.length}` : "Apprentices"}
         bodyClassName="p-0"
-        action={canAdd ? (
-          <PremiumButton size="sm" onClick={onAdd}>
-            <GraduationCap className="w-4 h-4" /> Add Trainee
-          </PremiumButton>
-        ) : undefined}
       >
         {rosterState === "loading" ? (
           <SkeletonList rows={3} />
@@ -965,11 +944,6 @@ function TraineesCard({
             icon={GraduationCap}
             title="No trainees yet"
             description={canAdd ? "Add an apprentice to your studio." : undefined}
-            action={canAdd ? (
-              <PremiumButton size="sm" onClick={onAdd}>
-                <GraduationCap className="w-4 h-4" /> Add Trainee
-              </PremiumButton>
-            ) : undefined}
           />
         ) : (
           <div className="divide-y divide-[#EEDFE3]/70">
@@ -1030,7 +1004,7 @@ function TraineesCard({
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs">
                       <span className="inline-flex items-center gap-1.5">
                         <UsersRound className="w-3 h-3 shrink-0 text-stone-400" />
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                        <span className="text-[11px] text-stone-400">
                           Mentor
                         </span>
                         {mentorName ? (
@@ -1044,7 +1018,7 @@ function TraineesCard({
 
                       <span className="inline-flex items-center gap-1.5">
                         <Clock className="w-3 h-3 shrink-0 text-stone-400" />
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                        <span className="text-[11px] text-stone-400">
                           Duration
                         </span>
                         {t.trainingDurationWeeks ? (
@@ -1059,7 +1033,7 @@ function TraineesCard({
 
                       <span className="inline-flex items-center gap-1.5">
                         <CalendarDays className="w-3 h-3 shrink-0 text-stone-400" />
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                        <span className="text-[11px] text-stone-400">
                           Started
                         </span>
                         {t.trainingStartedAt ? (
@@ -1124,7 +1098,7 @@ function TraineesCard({
                             <span className="font-semibold text-stone-700 tabular-nums">
                               {s.total}
                             </span>
-                            <span className="uppercase tracking-[0.14em]">
+                            <span className="">
                               {s.total === 1 ? "log" : "logs"}
                             </span>
                           </span>
@@ -1167,7 +1141,7 @@ function TraineesCard({
 
                     {/* Studio access badges */}
                     <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                      <span className="text-[11px] text-stone-400">
                         Access:
                       </span>
                       {(t as any).canAccessOrders || (t as any).canAccessBoard ? (
@@ -1191,7 +1165,7 @@ function TraineesCard({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0 pl-14 sm:pl-0">
+                  <div className="flex flex-wrap items-center sm:justify-end gap-2 shrink-0 pl-14 sm:pl-0">
                     {canEdit && (
                       <PremiumButton
                         variant="outline"
@@ -1202,6 +1176,16 @@ function TraineesCard({
                         <Pencil className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Edit profile</span>
                       </PremiumButton>
+                    )}
+                    {(isOwnerViewer || (canEdit && !!ownerId && t.mentorId === ownerId)) && (
+                      <PremiumButton type="button" variant="outline" size="sm" onClick={() => setRegistrationTrainee(t)} aria-label={`Registration details for ${t.fullName}`}>Registration</PremiumButton>
+                    )}
+                    {canOfferTeamPasswordReset(isOwnerViewer, ownerId, t) && (
+                      <button type="button" onClick={() => onResetPassword(t)}
+                        aria-label={`Reset password for ${t.fullName}`}
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-[#EEDFE3] bg-white px-2.5 text-xs font-medium text-[#800020] hover:bg-[#FAF0F2]">
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Reset password
+                      </button>
                     )}
                     {progressState !== "restricted" && <PremiumButton
                       variant="outline"
@@ -1221,6 +1205,7 @@ function TraineesCard({
         )}
       </SectionCard>
 
+      {registrationTrainee && <TraineeRegistrationDialog key={registrationTrainee.id} trainee={registrationTrainee} onClose={()=>setRegistrationTrainee(null)} />}
       <EditTraineeDialog
         key={editTrainee?.id ?? "closed"}
         open={!!editTrainee}
@@ -1342,7 +1327,7 @@ function AddMemberDialog({
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Full Name" required>
+            <Field label="Full name" required>
               <Input
                 value={form.fullName}
                 onChange={(e) => set("fullName", e.target.value)}
@@ -1464,223 +1449,193 @@ function AddMemberDialog({
 interface TraineeForm {
   fullName: string;
   email: string;
-  mentorId: string; // assigns the mentor who can grade this trainee's work
+  mentorId: string;
   gender: string;
   phone: string;
   password: string;
+  avatarUrl: string;
+  programId: string;
+  trainingStartedAt: string;
+  trainingDurationWeeks: string;
+  canAccessOrders: boolean;
+  canAccessBoard: boolean;
+  registration: RegistrationDetails;
 }
 
 const EMPTY_TRAINEE: TraineeForm = {
-  fullName: "",
-  email: "",
-  mentorId: "",
-  gender: "",
-  phone: "",
-  password: "",
+  fullName:"",email:"",mentorId:"",gender:"",phone:"",password:"",avatarUrl:"",
+  programId:"",trainingStartedAt:"",trainingDurationWeeks:"",
+  canAccessOrders:false,canAccessBoard:false,registration:{...emptyRegistration},
 };
 
+const TRAINEE_STEPS=["Profile","Background","Training","Login"] as const;
+
 function AddTraineeDialog({
-  open,
-  defaultMentorId,
-  onOpenChange,
-  onDone,
-  mentors,
+  open, defaultMentorId, isOwnerViewer, onOpenChange, onDone, mentors,
 }: {
   open: boolean;
   defaultMentorId: string;
+  isOwnerViewer: boolean;
   onOpenChange: (v: boolean) => void;
   onDone: (member: User) => void;
   mentors: User[];
 }) {
-  const [form, setForm] = useState<TraineeForm>(() => ({...EMPTY_TRAINEE, mentorId: defaultMentorId}));
-  const [error, setError] = useState("");
-  const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
-
-  const createMutation = useMutation({
-    mutationFn: (body: TraineeForm) =>
-      apiPost<User & { temporaryPassword?: string }>("/api/users", {
-        fullName: body.fullName.trim(),
-        email: body.email.trim().toLowerCase(),
-        role: "trainee",
-        gender: body.gender || undefined,
-        phone: body.phone || undefined,
-        password: body.password || undefined,
-        mentorId: body.mentorId || undefined,
-      }),
-    onSuccess: ({ temporaryPassword, ...u }) => {
-      toast.success(`${u.fullName} added as a trainee.`);
-      onDone(u);
-      setError("");
-      if (temporaryPassword) setCredentials({email:u.email, password:temporaryPassword});
-      else onOpenChange(false);
-    },
-    onError: (err) => setError(apiErrorMessage(err, "Could not add trainee. Please try again.")),
+  const [form,setForm]=useState<TraineeForm>(()=>({...EMPTY_TRAINEE,registration:{...emptyRegistration},mentorId:defaultMentorId}));
+  const [step,setStep]=useState(0);
+  const [error,setError]=useState("");
+  const [credentials,setCredentials]=useState<{email:string;password:string}|null>(null);
+  const [copied,setCopied]=useState(false);
+  const bodyRef=useRef<HTMLDivElement>(null);
+  const activeStep=useRef<HTMLLIElement>(null);
+  const programsQ=useQuery<TrainingProgram[]>({
+    queryKey:["training-programs"],queryFn:()=>apiGet<TrainingProgram[]>("/api/training-programs"),
+    enabled:open,retry:(count,error)=>!(error instanceof ApiHttpError&&[401,403].includes(error.status))&&count<2,
   });
+  const [pending,setPending]=useState(false);
+  const submitting=useRef(false);
 
-  const set = <K extends keyof TraineeForm>(k: K, v: TraineeForm[K]) =>
-    setForm((f) => ({ ...f, [k]: v }));
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (createMutation.isPending || credentials) return;
-    const invalid = validateMemberIdentity(form.fullName, form.email);
-    if (invalid) {setError(invalid); return;}
-    if (form.password && form.password.length < 8) {setError("Password must be at least 8 characters."); return;}
-    setError("");
-    createMutation.mutate(form);
+  async function createTrainee(body:TraineeForm){
+    if(submitting.current)return;
+    submitting.current=true;setPending(true);
+    try{
+      const {temporaryPassword,...u}=await apiPost<User & {temporaryPassword?:string}>("/api/users",{
+        fullName:body.fullName.trim(),email:body.email.trim().toLowerCase(),role:"trainee",
+        gender:body.gender||undefined,phone:body.phone.trim()||undefined,password:body.password||undefined,
+        mentorId:body.mentorId||undefined,avatarUrl:body.avatarUrl||undefined,programId:body.programId||undefined,
+        trainingStartedAt:body.trainingStartedAt||null,trainingDurationWeeks:body.trainingDurationWeeks||null,
+        canAccessOrders:isOwnerViewer&&body.canAccessOrders,canAccessBoard:isOwnerViewer&&body.canAccessBoard,
+        registration:body.registration,
+      });
+      toast.success(`${u.fullName} registered as a trainee.`);
+      onDone(u);setError("");
+      if(temporaryPassword){setCredentials({email:u.email,password:temporaryPassword});setForm({...EMPTY_TRAINEE,registration:{...emptyRegistration}});}
+      else onOpenChange(false);
+    }catch(err){setError(apiErrorMessage(err,"Could not register trainee. Please try again."));}
+    finally{submitting.current=false;setPending(false);}
   }
-
-  function handleOpenChange(v: boolean) {
-    if (!v && createMutation.isPending) return;
-    if (!v) {setCredentials(null); setError("");}
+  const set=<K extends keyof TraineeForm>(key:K,value:TraineeForm[K])=>setForm(f=>({...f,[key]:value}));
+  function goStep(next:number){
+    setError("");setStep(next);
+    requestAnimationFrame(()=>{bodyRef.current?.scrollTo({top:0});activeStep.current?.focus({preventScroll:true});});
+  }
+  function stepError(index:number):string|null{
+    if(index===0){
+      if(!form.fullName.trim()||form.fullName.trim().length>120)return "Enter the trainee’s full name (up to 120 characters).";
+      if(!validStudioPhone(form.phone.trim()))return "Enter a valid trainee phone number.";
+      const {dateOfBirth,residentialAddress,town}=form.registration;
+      return validateRegistration({...emptyRegistration,dateOfBirth,residentialAddress,town}).error??null;
+    }
+    if(index===1)return validateRegistration(form.registration).error??null;
+    if(index===2)return validateTrainingSchedule(form.trainingStartedAt,form.trainingDurationWeeks).error??null;
+    const identity=validateMemberIdentity(form.fullName,form.email);
+    if(identity)return identity;
+    if(form.password&&(form.password.length<8||form.password.length>1024))return "Use a temporary password with 8 to 1024 characters.";
+    return null;
+  }
+  function handleSubmit(e:React.FormEvent){
+    e.preventDefault();
+    if(submitting.current||credentials)return;
+    const invalid=firstInvalidRegistrationStep(step,stepError);
+    if(invalid){if(invalid.step!==step)goStep(invalid.step);setError(invalid.message);return;}
+    if(step<TRAINEE_STEPS.length-1){goStep(step+1);return;}
+    setError("");void createTrainee(form);
+  }
+  function handleOpenChange(v:boolean){
+    if(!v&&(submitting.current||credentials))return;
     onOpenChange(v);
   }
+  async function copyPassword(){
+    if(!credentials)return;
+    try{await navigator.clipboard.writeText(credentials.password);setCopied(true);setError("");}
+    catch{setError("Could not copy. Select the password and copy it manually.");}
+  }
 
-  return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{credentials ? "Trainee added" : "Add trainee"}</DialogTitle>
-          <DialogDescription>
-            {credentials ? "Share these sign-in details securely. The temporary password must be changed at first login." : "Create an apprentice’s own sign-in. Name and email are required."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {credentials ? <div className="space-y-4">
-          <div className="rounded-lg border bg-stone-50 p-4 space-y-3 text-sm">
-            <p className="break-all"><strong>Email:</strong> {credentials.email}</p>
-            <p className="break-all"><strong>Temporary password:</strong> <span className="font-mono select-all">{credentials.password}</span></p>
+  return <Dialog open={open} onOpenChange={handleOpenChange}>
+    <DialogContent className={registrationDialog} showCloseButton={!credentials}>
+      <DialogHeader className={registrationDialogHeader}>
+        <DialogTitle>{credentials?"Trainee registered":"Register trainee"}</DialogTitle>
+        <DialogDescription>{credentials?"Share these sign-in details privately.":"Name and email are required; other details can be updated later."}</DialogDescription>
+        {!credentials&&<div className="mt-3"><RegistrationSteps labels={TRAINEE_STEPS} current={step} activeRef={activeStep}/></div>}
+      </DialogHeader>
+      {credentials?<div className="flex min-h-0 flex-col">
+        <div className={registrationDialogBody}>
+          <div className="space-y-4 rounded-xl border border-[#E8DEE1] bg-[#FAF7F7] p-4">
+            <div><p className="text-xs font-medium text-stone-600">Sign-in email</p><p className="mt-1 break-all text-sm font-semibold">{credentials.email}</p></div>
+            <div><p className="text-xs font-medium text-stone-600">Temporary password</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 select-all break-all rounded-lg border border-[#DED5D8] bg-white p-3 text-base">{credentials.password}</code><PremiumButton type="button" variant="outline" onClick={()=>void copyPassword()}><Copy className="size-4" aria-hidden="true"/>{copied?"Copied":"Copy"}</PremiumButton></div>
+            </div>
           </div>
-          <DialogFooter><PremiumButton onClick={() => handleOpenChange(false)}>Done</PremiumButton></DialogFooter>
-        </div> : <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Full Name" required>
-              <Input
-                aria-label="Full name"
-                maxLength={120}
-                value={form.fullName}
-                onChange={(e) => set("fullName", e.target.value)}
-                placeholder="e.g. Ama Mensah"
-                className="h-10 bg-white border-[#EEDFE3] rounded-md"
-                required
-                autoFocus
-              />
-            </Field>
-            <Field label="Email" required>
-              <Input
-                type="email"
-                aria-label="Email"
-                maxLength={254}
-                autoComplete="off"
-                value={form.email}
-                onChange={(e) => set("email", e.target.value)}
-                placeholder="name@studio.com"
-                className="h-10 bg-white border-[#EEDFE3] rounded-md"
-                required
-              />
-            </Field>
+          <p className="mt-3 text-sm text-stone-600">The password is shown once. The trainee must change it at first sign-in.</p>
+        </div>
+        <div className={registrationDialogFooter}><RegistrationError message={error}/><div className={registrationButtons}><PremiumButton type="button" className="w-full sm:w-auto" onClick={()=>{setCredentials(null);onOpenChange(false);}}>Done</PremiumButton></div></div>
+      </div>:<form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+        <div ref={bodyRef} className={registrationDialogBody}>
+          <fieldset disabled={pending} className="min-w-0 space-y-5">
+            {step===0&&<>
+              <RegistrationSection>
+                <ImageUpload kind="avatar" value={form.avatarUrl} onChange={v=>set("avatarUrl",v)} label="Profile photo (optional)"/>
+                <RegistrationField label="Full name" htmlFor="trainee-name" required><input id="trainee-name" value={form.fullName} maxLength={120} onChange={e=>set("fullName",e.target.value)} className={registrationControl} required autoComplete="name"/></RegistrationField>
+                <div className={registrationGrid}>
+                  <RegistrationField label="Phone" htmlFor="trainee-phone"><input id="trainee-phone" type="tel" value={form.phone} maxLength={40} onChange={e=>set("phone",e.target.value)} className={registrationControl} placeholder="+233 …"/></RegistrationField>
+                  <RegistrationField label="Gender" htmlFor="trainee-gender"><Select value={form.gender} onValueChange={v=>set("gender",v)}>
+                    <SelectTrigger id="trainee-gender" className={registrationControl+" data-[size=default]:h-12"}><SelectValue placeholder="Select gender"/></SelectTrigger>
+                    <SelectContent>{GENDER_OPTIONS.map(g=><SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
+                  </Select></RegistrationField>
+                </div>
+              </RegistrationSection>
+              <RegistrationFields details={form.registration} onChange={v=>set("registration",v)} section="personal"/>
+            </>}
+            {step===1&&<>
+              <RegistrationFields details={form.registration} onChange={v=>set("registration",v)} section="emergency"/>
+              <RegistrationFields details={form.registration} onChange={v=>set("registration",v)} section="background"/>
+            </>}
+            {step===2&&<>
+              <RegistrationSection title="Apprenticeship programme">
+                <RegistrationField label="Training programme" htmlFor="trainee-programme">
+                  <Select value={form.programId||NO_PROGRAM} disabled={!programsQ.isSuccess} onValueChange={v=>{
+                    const id=v===NO_PROGRAM?"":v;const program=programsQ.data?.find(p=>p.id===id);
+                    setForm(f=>({...f,programId:id,trainingDurationWeeks:f.trainingDurationWeeks||(program?.durationWeeks?String(program.durationWeeks):"")}));
+                  }}>
+                    <SelectTrigger id="trainee-programme" className={registrationControl+" data-[size=default]:h-12"}><SelectValue placeholder="Choose programme"/></SelectTrigger>
+                    <SelectContent><SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>{(programsQ.data??[]).filter(p=>p.scope==="studio"&&!p.withdrawnAt&&p.units?.length>0).map(p=><SelectItem key={p.id} value={p.id}>{p.name} · {p.level}</SelectItem>)}</SelectContent>
+                  </Select>
+                </RegistrationField>
+                {!programsQ.isSuccess&&<p className="text-xs text-stone-600">{programsQ.isLoading?"Loading programmes…":"Programmes unavailable. Assign one later."}</p>}
+                <RegistrationField label="Mentor" htmlFor="trainee-mentor">
+                  <Select value={form.mentorId||UNASSIGNED_MENTOR} onValueChange={v=>set("mentorId",v===UNASSIGNED_MENTOR?"":v)}>
+                    <SelectTrigger id="trainee-mentor" className={registrationControl+" data-[size=default]:h-12"}><SelectValue placeholder="Assign mentor"/></SelectTrigger>
+                    <SelectContent><SelectItem value={UNASSIGNED_MENTOR}>Unassigned</SelectItem>{mentors.map(m=><SelectItem key={m.id} value={m.id}>{m.fullName} · {roleLabel(m.role)}</SelectItem>)}</SelectContent>
+                  </Select>
+                </RegistrationField>
+                <div className={registrationGrid}>
+                  <RegistrationField label="Training start date" htmlFor="trainee-start"><input id="trainee-start" type="date" value={form.trainingStartedAt} onChange={e=>set("trainingStartedAt",e.target.value)} className={registrationControl}/></RegistrationField>
+                  <RegistrationField label="Duration (weeks)" htmlFor="trainee-duration"><input id="trainee-duration" type="number" inputMode="numeric" min="1" max="520" step="1" value={form.trainingDurationWeeks} onChange={e=>set("trainingDurationWeeks",e.target.value)} className={registrationControl}/></RegistrationField>
+                </div>
+              </RegistrationSection>
+              {isOwnerViewer&&<RegistrationSection title="Additional studio access">
+                <div className="divide-y divide-[#EDE5E7] rounded-lg border border-[#EDE5E7] px-3">
+                  <label className="flex min-h-12 items-center justify-between gap-3 text-sm"><span>Orders</span><Switch checked={form.canAccessOrders} onCheckedChange={v=>set("canAccessOrders",v)} aria-label="Orders access"/></label>
+                  <label className="flex min-h-12 items-center justify-between gap-3 text-sm"><span>Production board</span><Switch checked={form.canAccessBoard} onCheckedChange={v=>set("canAccessBoard",v)} aria-label="Production board access"/></label>
+                </div>
+                <p className="text-xs text-stone-600">Assigned tasks only by default.</p>
+              </RegistrationSection>}
+            </>}
+            {step===3&&<RegistrationSection title="Trainee portal login">
+              <RegistrationField label="Email address" htmlFor="trainee-email" required><input id="trainee-email" type="email" inputMode="email" value={form.email} maxLength={254} onChange={e=>set("email",e.target.value)} className={registrationControl} autoComplete="off" required/></RegistrationField>
+              <RegistrationField label="Temporary password" htmlFor="trainee-password" hint="Leave blank to generate a secure temporary password."><input id="trainee-password" type="password" autoComplete="new-password" maxLength={1024} aria-describedby="trainee-password-hint" value={form.password} onChange={e=>set("password",e.target.value)} className={registrationControl}/></RegistrationField>
+            </RegistrationSection>}
+          </fieldset>
+        </div>
+        <div className={registrationDialogFooter}>
+          <RegistrationError message={error}/>
+          <div className={registrationButtons}>
+            <PremiumButton type="button" variant="outline" onClick={()=>step>0?goStep(step-1):handleOpenChange(false)} disabled={pending}>{step>0?"Back":"Cancel"}</PremiumButton>
+            <PremiumButton type="submit" loading={pending} className="flex-1 sm:flex-none">{pending?"Registering…":step<TRAINEE_STEPS.length-1?"Continue":"Register trainee"}</PremiumButton>
           </div>
-
-          <Field label="Mentor">
-            <Select
-              value={form.mentorId || UNASSIGNED_MENTOR}
-              onValueChange={(v) => set("mentorId", v === UNASSIGNED_MENTOR ? "" : v)}
-            >
-              <SelectTrigger className="h-10 bg-white border-[#EEDFE3] rounded-md w-full">
-                <SelectValue placeholder="Assign a mentor" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={UNASSIGNED_MENTOR}>Unassigned</SelectItem>
-                {mentors.length === 0 ? (
-                  <SelectItem value="__none" disabled>
-                    No trainers or madam available
-                  </SelectItem>
-                ) : (
-                  mentors.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.fullName} · {roleLabel(m.role)}
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </Field>
-          <p className="text-xs text-stone-400 -mt-2">
-            The assigned mentor is the only trainer who can grade this
-            trainee&rsquo;s tasks. You can change this later from Team →
-            Edit trainee profile.
-          </p>
-
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Gender">
-              <Select
-                value={form.gender}
-                onValueChange={(v) => set("gender", v)}
-              >
-                <SelectTrigger className="h-10 bg-white border-[#EEDFE3] rounded-md w-full">
-                  <SelectValue placeholder="Select gender" />
-                </SelectTrigger>
-                <SelectContent>
-                  {GENDER_OPTIONS.map((g) => (
-                    <SelectItem key={g} value={g}>
-                      {g}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field label="Phone">
-              <Input
-                value={form.phone}
-                onChange={(e) => set("phone", e.target.value)}
-                placeholder="+233 …"
-                className="h-10 bg-white border-[#EEDFE3] rounded-md"
-              />
-            </Field>
-          </div>
-
-          <Field label="Password">
-            <Input
-              type="password"
-              aria-label="Temporary password"
-              autoComplete="new-password"
-              value={form.password}
-              onChange={(e) => set("password", e.target.value)}
-              placeholder="Leave blank to generate one"
-              className="h-10 bg-white border-[#EEDFE3] rounded-md tabular-nums"
-            />
-          </Field>
-          <p className="text-xs text-stone-400 -mt-1">
-            Leave the password blank and a unique temporary one is generated
-            and shown once after you add the trainee. Passwords you set must be
-            at least 8 characters.
-          </p>
-
-          {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-          <DialogFooter>
-            <PremiumButton
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => handleOpenChange(false)}
-              disabled={createMutation.isPending}
-            >
-              Cancel
-            </PremiumButton>
-            <PremiumButton
-              type="submit"
-              variant="primary"
-              size="md"
-              loading={createMutation.isPending}
-              disabled={createMutation.isPending}
-            >
-              <GraduationCap className="w-4 h-4" /> {createMutation.isPending ? "Adding trainee…" : "Add trainee"}
-            </PremiumButton>
-          </DialogFooter>
-        </form>}
-      </DialogContent>
-    </Dialog>
-  );
+        </div>
+      </form>}
+    </DialogContent>
+  </Dialog>;
 }
 
 /* ======================= Add Freelancer Dialog ====================== */
@@ -2360,12 +2315,12 @@ function EditTraineeDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>
-                {(programsQ.data ?? []).length === 0 ? (
+                {(programsQ.data ?? []).filter(p=>p.scope==="studio"&&!p.withdrawnAt&&p.units?.length>0||p.id===trainee?.programId).length === 0 ? (
                   <SelectItem value="__no_programs" disabled>
                     No training programs yet — create one under Curriculum
                   </SelectItem>
                 ) : (
-                  (programsQ.data ?? []).map((p) => (
+                  (programsQ.data ?? []).filter(p=>p.scope==="studio"&&!p.withdrawnAt&&p.units?.length>0||p.id===trainee?.programId).map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name} · {p.level}
                     </SelectItem>
@@ -2413,7 +2368,7 @@ function EditTraineeDialog({
           <div className="rounded-md border border-[#EEDFE3] divide-y divide-[#EEDFE3]">
             <div className="px-3 py-2 bg-[#FCF8F9] flex items-center gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-[#800020]" />
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+              <p className="text-xs font-semibold text-stone-500">
                 Studio access permissions
               </p>
             </div>

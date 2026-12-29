@@ -65,18 +65,18 @@ export function RolesAdmin() {
     finally { setSaving(false); }
   }
 
-  if (checking || (authorized && !data && !error)) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6]"><Loader2 className="size-6 animate-spin text-[#800020]" aria-label="Loading" /></main>;
-  if (!authorized) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] px-5"><section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm"><ShieldCheck className="mx-auto size-8 text-[#800020]" /><h1 className="mt-4 text-xl font-semibold">Platform administrator sign-in required</h1><a className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#800020] px-4 text-sm font-medium text-white" href="/admin">Open admin portal</a></section></main>;
+  if (checking || (authorized && !data && !error)) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] clean-route"><Loader2 className="size-6 animate-spin text-[#800020]" aria-label="Loading" /></main>;
+  if (!authorized) return <main className="grid min-h-dvh place-items-center bg-[#FAF6F6] px-5 clean-route"><section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm clean-surface"><ShieldCheck className="mx-auto size-8 text-[#800020]" /><h1 className="mt-4 text-xl font-semibold">Platform administrator sign-in required</h1><a className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#800020] px-4 text-sm font-medium text-white" href="/admin">Open admin portal</a></section></main>;
 
   return (
-    <main className="min-h-dvh bg-[#FAF6F6] px-4 py-8 text-slate-900 sm:px-8">
+    <main className="min-h-dvh bg-[#FAF6F6] px-4 py-8 text-slate-900 sm:px-8 clean-route">
       <div className="mx-auto max-w-6xl space-y-5">
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-[#800020]">
           <a href="/admin" className="hover:underline">← Back to platform admin</a>
           <a href="/admin/experience" className="hover:underline">Turn pages on/off for everyone →</a>
         </div>
         <header>
-          <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#85563A]">Platform</p>
+          <p className="text-xs font-semibold text-[#85563A]">Platform</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Role access</h1>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">Choose what each role in a studio can <strong>see</strong> in the menu and whether they can <strong>change</strong> things on each page. The studio owner always has full access. Contacts and Asset Register are owner-only until you tick them for another role.</p>
           <p className="mt-2 max-w-3xl text-xs text-slate-500">Unticking “See” hides the page and blocks its data. Some tools also have their own built-in rules that still apply, for example trainees only see Orders and Board when their trainer grants it to them.</p>
@@ -86,7 +86,7 @@ export function RolesAdmin() {
         {saved && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline size-4" />Saved. Changes apply within a few seconds.</div>}
 
         {data && (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm clean-surface">
             <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left">

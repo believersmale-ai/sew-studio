@@ -1,5 +1,7 @@
+import { TRIAL_DURATION } from "@/lib/studio-trial";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AITermsSection } from "@/components/site/AIConsentLegalSections";
 import { LegalPage } from "@/components/site/SiteShell";
 import ReactMarkdown from "react-markdown";
 import { loadWebsiteContent } from "@/lib/website-content.server";
@@ -13,9 +15,21 @@ export const metadata: Metadata = {
 
 export default async function TermsPage() {
   const { contact: CONTACT, legal } = await loadWebsiteContent();
+  const orderSupport = CONTACT.supportEmail || CONTACT.generalEmail;
+  const readyToWear = (
+    <section id="ready-to-wear" className="scroll-mt-32">
+      <h2>Ready-to-wear: payment, delivery and returns</h2>
+      <ul>
+        <li><strong>Payment.</strong> Pay through Paystack where online checkout is offered, or follow the selling studio’s verified instructions for manual Mobile Money or bank transfer. For manual payments, submit your transaction reference for the studio to verify. A submitted reference does not confirm payment.</li>
+        <li><strong>Delivery.</strong> Before placing an order, check your delivery address and confirm the delivery timing and any delivery charge with the selling studio if these are not shown at checkout. Keep your order number and use <Link href="/ready-to-wear/track">Track my order</Link> to check its status.</li>
+        <li><strong>Returns, exchanges and refunds.</strong> Check the selling studio’s terms before ordering. If the wrong item arrives, an item is damaged or defective, or you want to request a return or exchange, contact the selling studio with your order number before sending anything back. {orderSupport && <>If you cannot reach the studio, email <a href={`mailto:${orderSupport}`}>{orderSupport}</a>. </>}These terms do not limit your rights under applicable law.</li>
+      </ul>
+      <p>See the <Link href="/privacy#ready-to-wear">Privacy Policy</Link> for how we use order and payment information.</p>
+    </section>
+  );
   // An admin can replace this text from /admin/website (Legal pages). Empty = the built-in text below.
   if (legal.termsMarkdown.trim()) {
-    return <LegalPage title="Terms of Use"><ReactMarkdown>{legal.termsMarkdown}</ReactMarkdown></LegalPage>;
+    return <LegalPage title="Terms of Use"><ReactMarkdown>{legal.termsMarkdown}</ReactMarkdown>{readyToWear}<AITermsSection/></LegalPage>;
   }
   return (
     <LegalPage title="Terms of Use">
@@ -37,7 +51,7 @@ export default async function TermsPage() {
         <h2>The app</h2>
         <ul>
           <li><strong>Early testing.</strong> The app is in early testing. Features may change, and there may be mistakes or interruptions. Please keep your own copy of anything important.</li>
-          <li><strong>Free for two months.</strong> New studios get two months free, with every feature available during that time.</li>
+          <li><strong>Free for {TRIAL_DURATION}.</strong> New studios get {TRIAL_DURATION} free, with every feature available during that time.</li>
           <li><strong>After the free period.</strong> You choose the plan that fits your studio. Your records stay visible, and adding new entries requires a plan.</li>
           <li><strong>Your account.</strong> Give us accurate details, keep your password private, and tell us if you think someone else has used your account. You are responsible for what happens under it, including anyone you add to your studio.</li>
         </ul>
@@ -78,6 +92,8 @@ export default async function TermsPage() {
         </p>
       </section>
 
+      {readyToWear}
+
       <section>
         <h2>Free training</h2>
         <p>
@@ -97,6 +113,7 @@ export default async function TermsPage() {
         </p>
       </section>
 
+      <AITermsSection/>
       <section>
         <h2>Changes and ending</h2>
         <p>

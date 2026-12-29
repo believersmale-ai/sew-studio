@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
+import { adminHasArea } from "@/lib/admin-access";
 import { getPool } from "@/lib/db/pool";
 import { TRAINING_KINDS, TRAINING_STATUSES, clean, pick, safeUrl } from "@/lib/public-trainings";
 
@@ -9,6 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function PATCH(req: Request, { params }: Ctx) {
   const session = await getSystemAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!adminHasArea(session, "trainings")) return NextResponse.json({ error: "Training administration access required." }, { status: 403 });
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Session not found." }, { status: 404 });
   const b = await req.json().catch(() => ({}));
@@ -40,6 +42,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   const session = await getSystemAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!adminHasArea(session, "trainings")) return NextResponse.json({ error: "Training administration access required." }, { status: 403 });
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Session not found." }, { status: 404 });
   await getPool().query("delete from public.system_public_trainings where id = $1", [id]);

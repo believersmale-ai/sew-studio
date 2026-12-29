@@ -1,3 +1,4 @@
+import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import { cleanImageRef } from "@/lib/image-ref";
 import { getTenant } from "@/lib/db/session";
 import { createAdminClient } from "@/lib/db/adminClient";
@@ -68,7 +69,7 @@ export async function PATCH(
 
     const { data: existing } = await ctx.db
       .from("profiles")
-      .select("id, role, mentor_id")
+      .select("id, role, mentor_id, program_id")
       .eq("id", id)
       .eq("shop_id", ctx.shopId)
       .maybeSingle();
@@ -121,13 +122,15 @@ export async function PATCH(
       data.training_started_at = trainingStartedAt ? new Date(trainingStartedAt).toISOString() : null;
     if (programId !== undefined) {
       if (programId) {
+        if (String(programId) !== existing.program_id && !(await studioAcademyAccess(ctx,true))) return Response.json({error:"Academy access is required to enrol a trainee in a programme."},{status:403});
         const { data: program } = await ctx.db
           .from("training_programs")
-          .select("id")
+          .select("id, withdrawn_at, units:competency_units(id)")
           .eq("id", String(programId))
-          .eq("shop_id", ctx.shopId)
+          .eq("shop_id",ctx.shopId)
           .maybeSingle();
-        data.program_id = program ? String(programId) : null;
+        if (String(programId) !== existing.program_id && (!program || program.withdrawn_at || !program.units?.length)) return Response.json({error:"This programme is unavailable for new enrolments."},{status:409});
+        data.program_id = String(programId) === existing.program_id ? existing.program_id : String(programId);
       } else {
         data.program_id = null;
       }
@@ -298,3 +301,4 @@ export async function DELETE(
     return Response.json({ error: msg }, { status: 500 });
   }
 }
+

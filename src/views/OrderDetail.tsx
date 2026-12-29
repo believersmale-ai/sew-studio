@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -20,6 +20,7 @@ import {
   Image as ImageIcon,
   Link2,
   Printer,
+  ReceiptText,
   FileText,
   Scissors,
   Calculator,
@@ -46,6 +47,8 @@ import {
 import type { Order, Settings } from "@/lib/types";
 
 import { Invoice } from "@/components/atelier/Invoice";
+import { PaymentReceipts } from "@/components/atelier/PaymentReceipts";
+import { receiptPayments } from "@/lib/payment-receipt";
 import { OrderCostReconciliation } from "@/components/atelier/OrderCostReconciliation";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -61,7 +64,8 @@ import { InternationalSettlements } from "@/components/atelier/InternationalSett
 import { InternationalReceiptMatch } from "@/components/atelier/InternationalReceiptMatch";
 import { QualityInspections } from "@/components/atelier/QualityInspections";
 import { ProductionStageTracker } from "@/components/atelier/ProductionStageTracker";
-import { ALL_STAGES, completedCount, logOf } from "@/lib/production-stages";
+import { formatFittingDate, fittingScheduleStatus, isUpcomingFitting } from "@/lib/fitting-status";
+import { ALL_STAGES, completedCount, daysSinceProductionStarted, logOf } from "@/lib/production-stages";
 import { EmptyState, SkeletonCard } from "@/components/atelier/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,7 +110,7 @@ function hashIndex(s: string, mod: number) {
 }
 
 export default function OrderDetail() {
-  const { selectedId, go } = useNav();
+  const { selectedId, go, params } = useNav();
   const qc = useQueryClient();
   const { canSeeBusiness, isOwner } = useRole();
   const canSeeMoney = canSeeBusiness();
@@ -115,7 +119,9 @@ export default function OrderDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [generatingPortal, setGeneratingPortal] = useState(false);
-  const [tab, setTab] = useState<"invoice" | "production" | "costing" | null>(null);
+  const [tab, setTab] = useState<"invoice" | "receipts" | "production" | "costing" | null>(()=>canSeeMoney && params.receipt ? "receipts" : params.recordPayment==="1"&&canSeeMoney?"invoice":null);
+  const [autoPayment,setAutoPayment] = useState(()=>params.recordPayment==="1"&&canSeeMoney);
+  const [receiptPaymentId, setReceiptPaymentId] = useState<string | null>(() => params.receipt || null);
 
   const { data: order, isLoading, isError, error, refetch } = useQuery<Order>({
     queryKey: ["order", selectedId],
@@ -124,7 +130,7 @@ export default function OrderDetail() {
     retry: 1,
   });
 
-  const { data: settings } = useQuery<Settings>({
+  const { data: settings, isLoading: settingsLoading, isError: settingsError, refetch: refetchSettings } = useQuery<Settings>({
     queryKey: ["settings"],
     queryFn: () => apiGet<Settings>("/api/settings"),
   });
@@ -181,26 +187,39 @@ export default function OrderDetail() {
     ? Math.min(100, Math.round((paid / order.sellingPrice) * 100))
     : 0;
 
-  const daysInProduction = useMemo(() => {
-    if (!order) return 0;
-    const start = new Date(order.createdAt).getTime();
-    const end = Date.now();
-    return Math.max(0, Math.round((end - start) / (1000 * 60 * 60 * 24)));
-  }, [order]);
+  const daysInProduction = daysSinceProductionStarted(order);
 
-  // Status change mutation
+  // Keep the existing controls and endpoint, with immediate guarding across all stage controls.
+  type StageChange = string | { stageUpdate: { stage: string; state: "done" | "skipped" | "pending" } };
+  type StageControl = "invoice" | "journey" | "checklist";
+  const stageSaveInFlight = useRef(false);
   const statusMut = useMutation({
-    mutationFn: (change: string | { stageUpdate: { stage: string; state: "done" | "skipped" | "pending" } }) =>
-      apiPatch<Order>(`/api/orders/${selectedId}`, typeof change === "string" ? { status: change } : change),
-    onSuccess: (updated, change) => {
-      toast.success(
-        typeof change === "string" ? `Status updated to ${updated.status}` : `${change.stageUpdate.stage}: ${change.stageUpdate.state === "done" ? "completed" : change.stageUpdate.state === "skipped" ? "marked not needed" : "reopened"}`
-      );
-      qc.setQueryData(["order", selectedId], updated);
+    mutationFn: ({ orderId, change }: { orderId: string; change: StageChange; control: StageControl }) =>
+      apiPatch<Order>(`/api/orders/${orderId}`, typeof change === "string" ? { status: change } : change),
+    onSuccess: (updated, { orderId }) => {
+      qc.setQueryData(["order", orderId], updated);
       qc.invalidateQueries({ queryKey: ["orders"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onSettled: () => { stageSaveInFlight.current = false; },
   });
+  const saveStageChange = (change: StageChange, control: StageControl) => {
+    if (!selectedId || stageSaveInFlight.current || (typeof change === "string" && change === order?.status)) return;
+    stageSaveInFlight.current = true;
+    statusMut.mutate({ orderId: selectedId, change, control });
+  };
+  const stageFeedback = (control: StageControl) => {
+    const active = statusMut.variables?.orderId === selectedId && statusMut.variables?.control === control;
+    const change = active ? statusMut.variables?.change : undefined;
+    const saved = change === undefined ? "" : typeof change === "string"
+      ? `Status updated to ${statusMut.data?.status ?? change}.`
+      : `${change.stageUpdate.stage}: ${change.stageUpdate.state === "done" ? "completed" : change.stageUpdate.state === "skipped" ? "marked not needed" : "reopened"}.`;
+    const message = !active ? "" : statusMut.isPending ? "Saving stage…"
+      : statusMut.isError ? "Could not save the stage. Try again."
+      : statusMut.isSuccess ? saved : "";
+    return <div data-stage-feedback={control} className="min-w-0 text-sm" aria-atomic="true" role="status">
+      {message && <p className={cn("rounded-lg px-3 py-2", statusMut.isError ? "bg-red-50 text-red-800" : "bg-[#f8eef1] text-[#581731]")}>{message}</p>}
+    </div>;
+  };
 
   // Edit order details (owner)
   const editMut = useMutation({
@@ -380,60 +399,61 @@ export default function OrderDetail() {
     ];
 
 
-  const activeTab: "invoice" | "production" | "costing" =
-    tab ?? "production";
+  const activeTab: "invoice" | "receipts" | "production" | "costing" =
+    !canSeeMoney && (tab === "invoice" || tab === "receipts" || tab === "costing") ? "production" : tab ?? "production";
   const TABS = [
     { key: "production" as const, label: "Order Journey", icon: Scissors },
-    ...(canSeeMoney ? [{ key: "invoice" as const, label: "Invoice", icon: FileText }] : []),
+    ...(canSeeMoney ? [{ key: "invoice" as const, label: "Invoice", icon: FileText }, { key: "receipts" as const, label: "Receipts", icon: ReceiptText }] : []),
     ...(canSeeMoney ? [{ key: "costing" as const, label: "Costing", icon: Calculator }] : []),
   ];
 
+  const receiptableIds = new Set(receiptPayments(order.payments, order.id).map(p => p.id));
   const financialsBlock = (
     <>
           
           {canSeeMoney ? (
           <SectionCard
             title="Financials"
-            action={<PaymentDialog key={selectedId} onConfirm={(b) => payMut.mutateAsync(b)} />}
+            action={<PaymentDialog key={selectedId} currency={currency} onConfirm={(b) => payMut.mutateAsync(b)} />}
           >
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
               <Stat
-                label="Selling Price"
+                label="Selling price"
                 value={formatCurrency(order.sellingPrice, currency)}
                 primary
               />
               <Stat
-                label="Paid So Far"
+                label="Paid so far"
                 value={formatCurrency(paid, currency)}
                 sub={`${paidPct}% of total`}
               />
               <Stat
-                label="Outstanding Balance"
+                label="Outstanding balance"
                 value={formatCurrency(outstanding, currency)}
                 tone={outstanding > 0 ? "warn" : "ok"}
               />
               <Stat
-                label="Fabric Cost"
+                label="Fabric cost"
                 value={formatCurrency(order.fabricCost, currency)}
               />
               <Stat
-                label="Labour Cost"
+                label="Labour cost"
                 value={formatCurrency(order.labourCost, currency)}
               />
               <Stat
-                label="Other Costs"
+                label="Other costs"
                 value={formatCurrency(order.otherCost ?? 0, currency)}
               />
               <Stat
-                label={overheadRate > 0 ? `Overhead (${overheadRate.toFixed(1)}% of fabric)` : "Overhead"}
+                label={order.overheadAmountSnapshot != null ? "Running costs (saved with order)" : overheadRate > 0 ? `Running costs (${overheadRate.toFixed(1)}% of ${settings?.overheadAllocationMethod === "revenue" ? "price before overhead" : "fabric cost"})` : "Running costs"}
                 value={formatCurrency(overhead, currency)}
               />
               <Stat
-                label="True Cost"
+                label="True cost"
                 value={formatCurrency(trueCost, currency)}
               />
               <Stat
-                label="Break-even Price"
+                label="Break-even price"
                 value={formatCurrency(breakEvenPrice, currency)}
               />
               <Stat
@@ -450,7 +470,7 @@ export default function OrderDetail() {
                 }
               />
               <Stat
-                label="Est. Margin"
+                label="Est. margin"
                 value={formatCurrency(estMargin, currency)}
                 tone={estMargin >= 0 ? "ok" : "warn"}
               />
@@ -507,6 +527,7 @@ export default function OrderDetail() {
                             </div>
                           </div>
                         </div>
+                        {receiptableIds.has(p.id) && <button type="button" className="shrink-0 min-h-11 rounded-md border border-[#E4DEDD] px-3 text-xs font-semibold text-[#800020] hover:bg-[#FCF8F9] print:hidden" onClick={() => { setReceiptPaymentId(p.id); setTab("receipts"); }}>Receipt</button>}
                       </div>
                     ))}
                 </div>
@@ -524,17 +545,15 @@ export default function OrderDetail() {
                   label="Current Status"
                   valueNode={<StatusBadge status={order.status} />}
                 />
-                <Stat
-                  label="Days in Production"
+                {daysInProduction !== null && <Stat
+                  label="Days in production"
                   value={`${daysInProduction}`}
                   sub={daysInProduction === 1 ? "day" : "days"}
-                />
+                />}
                 <Stat
                   label="Fittings"
-                  value={`${order.fittings?.length ?? 0}`}
-                  sub={
-                    (order.fittings?.length ?? 0) === 1 ? "scheduled" : "scheduled"
-                  }
+                  value={`${(order.fittings ?? []).filter(f => isUpcomingFitting(f)).length}`}
+                  sub="upcoming"
                 />
                 <Stat
                   label="Open Tasks"
@@ -585,10 +604,10 @@ export default function OrderDetail() {
           <>
             <Select
               value={order.status}
-              onValueChange={(v) => statusMut.mutate(v)}
+              onValueChange={(v) => saveStageChange(v, "invoice")}
               disabled={statusMut.isPending}
             >
-              <SelectTrigger className="flex-1 sm:flex-none sm:w-[180px] rounded-md h-9 text-sm bg-white">
+              <SelectTrigger aria-label="Change order status" className="flex-1 sm:flex-none sm:w-[180px] rounded-md h-9 text-sm bg-white">
                 <SelectValue placeholder="Change status" />
               </SelectTrigger>
               <SelectContent>
@@ -599,6 +618,7 @@ export default function OrderDetail() {
                 ))}
               </SelectContent>
             </Select>
+            {stageFeedback("invoice")}
             <PremiumButton variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="w-3.5 h-3.5" /> Print
             </PremiumButton>
@@ -652,12 +672,18 @@ export default function OrderDetail() {
             order={order}
             settings={settings}
             currency={currency}
-            paymentAction={<PaymentDialog onConfirm={(b) => payMut.mutateAsync(b)} />}
+            paymentAction={<PaymentDialog currency={currency} initialOpen={autoPayment} onInitialOpenConsumed={()=>setAutoPayment(false)} onConfirm={(b) => payMut.mutateAsync(b)} />}
           />
         </div>
       )}
 
-      {owner&&<button type="button" className="mb-3 min-h-11 rounded-lg border px-3 text-sm text-[#800020]" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}
+      {activeTab === "receipts" && canSeeMoney && (
+        <div className="mx-auto w-full max-w-[760px]">
+          {settingsLoading ? <p role="status" className="p-3 text-sm text-stone-600">Loading studio details…</p> : settingsError || !settings ? <p role="alert" className="p-3 text-sm text-stone-600">Studio details unavailable. <button type="button" className="font-semibold text-[#800020] underline" onClick={() => void refetchSettings()}>Retry</button></p> : <PaymentReceipts key={order.id} order={order} settings={settings} selectedPaymentId={receiptPaymentId} onSelectPayment={setReceiptPaymentId} onViewInvoice={() => setTab("invoice")}/>}
+        </div>
+      )}
+
+      {owner&&activeTab !== "receipts"&&<button type="button" className="mb-3 min-h-11 rounded-lg border px-3 text-sm text-[#800020]" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</button>}
       {activeTab === "costing" && canSeeMoney && (
         <div className="mx-auto w-full max-w-[900px] space-y-4">
           {financialsBlock}
@@ -706,7 +732,7 @@ export default function OrderDetail() {
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="min-w-0 flex-1">
             <h2
-              className="font-display font-semibold text-[#2F151B] leading-[1.1]"
+              className="font-sans font-semibold text-[#2F151B] leading-[1.1]"
               style={{ fontSize: "clamp(26px, 3.4vw, 34px)" }}
             >
               {order.garmentDesign}
@@ -764,10 +790,10 @@ export default function OrderDetail() {
             {canSeeMoney ? (
               <Select
                 value={order.status}
-                onValueChange={(v) => statusMut.mutate(v)}
+                onValueChange={(v) => saveStageChange(v, "journey")}
                 disabled={statusMut.isPending}
               >
-                <SelectTrigger className="w-full sm:w-[180px] rounded-md h-9 text-sm bg-white">
+                <SelectTrigger aria-label="Change order status" className="w-full sm:w-[180px] rounded-md h-9 text-sm bg-white">
                   <SelectValue placeholder="Change status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -785,9 +811,11 @@ export default function OrderDetail() {
         </div>
       </div>
 
+      {stageFeedback("journey")}
+      <div data-order-stage-surface>
       {/* Order Journey / Stepper */}
       <SectionCard
-        title="Order Journey"
+        title="Order journey"
         className="mb-6"
         bodyClassName="pt-6"
       >
@@ -804,9 +832,11 @@ export default function OrderDetail() {
         <ProductionStageTracker
           log={logOf(order)}
           disabled={statusMut.isPending}
-          onChange={(stage, state) => statusMut.mutate({ stageUpdate: { stage, state } })}
+          onChange={(stage, state) => saveStageChange({ stageUpdate: { stage, state } }, "checklist")}
         />
+        {stageFeedback("checklist")}
       </SectionCard>
+      </div>
 
       <div className="mb-4">
         <OrderDisclosure key={"quality-"+order.id} title="Quality inspections">
@@ -819,7 +849,7 @@ export default function OrderDetail() {
           {/* Fittings */}
           <SectionCard
             title="Fittings"
-            action={<div className="flex flex-wrap gap-2"><FittingDialog onConfirm={(b) => fitMut.mutate(b)} />{owner&&<PremiumButton variant="outline" size="sm" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</PremiumButton>}</div>}
+            action={<div className="flex flex-wrap gap-2"><FittingDialog initialOpen={params.scheduleFitting==="1"} onConfirm={(b) => fitMut.mutate(b)} />{owner&&<PremiumButton variant="outline" size="sm" onClick={()=>go("customer",{id:order.customerId,params:{measure:"1"}})}>Record a measurement</PremiumButton>}</div>}
           >
             {order.fittings && order.fittings.length > 0 ? (
               <div className="space-y-2.5">
@@ -831,7 +861,7 @@ export default function OrderDetail() {
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-[#2F151B] flex items-center gap-1.5">
                         <CalendarDays className="w-3.5 h-3.5 text-stone-400" />
-                        {formatDate(f.date)}
+                        {formatFittingDate(f)}
                       </div>
                       {f.notes && (
                         <div className="text-[12px] text-stone-500 mt-1">
@@ -839,7 +869,7 @@ export default function OrderDetail() {
                         </div>
                       )}
                     </div>
-                    <StatusBadge status={f.status} />
+                    <StatusBadge status={fittingScheduleStatus(f)} />
                   </div>
                 ))}
               </div>
@@ -975,7 +1005,7 @@ export default function OrderDetail() {
                   <UserCircle2 className="w-3.5 h-3.5" /> View profile
                 </PremiumButton>
 
-                {canSeeMoney && (
+                {owner && (
                   <PremiumButton
                     variant="outline"
                     size="sm"
@@ -1001,6 +1031,14 @@ export default function OrderDetail() {
                     <Link2 className="w-3.5 h-3.5" /> Copy tracking link
                   </PremiumButton>
                 )}
+                {owner && <PremiumButton variant="ghost" size="sm" className="w-full" disabled={generatingPortal}
+                  onClick={async()=>{
+                    if(!window.confirm("Revoke this customer’s existing tracking link? They will need a newly shared link to view orders."))return;
+                    setGeneratingPortal(true);
+                    try{await apiDelete(`/api/customers/${order.customerId}/portal-token`);toast.success("Tracking link revoked. Copy a new link when needed.");}
+                    catch{toast.error("Could not revoke the tracking link.");}
+                    finally{setGeneratingPortal(false);}
+                  }}>Revoke tracking link</PremiumButton>}
               </div>
             ) : (
               <p className="text-sm text-stone-400">No customer linked.</p>
@@ -1028,7 +1066,7 @@ export default function OrderDetail() {
                   </span>
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              {daysInProduction !== null && <div className="flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5 text-[#800020]" />
                 <span>
                   In production for{" "}
@@ -1036,7 +1074,7 @@ export default function OrderDetail() {
                     {daysInProduction} day{daysInProduction === 1 ? "" : "s"}
                   </span>
                 </span>
-              </div>
+              </div>}
             </div>
           </SectionCard>
         </div>
@@ -1113,7 +1151,7 @@ export default function OrderDetail() {
 // hiding optional tools from the everyday order journey.
 function OrderDisclosure({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <details className="group/order-tool min-w-0 rounded-lg border border-[#EEDFE3] bg-white">
+    <details className="group/order-tool min-w-0 rounded-lg border border-[#EEDFE3] bg-white clean-disclosure">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#2F151B] hover:bg-[#FCF8F9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 break-words">{title}</span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#800020] group-open/order-tool:rotate-180 motion-safe:transition-transform" />
@@ -1254,10 +1292,17 @@ function NotesEditor({
 
 function PaymentDialog({
   onConfirm,
+  currency,
+  initialOpen = false,
+  onInitialOpenConsumed,
 }: {
+  currency: string;
+  initialOpen?: boolean;
+  onInitialOpenConsumed?: ()=>void;
   onConfirm: (b: { amount: number; method?: string; note?: string; requestId: string }) => Promise<unknown>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
+  useEffect(()=>{if(initialOpen)onInitialOpenConsumed?.();},[initialOpen,onInitialOpenConsumed]);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("Cash");
   const [note, setNote] = useState("");
@@ -1280,16 +1325,16 @@ function PaymentDialog({
     >
       <DialogTrigger asChild>
         <PremiumButton size="sm">
-          <Plus className="w-3.5 h-3.5" /> Record Payment
+          <Plus className="w-3.5 h-3.5" /> Record payment
         </PremiumButton>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Record Payment</DialogTitle>
+          <DialogTitle>Record payment</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Amount (GHS) *</Label>
+            <Label>Amount ({currency}) *</Label>
             <Input
               type="number"
               value={amount}
@@ -1358,13 +1403,17 @@ function PaymentDialog({
 }
 
 function FittingDialog({
-  onConfirm,
+  onConfirm, initialOpen=false,
 }: {
+  initialOpen?: boolean;
   onConfirm: (b: { date: string; notes?: string }) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
+  const fittingDate = time && date ? new Date(`${date}T${time}`) : null;
+  const validDate = Boolean(date) && (fittingDate === null || Number.isFinite(fittingDate.getTime()));
 
   return (
     <Dialog
@@ -1374,6 +1423,7 @@ function FittingDialog({
         if (!v) {
           setNotes("");
           setDate(todayISO());
+          setTime("");
         }
       }}
     >
@@ -1384,17 +1434,23 @@ function FittingDialog({
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Schedule Fitting</DialogTitle>
+          <DialogTitle>Schedule fitting</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Date *</Label>
+            <Label htmlFor="order-fitting-date">Fitting date *</Label>
             <Input
+              id="order-fitting-date"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="rounded-md mt-1"
             />
+          </div>
+          <div>
+            <Label htmlFor="order-fitting-time">Fitting time (optional)</Label>
+            <Input id="order-fitting-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="mt-1 rounded-md" />
+            <p className="mt-1 text-xs text-stone-600">Uses your device’s local time.</p>
           </div>
           <div>
             <Label>Notes</Label>
@@ -1412,8 +1468,10 @@ function FittingDialog({
             Cancel
           </PremiumButton>
           <PremiumButton
+            disabled={!validDate}
             onClick={() => {
-              onConfirm({ date, notes: notes || undefined });
+              if (!validDate) return;
+              onConfirm({ date: fittingDate?.toISOString() ?? date, notes: notes || undefined });
               setOpen(false);
             }}
           >
@@ -1449,12 +1507,12 @@ function TaskDialog({
     >
       <DialogTrigger asChild>
         <PremiumButton variant="outline" size="sm">
-          <Plus className="w-3.5 h-3.5" /> Add Task
+          <Plus className="w-3.5 h-3.5" /> Add task
         </PremiumButton>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Add Task</DialogTitle>
+          <DialogTitle>Add task</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>

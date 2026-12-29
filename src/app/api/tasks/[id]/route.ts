@@ -1,6 +1,7 @@
+import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import { getTenant } from "@/lib/db/session";
 import type { Database } from "@/lib/db/database.types";
-import { serializeTask } from "@/lib/db/serializers";
+import { scopedTask } from "@/lib/studio-data-access";
 import { isActiveManualStaff } from "@/lib/manual-staff.server";
 import { isRosterId } from "@/lib/manual-staff";
 
@@ -104,6 +105,7 @@ export async function PATCH(
       "feedback" in body ||
       "gradedById" in body ||
       "competencyUnitId" in body;
+    if (isGradingAttempt && (body.competencyUnitId || body.gradedById || body.score != null || body.maxScore != null || body.feedback) && !(await studioAcademyAccess(ctx,true))) return Response.json({error:"Academy access is required for training assignments."},{status:403});
     if (isGradingAttempt && (body.manualStaffId || (existing.manual_staff_id && data.manual_staff_id !== null))) return Response.json({error:"Staff tasks cannot be graded"},{status:400});
     if (isGradingAttempt && ctx.role !== "trainer" && ctx.role !== "madam") {
       return Response.json(
@@ -132,7 +134,7 @@ export async function PATCH(
           .from("competency_units")
           .select("id")
           .eq("id", String(body.competencyUnitId))
-          .eq("shop_id", ctx.shopId)
+          .or(`shop_id.eq.${ctx.shopId},shop_id.is.null`)
           .maybeSingle();
         data.competency_unit_id = unit ? String(body.competencyUnitId) : null;
       } else {
@@ -156,7 +158,7 @@ export async function PATCH(
       .single();
     if (error) throw error;
 
-    return Response.json(serializeTask(task));
+    return Response.json(scopedTask(task,ctx.role==="madam"));
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });

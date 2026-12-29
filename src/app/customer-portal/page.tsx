@@ -53,8 +53,8 @@ export default function CustomerPortalPage() {
     }catch{setMessage("Unable to sign out. Please try again.");}finally{setBusy(false);}
   }
   const input="mt-1 min-h-12 w-full rounded-lg border border-[#DCCDD2] bg-white px-3 text-base text-[#351823] focus-visible:outline-2 focus-visible:outline-[#580F2B]";
-  return <main className="min-h-dvh bg-[#F8F4F3] px-4 py-8 flex items-center justify-center">
-    <section className="w-full max-w-md rounded-2xl border border-[#EADDE0] bg-white p-6 shadow-sm sm:p-9">
+  return <main className="min-h-dvh bg-[#F8F4F3] px-4 py-8 flex items-center justify-center clean-route">
+    <section className="w-full max-w-md rounded-2xl border border-[#EADDE0] bg-white p-6 shadow-sm sm:p-9 clean-surface">
       <header className="mb-7 text-center">
         <a href="/" className="inline-block text-3xl font-bold tracking-tight text-[#580F2B]">Sewsiness</a>
         <div className="mx-auto my-3 h-0.5 w-12 bg-[#B88A36]"/>

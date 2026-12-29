@@ -62,6 +62,7 @@ export interface Database {
           plan: string;
           trial_started_at: string;
           trial_ends_at: string;
+          subscription_ends_at: string | null;
           currency: string;
           suspended_at: Nullable<string>;
           suspended_reason: Nullable<string>;
@@ -80,7 +81,7 @@ export interface Database {
           id: string;
           shop_id: string;
           requested_by: string;
-          requested_plan: "pro" | "enterprise";
+          requested_plan: "starter" | "pro" | "enterprise";
           status: "pending" | "approved" | "declined";
           message: string;
           reviewed_by: Nullable<string>;
@@ -91,7 +92,7 @@ export interface Database {
         Insert: Partial<Database["public"]["Tables"]["shop_plan_requests"]["Row"]> & {
           shop_id: string;
           requested_by: string;
-          requested_plan: "pro" | "enterprise";
+          requested_plan: "starter" | "pro" | "enterprise";
         };
         Update: Partial<Database["public"]["Tables"]["shop_plan_requests"]["Row"]>;
         Relationships: [];
@@ -622,21 +623,21 @@ export interface Database {
       training_programs: {
         Row: {
           id: string;
-          shop_id: string;
+          shop_id: Nullable<string>;
           name: string;
           level: string;
           duration_weeks: number;
           description: Nullable<string>;
-          created_by_id: string;
+          created_by_id: Nullable<string>;
           created_at: string;
           updated_at: string;
         };
         Insert: Partial<Database["public"]["Tables"]["training_programs"]["Row"]> & {
-          shop_id: string;
+          shop_id: Nullable<string>;
           name: string;
           level: string;
           duration_weeks: number;
-          created_by_id: string;
+          created_by_id: Nullable<string>;
         };
         Update: Partial<Database["public"]["Tables"]["training_programs"]["Row"]>;
         Relationships: [
@@ -659,7 +660,7 @@ export interface Database {
       competency_units: {
         Row: {
           id: string;
-          shop_id: string;
+          shop_id: Nullable<string>;
           program_id: string;
           code: Nullable<string>;
           title: string;
@@ -671,7 +672,7 @@ export interface Database {
           updated_at: string;
         };
         Insert: Partial<Database["public"]["Tables"]["competency_units"]["Row"]> & {
-          shop_id: string;
+          shop_id: Nullable<string>;
           program_id: string;
           title: string;
           learning_outcomes: string;

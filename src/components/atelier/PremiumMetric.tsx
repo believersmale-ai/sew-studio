@@ -4,13 +4,6 @@ import { cn } from "@/lib/utils";
 
 type Tone = "violet" | "green" | "amber" | "blue";
 
-const TONES: Record<Tone, { card: string; tile: string; value: string }> = {
-  violet: { card: "bg-[#FAEFF1] border-[#F1D9DE]", tile: "bg-white/70 text-[#800020]", value: "text-[#3B0010]" },
-  green: { card: "bg-[#EEF7F1] border-[#D5E9DC]", tile: "bg-white/70 text-[#2E7D4F]", value: "text-[#17331F]" },
-  amber: { card: "bg-[#FDF5E6] border-[#F1E0BA]", tile: "bg-white/70 text-[#9A6A0E]", value: "text-[#3D2A06]" },
-  blue: { card: "bg-[#EEF3FD] border-[#D6E2F8]", tile: "bg-white/70 text-[#2F5FC4]", value: "text-[#14264F]" },
-};
-
 /**
  * Metric card: icon tile, label, a large tabular value, optional trend and context.
  * Pass `tone` for the tinted dashboard style; without it the card is plain white
@@ -39,55 +32,10 @@ export function PremiumMetric({
   icon?: React.ComponentType<{ className?: string }>;
   className?: string;
 }) {
-  const t = tone ? TONES[tone] : null;
   return (
-    <div
-      className={cn(
-        "@container relative overflow-hidden rounded-lg border p-3",
-        "border-[#E4DEDD] bg-white",
-        className
-      )}
-    >
-      <div className="relative flex items-center gap-2 sm:gap-3">
-        {Icon && (
-          <span
-            className={cn(
-              "grid size-8 shrink-0 place-items-center rounded-md @max-[8.5rem]:hidden",
-              t ? t.tile : accent ? "bg-[#FAEFF1] text-[#800020]" : "bg-[#F7EFF1] text-[#776267]"
-            )}
-          >
-            <Icon className="size-[18px]" />
-          </span>
-        )}
-        <span className="text-xs font-medium leading-tight text-slate-600 @[8.5rem]:text-[13px]">{label}</span>
-      </div>
-      <div className="relative mt-2 flex flex-wrap items-end gap-x-2 gap-y-1.5">
-        <div
-          className={cn(
-            "min-w-0 max-w-full break-words font-sans font-semibold leading-tight tabular-nums",
-            "text-[#30272A]"
-          )}
-          style={{ fontSize: "clamp(18px, 9cqw, 30px)" }}
-        >
-          {value}
-        </div>
-        {trend && trendLabel && (
-          <span
-            className={cn(
-              "mb-0.5 inline-flex items-center gap-0.5 max-w-full rounded-md px-1.5 py-0.5 text-xs font-medium",
-              trend === "up" && "bg-[#4A6B53]/12 text-[#2F5A3A]",
-              trend === "down" && "bg-[#8E3232]/10 text-[#8E3232]",
-              trend === "flat" && "bg-stone-100 text-stone-500"
-            )}
-          >
-            {trend === "up" && "↑"}
-            {trend === "down" && "↓"}
-            {trend === "flat" && "→"} {trendLabel}
-          </span>
-        )}
-      </div>
-      {sub && <p className="relative mt-1.5 text-xs leading-snug text-stone-500">{sub}</p>}
-      {spark && spark.length > 1 && <Sparkline data={spark} accent={accent || !!tone} />}
+    <div className={cn("clean-metric min-w-0 flex items-baseline justify-between gap-2 border-b border-[#E4DEDD] py-2.5 text-sm",className)}>
+      <span className="min-w-0 break-words text-stone-600">{label}{sub&&<span className="block text-xs">{sub}</span>}</span>
+      <span className="min-w-0 break-words text-right font-semibold tabular-nums text-[#30272A]">{value}{trend && trend!=="flat" && trendLabel && !/no .*comparison/i.test(trendLabel) && <span className="block text-xs font-normal text-stone-600">{trendLabel}</span>}</span>
     </div>
   );
 }
@@ -101,7 +49,7 @@ export function Sparkline({
   accent?: boolean;
   className?: string;
 }) {
-  if (data.length < 2 || !data.every(Number.isFinite)) return null;
+  if (data.length < 2 || !data.every(Number.isFinite) || data.every(v=>v===data[0])) return null;
   const w = 120;
   const h = 28;
   const max = Math.max(...data);

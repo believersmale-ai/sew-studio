@@ -3,11 +3,13 @@ import { UUID, json, text } from "@/lib/academy/http";
 import { loadLiveSession } from "@/lib/academy/live";
 import { getPool } from "@/lib/db/pool";
 import { getSystemAdminSession } from "@/lib/db/session";
+import { adminHasArea } from "@/lib/admin-access";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return json({ error: "Session not found." }, 404);
-  const [learner, admin] = await Promise.all([getLearner(), getSystemAdminSession()]);
+  const [learner, adminSession] = await Promise.all([getLearner(), getSystemAdminSession()]);
+  const admin = adminSession && adminHasArea(adminSession, "academy") ? adminSession : null;
   if (!learner && !admin) return json({ error: "Please sign in to join the chat." }, 401);
   const session = await loadLiveSession(id);
   if (!session || session.delivery !== "onsite") return json({ error: "Session not found." }, 404);

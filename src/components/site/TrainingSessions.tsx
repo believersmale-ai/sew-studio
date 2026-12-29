@@ -1,5 +1,7 @@
 "use client";
 
+import { SignupLegalLinks } from "@/components/site/SignupLegalLinks";
+
 import { useState } from "react";
 import { CalendarDays, CheckCircle2, Clock3, ExternalLink, Loader2, Video } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,7 +14,7 @@ const field = "mt-1.5 h-12 w-full rounded-xl border border-[#d9bdc4] bg-white px
 const isPast = (s: PublicTraining) => s.status === "Completed" || (s.status !== "Live" && s.startsAt !== null && Date.parse(s.startsAt) < Date.now() - s.durationMinutes * 60000);
 
 /** Free sessions anyone can sign up for. No account needed. */
-export function TrainingSessions({ sessions, emptyText }: { sessions: PublicTraining[]; emptyText?: string }) {
+export function TrainingSessions({ sessions, emptyText }: { sessions: PublicTraining[]; emptyText?: React.ReactNode }) {
   const [active, setActive] = useState<PublicTraining | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -93,6 +95,7 @@ export function TrainingSessions({ sessions, emptyText }: { sessions: PublicTrai
                 <DialogDescription>{active?.title}. Free, and you do not need an account.</DialogDescription>
               </DialogHeader>
               <form onSubmit={submit} className="space-y-4">
+                <SignupLegalLinks />
                 <label className="block text-sm font-semibold text-[#5b303c]">Your name<input name="fullName" required minLength={2} maxLength={120} autoComplete="name" className={field} /></label>
                 <label className="block text-sm font-semibold text-[#5b303c]">Email address<input name="email" type="email" required maxLength={254} autoComplete="email" className={field} /></label>
                 <label className="block text-sm font-semibold text-[#5b303c]">WhatsApp or phone (optional)<input name="phone" type="tel" maxLength={30} autoComplete="tel" className={field} /></label>

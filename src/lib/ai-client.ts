@@ -36,8 +36,10 @@ async function chatCompletionsCreate(opts: ChatCompletionsCreateOptions) {
   const system = hasLeadingSystem ? first.content : undefined;
   const conversation = hasLeadingSystem ? rest : opts.messages;
 
-  const res = await fetch(cfg.anthropic_api_url, {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(45000),
     headers: {
       "content-type": "application/json",
       "x-api-key": apiKey,
@@ -55,8 +57,7 @@ async function chatCompletionsCreate(opts: ChatCompletionsCreateOptions) {
   });
 
   if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`AI provider error (${res.status}): ${detail.slice(0, 300)}`);
+    throw new Error(`AI provider error (${res.status})`);
   }
 
   const data = await res.json();
@@ -82,8 +83,10 @@ async function imagesGenerationsCreate(opts: ImagesGenerationsCreateOptions) {
     );
   }
 
-  const res = await fetch(cfg.openai_api_url, {
+  const res = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(45000),
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${apiKey}`,
@@ -96,8 +99,7 @@ async function imagesGenerationsCreate(opts: ImagesGenerationsCreateOptions) {
   });
 
   if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`Image provider error (${res.status}): ${detail.slice(0, 300)}`);
+    throw new Error(`Image provider error (${res.status})`);
   }
 
   const data = await res.json();

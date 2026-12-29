@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { adminHasArea } from "@/lib/admin-access";
+import { privateResponseHeaders } from "@/lib/private-response";
 import { getSystemAdminSession } from "@/lib/db/session";
 import { createAdminClient } from "@/lib/db/adminClient";
 import { getPool } from "@/lib/db/pool";
@@ -7,7 +9,7 @@ import { trialEndDate } from "@/lib/plans";
 type Ctx = { params: Promise<{ id: string }> };
 type PlanRequestRow = {
   id: string;
-  requested_plan: "pro" | "enterprise";
+  requested_plan: "starter" | "pro" | "enterprise";
   status: "pending" | "approved" | "declined";
   message: string;
   created_at: string;
@@ -22,6 +24,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (!adminHasArea(ctx,"studios")) return NextResponse.json({error:"Forbidden"},{status:403,headers:privateResponseHeaders});
   const { id } = await params;
   const admin = createAdminClient();
 
@@ -33,12 +36,12 @@ export async function GET(_req: Request, { params }: Ctx) {
   const [{ data: members }, { data: orders }, { count: customerCount }, { data: latestRequest }] = await Promise.all([
     admin
       .from("profiles")
-      .select("id, full_name, email, role, phone, created_at")
+      .select(ctx.isSuper?"id, full_name, email, role, phone, created_at":"id, full_name, email, role, created_at")
       .eq("shop_id", id)
       .order("created_at", { ascending: true }),
     admin
       .from("orders")
-      .select("id, garment_design, status, selling_price, order_date, created_at, customer:customers(name)")
+      .select(ctx.isSuper?"id, garment_design, status, selling_price, order_date, created_at, customer:customers(name)":"id, status, order_date, created_at")
       .eq("shop_id", id)
       .order("created_at", { ascending: false })
       .limit(20),
@@ -84,17 +87,17 @@ export async function GET(_req: Request, { params }: Ctx) {
       fullName: m.full_name,
       email: m.email,
       role: m.role,
-      phone: m.phone,
+      phone: ctx.isSuper?m.phone:null,
       createdAt: m.created_at,
     })),
     recentOrders: (orders || []).map((o) => ({
       id: o.id,
-      garmentDesign: o.garment_design,
+      garmentDesign: ctx.isSuper?o.garment_design:null,
       status: o.status,
-      sellingPrice: o.selling_price,
+      sellingPrice: ctx.isSuper?o.selling_price:null,
       orderDate: o.order_date,
       createdAt: o.created_at,
-      customerName: (o.customer as { name?: string } | null)?.name ?? null,
+      customerName: ctx.isSuper?((o.customer as { name?: string } | null)?.name ?? null):null,
     })),
   });
 }
@@ -105,6 +108,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (!adminHasArea(ctx,"studios")) return NextResponse.json({error:"Forbidden"},{status:403,headers:privateResponseHeaders});
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
   if (body && typeof body === "object" && "academyPaidUntil" in body) {
@@ -129,12 +133,14 @@ export async function PATCH(req: Request, { params }: Ctx) {
       const shop = await client.query("select plan from public.shops where id=$1 for update",[id]);
       const request = await client.query("select id, requested_plan from public.shop_plan_requests where id::text=$1 and shop_id=$2 and status='pending' for update",[body.requestId,id]);
       const target = request.rows[0]?.requested_plan;
-      if (!shop.rows.length || !["pro","enterprise"].includes(target) || (body.reviewUpgrade==="approve" && (shop.rows[0].plan==="enterprise" || shop.rows[0].plan===target))) {
+      const pausedProposalDecline = target==="starter" && body.reviewUpgrade==="decline";
+      if (!shop.rows.length || (!["pro","enterprise"].includes(target) && !pausedProposalDecline) || (body.reviewUpgrade==="approve" && (shop.rows[0].plan==="enterprise" || shop.rows[0].plan===target))) {
         await client.query("rollback");
         return NextResponse.json({error:"Request is no longer eligible. Refresh studio details."},{status:409});
       }
       if(body.reviewUpgrade==="approve") await client.query("update public.shops set plan=$2 where id=$1",[id,target]);
       await client.query("update public.shop_plan_requests set status=$2, reviewed_by=$3, reviewed_at=now(), updated_at=now() where id=$1",[request.rows[0].id,body.reviewUpgrade==="approve"?"approved":"declined",ctx.adminId]);
+      await client.query("insert into public.system_platform_audit_log(admin_id,action,entity,entity_id,details) values($1,'studio.plan_review','studio',$2,$3::jsonb)",[ctx.adminId,id,JSON.stringify({outcome:body.reviewUpgrade,plan:target})]);
       await client.query("commit");
       return NextResponse.json({ok:true});
     } catch(error) {
@@ -178,6 +184,18 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if ("plan" in body) {
     if (body.plan !== "trial" && body.plan !== "pro" && body.plan !== "enterprise") {
       return NextResponse.json({ error: "Plan must be Trial, Pro, or Enterprise." }, { status: 400 });
+    }
+    if(body.plan!==existing.plan && !ctx.isSuper) return NextResponse.json({error:"Only the main administrator can change a studio plan."},{status:403,headers:privateResponseHeaders});
+    // The existing service-client edit path does not support a shared
+    // transaction. Log intent before a direct plan change, never payment
+    // details or customer data; the audit is not proof of completion.
+    if(body.plan!==existing.plan){
+      try {
+        await getPool().query("insert into public.system_platform_audit_log(admin_id,action,entity,entity_id,details) values($1,'studio.plan_change_requested','studio',$2,$3::jsonb)",[ctx.adminId,id,JSON.stringify({previousPlan:existing.plan,requestedPlan:body.plan})]);
+      }catch{
+        console.warn("[admin/shops] Plan change audit unavailable.");
+        return NextResponse.json({error:"Could not authorize audited plan change."},{status:503,headers:privateResponseHeaders});
+      }
     }
     data.plan = body.plan;
     if (body.plan === "trial" && existing.plan !== "trial") {

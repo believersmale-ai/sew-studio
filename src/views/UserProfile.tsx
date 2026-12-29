@@ -19,6 +19,11 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
+import { PrivacyRightsPanel } from "@/components/atelier/PrivacyRightsPanel";
+import { AccountPrivacySettings } from "@/components/atelier/AccountPrivacySettings";
+import { AssistantMemoryPanel } from "@/components/atelier/AssistantMemoryPanel";
+import { AlternativeSignInSettings } from "@/components/atelier/AlternativeSignIn";
+import {StudioSecuritySettings} from "@/components/atelier/StudioSecuritySettings";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { ImageUpload } from "@/components/atelier/ImageUpload";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
@@ -99,6 +104,7 @@ export default function UserProfile() {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordMfa,setPasswordMfa]=useState(false),[passwordMfaCode,setPasswordMfaCode]=useState("");
 
   const profileQuery = useQuery<ProfileDetails>({
     queryKey: ["user-profile", isSelf ? currentUser?.id : selectedId],
@@ -156,13 +162,15 @@ export default function UserProfile() {
     }
     setChangingPassword(true);
     try {
-      await apiPost("/api/auth/change-password", { currentPassword, newPassword });
+      await apiPost("/api/auth/change-password", { currentPassword, newPassword,...(passwordMfa?{mfaCode:passwordMfaCode}:{}) });
+      setPasswordMfaCode("");
       toast.success("Password updated.");
       setShowPasswordForm(false);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (err) {
+      if(err instanceof Error&&/mfa_(required|invalid|throttled|unavailable)/.test(err.message))setPasswordMfa(true);setPasswordMfaCode("");
       toast.error(extractApiErrorMessage(err, "Could not update your password."));
     } finally {
       setChangingPassword(false);
@@ -188,15 +196,6 @@ export default function UserProfile() {
         </div>
       ) : profileQuery.isError || !profile ? (
         <>
-          <div className="mb-6 flex items-center gap-4">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#800020] text-white">
-              <UserRound className="size-6" />
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.18em] text-stone-400">Account</p>
-              <h2 className="font-display text-2xl font-semibold text-[#2F151B]">Profile</h2>
-            </div>
-          </div>
           <SectionCard title="Profile unavailable">
             <p className="text-sm text-stone-500">This profile could not be loaded or you do not have permission to view it.</p>
             <PremiumButton className="mt-4" variant="outline" onClick={() => profileQuery.refetch()}>Try again</PremiumButton>
@@ -223,7 +222,7 @@ export default function UserProfile() {
                   />
                 ) : (
                   <div
-                    className="flex size-16 items-center justify-center rounded-full text-white text-2xl sm:size-20 font-semibold font-display"
+                    className="flex size-16 items-center justify-center rounded-full text-white text-2xl sm:size-20 font-semibold font-sans"
                     style={{ background: accent }}
                   >
                     {initialsOf(profile.fullName || profile.email)}
@@ -234,10 +233,7 @@ export default function UserProfile() {
                 </span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-stone-400 mb-1">
-                  {isSelf ? "My profile" : "Team profile"}
-                </p>
-                <h2 className="font-display text-lg sm:text-2xl font-semibold text-[#2F151B] break-words">{profile.fullName}</h2>
+                <h2 className="font-sans text-lg sm:text-2xl font-semibold text-[#2F151B] break-words">{profile.fullName}</h2>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span
                     className="rounded-full border px-3 py-1 text-xs font-medium"
@@ -245,7 +241,7 @@ export default function UserProfile() {
                   >
                     {ROLE_NAMES[profile.role] || profile.role}
                   </span>
-                  {profile.shop?.name && <span className="text-xs text-stone-500">{profile.shop.name}</span>}
+                  {profile.shop?.name && profile.shop.name!==currentUser?.shop?.name && <span className="text-xs text-stone-500">{profile.shop.name}</span>}
                   {profile.createdAt && (
                     <span className="inline-flex items-center gap-1 text-xs text-stone-400">
                       <Calendar className="size-3" /> Joined {formatDate(profile.createdAt)}
@@ -258,7 +254,7 @@ export default function UserProfile() {
           </div>
 
           <div className="grid min-w-0 gap-3">
-            <details className="group min-w-0 rounded-xl border border-[#EEDFE3] bg-white" open={!isSelf || undefined}>
+            <details className="group min-w-0 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure" open={!isSelf || undefined}>
               <summary className="flex cursor-pointer list-none items-center gap-3 p-4 text-sm font-semibold text-[#2F151B]"><UserRound className="size-5 text-[#800020]" /><span className="flex-1">{isSelf ? "Personal & professional information" : "Member details"}</span><ChevronDown className="size-4 group-open:rotate-180" /></summary>
               <div className="border-t border-[#EEDFE3] p-4">
               {showEditForm ? (
@@ -324,7 +320,7 @@ export default function UserProfile() {
             </details>
 
             {(profile.trainingDurationWeeks || profile.trainingStartedAt) && (
-              <SectionCard title="Training" action={<GraduationCap className="size-4 text-stone-400" />}>
+              <SectionCard title="Training">
                 <dl className="grid gap-5 sm:grid-cols-2">
                   {profile.trainingDurationWeeks && (
                     <div><dt className="text-[11px] uppercase tracking-[0.15em] text-stone-400">Duration</dt><dd className="mt-1 text-sm text-[#2F151B]">{profile.trainingDurationWeeks} weeks</dd></div>
@@ -339,7 +335,6 @@ export default function UserProfile() {
             {isSelf && (
               <SectionCard
                 title="Password & security"
-                action={<KeyRound className="size-4 text-stone-400" />}
               >
                 {!showPasswordForm ? (
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -359,13 +354,14 @@ export default function UserProfile() {
                           autoComplete="current-password"
                           value={currentPassword}
                           onChange={(event) => setCurrentPassword(event.target.value)}
-                          className="h-11 w-full rounded-md border border-[#EEDFE3] pl-3 pr-10 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
+                          className="h-11 w-full rounded-md border border-[#EEDFE3] pl-3 pr-12 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
                         />
                         <button
                           type="button"
                           onClick={() => setShowCurrent((v) => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                          tabIndex={-1}
+                          className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-[#685C60] hover:text-[#800020]"
+                          aria-label={showCurrent?"Hide current password":"Show current password"}
+                          aria-pressed={showCurrent}
                         >
                           {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
@@ -381,13 +377,14 @@ export default function UserProfile() {
                           autoComplete="new-password"
                           value={newPassword}
                           onChange={(event) => setNewPassword(event.target.value)}
-                          className="h-11 w-full rounded-md border border-[#EEDFE3] pl-3 pr-10 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
+                          className="h-11 w-full rounded-md border border-[#EEDFE3] pl-3 pr-12 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
                         />
                         <button
                           type="button"
                           onClick={() => setShowNew((v) => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                          tabIndex={-1}
+                          className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-[#685C60] hover:text-[#800020]"
+                          aria-label={showNew?"Hide new password":"Show new password"}
+                          aria-pressed={showNew}
                         >
                           {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
@@ -405,6 +402,7 @@ export default function UserProfile() {
                         className="mt-2 h-11 w-full rounded-md border border-[#EEDFE3] px-3 text-sm text-[#2F151B] outline-none focus:border-[#800020] focus:ring-2 focus:ring-[#800020]/10"
                       />
                     </label>
+                    {passwordMfa&&<label className="text-xs font-medium text-stone-600 sm:col-span-2">Authenticator or recovery code<input required autoComplete="one-time-code" maxLength={80} value={passwordMfaCode} onChange={e=>setPasswordMfaCode(e.target.value)} className="mt-2 h-11 w-full rounded-md border border-[#EEDFE3] pl-3 text-sm"/></label>}
                     <p className="text-xs text-stone-400 sm:col-span-2">Use at least 8 characters.</p>
                     <div className="sm:col-span-2 flex flex-wrap items-center justify-end gap-2">
                       <PremiumButton
@@ -425,8 +423,13 @@ export default function UserProfile() {
                     </div>
                   </form>
                 )}
+                <StudioSecuritySettings/>
+                <AlternativeSignInSettings/>
               </SectionCard>
             )}
+            {isSelf && <AccountPrivacySettings key={"privacy-settings:"+currentUser?.id+":"+currentUser?.shopId+":"+currentUser?.role}/>}
+            {isSelf && <PrivacyRightsPanel key={"privacy-rights:"+currentUser?.id+":"+currentUser?.shopId+":"+currentUser?.role}/>}
+            {isSelf && <AssistantMemoryPanel/>}
             {isSelf && <PremiumButton variant="outline" onClick={() => logout()} className="w-full"><LogOut className="size-4" /> Sign out</PremiumButton>}
           </div>
         </>

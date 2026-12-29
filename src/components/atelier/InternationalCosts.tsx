@@ -18,5 +18,5 @@ export function InternationalCosts({orderId}:{orderId:string}){
  <label className="sm:col-span-2">Receipt / rate source and date<textarea required maxLength={500} className={field} value={reference} onChange={e=>setReference(e.target.value)}/></label>
  <button disabled={busy||q.isLoading||q.isError} className="rounded-lg bg-[#800020] p-3 text-white">Record cost</button></form><p role="status">{message}</p>
  {q.isError?<button onClick={()=>void q.refetch()}>Unable to load. Retry</button>:<div className="divide-y">{q.data?.map(c=><div key={c.id} className="py-3 text-sm"><strong>{c.category.replaceAll("_"," ")} · {c.currency} {c.amount}</strong><p>GHS {c.ghs_equivalent} · rate {c.ghs_per_unit}</p><p className="break-words">{c.reference}</p><small>{new Date(c.created_at).toLocaleString()}</small></div>)}</div>}
- <p className="text-xs text-stone-500">Latest 100 records. GHS equivalent is informational, not settlement or profit. Do not add these again if already included in True Cost or expenses.</p></SectionCard>
+ <p className="text-xs text-stone-500">Latest 100 records. GHS equivalent is informational, not settlement or profit. Do not add these again if already included in true cost or expenses.</p></SectionCard>
 }

@@ -1,4 +1,5 @@
 "use client";
+import {CleanValueRow} from "@/components/atelier/clean/WorkspaceUI";
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,8 +74,8 @@ export default function AssetRegister() {
 
   return (
     <div className="mx-auto w-full max-w-[1100px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
-      <PageHeader eyebrow="Studio equipment" eyebrowIcon={Wrench} title="Asset Register" subtitle="Every machine, tool and piece of equipment, with its condition and maintenance history."
-        actions={canEdit ? <PremiumButton onClick={() => setOpen({ id: null })}><Plus className="size-4" /> Add Asset</PremiumButton> : undefined} />
+      <PageHeader eyebrow="Studio equipment" eyebrowIcon={Wrench} title="Asset register" subtitle="Every machine, tool and piece of equipment, with its condition and maintenance history."
+        actions={canEdit ? <PremiumButton onClick={() => setOpen({ id: null })}><Plus className="size-4" /> Add asset</PremiumButton> : undefined} />
 
       {!isLoading&&!isError&&(overdue.length > 0 || needsAttention.length > 0 || dueSoon.length > 0) && (
         <div role="status" className="mb-4 space-y-1.5 rounded-lg border border-[#E6D4D8] bg-[#FBF1F3] px-4 py-3 text-sm text-[#650019]">
@@ -84,9 +85,9 @@ export default function AssetRegister() {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4">
         {[["Assets", String(live.length)], ["Value at cost", formatCurrency(totalCost, currency)], ["Overdue", String(overdue.length)], ["Spent on upkeep", formatCurrency(assets.reduce((n, a) => n + (Number(a.maintenanceCost)||0), 0), currency)]].map(([k, v]) => (
-          <div key={k} className="rounded-xl border border-[#EEDFE3] bg-white px-4 py-3"><p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">{k}</p><p className="mt-1 text-lg font-semibold tabular-nums text-[#2F151B]">{isLoading||isError?"—":v}</p></div>
+          <CleanValueRow key={k} label={k} value={isLoading||isError?"—":v}/>
         ))}
       </div>
 
@@ -102,7 +103,7 @@ export default function AssetRegister() {
       <SectionCard title={`${shown.length} asset${shown.length === 1 ? "" : "s"}`}>
         {isLoading ? <p className="p-6 text-sm text-stone-400">Loading…</p>
           : isError ? <p role="alert" className="p-6 text-sm text-red-700">Could not load the register. <button className="underline" onClick={()=>void refetch()}>Retry</button></p>
-          : !assets.length ? <EmptyState icon={Wrench} title="No assets yet" description="Add your machines, mannequins and equipment to track their condition and servicing." action={canEdit ? <PremiumButton size="sm" onClick={() => setOpen({ id: null })}><Plus className="size-4" /> Add Asset</PremiumButton> : undefined} />
+          : !assets.length ? <EmptyState icon={Wrench} title="No assets yet" description="Add your machines, mannequins and equipment to track their condition and servicing." action={canEdit ? <PremiumButton size="sm" onClick={() => setOpen({ id: null })}><Plus className="size-4" /> Add asset</PremiumButton> : undefined} />
           : !shown.length ? <p className="p-6 text-sm text-stone-500">No assets match these filters.</p>
           : (
             <ul>
