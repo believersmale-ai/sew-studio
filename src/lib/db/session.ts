@@ -1,4 +1,5 @@
 import { createRequestClient } from "./requestClient";
+import { adminFactorSatisfied } from "@/lib/admin-mfa.server";
 import type { AppClient } from "@/lib/db/appClient";
 
 export interface TenantContext {
@@ -157,7 +158,7 @@ export async function getSystemAdminSession(): Promise<SystemAdminContext | null
       .eq("id", user.id)
       .maybeSingle();
     if (error) return null;
-    if (!admin || admin.disabled_at) return null;
+    if (!admin || admin.disabled_at || !await adminFactorSatisfied(user.id)) return null;
 
     return { db, adminId: admin.id, email: admin.email, isSuper: Boolean(admin.is_super), areas: (admin.areas as string[] | null) ?? [] };
   } catch {

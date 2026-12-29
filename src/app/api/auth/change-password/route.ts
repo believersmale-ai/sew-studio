@@ -15,6 +15,9 @@ export async function POST(req: Request) {
   if (!currentPassword) {
     return NextResponse.json({ error: "Enter your current password." }, { status: 400 });
   }
+  if (newPassword === currentPassword) {
+    return NextResponse.json({ error: "Choose a password different from your current password." }, { status: 400 });
+  }
   if (newPassword.length < 8) {
     return NextResponse.json({ error: "Use a new password with at least 8 characters." }, { status: 400 });
   }
@@ -30,9 +33,10 @@ export async function POST(req: Request) {
 
     const { error: verifyError } = await db.auth.signInWithPassword({
       email: user.email,
-      password: currentPassword,
+      password: currentPassword,mfaCode:body.mfaCode,
     });
     if (verifyError) {
+      if(verifyError.code?.startsWith("mfa_"))return NextResponse.json({error:verifyError.message,code:verifyError.code},{status:verifyError.status??401});
       return NextResponse.json({ error: "Your current password is incorrect." }, { status: 401 });
     }
 

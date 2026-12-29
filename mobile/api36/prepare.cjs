@@ -1,0 +1,23 @@
+// Development-only Android API 36 candidate. Never changes the original wrapper.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const dir = __dirname;
+const mobile = path.dirname(dir);
+const root = path.dirname(mobile);
+assert.equal(process.env.SEW_NATIVE_PROTOTYPE, "1", "Use bundled prototype mode");
+assert.notEqual(process.env.SEW_NATIVE_RELEASE, "1", "Production native release remains blocked");
+assert.equal(process.env.APP_URL, "https://www.sewsiness.com/app", "Use the canonical test configuration only");
+assert.ok(!fs.existsSync(path.join(dir, "android")), "Generate a fresh isolated Android candidate; do not overwrite a project");
+fs.cpSync(path.join(mobile, "prototype"), path.join(dir, "prototype"), {recursive:true});
+fs.cpSync(path.join(mobile, "native", "android"), path.join(dir, "native", "android"), {recursive:true});
+fs.copyFileSync(path.join(mobile, "capacitor.config.js"), path.join(dir, "capacitor.config.js"));
+fs.copyFileSync(path.join(root, "public", "atelier-login.jpg"), path.join(dir, "prototype", "atelier-login.jpg"));
+fs.copyFileSync(path.join(root, "public", "icon-512.png"), path.join(dir, "prototype", "brand-icon.png"));
+const c = require(path.join(dir, "capacitor.config.js"));
+assert.equal(c.appId, "com.sewsiness.app");
+assert.equal(c.webDir, "prototype");
+assert.equal(c.server.url, undefined, "Remote HTML cannot be bundled as a native client");
+assert.deepEqual(c.server.allowNavigation, []);
+assert.equal(c.android.allowMixedContent, false);
+console.log("Local bundled prototype prepared; production release remains unavailable.");

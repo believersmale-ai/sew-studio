@@ -11,8 +11,7 @@ export async function GET() {
   try {
     const { rows } = await getPool().query(
       `select s.plan, s.trial_started_at, s.trial_ends_at, s.academy_paid_until,
-              (select count(*)::int from public.profiles p
-                where p.shop_id = s.id and p.is_active = true) as member_count,
+              ((select count(*) from public.profiles p where p.shop_id=s.id and p.is_active=true) + (select count(*) from private.manual_staff_roster r where r.shop_id=s.id and r.removed_at is null))::int as member_count,
               (select json_build_object(
                   'id', r.id,
                   'requestedPlan', r.requested_plan,

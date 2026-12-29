@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { PlatformLogin } from "@/components/atelier/PlatformLogin";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import {
+  authLinkClass,
   ErrorNote,
   Field,
   PasswordInput,
@@ -101,10 +102,10 @@ export function FreelancerLogin({ onLoggedIn }: { onLoggedIn: (p: FreelancerProf
     >
       <PhoneTabs mode={mode} onSwitch={switchMode} />
       <section key={mode} id={`panel-${mode}`} role="tabpanel" aria-labelledby={`tab-${mode}`} className="animate-fade-in">
-        <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-[#800020] sm:block">
+        <p className="hidden text-xs font-semibold text-[#800020] sm:block">
           {registering ? "Join the network" : "Freelancer portal"}
         </p>
-        <h2 className="font-serif text-2xl font-medium tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-4xl">
+        <h2 className="font-sans text-2xl font-medium tracking-tight text-[#2F151B] max-sm:sr-only sm:mt-3 sm:text-4xl">
           {registering ? "Create your freelancer account" : "Sign in"}
         </h2>
         <p className="mt-1 text-[13px] leading-5 text-[#776267] max-sm:hidden sm:mt-2 sm:text-sm sm:leading-6">
@@ -113,7 +114,7 @@ export function FreelancerLogin({ onLoggedIn }: { onLoggedIn: (p: FreelancerProf
             : "See your commissions and the jobs studios have posted."}
         </p>
 
-        <form onSubmit={submit} className="mt-3 space-y-3 [@media(max-height:700px)]:space-y-2.5 sm:mt-8 sm:space-y-5">
+        <form onSubmit={submit} className="mt-2 space-y-2.5 sm:mt-8 sm:space-y-5">
           {registering && (
             <Field label="Full name" htmlFor="fl-name" required icon={UserIcon}>
               <input id="fl-name" type="text" required autoComplete="name" value={fullName}
@@ -135,7 +136,7 @@ export function FreelancerLogin({ onLoggedIn }: { onLoggedIn: (p: FreelancerProf
                 <Select value={specialty} onValueChange={setSpecialty}>
                   <SelectTrigger
                     id="fl-specialty"
-                    className="h-12 w-full rounded-xl border-[#ECDEE1] bg-white text-base font-normal data-[size=default]:h-12 sm:h-[52px] sm:data-[size=default]:h-[52px] text-[#2F151B] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:text-sm max-sm:rounded-full max-sm:border-0 max-sm:pl-12 max-sm:shadow-[0_6px_16px_rgba(49,10,19,0.22)]"
+                    className="h-12 w-full rounded-xl border-[#ECDEE1] bg-white text-base font-normal data-[size=default]:h-12 sm:h-[52px] sm:data-[size=default]:h-[52px] text-[#2F151B] focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10 sm:text-sm max-sm:rounded-2xl max-sm:border-0 max-sm:pl-12"
                   >
                     <SelectValue placeholder="Specialty" />
                   </SelectTrigger>
@@ -165,13 +166,13 @@ export function FreelancerLogin({ onLoggedIn }: { onLoggedIn: (p: FreelancerProf
           </Field>
 
           {!registering && (
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 pt-0.5 text-xs">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[#776267] max-sm:text-white/90">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[#776267] max-sm:text-white/90">
                 <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)}
                   className="size-4 shrink-0 accent-[#800020] max-sm:accent-white" />
                 Keep me signed in
               </label>
-              <a href="/forgot-password" className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white">
+              <a href="/forgot-password" className="inline-flex min-h-11 items-center font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white">
                 Forgot password?
               </a>
             </div>
@@ -192,12 +193,9 @@ export function FreelancerLogin({ onLoggedIn }: { onLoggedIn: (p: FreelancerProf
               {registering ? "Back to sign in" : "Create an account"} <span aria-hidden="true">→</span>
             </button>
           </p>
-          <p className="mt-2.5 text-[13px] leading-5 text-[#776267] max-sm:mt-0 max-sm:text-white/85 sm:mt-5 sm:text-sm sm:leading-6">
-            Running a studio?{" "}
-            <a href="/" className="font-medium text-[#800020] underline-offset-4 hover:underline max-sm:text-white max-sm:underline">
-              Studio sign in
-            </a>
-          </p>
+          <div className="mt-2 flex justify-center text-sm sm:mt-4 sm:justify-start">
+            <a href="/app" className={authLinkClass}>Studio sign in</a>
+          </div>
         </div>
       </section>
     </PlatformLogin>

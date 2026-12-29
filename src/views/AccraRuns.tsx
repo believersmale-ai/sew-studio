@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import {usePage,PageControls} from "@/components/atelier/PageControls";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Plus, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
@@ -45,6 +46,7 @@ export default function AccraRuns() {
   const [date, setDate] = useState(todayISO());
   const [filter, setFilter] = useState<"All" | "Planned" | "Logged">("All");
   const visibleTrips = (trips ?? []).filter(t => filter === "All" || t.status === filter);
+  const tripPage=usePage(visibleTrips,1,filter);
   const plannedTotal = visibleTrips.reduce((sum,t) => sum + t.items.reduce((n,i)=>n+i.plannedCost,0),0);
   const spentTotal = visibleTrips.reduce((sum,t) => sum + t.items.reduce((n,i)=>n+i.actualCost,0),0);
   const exportCsv = () => {
@@ -77,7 +79,7 @@ export default function AccraRuns() {
 
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1000px] mx-auto w-full">
-      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market Runs" subtitle="Plan procurement trips, track purchases and reconcile actual spending." />
+      <PageHeader eyebrow="Studio" eyebrowIcon={Truck} title="Market runs" />
       {canEdit && (
         <div className="mb-5 flex flex-wrap items-end gap-3">
           <label className="text-xs font-medium text-stone-600">Trip date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${field} mt-1 block`} /></label>
@@ -112,10 +114,10 @@ export default function AccraRuns() {
         </div>}
       </SectionCard>
       {!isLoading && !!trips?.length && <div className="mb-5 space-y-3">
-        <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Planned purchases</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(plannedTotal,currency)}</p></div>
-          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Actual spending</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(spentTotal,currency)}</p></div>
-          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4"><p className="text-xs text-stone-500">Difference (plan − actual)</p><p className={`text-xl font-semibold tabular-nums ${spentTotal>plannedTotal?"text-red-700":"text-emerald-700"}`}>{formatCurrency(plannedTotal-spentTotal,currency)}</p></div>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
+          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4 clean-surface"><p className="text-xs text-stone-500">Planned purchases</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(plannedTotal,currency)}</p></div>
+          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4 clean-surface"><p className="text-xs text-stone-500">Actual spending</p><p className="text-xl font-semibold tabular-nums">{formatCurrency(spentTotal,currency)}</p></div>
+          <div className="rounded-xl border border-[#EEDFE3] bg-white p-4 clean-surface"><p className="text-xs text-stone-500">Difference (plan − actual)</p><p className={`text-xl font-semibold tabular-nums ${spentTotal>plannedTotal?"text-red-700":"text-emerald-700"}`}>{formatCurrency(plannedTotal-spentTotal,currency)}</p></div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="text-xs font-medium text-stone-600">Show trips <select className={`${field} ml-2`} value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option>All</option><option>Planned</option><option>Logged</option></select></label>
@@ -123,9 +125,9 @@ export default function AccraRuns() {
         </div>
       </div>}
       {isLoading ? <p className="text-sm text-stone-400">Loading…</p> : isError ? <SectionCard><p role="alert" className="p-3 text-sm text-red-700">Could not load market runs. <button type="button" className="underline font-semibold" onClick={()=>void refetch()}>Try again</button></p></SectionCard> : !trips?.length ? (
-        <SectionCard><EmptyState icon={Truck} title="No trips yet" description="Plan your next trip to the market, then list what you need to buy." action={canEdit ? <PremiumButton size="sm" onClick={() => addTrip.mutate()} disabled={addTrip.isPending}><Plus className="size-4" /> Plan your first trip</PremiumButton> : undefined} /></SectionCard>
+        <SectionCard><EmptyState icon={Truck} title="No trips yet" description="Plan your next trip to the market, then list what you need to buy." /></SectionCard>
       ) : visibleTrips.length === 0 ? <SectionCard><p className="p-4 text-sm text-stone-500">No {filter.toLowerCase()} trips match this filter.</p></SectionCard> : (
-        <div className="space-y-5">{visibleTrips.map((t) => <TripCard key={t.id} trip={t} currency={currency} canEdit={canEdit} suppliers={suppliers} onChange={refresh} onError={onError} />)}</div>
+        <div className="space-y-5">{tripPage.items.map((t) => <TripCard key={t.id} trip={t} currency={currency} canEdit={canEdit} suppliers={suppliers} onChange={refresh} onError={onError} />)}<PageControls {...tripPage}/></div>
       )}
     </div>
   );
@@ -181,14 +183,14 @@ function TripCard({ trip, currency, canEdit, suppliers, onChange, onError }: { t
       </div>
       <ul className="divide-y divide-[#EEDFE3]">
         {trip.items.map((i) => (
-          <li key={i.id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4">
+          <li key={i.id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-3 @min-[640px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4">
             <button type="button" disabled={!canEdit} aria-label={i.obtained ? "Mark not got" : "Mark as got"} onClick={() => patchItem.mutate({ id: i.id, body: { obtained: !i.obtained } })}
               className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-md border ${i.obtained ? "border-[#650019] bg-[#650019] text-white" : "border-[#D2B9BF] bg-white"}`}>{i.obtained && <Check className="size-4" />}</button>
             <div className="min-w-0">
               <p className={`whitespace-pre-wrap break-words text-sm leading-6 ${i.obtained ? "text-stone-400 line-through" : "text-[#2F151B]"}`}>{i.description}</p>
               <p className="mt-1 text-xs text-stone-500">Planned {formatCurrency(i.plannedCost, currency)}</p>
             </div>
-            <div className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-start gap-2 border-t border-[#F2E8EA] pt-3 sm:col-span-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:border-0 sm:pt-0">
+            <div className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-start gap-2 border-t border-[#F2E8EA] pt-3 @min-[640px]:col-span-1 @min-[640px]:grid-cols-[minmax(0,1fr)_auto] @min-[640px]:border-0 @min-[640px]:pt-0">
               <div className="min-w-0 space-y-2 col-span-2">
                 <input key={i.id + "-supplier"} type="text" maxLength={200} disabled={!canEdit} defaultValue={i.supplierName ?? ""} placeholder="Supplier" aria-label="Supplier name" onBlur={e=>{const v=e.target.value.trim();if(v!==(i.supplierName??""))patchItem.mutate({id:i.id,body:{supplierName:v}});}} className={`${field} min-h-12 w-full min-w-0`} />
                 <input key={i.id + "-receipt"} type="text" maxLength={200} disabled={!canEdit} defaultValue={i.receiptReference ?? ""} placeholder="Receipt reference" aria-label="Receipt reference" onBlur={e=>{const v=e.target.value.trim();if(v!==(i.receiptReference??""))patchItem.mutate({id:i.id,body:{receiptReference:v}});}} className={`${field} min-h-12 w-full min-w-0`} />

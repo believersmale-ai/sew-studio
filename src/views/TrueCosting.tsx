@@ -85,11 +85,11 @@ export default function TrueCosting() {
   if (!canSee) {
     return (
       <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[820px] mx-auto w-full">
-        <PageHeader eyebrow="Pricing" eyebrowIcon={Calculator} title="True Costing" />
+        <PageHeader eyebrow="Pricing" eyebrowIcon={Calculator} title="True cost" />
         <SectionCard>
           <EmptyState
             icon={Lock}
-            title="True Costing is for the studio owner"
+            title="True cost is for the studio owner"
             description="Costs and prices are only shown to the owner."
           />
         </SectionCard>
@@ -115,7 +115,7 @@ export default function TrueCosting() {
       <PageHeader
         eyebrow="Pricing"
         eyebrowIcon={Calculator}
-        title="True Costing"
+        title="True cost"
         subtitle="Profit estimates include recorded costs and allocated overhead."
         actions={
           <div className="flex flex-wrap gap-2">
@@ -189,8 +189,10 @@ export default function TrueCosting() {
             }
           />
         ) : (
-          <div className="overflow-x-auto" role="region" aria-label="Cost versus price by order" tabIndex={0}>
-            <table className="w-full text-sm">
+          <div className="min-w-0 max-w-full">
+            <p className="px-4 pb-2 text-sm text-stone-600 lg:hidden">Swipe sideways to see all cost columns.</p>
+            <div className="min-w-0 max-w-full overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]" role="region" aria-label="Cost versus price by order" tabIndex={0}>
+            <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="text-left">
                   <th className="px-4 py-2.5">Order</th>
@@ -244,6 +246,7 @@ export default function TrueCosting() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </SectionCard>
@@ -265,7 +268,7 @@ function Tile({
   warn?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-[#E4DEDD] bg-white p-4">
+    <div className="rounded-lg border border-[#E4DEDD] bg-white p-4 clean-surface">
       <div className="flex items-center gap-2 text-sm font-medium text-stone-600">
         <Icon className="w-4 h-4 text-stone-400" /> {label}
       </div>

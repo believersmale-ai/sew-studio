@@ -17,6 +17,7 @@ export function ForcePasswordChange() {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mfaRequired,setMfaRequired]=useState(false),[mfaCode,setMfaCode]=useState("");
 
   if (!user?.mustChangePassword) return null;
 
@@ -28,10 +29,12 @@ export function ForcePasswordChange() {
     if (next === current) return setError("Choose a password different from the temporary one.");
     setBusy(true);
     try {
-      await apiPost("/api/auth/change-password", { currentPassword: current, newPassword: next });
+      await apiPost("/api/auth/change-password", { currentPassword: current, newPassword: next,...(mfaRequired?{mfaCode}:{}) });
+      setMfaCode("");
       await hydrate();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update your password.");
+      if(err instanceof Error&&/mfa_(required|invalid|throttled|unavailable)/.test(err.message))setMfaRequired(true);setMfaCode("");
+      let message="Could not update your password.";if(err instanceof Error){try{message=JSON.parse(err.message.split("—").at(-1)?.trim()||"{}").error||message;}catch{}}setError(message);
     } finally {
       setBusy(false);
     }
@@ -51,7 +54,8 @@ export function ForcePasswordChange() {
           value={next} onChange={(e) => setNext(e.target.value)} className={input} />
         <input type="password" autoComplete="new-password" placeholder="Confirm new password" minLength={8} required
           value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} />
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {mfaRequired&&<label className="block text-xs font-medium text-stone-600">Fresh authenticator or unused recovery code<input className={input+" mt-1"} autoComplete="one-time-code" required maxLength={80} value={mfaCode} onChange={e=>setMfaCode(e.target.value)}/></label>}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <button type="submit" disabled={busy}
           className="h-11 w-full rounded-md bg-[#800020] text-sm font-medium text-white disabled:opacity-60">
           {busy ? "Saving…" : "Save password"}

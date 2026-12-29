@@ -1,5 +1,7 @@
 "use client";
 
+import { SignupLegalLinks } from "@/components/site/SignupLegalLinks";
+
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, GraduationCap, Users, Scissors, ShieldCheck, Loader2 } from "lucide-react";
 
@@ -82,6 +84,7 @@ export function TrainingInterest() {
               </fieldset>
               <fieldset className="border-t border-[#EEE3E6] pt-6">
                 <legend className="pr-3 text-base font-semibold text-[#35121D]">02 · Your contact details</legend>
+                <p className="mb-3 text-xs leading-5 text-[#6F565D]">Use your own contact details. If you are under 18, ask your parent or guardian to contact the Academy first. Do not send identity documents, health information, or another person’s private details here.</p>
                 <div className="grid gap-5 sm:grid-cols-2">
                   <label className="text-sm font-medium text-[#35121D]">Full name *<input className={field} name="fullName" required minLength={2} maxLength={120} autoComplete="name" placeholder="First and last name"/></label>
                   <label className="text-sm font-medium text-[#35121D]">Email address *<input className={field} name="email" type="email" required maxLength={254} autoComplete="email" placeholder="you@example.com"/></label>
@@ -91,12 +94,13 @@ export function TrainingInterest() {
               </fieldset>
               <input name="website" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true"/>
               <div className="rounded-xl border border-[#E6D6D8] bg-[#FCF8F9] p-4">
-                <label className="flex items-start gap-3 text-sm leading-6 text-[#5B414A]"><input type="checkbox" name="consent" required className="mt-1 size-4 shrink-0 accent-[#800020]"/><span>I agree to be contacted about my training interest. Read our <a href="/privacy" className="font-semibold text-[#800020] underline">privacy policy</a>. *</span></label>
+                <label className="flex items-start gap-3 text-sm leading-6 text-[#5B414A]"><input type="checkbox" name="consent" required className="mt-1 size-4 shrink-0 accent-[#800020]"/><span>I agree to be contacted about this training interest only. This is not consent to promotional marketing or AI use. *</span></label>
               </div>
             </fieldset>
             {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs leading-5 text-[#6F565D]">Registering interest does not reserve a place or require payment.</p>
+              <p className="text-xs leading-5 text-[#6F565D]">Registering interest does not reserve a place or require payment. See our <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold underline">Privacy Policy</a> for how we use your details.</p>
+              <SignupLegalLinks />
               <button type="submit" disabled={busy} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#800020] px-6 text-sm font-semibold text-white hover:bg-[#650019] focus-visible:ring-4 focus-visible:ring-[#800020]/30 disabled:opacity-60">{busy?<><Loader2 className="size-4 animate-spin"/>Submitting…</>:<>Register my interest <ArrowRight className="size-4" aria-hidden="true"/></>}</button>
             </div>
           </form>

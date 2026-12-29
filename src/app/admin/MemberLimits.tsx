@@ -10,5 +10,5 @@ export function StudioMemberLimit({shopId,initial}:{shopId:string;initial:number
 export function MemberLimits(){
  const [rows,setRows]=useState<Limit[]|null>(null),[error,setError]=useState("");
  useEffect(()=>{apiGet<Limit[]>("/api/admin/member-limits").then(setRows).catch(e=>setError(apiErrorMessage(e,"Could not load capacity.")))},[]);
- return <details className="mb-4 rounded-xl border bg-white p-4"><summary className="font-semibold cursor-pointer text-[#800020]">Plan membership limits</summary><p className="my-2 text-xs">Blank means unlimited. Existing accounts are retained when limits change.</p>{error&&<p role="alert">{error}</p>}<div className="grid gap-2 sm:grid-cols-3">{rows?.map(r=><Editor key={r.plan} plan={r.plan} initial={r.maxMembers}/>)}</div></details>
+ return <details className="mb-4 rounded-xl border bg-white p-4 clean-disclosure"><summary className="font-semibold cursor-pointer text-[#800020]">Plan membership limits</summary><p className="my-2 text-xs">Blank means unlimited. Existing accounts are retained when limits change.</p>{error&&<p role="alert">{error}</p>}<div className="grid gap-2 sm:grid-cols-3">{rows?.map(r=><Editor key={r.plan} plan={r.plan} initial={r.maxMembers}/>)}</div></details>
 }

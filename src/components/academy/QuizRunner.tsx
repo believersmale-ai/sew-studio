@@ -27,8 +27,8 @@ export function QuizRunner({ lessonId, questions, onResult }: { lessonId: string
   return (
     <div className="space-y-6">
       {questions.map((q, qi) => (
-        <fieldset key={qi} className="rounded-2xl border border-[#e6d6d8] bg-white p-5 sm:p-6">
-          <legend className="px-1 font-[family-name:var(--font-serif)] text-xl font-semibold text-[#35121d]">{qi + 1}. {q.q}</legend>
+        <fieldset key={qi} className="rounded-2xl border border-[#e6d6d8] bg-white p-5 sm:p-6 clean-surface">
+          <legend className="px-1 font-[family-name:var(--font-sans)] text-xl font-semibold text-[#35121d]">{qi + 1}. {q.q}</legend>
           <div className="mt-3 space-y-2">
             {q.options.map((opt, oi) => {
               const r = outcome?.results[qi];

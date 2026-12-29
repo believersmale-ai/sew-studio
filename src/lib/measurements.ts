@@ -15,6 +15,9 @@
 
 export type Unit = "cm" | "in";
 
+/** Default for measurement entry and display; storage remains centimetres. */
+export const DEFAULT_MEASUREMENT_UNIT: Unit = "in";
+
 export type FieldGroup =
   | "Stature"
   | "Upper body"

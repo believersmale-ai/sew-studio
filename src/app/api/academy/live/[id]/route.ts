@@ -3,6 +3,7 @@ import { UUID, json } from "@/lib/academy/http";
 import { loadLiveSession } from "@/lib/academy/live";
 import { getPool } from "@/lib/db/pool";
 import { getSystemAdminSession } from "@/lib/db/session";
+import { adminHasArea } from "@/lib/admin-access";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const session = await loadLiveSession(id);
   if (!session) return json({ error: "Session not found." }, 404);
   const [learner, admin] = await Promise.all([getLearner(), getSystemAdminSession()]);
-  const isHost = !!admin;
+  const isHost = !!admin && adminHasArea(admin, "academy");
   const base = { serverNow: Date.now(), isHost, learner: learner ? { id: learner.id, name: learner.fullName } : null };
   if (!learner && !isHost) return json({ ...base, session: { ...session, mediaId: null, captionsMediaId: null }, messages: [], lastId: 0 });
   const since = Math.max(0, Number(new URL(req.url).searchParams.get("since")) || 0);

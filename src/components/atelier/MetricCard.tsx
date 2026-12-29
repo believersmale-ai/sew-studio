@@ -15,28 +15,8 @@ export function MetricCard({
   accent?: boolean;
   className?: string;
 }) {
-  return (
-    <div
-      className={cn(
-        "surface-premium border border-[#EEDFE3] rounded-lg elevate-sm p-5 flex flex-col justify-between",
-        className
-      )}
-    >
-      <span className="text-[11px] font-semibold tracking-[0.16em] text-stone-500">
-        {label}
-      </span>
-      <div className="mt-3">
-        <div
-          className={cn(
-            "font-display font-semibold leading-none",
-            accent ? "text-[#800020]" : "text-[#2F151B]"
-          )}
-          style={{ fontSize: "clamp(26px, 3vw, 38px)" }}
-        >
-          {value}
-        </div>
-        {sub && <p className="mt-2 text-xs text-stone-400">{sub}</p>}
-      </div>
-    </div>
-  );
+  return <div className={cn("clean-metric flex min-h-11 min-w-0 items-baseline justify-between gap-3 border-b border-[#E4DEDD] py-3 text-sm",className)}>
+    <span className="min-w-0 break-words text-stone-600">{label}{sub&&<span className="block text-xs">{sub}</span>}</span>
+    <span className={cn("min-w-0 break-words text-right font-semibold tabular-nums",accent?"text-[#800020]":"text-[#30272A]")}>{value}</span>
+  </div>;
 }

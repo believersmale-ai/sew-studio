@@ -15,14 +15,9 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 animate-fade-in-up">
-      {eyebrow && (
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-600 mb-2">
-          {eyebrow}
-        </p>
-      )}
       <h1
-        className="font-display font-semibold text-[#2F151B] leading-tight"
-        style={{ fontSize: "clamp(26px, 3vw, 34px)" }}
+        className="font-sans font-semibold text-[#2F151B] leading-tight"
+        style={{ fontSize: "clamp(22px, 3vw, 28px)" }}
       >
         {title}
       </h1>
@@ -45,19 +40,19 @@ export function SectionCard({
   return (
     <div
       className={cn(
-        "bg-white border border-[#EEDFE3] rounded-xl shadow-sm",
+        "clean-section bg-white border-b border-[#E4DEDD]",
         className
       )}
     >
       {title && (
-        <div className="px-5 pt-4 pb-3 border-b border-[#EEDFE3]">
+        <div className="pt-3 pb-2">
           <h3 className="text-sm font-semibold tracking-tight text-slate-800">
             {title}
           </h3>
           {description && <p className="text-xs text-stone-500 mt-1">{description}</p>}
         </div>
       )}
-      <div className="p-5">{children}</div>
+      <div className="py-3">{children}</div>
     </div>
   );
 }

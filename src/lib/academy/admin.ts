@@ -1,11 +1,13 @@
 import { getPool } from "@/lib/db/pool";
 import { getSystemAdminSession } from "@/lib/db/session";
 import { json } from "./http";
+import { adminHasArea } from "@/lib/admin-access";
 
-/** Returns the signed-in platform admin, or a ready-made 401 response. */
+/** Requires Academy administrator access, with ready-made authentication/authorization errors. */
 export async function requireAdmin() {
   const session = await getSystemAdminSession();
-  return session ? { session } : { error: json({ error: "Unauthorized" }, 401) };
+  if (!session) return { error: json({ error: "Unauthorized" }, 401) };
+  return adminHasArea(session, "academy") ? { session } : { error: json({ error: "Academy administrator access required." }, 403) };
 }
 
 export async function audit(adminId: string, action: string, details: Record<string, unknown>) {

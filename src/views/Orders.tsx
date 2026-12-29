@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {usePage,PageControls,useStudioPageSize} from "@/components/atelier/PageControls";
 import { useQuery } from "@tanstack/react-query";
 import {
   Plus,
@@ -17,19 +18,23 @@ import { apiGet } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useAuth } from "@/stores/auth";
 import { useRole } from "@/stores/role";
+import { useMenuSettings } from "@/stores/menu-settings";
+import { useRoleAccess } from "@/stores/role-access";
 import {
   formatCurrency,
   shortDate,
   isOverdue,
   ORDER_STATUSES,
-  ACTIVE_STATUSES,
 } from "@/lib/format";
-import type { Order, Settings, User } from "@/lib/types";
+import { isActiveStudioOrder, isCollectedStudioOrder, isWaitingStudioOrder } from "@/lib/production-stages";
+import { compareFittingsByDate, formatFittingDate, isUpcomingFitting } from "@/lib/fitting-status";
+import type { Order, Settings, User, Task } from "@/lib/types";
 
 import { invoiceNumber } from "@/components/atelier/Invoice";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { ResponsiveForm } from "@/components/atelier/ResponsiveForm";
 import NewOrder from "@/views/NewOrder";
+import DesignPlanner from "@/components/atelier/design-planner/DesignPlanner";
 import { useFormMode } from "@/hooks/use-form-mode";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { PremiumMetric } from "@/components/atelier/PremiumMetric";
@@ -83,7 +88,18 @@ function late(o: Order) { return awaitingDelivery(o) && !!o.deliveryDate && isOv
 function dueSoon(o: Order) { if (!awaitingDelivery(o) || !o.deliveryDate || late(o)) return false; const end = new Date(); end.setHours(23,59,59,999); end.setDate(end.getDate()+7); return new Date(o.deliveryDate).getTime() <= end.getTime(); }
 
 export default function Orders() {
-  const { go } = useNav();
+  const user = useAuth(s=>s.user);
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const params=useNav(s=>s.params);const go=useNav(s=>s.go);
+  const owner = user?.role === "madam";
+  // Re-key the child on membership/studio change; editable drafts and query
+  // state must never move across studio or account boundaries.
+  if (owner && (plannerOpen||params.designPlanner==="1") && user?.shopId) return <DesignPlanner key={user.shopId+":"+user.id} studioId={user.shopId} ownerId={user.id} onBack={()=>{setPlannerOpen(false);if(params.designPlanner==="1")go("orders");}}/>;
+  return <OrderList onDesignPlanner={owner ? ()=>setPlannerOpen(true):undefined}/>;
+}
+
+function OrderList({onDesignPlanner}:{onDesignPlanner?:()=>void}) {
+  const { go, params } = useNav();
   const { user } = useAuth();
   const {
     isTrainee,
@@ -99,9 +115,34 @@ export default function Orders() {
   const canSeeMoney = canSeeBusiness();
   const canCreate = canCreateOrders();
 
+  const tasksEnabled = useMenuSettings(s => s.enabled?.tasks);
+  const taskAccess = useRoleAccess(s => s.data?.access.tasks?.view);
+  const { data: tasks } = useQuery<Task[]>({
+    queryKey: ["tasks"],
+    queryFn: () => apiGet<Task[]>("/api/tasks"),
+    enabled: !!user && tasksEnabled !== false && taskAccess === true,
+  });
+  const openTasksByOrder = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (tasksEnabled === false || taskAccess !== true) return counts;
+    for (const task of tasks ?? []) {
+      if (task.orderId && task.status !== "Done") {
+        counts.set(task.orderId, (counts.get(task.orderId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [tasks, tasksEnabled, taskAccess]);
+  const orderWorkSummary = (order: Order) => {
+    const next = (order.fittings ?? []).filter(f => isUpcomingFitting(f)).sort(compareFittingsByDate)[0];
+    const count = openTasksByOrder.get(order.id);
+    return [next ? "Next fitting: " + formatFittingDate(next) : "", count ? count + (count === 1 ? " open task" : " open tasks") : ""].filter(Boolean).join(" · ");
+  };
+
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [staffFilter, setStaffFilter] = useState<string>("all");
-  const [deadline, setDeadline] = useState("all");
+  const entryDeadline = params.deadline === "late" || params.deadline === "soon" ? params.deadline : "all";
+  const [deadline, setDeadline] = useState(entryDeadline);
+  useEffect(() => setDeadline(entryDeadline), [entryDeadline]);
   const [sort, setSort] = useState("newest");
   const [search, setSearch] = useState("");
   const formMode = useFormMode();
@@ -135,23 +176,20 @@ export default function Orders() {
 
   const stats = useMemo(() => {
     const total = enriched.length;
-    const active = enriched.filter((o) =>
-      ACTIVE_STATUSES.includes(
-        o.status as (typeof ACTIVE_STATUSES)[number]
-      )
-    ).length;
+    const active = enriched.filter(isActiveStudioOrder).length;
+    const waiting = enriched.filter(isWaitingStudioOrder).length;
     const ready = enriched.filter((o) => o.status === "Ready").length;
     const completedThisMonth = enriched.filter(
-      (o) => o.status === "Completed" && sameMonth(o.orderDate)
+      (o) => isCollectedStudioOrder(o) && sameMonth(o.orderDate)
     ).length;
-    return { total, active, ready, completedThisMonth, overdue: enriched.filter(late).length, upcoming: enriched.filter(dueSoon).length };
+    return { total, active, waiting, ready, completedThisMonth, overdue: enriched.filter(late).length, upcoming: enriched.filter(dueSoon).length };
   }, [enriched]);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return enriched
       .filter(o => deadline === "all" || (deadline === "late" ? late(o) : deadline === "soon" ? dueSoon(o) : deadline === "priority" ? awaitingDelivery(o) && o.priority === "High" : awaitingDelivery(o) && !o.deliveryDate))
-      .filter((o) => statusFilter === "all" || o.status === statusFilter)
+      .filter((o) => statusFilter === "all" || (statusFilter === "group-active" ? isActiveStudioOrder(o) : statusFilter === "group-waiting" ? isWaitingStudioOrder(o) : o.status === statusFilter))
       .filter(
         (o) => staffFilter === "all" || o.assignedStaffId === staffFilter
       )
@@ -171,8 +209,12 @@ export default function Orders() {
     setSort("newest");
   };
 
+  const pageSize = useStudioPageSize(2, 10);
+  const paging=usePage(rows,pageSize,JSON.stringify([search,statusFilter,staffFilter,deadline,sort]));
+
   return (
-    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full">
+    <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1300px] mx-auto w-full" data-atelier-surface="orders">
+      {onDesignPlanner&&<nav className="mb-4 flex gap-6 border-b border-[#EEDFE3]" aria-label="Orders sections"><span className="flex min-h-11 items-center border-b-2 border-[#800020] px-1 text-sm font-semibold text-[#800020]">Order list</span><button type="button" onClick={onDesignPlanner} className="min-h-11 px-1 text-sm text-stone-600">Design planner</button></nav>}
       <PageHeader
         eyebrow={scopeToMine ? "My work" : "Production"}
         eyebrowIcon={ShoppingBag}
@@ -182,44 +224,23 @@ export default function Orders() {
           canCreate ? (
             <PremiumButton onClick={() => (formMode === "popup" ? setNewOpen(true) : go("new-order"))}>
               <Plus className="w-4 h-4" />
-              New Order
+              New order
             </PremiumButton>
           ) : undefined
         }
       />
 
       {formMode === "popup" && (
-        <ResponsiveForm open={newOpen} onOpenChange={setNewOpen} title="New Custom Order" description="Book the commission, agree the price and deposit." maxWidth="sm:max-w-[680px]">
+        <ResponsiveForm open={newOpen} onOpenChange={setNewOpen} title="New order" description="Book the commission, agree the price and deposit." maxWidth="sm:max-w-[680px]">
           <NewOrder embedded onClose={() => setNewOpen(false)} onCreated={(id) => { setNewOpen(false); go("order", { id }); }} />
         </ResponsiveForm>
       )}
 
-      {/* Premium stat strip */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-4 @min-[900px]:grid-cols-4">
-        <PremiumMetric
-          label="Total Orders"
-          value={isLoading || isError ? "—" : stats.total}
-          icon={ShoppingBag}
-          accent
-        />
-        <PremiumMetric
-          label="Active"
-          value={isLoading || isError ? "—" : stats.active}
-          icon={Clock}
-        />
-        <PremiumMetric
-          label="Ready for Collection"
-          value={isLoading || isError ? "—" : stats.ready}
-          icon={CheckCircle2}
-        />
-        <PremiumMetric
-          label="Completed (booked this month)"
-          value={isLoading || isError ? "—" : stats.completedThisMonth}
-          icon={CheckCircle2}
-        />
-      </div>
-
-      {!isLoading && !isError && <div className="mb-4 grid grid-cols-2 gap-3"><button type="button" onClick={()=>setDeadline(deadline==="late"?"all":"late")} aria-pressed={deadline==="late"} className={cn("rounded-xl border p-3 text-left min-h-16",deadline==="late"?"border-[#800020] bg-[#FAF0F2]":"border-[#EEDFE3] bg-white")}><span className="block text-xs text-stone-500">Overdue deliveries</span><strong className="text-xl text-[#800020]">{stats.overdue}</strong></button><button type="button" onClick={()=>setDeadline(deadline==="soon"?"all":"soon")} aria-pressed={deadline==="soon"} className={cn("rounded-xl border p-3 text-left min-h-16",deadline==="soon"?"border-[#800020] bg-[#FAF0F2]":"border-[#EEDFE3] bg-white")}><span className="block text-xs text-stone-500">Due within 7 days</span><strong className="text-xl">{stats.upcoming}</strong></button></div>}
+      {!isLoading&&!isError&&<p className="mb-3 pb-3 text-sm text-stone-600">{stats.active} active · {stats.waiting} waiting · {stats.ready} ready · {stats.completedThisMonth} completed (booked this month)</p>}
+      {!isLoading&&!isError&&<div className="mb-4 flex flex-wrap gap-2">
+        <PremiumButton variant="outline" aria-pressed={deadline==="late"} onClick={()=>setDeadline(deadline==="late"?"all":"late")}>Overdue ({stats.overdue})</PremiumButton>
+        <PremiumButton variant="outline" aria-pressed={deadline==="soon"} onClick={()=>setDeadline(deadline==="soon"?"all":"soon")}>Due within 7 days ({stats.upcoming})</PremiumButton>
+      </div>}
       {/* Filter bar */}
       <SectionCard className="mb-6" bodyClassName="py-3">
         <div className="flex flex-col @min-[680px]:flex-row @min-[680px]:items-center gap-3">
@@ -234,15 +255,17 @@ export default function Orders() {
             />
           </div>
         </div>
-        <details className="group mt-2 rounded-xl border border-[#EEDFE3]">
+        <details data-atelier-soft-fold className="group mt-2 rounded-xl">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Filters &amp; sorting</span><span className="text-xs font-normal">{[statusFilter!=="all",!scopeToMine&&staffFilter!=="all",deadline!=="all",sort!=="newest"].filter(Boolean).length || "No"} active <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary>
-          <div className="px-3 pb-3"><div className="grid gap-2 sm:grid-cols-2">
+          <div className="px-3 pb-3"><div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger aria-label="Filter by status" className="w-full @min-[680px]:w-[190px] rounded-xl min-h-12 text-sm bg-white">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="group-active">Active orders</SelectItem>
+              <SelectItem value="group-waiting">Waiting orders</SelectItem>
               {ORDER_STATUSES.map((s) => (
                 <SelectItem key={s} value={s}>
                   {s}
@@ -266,7 +289,7 @@ export default function Orders() {
             </Select>
           )}
         </div>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label="Delivery filter" value={deadline} onChange={e=>setDeadline(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="all">All deadlines</option><option value="late">Overdue</option><option value="soon">Due within 7 days</option><option value="priority">High priority</option><option value="missing">No delivery date</option></select><select aria-label="Sort orders" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="newest">Newest first</option><option value="deadline">Earliest delivery first</option></select></div>
+        <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2"><select aria-label="Delivery filter" value={deadline} onChange={e=>setDeadline(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="all">All deadlines</option><option value="late">Overdue</option><option value="soon">Due within 7 days</option><option value="priority">High priority</option><option value="missing">No delivery date</option></select><select aria-label="Sort orders" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-12 rounded-xl border bg-white p-2 text-base"><option value="newest">Newest first</option><option value="deadline">Earliest delivery first</option></select></div>
 </div></details>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span role="status" className="text-stone-600">{isLoading||isError?"":`${rows.length} of ${enriched.length} orders`}</span><button type="button" onClick={clearFilters} className="text-xs min-h-12 font-medium underline text-[#800020]">Reset filters</button></div>
       </SectionCard>
@@ -300,7 +323,7 @@ export default function Orders() {
           <>
             {/* Desktop: invoice register table */}
             <div className="hidden @min-[900px]:block overflow-x-auto scroll-slim">
-              <table className="w-full lg:min-w-[900px] table-fixed border-collapse text-sm">
+              <table data-atelier-soft-table className="w-full lg:min-w-[900px] table-fixed text-sm">
                 <colgroup>
                   <col className="w-[132px]" />
                   <col />
@@ -317,7 +340,7 @@ export default function Orders() {
                   )}
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-[#EEDFE3] bg-[#FCF8F9]/60 text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">
+                  <tr className="bg-[#FCF8F9]/60 text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">
                     <th className="px-4 py-3 text-left font-semibold">Invoice</th>
                     <th className="px-3 py-3 text-left font-semibold">Customer</th>
                     <th className="px-3 py-3 text-left font-semibold">Garment</th>
@@ -333,8 +356,9 @@ export default function Orders() {
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEDFE3]/70">
-                  {rows.map((o) => {
+                <tbody>
+                  {paging.items.map((o) => {
+                    const workSummary = orderWorkSummary(o);
                     const overdue = late(o);
                     const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
                     const settled = o.sellingPrice > 0 && balance === 0;
@@ -370,7 +394,7 @@ export default function Orders() {
                                 {o.customer?.name || "—"}
                               </div>
                               {o.priority === "High" && (
-                                <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.15em] text-[#800020] font-semibold">
+                                <span className="inline-flex items-center gap-1 text-[11px] text-[#800020] font-semibold">
                                   <span className="w-1.5 h-1.5 rounded-full bg-[#800020]" />
                                   Priority
                                 </span>
@@ -380,6 +404,7 @@ export default function Orders() {
                         </td>
                         <td className="px-3 py-3.5">
                           <div className="truncate text-[#2F151B]">{o.garmentDesign || "—"}</div>
+                          {workSummary && <div className="text-xs text-stone-600">{workSummary}</div>}
                           {o.assignedStaff && (
                             <div className="truncate text-xs text-stone-400">
                               {o.assignedStaff.fullName}
@@ -429,13 +454,14 @@ export default function Orders() {
             </div>
 
             {/* Mobile: one card per invoice */}
-            <ul className="@min-[900px]:hidden divide-y divide-[#EEDFE3]/70">
-              {rows.map((o) => {
+            <ul data-atelier-soft-rows className="@min-[900px]:hidden">
+              {paging.items.map((o) => {
+                const workSummary = orderWorkSummary(o);
                 const overdue = late(o);
                 const balance = Math.max(0, (Number(o.sellingPrice) || 0) - o.paid);
                 const settled = o.sellingPrice > 0 && balance === 0;
                 return (
-                  <li key={o.id} className="md:border md:border-[#EEDFE3] md:rounded-lg md:overflow-hidden md:bg-white">
+                  <li key={o.id} className="rounded-xl">
                     <button
                       onClick={() => go("order", { id: o.id })}
                       className="w-full h-full min-w-0 text-left px-3 py-4 sm:px-4 active:bg-[#FCF8F9] hover:bg-[#FCF8F9] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]"
@@ -463,6 +489,7 @@ export default function Orders() {
                           {overdue?"Overdue · ":"Due "}{o.deliveryDate ? shortDate(o.deliveryDate) : "Not scheduled"}
                         </span>
                       </div>
+                      {workSummary && <p className="mt-2 text-xs text-stone-600">{workSummary}</p>}
                       {canSeeMoney && (
                         <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-md bg-[#FCF8F9] px-3 py-2 text-[12px] tabular-nums min-[420px]:grid-cols-3">
                           <div className="min-w-0">
@@ -473,7 +500,7 @@ export default function Orders() {
                             <div className="text-[11px] uppercase tracking-wide text-stone-400">Paid</div>
                             <div className="text-stone-600">{formatCurrency(o.paid)}</div>
                           </div>
-                          <div className="col-span-2 min-w-0 border-t border-[#EEDFE3] pt-2 text-left min-[420px]:col-span-1 min-[420px]:border-0 min-[420px]:pt-0 min-[420px]:text-right">
+                          <div className="col-span-2 min-w-0 pt-1 text-left min-[420px]:col-span-1 min-[420px]:border-0 min-[420px]:pt-0 min-[420px]:text-right">
                             <div className="text-[11px] uppercase tracking-wide text-stone-400">Balance</div>
                             <div className={cn("font-semibold", settled ? "text-emerald-700" : balance > 0 ? "text-[#800020]" : "text-stone-400")}>
                               {settled ? "Settled" : formatCurrency(balance)}
@@ -486,6 +513,7 @@ export default function Orders() {
                 );
               })}
             </ul>
+            <PageControls {...paging}/>
           </>
         )}
       </SectionCard>

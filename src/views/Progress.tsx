@@ -1,5 +1,6 @@
 "use client";
 
+import { CleanError, CleanLoading } from "@/components/atelier/clean/WorkspaceUI";
 import {ApprenticeAssessments} from "@/components/academy/ApprenticeAssessments";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -198,7 +199,7 @@ function TraineeProgress({ traineeId }: { traineeId: string }) {
       <PageHeader
         eyebrow="My apprenticeship"
         eyebrowIcon={GraduationCap}
-        title="My Progress"
+        title="My progress"
       />
       <LearningTabs current="progress" />
       <ApprenticeAssessments trainer={false} traineeId={traineeId}/>
@@ -235,6 +236,7 @@ function OwnerProgress() {
   // If the selectedId doesn't point to a trainee, treat as no selection.
   const activeTraineeId = selectedTrainee ? selectedTrainee.id : null;
 
+  if(usersQ.isError)return <div className="p-5"><CleanError title="Could not load trainees" retry={()=>void usersQ.refetch()}/></div>;
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1100px] mx-auto w-full">
       <PageHeader
@@ -300,7 +302,7 @@ function OwnerProgress() {
         ) : (
           <>
             {/* Mobile: Select dropdown */}
-            <div className="md:hidden">
+            <div className="w-full">
               <Select
                 value={activeTraineeId ?? undefined}
                 onValueChange={(v) => go("progress", { id: v })}
@@ -318,52 +320,7 @@ function OwnerProgress() {
               </Select>
             </div>
 
-            {/* Desktop: chips row */}
-            <div className="hidden md:flex gap-3 overflow-x-auto pb-1">
-              {trainees.map((t) => {
-                const active = t.id === activeTraineeId;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => go("progress", { id: t.id })}
-                    aria-pressed={active}
-                    className={cn(
-                      "group shrink-0 flex items-center gap-3 rounded-xl border px-3 py-2 transition-all duration-200",
-                      active
-                        ? "bg-[#800020] border-[#650019] text-white"
-                        : "bg-white border-[#EEDFE3] text-[#2F151B] hover:border-[#800020]/30 hover:bg-[#FCF8F9] elevate-sm lift"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "w-9 h-9 rounded-full flex items-center justify-center font-display font-semibold text-sm shrink-0",
-                        active
-                          ? "bg-white/15 text-white"
-                          : "bg-gradient-to-br text-white " +
-                            gradientFor(t.fullName)
-                      )}
-                    >
-                      {initialOf(t.fullName)}
-                    </span>
-                    <span className="text-left">
-                      <span className="block text-sm font-medium leading-tight">
-                        {t.fullName}
-                      </span>
-                      <span
-                        className={cn(
-                          "block text-[11px] uppercase tracking-[0.16em]",
-                          active ? "text-white/70" : "text-stone-400"
-                        )}
-                      >
-                        Trainee
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
+            </>
         )}
       </SectionCard>
 
@@ -388,7 +345,7 @@ function OwnerProgress() {
             <EmptyState
               icon={GraduationCap}
               title="Pick a trainee to begin"
-              description="Choose an apprentice above to review their skills, training log, tasks and contributions."
+              description="Select an apprentice."
             />
           </SectionCard>
         )
@@ -417,7 +374,7 @@ function SelectedTraineeHeader({
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <h2 className="font-display font-semibold text-[#2F151B] text-xl leading-tight">
+          <h2 className="font-sans font-semibold text-[#2F151B] text-xl leading-tight">
             {trainee.fullName}
           </h2>
           <StatusBadge status="Trainee" />
@@ -592,8 +549,9 @@ function ProgressBody({
 
   return (
     <>
+      {(logsQ.isError||tasksQ.isError||ordersQ.isError||usersQ.isError)&&<CleanError title="Some training information could not load" retry={()=>{void logsQ.refetch();void tasksQ.refetch();void ordersQ.refetch();void usersQ.refetch()}}/>}
       {/* Apprenticeship card + Overall average (school-portal hero) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-4 mb-6 animate-fade-in-up motion-reduce:animate-none">
         <MentorTrainingCard
           traineeName={traineeUser?.fullName ?? ""}
           mentorName={mentorName}
@@ -633,7 +591,7 @@ function ProgressBody({
       </div>
 
       {/* Premium stat strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-3 mb-6">
         <PremiumMetric
           label="Total Logs"
           value={<AnimatedNumber value={stats.total} />}
@@ -657,7 +615,7 @@ function ProgressBody({
         />
       </div>
 
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Skill mastery</span><span className="text-xs font-normal text-stone-600">{skillGroups.length} skills <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Skills mastery overview */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Skill mastery</span><span className="text-xs font-normal text-stone-600">{skillGroups.length} skills <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Skills mastery overview */}
       <div className="mb-6">
         <SkillMasteryCard
           skillGroups={skillGroups}
@@ -666,7 +624,7 @@ function ProgressBody({
       </div>
 
       </div></details>
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Training log</span><span className="text-xs font-normal text-stone-600">{stats.total} entries <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Training log timeline */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Training log</span><span className="text-xs font-normal text-stone-600">{stats.total} entries <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Training log timeline */}
       <div className="mb-6">
         <SectionCard
           title="Training log"
@@ -715,13 +673,13 @@ function ProgressBody({
       </div>
 
       </div></details>
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>My tasks</span><span className="text-xs font-normal text-stone-600">{myTasks.length} tasks <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* My tasks */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>My tasks</span><span className="text-xs font-normal text-stone-600">{myTasks.length} tasks <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* My tasks */}
       <div className="mb-6">
         <MyTasksCard tasks={myTasks} isLoading={tasksQ.isLoading} />
       </div>
 
       </div></details>
-      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Orders contributed</span><span className="text-xs font-normal text-stone-600">{myOrders.length} recent <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Orders contributed */}
+      <details className="group mb-3 rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[#580F2B] [&::-webkit-details-marker]:hidden"><span>Orders contributed</span><span className="text-xs font-normal text-stone-600">{myOrders.length} recent <span aria-hidden="true" className="inline-block group-open:rotate-180">⌄</span></span></summary><div className="px-2 pb-2">{/* Orders contributed */}
       <div className="mb-2">
         <OrdersContributedCard orders={myOrders} isLoading={ordersQ.isLoading} />
       </div>
@@ -866,7 +824,7 @@ function TrainingLogRow({
               month: "short",
             })}
           </div>
-          <div className="font-display font-semibold text-[#2F151B] text-lg leading-none tabular-nums">
+          <div className="font-sans font-semibold text-[#2F151B] text-lg leading-none tabular-nums">
             {new Date(log.date).getDate()}
           </div>
           <div className="text-[11px] text-stone-400 tabular-nums mt-0.5">
@@ -880,7 +838,7 @@ function TrainingLogRow({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             {log.skill && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#800020] bg-[#800020]/8 border border-[#800020]/15 px-1.5 py-0.5 rounded-md">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#800020] bg-[#800020]/8 border border-[#800020]/15 px-1.5 py-0.5 rounded-md">
                 <Scissors className="w-3 h-3" /> {log.skill}
               </span>
             )}
@@ -1192,7 +1150,7 @@ function LogForm({
       </DialogHeader>
 
       <div className="grid gap-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
           <div className="grid gap-1.5">
             <Label className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
               Skill
@@ -1329,7 +1287,7 @@ function MentorTrainingCard({
 
   return (
     <SectionCard title={title} bodyClassName="p-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
         {/* Mentor */}
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-full bg-[#800020]/8 border border-[#800020]/15 flex items-center justify-center shrink-0">
@@ -1414,7 +1372,7 @@ function OverallAverageCard({
             No grades yet
           </div>
           <div
-            className="font-display font-semibold text-stone-300 leading-none mt-3 tabular-nums"
+            className="font-sans font-semibold text-stone-300 leading-none mt-3 tabular-nums"
             style={{ fontSize: "clamp(30px, 4vw, 44px)" }}
           >
             —
@@ -1431,7 +1389,7 @@ function OverallAverageCard({
           </div>
           <div className="flex items-baseline gap-2 mt-3 flex-wrap">
             <div
-              className="font-display font-semibold text-[#800020] leading-none tabular-nums"
+              className="font-sans font-semibold text-[#800020] leading-none tabular-nums"
               style={{ fontSize: "clamp(30px, 4vw, 44px)" }}
             >
               <AnimatedNumber value={avgPctValue} />
@@ -1561,7 +1519,7 @@ function AssignmentRow({
     >
       {/* Header row: title + meta badges */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex-1 min-w-[180px]">
+        <div className="flex-1 min-w-0 basis-[180px]">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-[#2F151B] text-sm">
               {task.title}
@@ -1745,7 +1703,7 @@ function GradeForm({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
           <div className="grid gap-1.5">
             <Label className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
               Max score
