@@ -54,3 +54,12 @@ The integration test uses an explicitly named disposable PostgreSQL database,
 locally signed fake Google tokens validated by the real verifier, and Chromium
 virtual WebAuthn credentials. It does not contact Google's OAuth endpoints or
 the public website. Production dependencies are audited by normal CI.
+
+
+## Controlled browser passkey pilot
+
+The global `SEW_PASSKEYS_ENABLED` gate remains disabled by default. Do not enable it publicly to test a single synthetic account. In a specifically approved, controlled pilot, set `SEW_PASSKEY_PILOT_MODE=1` and `SEW_PASSKEY_PILOT_USER_IDS` to a private comma-separated list of up to 40 exact existing synthetic studio-account UUIDs (not email addresses). Setting either pilot variable invokes the strict pilot; missing/empty/invalid mode or IDs deny passkey enrollment and sign-in for every account. To leave pilot mode, remove both variables only after explicit public-launch approval. Never paste these identifiers into public logs/screenshots. No migration or additional cryptographic secret is required by this pilot gate.
+
+Eligible accounts must still satisfy all existing account, session, studio, current-password, WebAuthn and enrolled-factor checks. Eligibility is checked independently at enrollment start, enrollment completion, and credential assertion completion; removing a user from the pilot prevents previously enrolled passkeys from authenticating. An excluded user may still remove their own prior passkeys after signing in with their password and completing any required MFA. Public capability checks return only ordinary feature booleans; they never expose allowlist membership or IDs. The anonymous passkey button may appear while a controlled pilot is active, but non-pilot credentials cannot be enrolled or used. Password and Google routes are unaffected.
+
+Verify deployed schema first, then test only authorized synthetic accounts on physical browsers; keep Google flags off until the company OAuth configuration is approved. Re-disable the global passkey flag on any error. This is a browser pilot only; native app authentication remains separate.
