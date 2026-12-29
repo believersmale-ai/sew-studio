@@ -7,7 +7,7 @@ function safe(font: PDFFont, s: string) {
   return Array.from(s.normalize("NFC")).filter((c) => set.has(c.codePointAt(0)!)).join("") || "-";
 }
 
-export async function buildCertificatePdf(c: { code: string; learnerName: string; courseTitle: string; issuedAt: Date; verifyUrl: string }) {
+export async function buildCertificatePdf(c: { code: string; learnerName: string; courseTitle: string; issuedAt: Date; verifyUrl: string; awardKind?: 'legacy'|'participation'|'quiz_assessed' }) {
   const doc = await PDFDocument.create();
   doc.setTitle(`Certificate: ${c.courseTitle}`);
   const page = doc.addPage([841.89, 595.28]);
@@ -23,17 +23,20 @@ export async function buildCertificatePdf(c: { code: string; learnerName: string
   page.drawRectangle({ x: 24, y: 24, width: W - 48, height: H - 48, borderColor: wine, borderWidth: 3 });
   page.drawRectangle({ x: 34, y: 34, width: W - 68, height: H - 68, borderColor: gold, borderWidth: 1 });
   centre("SEWSINESS ACADEMY", H - 110, sans, 13, wine);
-  centre("Certificate of Completion", H - 170, serifBold, 44, wine);
+  const assessment=c.awardKind==="quiz_assessed";
+  const participation=c.awardKind==="participation";
+  centre(assessment?"Certificate of Assessed Completion":participation?"Certificate of Course Participation":"Certificate of Completion", H - 170, serifBold, assessment||participation?34:44, wine);
   centre("This certifies that", H - 225, serif, 16, grey);
   let nameSize = 40; const name = safe(serifBold, c.learnerName);
   while (serifBold.widthOfTextAtSize(name, nameSize) > W - 160 && nameSize > 18) nameSize -= 2;
   centre(c.learnerName, H - 285, serifBold, nameSize);
   page.drawLine({ start: { x: W / 2 - 180, y: H - 298 }, end: { x: W / 2 + 180, y: H - 298 }, thickness: 1, color: gold });
-  centre("has completed all lessons and passed every quiz in", H - 335, serif, 16, grey);
+  centre(assessment?"has completed all lessons and passed the course quizzes in":participation?"has recorded participation in all course lessons in":"has completed all lessons and passed every quiz in", H - 335, serif, 16, grey);
   let tSize = 28; const title = safe(serifBold, c.courseTitle);
   while (serifBold.widthOfTextAtSize(title, tSize) > W - 160 && tSize > 14) tSize -= 2;
   centre(c.courseTitle, H - 380, serifBold, tSize, ink);
   const date = c.issuedAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  if(assessment||participation)centre(assessment?"Online quiz assessment; not a practical qualification.":"Participation record; no competency assessment certified.",148,sans,10,grey);
   centre(`Issued ${date}`, 120, serif, 14, grey);
   centre(`Certificate no. ${c.code}`, 96, sans, 10, grey);
   centre(`Check this certificate at ${c.verifyUrl}`, 78, sans, 9, grey);

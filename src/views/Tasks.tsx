@@ -51,7 +51,9 @@ import {
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { isOverdue, PRIORITY_LEVELS, shortDate, todayISO } from "@/lib/format";
 import type { Order, Task, User } from "@/lib/types";
+import type { ManualStaff } from "@/lib/manual-staff";
 import { useNav } from "@/stores/nav";
+import { validAssistantDay } from "@/lib/studio-assistant-dialogue";
 import { useAuth } from "@/stores/auth";
 import { useRole } from "@/stores/role";
 import { cn } from "@/lib/utils";
@@ -156,6 +158,8 @@ function LetterGradeBadge({ pct }: { pct: number }) {
 
 export default function Tasks() {
   const go = useNav((s) => s.go);
+  const entryAttention = useNav(s => s.params.attention === "1" ? s.selectedId : null);
+  const [attentionId, setAttentionId] = useState(entryAttention);
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isTrainee = useRole((s) => s.isTrainee);
@@ -164,6 +168,7 @@ export default function Tasks() {
   const isOwner = useRole((s) => s.isOwner);
 
   const traineeMode = isTrainee();
+  const ownerMode = isOwner();
   const trainerOnlyMode = isTrainer();
   const graderMode = isTrainer() || isOwner();
   // Staff (non-trainee) keeps existing behaviour — their own tasks, can change status.
@@ -173,14 +178,32 @@ export default function Tasks() {
   // Trainees are read-only (status set by mentor). Everyone else can move tasks.
   const canChangeStatus = !traineeMode;
 
+  const assistantParams = useNav(s => s.params);
+  const assistantNew = ownerMode && assistantParams.assistantNewTask === "1";
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [assistantPrefill,setAssistantPrefill]=useState<{title:string;dueDate:string}|undefined>();
+  useEffect(()=>{
+    if(!assistantNew)return;
+    setAssistantPrefill({title:assistantParams.assistantTaskTitle==="Fitting"?"Fitting":"",dueDate:validAssistantDay(assistantParams.assistantTaskDueDate)});
+    setDialogOpen(true);
+  },[assistantNew,assistantParams]);
   const [gradeDialogTask, setGradeDialogTask] = useState<TaskWithRelations | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<TaskWithRelations | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<TaskWithRelations | null>(null);
   const [search,setSearch]=useState("");
-  const [deadline,setDeadline]=useState("all");
+  const entryDeadline = useNav(s => s.params.deadline) === "overdue" ? "overdue" : "all";
+  const [deadline,setDeadline]=useState(entryDeadline);
+  useEffect(() => setDeadline(entryDeadline), [entryDeadline]);
+  const [workType, setWorkType] = useState<"all"|"staff"|"trainee">("all");
   const [staffFilter, setStaffFilter] = useState<string>("All");
   const [priorityFilter, setPriorityFilter] = useState<string>("All Priority");
+  useEffect(() => {
+    setAttentionId(entryAttention);
+    if (entryAttention) {
+      setSearch(""); setDeadline("all"); setStaffFilter("All");
+      setWorkType("all"); setPriorityFilter("All Priority");
+    }
+  }, [entryAttention]);
 
   const { data: tasks = [], isLoading, isError, refetch } = useQuery<TaskWithRelations[]>({
     queryKey: ["tasks"],
@@ -200,6 +223,10 @@ export default function Tasks() {
     enabled: canCreate,
   });
 
+  const { data: manualStaff = [], isError: manualStaffError, isSuccess: manualStaffLoaded } = useQuery<ManualStaff[]>({
+    queryKey:["manual-staff",user?.id],queryFn:()=>apiGet<ManualStaff[]>("/api/manual-staff"),enabled:ownerMode&&!!user?.id,
+  });
+
   // A trainer may only hand out work to trainees they personally mentor;
   // everyone else who can create tasks (owner, staff) sees the full roster.
   const assignableMembers = useMemo(() => {
@@ -215,8 +242,12 @@ export default function Tasks() {
       // Trainee: ONLY their own assignments.
       return tasks.filter((t) => t.staffId === user?.id);
     }
+    if (ownerMode) {
+      if(workType==="trainee")return tasks.filter(t=>t.staff?.role==="trainee");
+      if(workType==="staff")return tasks.filter(t=>t.staff?.role!=="trainee");
+      return tasks;
+    }
     if (graderMode) {
-      // Owner: ALL tasks assigned to any trainee, studio-wide.
       // Trainer: only tasks assigned to trainees they personally mentor.
       return tasks.filter(
         (t) =>
@@ -230,21 +261,24 @@ export default function Tasks() {
     }
     // Any other role (e.g. freelancer): their own tasks only.
     return tasks.filter((t) => t.staffId === user?.id);
-  }, [tasks, traineeMode, graderMode, trainerOnlyMode, staffMode, user?.id]);
+  }, [tasks, traineeMode, ownerMode, workType, graderMode, trainerOnlyMode, staffMode, user?.id]);
 
   const staffOptions = useMemo(() => {
-    const map = new Map<string, User>();
+    const map = new Map<string, {id:string;fullName:string}>();
     for (const t of scopedTasks) {
       if (t.staff) map.set(t.staff.id, t.staff);
+      if (t.manualStaffId && t.manualStaffName) map.set("manual:"+t.manualStaffId,{id:"manual:"+t.manualStaffId,fullName:t.manualStaffName});
     }
     return Array.from(map.values());
   }, [scopedTasks]);
 
   const filtered = useMemo(() => {
     return scopedTasks.filter((t) => {
+      if (attentionId && t.id !== attentionId) return false;
       if (staffFilter !== "All") {
-        if (staffFilter === "Unassigned" && t.staff) return false;
-        if (staffFilter !== "Unassigned" && t.staff?.id !== staffFilter)
+        const assignee=t.manualStaffId?"manual:"+t.manualStaffId:t.staff?.id;
+        if (staffFilter === "Unassigned" && assignee) return false;
+        if (staffFilter !== "Unassigned" && assignee !== staffFilter)
           return false;
       }
       if (priorityFilter !== "All Priority" && t.priority !== priorityFilter)
@@ -254,7 +288,7 @@ export default function Tasks() {
       if(deadline==="missing" && (t.status==="Done"||t.dueDate))return false;
       return true;
     });
-  }, [scopedTasks, staffFilter, priorityFilter, search, deadline]);
+  }, [scopedTasks, staffFilter, priorityFilter, search, deadline, attentionId]);
 
   const grouped = useMemo(() => {
     const map: Record<ColumnStatus, TaskWithRelations[]> = {
@@ -282,10 +316,11 @@ export default function Tasks() {
 
   // Grade summary
   const gradedTasks = useMemo(
-    () => filtered.filter((t) => t.score != null && t.maxScore != null && t.maxScore > 0),
-    [filtered]
+    () => filtered.filter((t) => (traineeMode||t.staff?.role==="trainee")&&t.score != null && t.maxScore != null && t.maxScore > 0),
+    [filtered,traineeMode]
   );
-  const doneCount = filtered.filter((t) => t.status === "Done").length;
+  const gradingCount=filtered.filter(t=>traineeMode||t.staff?.role==="trainee").length;
+  const doneCount = filtered.filter((t) => (traineeMode||t.staff?.role==="trainee")&&t.status === "Done").length;
   const avgPct = useMemo(() => {
     if (gradedTasks.length === 0) return null;
     const sum = gradedTasks.reduce(
@@ -302,13 +337,14 @@ export default function Tasks() {
       dueDate?: string;
       orderId?: string;
       notes?: string;
-      staffId?: string;
+      staffId?: string | null;
+      manualStaffId?: string | null;
     }) => apiPost<Task>("/api/tasks", payload),
     onSuccess: () => {
       toast.success("Task created");
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      setDialogOpen(false);
+      setDialogOpen(false);setAssistantPrefill(undefined);
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -381,13 +417,21 @@ export default function Tasks() {
   });
 
   const showFilters = !traineeMode && staffOptions.length > 0;
+  const filtersActive = !!attentionId || search.trim() !== "" || deadline !== "all" || (showFilters && staffFilter !== "All") || (ownerMode && workType !== "all");
+  function resetFilters() {
+    setAttentionId(null);
+    setSearch("");
+    setDeadline("all");
+    setStaffFilter("All");
+    setWorkType("all");
+  }
 
   const subtitle = traineeMode
     ? "Your practice assignments and graded work from the atelier."
     : trainerOnlyMode
     ? "Assignments for the trainees you mentor. Grade completed work to track progress."
-    : graderMode
-    ? "Trainee assignments across the studio. Grade completed work to track progress."
+    : ownerMode
+    ? "Manage staff work and trainee assignments."
     : staffMode
     ? "Tasks assigned across the staff team."
     : "Everything the atelier needs to do.";
@@ -398,25 +442,31 @@ export default function Tasks() {
         eyebrow={
           traineeMode
             ? "My assignments"
-            : graderMode
+            : trainerOnlyMode
             ? "Trainee assignments"
             : "Studio workflow"
         }
-        eyebrowIcon={traineeMode || graderMode ? GraduationCap : KanbanSquare}
+        eyebrowIcon={traineeMode || trainerOnlyMode ? GraduationCap : KanbanSquare}
         title="Tasks"
         subtitle={subtitle}
         actions={
           canCreate ? (
-            <PremiumButton onClick={() => setDialogOpen(true)} size="md">
+            <PremiumButton onClick={() => {setAssistantPrefill(undefined);setDialogOpen(true);}} size="md">
               <Plus className="w-4 h-4" />
-              New Task
+              New task
             </PremiumButton>
           ) : undefined
         }
       />
 
-      <div className="mb-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search tasks" placeholder="Search task, notes or garment" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Task deadline" className="rounded-md border p-2 text-sm" value={deadline} onChange={e=>setDeadline(e.target.value)}><option value="all">All deadlines</option><option value="overdue">Overdue tasks</option><option value="missing">No deadline</option></select></div>
-      <div className="mb-4 flex items-center justify-between gap-2 text-sm text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching tasks`}</span><button type="button" className="min-h-10 text-xs text-[#800020] underline" onClick={()=>{setSearch("");setDeadline("all")}}>Clear search and deadline</button></div>
+      {attentionId && <p role="status" className="mb-3 text-sm text-stone-600">Showing task from your daily alert. Clear filters to see all tasks.</p>}
+      {ownerMode&&<div className="mb-4 flex flex-wrap gap-2" aria-label="Task type">{(["all","staff","trainee"] as const).map(kind=><button key={kind} type="button" aria-pressed={workType===kind} onClick={()=>{setWorkType(kind);setStaffFilter("All");}} className={cn("min-h-11 rounded-md border px-3 text-sm font-medium",workType===kind?"bg-[#800020] text-white border-[#800020]":"bg-white text-stone-700")}>{kind==="all"?"All work":kind==="staff"?"Staff work":"Trainee assignments"}</button>)}</div>}
+      {ownerMode&&manualStaffError&&<p role="alert" className="mb-3 text-sm text-stone-600">Other-studio staff could not load. Refresh to assign them.</p>}
+      <div className="mb-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search tasks" placeholder="Search task, notes or garment" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Task deadline" className="min-h-11 w-full rounded-md border bg-white px-3 text-base" value={deadline} onChange={e=>setDeadline(e.target.value)}><option value="all">All deadlines</option><option value="overdue">Overdue tasks</option><option value="missing">No deadline</option></select></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
+        {!isLoading && !isError && <span role="status">{filtered.length} {filtered.length === 1 ? "task" : "tasks"}</span>}
+        {filtersActive && <button type="button" className="min-h-11 text-[#800020] underline" onClick={resetFilters}>Clear filters</button>}
+      </div>
       {/* Premium stat strip */}
       <div data-keep-cols className="grid grid-cols-3 gap-2.5 sm:gap-4 mb-6">
         <PremiumMetric
@@ -438,7 +488,7 @@ export default function Tasks() {
       </div>
 
       {/* Grade summary — trainee + trainer/owner modes */}
-      {!isLoading&&!isError&&(traineeMode || graderMode) && (
+      {!isLoading&&!isError&&(traineeMode || trainerOnlyMode || (ownerMode&&workType==="trainee")) && (
         <SectionCard
           className="mb-5"
           bodyClassName="py-4"
@@ -447,7 +497,7 @@ export default function Tasks() {
             avgPct != null ? (
               <LetterGradeBadge pct={avgPct} />
             ) : (
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-400">
+              <span className="text-[11px] text-stone-400">
                 No grades yet
               </span>
             )
@@ -455,7 +505,7 @@ export default function Tasks() {
         >
           <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+              <span className="text-[11px] text-stone-500">
                 {traineeMode ? "Your average" : "Studio average"}
               </span>
               <div className="font-sans font-semibold text-[#2F151B] leading-none tabular-nums flex items-baseline gap-1">
@@ -484,10 +534,10 @@ export default function Tasks() {
 
             {graderMode && (
               <div className="flex flex-col gap-1">
-                <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+                <span className="text-[11px] text-stone-500">
                   Graded
                 </span>
-                <div className="font-display font-semibold text-[#2F151B] leading-none tabular-nums flex items-baseline gap-1.5">
+                <div className="font-sans font-semibold text-[#2F151B] leading-none tabular-nums flex items-baseline gap-1.5">
                   <span style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}>
                     <AnimatedNumber value={gradedTasks.length} />
                   </span>
@@ -499,13 +549,13 @@ export default function Tasks() {
             )}
 
             <div className="flex flex-col gap-1 ml-auto">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+              <span className="text-[11px] text-stone-500">
                 {traineeMode ? "Graded assignments" : "Graded assignments"}
               </span>
-              <span className="font-display font-semibold text-[#2F151B] tabular-nums leading-none" style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}>
+              <span className="font-sans font-semibold text-[#2F151B] tabular-nums leading-none" style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}>
                 <AnimatedNumber value={gradedTasks.length} />
                 <span className="text-sm text-stone-400 font-sans font-normal ml-1">
-                  of {filtered.length}
+                  of {gradingCount}
                 </span>
               </span>
             </div>
@@ -518,8 +568,8 @@ export default function Tasks() {
         <SectionCard bodyClassName="py-3" className="mb-5">
           <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
             <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
-                {graderMode ? "Trainee" : "Staff"}
+              <span className="text-[11px] text-stone-500">
+                {trainerOnlyMode ? "Trainee" : "Assignee"}
               </span>
               <Select value={staffFilter} onValueChange={setStaffFilter}>
                 <SelectTrigger
@@ -530,7 +580,7 @@ export default function Tasks() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="All">
-                    {graderMode ? "All Trainees" : "All Staff"}
+                    {trainerOnlyMode ? "All Trainees" : "All assignees"}
                   </SelectItem>
                   {staffOptions.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
@@ -543,7 +593,7 @@ export default function Tasks() {
             </div>
 
             <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+              <span className="text-[11px] text-stone-500">
                 Priority
               </span>
               <Select
@@ -588,26 +638,22 @@ export default function Tasks() {
           <EmptyState
             icon={traineeMode ? GraduationCap : ListTodo}
             title={
-              traineeMode
+              filtersActive
+                ? "No tasks match your filters"
+                : traineeMode
                 ? "No assignments yet"
-                : graderMode
+                : trainerOnlyMode||workType==="trainee"
                 ? "No trainee assignments"
                 : "No tasks yet"
             }
             description={
-              traineeMode
+              filtersActive
+                ? "Try a different search or clear the filters."
+                : traineeMode
                 ? "Your mentor will assign practice work and graded assignments here."
-                : graderMode
+                : trainerOnlyMode||workType==="trainee"
                 ? "Assign tasks to trainees to start tracking their grades."
                 : "Create a new task to get started."
-            }
-            action={
-              canCreate ? (
-                <PremiumButton onClick={() => setDialogOpen(true)} size="sm">
-                  <Plus className="w-4 h-4" />
-                  New Task
-                </PremiumButton>
-              ) : undefined
             }
           />
         </SectionCard>
@@ -659,9 +705,10 @@ export default function Tasks() {
                         task.orderId && go("order", { id: task.orderId })
                       }
                       canChangeStatus={canChangeStatus}
-                      showGradeControl={graderMode}
+                      showGradeControl={graderMode && task.staff?.role==="trainee"}
                       onGrade={() => setGradeDialogTask(task)}
                       showStaff={!traineeMode}
+                      manualInactive={ownerMode && manualStaffLoaded && !!task.manualStaffId && !manualStaff.some(m=>m.id===task.manualStaffId)}
                       onDelete={isOwner() ? () => setTaskToDelete(task) : undefined}
                       onEdit={isOwner() ? () => setTaskToEdit(task) : undefined}
                     />
@@ -676,9 +723,11 @@ export default function Tasks() {
       {canCreate && (
         <NewTaskDialog
           open={dialogOpen}
-          onOpenChange={setDialogOpen}
+          onOpenChange={(v)=>{setDialogOpen(v);if(!v)setAssistantPrefill(undefined);}}
+          initialDraft={assistantPrefill}
           orders={orders}
           members={assignableMembers}
+          manualStaff={ownerMode?manualStaff:[]}
           onSubmit={(payload) => createMutation.mutate(payload)}
           submitting={createMutation.isPending}
         />
@@ -690,6 +739,7 @@ export default function Tasks() {
           onOpenChange={(v) => !v && setTaskToEdit(null)}
           orders={orders}
           members={assignableMembers}
+          manualStaff={ownerMode?manualStaff:[]}
           task={taskToEdit}
           onSubmit={(payload) =>
             taskToEdit && editMutation.mutate({ id: taskToEdit.id, ...payload })
@@ -737,6 +787,7 @@ function TaskCard({
   showGradeControl,
   onGrade,
   showStaff,
+  manualInactive,
   onDelete,
   onEdit,
 }: {
@@ -747,6 +798,7 @@ function TaskCard({
   showGradeControl: boolean;
   onGrade: () => void;
   showStaff: boolean;
+  manualInactive: boolean;
   onDelete?: () => void;
   onEdit?: () => void;
 }) {
@@ -754,15 +806,15 @@ function TaskCard({
     !!task.dueDate && isOverdue(task.dueDate) && task.status !== "Done";
   const garment = task.order?.garmentDesign;
   const customerName = task.order?.customer?.name;
-  const staffName = task.staff?.fullName;
+  const staffName = task.manualStaffName || task.staff?.fullName;
   const initial = staffName ? staffName.charAt(0).toUpperCase() : "?";
 
   const isGraded = task.score != null && task.maxScore != null;
   const isDone = task.status === "Done";
-  const showAwaiting = isDone && !isGraded;
+  const showAwaiting = isDone && !isGraded && (task.staff?.role==="trainee" || !showStaff);
 
   return (
-    <div className="rounded-md bg-white border border-[#E4DEDD] p-3.5 flex flex-col gap-2.5">
+    <div className="rounded-md bg-white border border-[#E4DEDD] p-3.5 flex flex-col gap-2.5 clean-surface">
       <div className="flex items-start justify-between gap-2">
         <button
           onClick={onClick}
@@ -783,7 +835,7 @@ function TaskCard({
               onClick={onEdit}
               aria-label="Edit task"
               title="Edit task"
-              className="size-11 sm:size-9 rounded-md flex items-center justify-center text-stone-400 hover:text-[#800020] hover:bg-[#800020]/5 transition"
+              className="size-11 rounded-md flex items-center justify-center text-stone-400 hover:text-[#800020] hover:bg-[#800020]/5 transition"
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
@@ -794,7 +846,7 @@ function TaskCard({
               onClick={onDelete}
               aria-label="Delete task"
               title="Delete task"
-              className="size-10 sm:size-7 rounded-md flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition"
+              className="size-11 rounded-md flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -825,7 +877,7 @@ function TaskCard({
                 {initial}
               </span>
               <span className="text-xs text-stone-500 truncate">
-                {staffName}
+                {staffName}{manualInactive?" · inactive":""}
               </span>
             </span>
           ) : !showStaff ? (
@@ -915,7 +967,7 @@ function TaskCard({
 
       {/* Status row */}
       <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EEDFE3]/70">
-        <span className="text-[11px] uppercase tracking-[0.16em] text-stone-400">
+        <span className="text-[11px] text-stone-400">
           Status
         </span>
         {canChangeStatus ? (
@@ -947,7 +999,8 @@ interface NewTaskPayload {
   dueDate?: string;
   orderId?: string;
   notes?: string;
-  staffId?: string;
+  staffId?: string | null;
+  manualStaffId?: string | null;
 }
 
 /** Today plus n days, as YYYY-MM-DD in local time. */
@@ -962,14 +1015,18 @@ function NewTaskDialog({
   onOpenChange,
   orders,
   members,
+  manualStaff,
   onSubmit,
   submitting,
   task,
+  initialDraft,
 }: {
+  initialDraft?:{title:string;dueDate:string};
   open: boolean;
   onOpenChange: (v: boolean) => void;
   orders: Order[];
   members: User[];
+  manualStaff: ManualStaff[];
   onSubmit: (payload: NewTaskPayload) => void;
   submitting: boolean;
   /** When set, the dialog edits this task instead of creating a new one. */
@@ -992,13 +1049,20 @@ function NewTaskDialog({
     setNotes("");
   };
 
+  useEffect(()=>{
+    if(task)return;
+    // Any new-task dialog opening starts clean, including manual Cancel and
+    // assistant-to-manual re-entry. Do not inherit a previous unsaved draft.
+    reset();
+    if(open&&initialDraft){setTitle(initialDraft.title);setDueDate(initialDraft.dueDate);}
+  },[open,initialDraft,task]);
   useEffect(() => {
     if (!task) return;
     setTitle(task.title);
     setPriority(task.priority || "Medium");
     setDueDate(task.dueDate ? task.dueDate.slice(0, 10) : "");
     setOrderId(task.orderId || "none");
-    setStaffId(task.staffId || "none");
+    setStaffId(task.manualStaffId ? "manual:"+task.manualStaffId : task.staffId || "none");
     setNotes(task.notes || "");
   }, [task]);
 
@@ -1015,7 +1079,7 @@ function NewTaskDialog({
         priority,
         dueDate: dueDate || null,
         orderId: orderId !== "none" ? orderId : null,
-        staffId: staffId !== "none" ? staffId : null,
+        ...(task?.manualStaffId && staffId==="manual:"+task.manualStaffId ? {} : staffId.startsWith("manual:") ? {manualStaffId:staffId.slice(7),staffId:null} : {staffId:staffId!=="none"?staffId:null}),
         notes: notes.trim() || null,
       } as unknown as NewTaskPayload);
       return;
@@ -1026,7 +1090,8 @@ function NewTaskDialog({
     };
     if (dueDate) payload.dueDate = dueDate;
     if (orderId && orderId !== "none") payload.orderId = orderId;
-    if (staffId && staffId !== "none") payload.staffId = staffId;
+    if(staffId.startsWith("manual:"))payload.manualStaffId=staffId.slice(7);
+    else if (staffId && staffId !== "none") payload.staffId = staffId;
     if (notes.trim()) payload.notes = notes.trim();
     onSubmit(payload);
   };
@@ -1041,7 +1106,7 @@ function NewTaskDialog({
     >
       <DialogContent className="sm:max-w-md rounded-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-display text-[#2F151B]">
+          <DialogTitle className="font-sans text-[#2F151B]">
             {editing ? "Edit Task" : "New Task"}
           </DialogTitle>
           <DialogDescription>
@@ -1163,6 +1228,8 @@ function NewTaskDialog({
               </SelectTrigger>
               <SelectContent className="max-h-72">
                 <SelectItem value="none">Unassigned</SelectItem>
+                {task?.manualStaffId&&!manualStaff.some(m=>m.id===task.manualStaffId)&&<SelectItem value={"manual:"+task.manualStaffId} disabled>{task.manualStaffName||"Former staff"} · inactive</SelectItem>}
+                {manualStaff.filter(()=>!task?.competencyUnitId&&task?.score==null&&task?.maxScore==null&&task?.gradedById==null&&task?.feedback==null).map(m=><SelectItem key={m.id} value={"manual:"+m.id}>{m.fullName} · {m.role === "trainer" ? "Trainer" : "Staff"} (other studio)</SelectItem>)}
                 {members.map((m) => (
                   <SelectItem key={m.id} value={m.id}>
                     {m.fullName}
@@ -1282,7 +1349,7 @@ function GradeForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="font-display text-[#2F151B] flex items-center gap-2">
+        <DialogTitle className="font-sans text-[#2F151B] flex items-center gap-2">
           <span className="w-7 h-7 rounded-full bg-[#800020]/10 text-[#800020] flex items-center justify-center">
             <GraduationCap className="w-4 h-4" />
           </span>
@@ -1328,7 +1395,7 @@ function GradeForm({
 
         {/* Live percentage + letter grade preview */}
         <div className="rounded-md bg-[#FAF0F2] border border-[#EEDFE3] px-3 py-2.5 flex items-center justify-between gap-2">
-          <span className="text-[11px] uppercase tracking-[0.18em] text-stone-500">
+          <span className="text-[11px] text-stone-500">
             Percentage · Grade
           </span>
           <div className="flex items-center gap-2.5">

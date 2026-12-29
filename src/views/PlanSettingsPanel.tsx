@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyAccessRequest } from "./AcademyAccessRequest";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,11 +16,12 @@ import {
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { apiGet, apiPost, apiErrorMessage } from "@/lib/api";
 import { MENU_DEFINITIONS } from "@/lib/menu-config";
+import { TRIAL_ADJECTIVE } from "@/lib/studio-trial";
 import { PLANS, type PlanKey } from "@/lib/plans";
 
 interface PlanRequest {
   id: string;
-  requestedPlan: PlanKey;
+  requestedPlan: PlanKey | "starter";
   status: "pending" | "approved" | "declined";
   message: string;
   createdAt: string;
@@ -76,10 +78,10 @@ export function PlanSettingsPanel() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#8E3232]">Studio plan</p>
-        <h2 className="mt-1 font-display text-xl font-semibold text-[#2F151B]">Try everything, then choose your plan</h2>
+        <p className="text-xs font-semibold text-[#8E3232]">Studio plan</p>
+        <h2 className="mt-1 font-sans text-xl font-semibold text-[#2F151B]">Try everything, then choose your plan</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-stone-500">
-          Your two-month trial includes every Pro and Enterprise feature so you can see the whole app. When it ends, choose Pro or Enterprise to carry on. Send a request and our team will follow up to activate it.
+          New studios get a {TRIAL_ADJECTIVE} trial that includes every Pro and Enterprise feature so you can see the whole app. When it ends, choose Pro or Enterprise to carry on. Send a request and our team will follow up to activate it.
         </p>
       </div>
 
@@ -95,8 +97,8 @@ export function PlanSettingsPanel() {
               <p className="mt-1 text-sm text-stone-500">
                 {data.plan === "trial"
                   ? data.trialExpired
-                    ? "Your two-month trial has ended. Your studio is view-only: all your data is kept and you can still export it. Choose Pro or Enterprise to add new entries again."
-                    : `${data.daysRemaining} ${data.daysRemaining === 1 ? "day" : "days"} left in your two-month trial, with every Pro and Enterprise feature included.`
+                    ? "Your trial has ended. Your studio is view-only: all your data is kept and you can still export it. Choose Pro or Enterprise to add new entries again."
+                    : `${data.daysRemaining} ${data.daysRemaining === 1 ? "day" : "days"} left in your current trial, with every Pro and Enterprise feature included.`
                   : PLANS[data.plan].summary}
               </p>
             </div>
@@ -119,7 +121,7 @@ export function PlanSettingsPanel() {
             <Clock3 className="size-4 shrink-0" />
             Your trial started {new Date(data.trialStartedAt).toLocaleDateString(undefined, { dateStyle: "long" })} and ends{" "}
             {new Date(data.trialEndsAt).toLocaleDateString(undefined, { dateStyle: "long" })}.
-            After that, choose Pro or Enterprise to carry on. Until you do, your data stays available to view but changes are paused.
+            These dates reflect any trial extensions. After your trial ends, choose Pro or Enterprise to carry on. Until you do, your data stays available to view but changes are paused.
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 px-5 py-3">
@@ -128,6 +130,7 @@ export function PlanSettingsPanel() {
         </div>
       </SectionCard>
 
+      <AcademyAccessRequest/>
       {request && (
         <div
           role="status"
@@ -140,12 +143,16 @@ export function PlanSettingsPanel() {
           }`}
         >
           <p className="font-semibold capitalize">
-            {request.status === "pending"
+            {request.requestedPlan === "starter"
+              ? "Previous plan proposal paused"
+              : request.status === "pending"
               ? `${PLANS[request.requestedPlan].name} upgrade request under review`
               : `${PLANS[request.requestedPlan].name} request ${request.status}`}
           </p>
           <p className="mt-1 text-xs opacity-80">
-            {request.status === "pending"
+            {request.requestedPlan === "starter"
+              ? "This previous request is retained for reference. Contact the administrator if it is still pending; your available plan choices are below."
+              : request.status === "pending"
               ? "A platform administrator will review your request. You can continue using your current plan in the meantime."
               : `Updated ${new Date(request.updatedAt).toLocaleDateString()}.`}
           </p>
@@ -167,7 +174,7 @@ export function PlanSettingsPanel() {
             >
               {plan.key === "pro" && (
                 <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#8E3232] px-2.5 py-1 text-[11px] font-semibold text-white">
-                  <Sparkles className="size-3" /> Popular
+                   Popular
                 </span>
               )}
               <div className="flex items-center justify-between gap-2">

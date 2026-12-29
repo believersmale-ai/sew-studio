@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
+import { adminHasArea } from "@/lib/admin-access";
 import { getPool } from "@/lib/db/pool";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,6 +15,7 @@ const cell = (v: unknown) => {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSystemAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!adminHasArea(session, "trainings")) return NextResponse.json({ error: "Training administration access required." }, { status: 403 });
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Session not found." }, { status: 404 });
   const { rows } = await getPool().query(

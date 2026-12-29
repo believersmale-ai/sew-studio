@@ -21,7 +21,7 @@ import {
   Scissors as ScissorsIcon,
   Wallet,
 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { isPortalToken,PORTAL_FILE,portalLink } from "@/lib/customer-portal-token";
 import { StatusBadge } from "@/components/atelier/StatusBadge";
 import { StatusStepper } from "@/components/atelier/StatusStepper";
 import { PageHeader, SectionCard } from "@/components/atelier/_portal";
@@ -41,8 +41,8 @@ interface ShopPolicies {
 }
 
 interface PortalData {
-  customer: { id: string; name: string; phone?: string | null; email?: string | null };
-  shop: { id: string; name: string; currency: string; policies?: ShopPolicies | null };
+  customer: { id: string; name: string };
+  shop: { id: string; name: string; currency: string; policies?: ShopPolicies | null; contactPhone?:string|null; contactEmail?:string|null };
   orders: Order[];
 }
 interface PortalNotification {
@@ -102,46 +102,77 @@ const DIRECTION_META: Record<string, { label: string; class: string }> = {
   manual: { label: "Manual", class: "bg-[#800020]/8 text-[#800020] border-[#800020]/20" },
 };
 
+function readPresentedToken(url:URL):string|null {
+  const hashToken=new URLSearchParams(url.hash.slice(1)).get("token");
+  const legacy=url.searchParams.get("token");
+  const credential=hashToken??legacy;
+  return isPortalToken(credential)?credential:null;
+}
+
+function PortalDesignImage({src,token}:{src:string;token:string}){
+  const protectedFile=PORTAL_FILE.test(src);
+  const [image,setImage]=useState<string|null>(null);
+  useEffect(()=>{
+    if(!protectedFile)return;
+    let alive=true,objectUrl:string|null=null;
+    const controller=new AbortController();
+    setImage(null);
+    fetch(src,{headers:{Authorization:`Bearer ${token}`},cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal})
+     .then(async res=>{
+       if(!res.ok || !/^image\/(?:png|jpeg|webp|gif)$/i.test(res.headers.get("content-type")??""))throw Error();
+       const blob=await res.blob();if(!alive)return;
+       objectUrl=URL.createObjectURL(blob);setImage(objectUrl);
+     }).catch(()=>{});
+    return()=>{alive=false;controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[src,token,protectedFile]);
+  const resolved=protectedFile?image:src;
+  return resolved?<img src={resolved} referrerPolicy="no-referrer" alt="" className="w-14 h-14 rounded-lg object-cover shrink-0"/>:
+    <div className="w-14 h-14 rounded-lg bg-[#FCF8F9] border border-[#EEDFE3] flex items-center justify-center shrink-0"><Scissors className="w-5 h-5 text-stone-400"/></div>;
+}
+
 export function PortalClient() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  const [token,setToken]=useState<string|null>(null);
   const [data, setData] = useState<PortalData | null>(null);
   const [notifications, setNotifications] = useState<PortalNotification[]>([]);
-  const [loading, setLoading] = useState(!!token);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [tokenInput, setTokenInput] = useState("");
 
+  useEffect(()=>{
+    const read=()=>{
+      const credential=readPresentedToken(new URL(window.location.href));
+      // Keep old valid query links working, immediately removing their query
+      // credential before the first API request. New links are fragment only.
+      if(credential)window.history.replaceState(null,"",portalLink(credential));
+      setToken(credential);setLoading(Boolean(credential));
+    };
+    read();
+    window.addEventListener("popstate",read);window.addEventListener("hashchange",read);
+    return()=>{window.removeEventListener("popstate",read);window.removeEventListener("hashchange",read);};
+  },[]);
+
   useEffect(() => {
     if (!token) return;
-    let cancelled = false;
+    const controller=new AbortController();
+    let cancelled=false,readTimer:ReturnType<typeof setTimeout>|undefined;
+    const options={headers:{Authorization:`Bearer ${token}`},cache:"no-store" as const,referrerPolicy:"no-referrer" as const,signal:controller.signal};
+    setLoading(true);setData(null);setNotifications([]);setError("");
     Promise.all([
-      fetch(`/api/portal/${token}`).then((r) => r.json()),
-      fetch(`/api/portal/${token}/notifications`).then((r) => r.json()),
-    ])
-      .then(([d, n]) => {
-        if (cancelled) return;
-        if (d.error) {
-          setError(d.error);
-          setData(null);
-        } else {
-          setData(d);
-          setError("");
-          if (d.orders?.length) setExpandedOrder(d.orders[0].id);
-        }
-        setNotifications(Array.isArray(n) ? n : []);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-        // Mark notifications as read after a short delay.
-        setTimeout(() => {
-          fetch(`/api/portal/${token}/notifications`, { method: "PATCH" }).catch(() => {});
-        }, 1500);
-      });
-    return () => {
-      cancelled = true;
-    };
+      fetch("/api/portal/access",options).then(r=>r.json()),
+      fetch("/api/portal/access/notifications",options).then(r=>r.json()),
+    ]).then(([d,n])=>{
+      if(cancelled)return;
+      if(d.error){setError(d.error);return;}
+      setData(d);
+      if(d.orders?.length)setExpandedOrder(d.orders[0].id);
+      setNotifications(Array.isArray(n)?n:[]);
+      if(Array.isArray(n))readTimer=setTimeout(()=>{
+        fetch("/api/portal/access/notifications",{...options,method:"PATCH"}).catch(()=>{});
+      },1500);
+    }).catch(()=>{if(!cancelled)setError("Tracking is temporarily unavailable. Please try again.");})
+      .finally(()=>{if(!cancelled)setLoading(false);});
+    return()=>{cancelled=true;controller.abort();if(readTimer)clearTimeout(readTimer);};
   }, [token]);
 
   const unreadCount = useMemo(
@@ -161,18 +192,18 @@ export function PortalClient() {
             <div className="w-14 h-14 rounded-full border border-white/40 flex items-center justify-center backdrop-blur-sm bg-white/5 animate-fade-in-up">
               <Scissors className="w-6 h-6" />
             </div>
-            <h1 className="font-display font-semibold mt-4 animate-fade-in-up" style={{ fontSize: "clamp(28px, 6vw, 38px)" }}>
+            <h1 className="font-sans font-semibold mt-4 animate-fade-in-up" style={{ fontSize: "clamp(28px, 6vw, 38px)" }}>
               Track your order
             </h1>
-            <p className="text-[11px] uppercase tracking-[0.3em] text-white/75 mt-2 animate-fade-in-up">
-              Sewsiness · Client Portal
+            <p className="text-[11px] text-white/75 mt-2 animate-fade-in-up">
+              Sewsiness · Customer Portal
             </p>
           </div>
         </div>
         <div className="flex-1 flex items-start justify-center px-6 pt-2 pb-10 -mt-6 relative z-10">
           <div className="w-full max-w-md animate-fade-in-up">
             <div className="mb-6">
-              <h2 className="font-display font-semibold text-[#2F151B] leading-tight" style={{ fontSize: "clamp(24px, 5vw, 30px)" }}>
+              <h2 className="font-sans font-semibold text-[#2F151B] leading-tight" style={{ fontSize: "clamp(24px, 5vw, 30px)" }}>
                 Enter your tracking link
               </h2>
               <p className="text-sm text-stone-500 mt-2">
@@ -182,9 +213,17 @@ export function PortalClient() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (tokenInput.trim()) {
-                  router.push(`/portal?token=${encodeURIComponent(tokenInput.trim())}`);
+                const entered=tokenInput.trim();
+                let credential=isPortalToken(entered)?entered:null;
+                if(!credential){
+                  try{
+                    const url=new URL(entered,window.location.origin);
+                    if(url.origin===window.location.origin && url.pathname==="/portal")credential=readPresentedToken(url);
+                  }catch{}
                 }
+                if(!credential){setError("Enter the tracking link or code shared by your studio.");return;}
+                window.history.replaceState(null,"",portalLink(credential));
+                setError("");setLoading(true);setToken(credential);setTokenInput("");
               }}
               className="space-y-4"
             >
@@ -193,9 +232,10 @@ export function PortalClient() {
                 required
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="e.g. a1b2c3d4e5f6..."
+                placeholder="Paste link or tracking code" autoComplete="off" spellCheck={false}
                 className="w-full h-12 bg-white border border-[#EEDFE3] rounded-xl px-4 text-sm text-[#2F151B] placeholder-stone-400 focus:outline-none focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/8 transition-all elevate-sm"
               />
+              {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
               <button
                 type="submit"
                 className="w-full inline-flex items-center justify-center gap-2 h-12 px-5 bg-[#800020] text-white text-sm font-medium rounded-xl hover:bg-[#650019] transition-all elevate-burgundy hover:translate-y-[-1px] group"
@@ -220,7 +260,7 @@ export function PortalClient() {
           <Scissors className="w-5 h-5 text-[#800020]" />
         </div>
         <Loader2 className="w-5 h-5 animate-spin text-[#800020]" />
-        <p className="text-xs uppercase tracking-[0.2em] text-stone-400">Loading your orders…</p>
+        <p className="text-xs text-stone-400">Loading your orders…</p>
       </div>
     );
   }
@@ -231,7 +271,7 @@ export function PortalClient() {
         <div className="w-14 h-14 rounded-full bg-[#800020]/8 flex items-center justify-center">
           <AlertCircle className="w-6 h-6 text-[#800020]" />
         </div>
-        <p className="font-display text-xl font-semibold text-[#2F151B]">Link not found</p>
+        <p className="font-sans text-xl font-semibold text-[#2F151B]">Link not found</p>
         <p className="text-sm text-stone-500 max-w-xs">
           {error || "This tracking link is invalid or has expired."}
         </p>
@@ -256,10 +296,10 @@ export function PortalClient() {
             <div className="w-9 h-9 rounded-full border border-white/40 flex items-center justify-center backdrop-blur-sm bg-white/5">
               <Scissors className="w-4 h-4" />
             </div>
-            <span className="font-display text-lg font-semibold">{data.shop.name}</span>
+            <span className="font-sans text-lg font-semibold">{data.shop.name}</span>
           </div>
-          <p className="text-[11px] uppercase tracking-[0.28em] text-white/70 mb-2">Client Portal</p>
-          <h1 className="font-display font-semibold leading-tight" style={{ fontSize: "clamp(28px, 5vw, 38px)" }}>
+          <p className="text-[11px] text-white/70 mb-2">Customer Portal</p>
+          <h1 className="font-sans font-semibold leading-tight" style={{ fontSize: "clamp(28px, 5vw, 38px)" }}>
             Hello, {data.customer.name.split(" ")[0]} 👋
           </h1>
           <p className="text-sm text-white/70 mt-2">
@@ -352,7 +392,7 @@ export function PortalClient() {
                       className="w-full flex items-center gap-4 p-4 hover:bg-[#FCF8F9] transition text-left"
                     >
                       {order.designImage ? (
-                        <img src={order.designImage} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" />
+                        <PortalDesignImage src={order.designImage} token={token!} />
                       ) : (
                         <div className="w-14 h-14 rounded-lg bg-[#FCF8F9] border border-[#EEDFE3] flex items-center justify-center shrink-0">
                           <Scissors className="w-5 h-5 text-stone-400" />
@@ -370,18 +410,18 @@ export function PortalClient() {
                       <div className="border-t border-[#EEDFE3] p-4 space-y-5 animate-fade-in-up">
                         {/* Status stepper */}
                         <div>
-                          <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-3">Order journey</p>
+                          <p className="text-[11px] text-stone-500 mb-3">Order journey</p>
                           <StatusStepper current={order.status} />
                         </div>
 
                         {/* Delivery + payment summary */}
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-1">Delivery date</p>
+                            <p className="text-[11px] text-stone-500 mb-1">Delivery date</p>
                             <p className="text-sm text-[#2F151B] font-medium">{formatDate(order.deliveryDate)}</p>
                           </div>
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-1">Payment</p>
+                            <p className="text-[11px] text-stone-500 mb-1">Payment</p>
                             <p className="text-sm text-[#2F151B] font-medium tabular-nums">
                               {formatCurrency(paid)} <span className="text-stone-400">of {formatCurrency(order.sellingPrice)}</span>
                             </p>
@@ -391,11 +431,11 @@ export function PortalClient() {
                         {/* Payments */}
                         {order.payments && order.payments.length > 0 && (
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-2">Payments</p>
+                            <p className="text-[11px] text-stone-500 mb-2">Payments</p>
                             <div className="space-y-1.5">
                               {order.payments.map((p) => (
                                 <div key={p.id} className="flex items-center justify-between text-xs">
-                                  <span className="text-stone-600">{formatDate(p.date)}{p.method ? ` · ${p.method}` : ""}{p.note ? ` · ${p.note}` : ""}</span>
+                                  <span className="text-stone-600">{formatDate(p.date)}{p.method ? ` · ${p.method}` : ""}</span>
                                   <span className="text-[#2F151B] font-medium tabular-nums">{formatCurrency(p.amount)}</span>
                                 </div>
                               ))}
@@ -406,7 +446,7 @@ export function PortalClient() {
                         {/* Fittings */}
                         {order.fittings && order.fittings.length > 0 && (
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500 mb-2">Fittings</p>
+                            <p className="text-[11px] text-stone-500 mb-2">Fittings</p>
                             <div className="space-y-1.5">
                               {order.fittings.map((f) => (
                                 <div key={f.id} className="flex items-center justify-between text-xs">
@@ -429,19 +469,19 @@ export function PortalClient() {
         {/* Contact studio */}
         <SectionCard title="Need help?">
           <div className="flex flex-wrap gap-3">
-            {data.customer.phone && (
-              <a href={`tel:${data.customer.phone}`} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#EEDFE3] bg-white text-sm text-[#2F151B] hover:border-[#800020]/30 transition elevate-sm">
+            {data.shop.contactPhone && (
+              <a href={`tel:${data.shop.contactPhone.replace(/[^+0-9]/g,"")}`} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#EEDFE3] bg-white text-sm text-[#2F151B] hover:border-[#800020]/30 transition elevate-sm">
                 <Phone className="w-4 h-4 text-[#800020]" /> Call the studio
               </a>
             )}
-            {data.customer.email && (
-              <a href="mailto:studio" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#EEDFE3] bg-white text-sm text-[#2F151B] hover:border-[#800020]/30 transition elevate-sm">
+            {data.shop.contactEmail && (
+              <a href={`mailto:${encodeURIComponent(data.shop.contactEmail)}`} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#EEDFE3] bg-white text-sm text-[#2F151B] hover:border-[#800020]/30 transition elevate-sm">
                 <Mail className="w-4 h-4 text-[#800020]" /> Email us
               </a>
             )}
           </div>
           <p className="text-xs text-stone-400 mt-3">
-            Save this page — it's your personal order tracker. Bookmark it to check back anytime.
+            Keep this private link somewhere safe. Anyone with it can view your order tracker; do not share it publicly.
           </p>
         </SectionCard>
 
@@ -452,9 +492,9 @@ export function PortalClient() {
               <div className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] p-3.5">
                 <div className="flex items-center gap-1.5 text-stone-400 mb-1.5">
                   <Percent className="w-3.5 h-3.5" />
-                  <span className="text-[11px] uppercase tracking-[0.16em]">Deposit</span>
+                  <span className="text-[11px] ">Deposit</span>
                 </div>
-                <p className="text-lg font-semibold text-[#2F151B] font-display">
+                <p className="text-lg font-semibold text-[#2F151B] font-sans">
                   {data.shop.policies.depositPercent}%
                 </p>
                 <p className="text-xs text-stone-400 mt-0.5">
@@ -466,9 +506,9 @@ export function PortalClient() {
               <div className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] p-3.5">
                 <div className="flex items-center gap-1.5 text-stone-400 mb-1.5">
                   <ScissorsIcon className="w-3.5 h-3.5" />
-                  <span className="text-[11px] uppercase tracking-[0.16em]">Fittings</span>
+                  <span className="text-[11px] ">Fittings</span>
                 </div>
-                <p className="text-lg font-semibold text-[#2F151B] font-display">
+                <p className="text-lg font-semibold text-[#2F151B] font-sans">
                   {data.shop.policies.fittingsIncluded} included
                 </p>
                 <p className="text-xs text-stone-400 mt-0.5">
@@ -478,9 +518,9 @@ export function PortalClient() {
               <div className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] p-3.5">
                 <div className="flex items-center gap-1.5 text-stone-400 mb-1.5">
                   <Wallet className="w-3.5 h-3.5" />
-                  <span className="text-[11px] uppercase tracking-[0.16em]">Quotes</span>
+                  <span className="text-[11px] ">Quotes</span>
                 </div>
-                <p className="text-lg font-semibold text-[#2F151B] font-display">
+                <p className="text-lg font-semibold text-[#2F151B] font-sans">
                   {data.shop.policies.quoteValidDays} days
                 </p>
                 <p className="text-xs text-stone-400 mt-0.5">Rush fee {data.shop.policies.rushFeePercent}%</p>
@@ -520,7 +560,7 @@ export function PortalClient() {
         )}
 
         <p className="text-center text-xs text-stone-400 pt-2 pb-6">
-          {data.shop.name} · Client Portal
+          {data.shop.name} · Customer Portal
         </p>
       </div>
     </div>

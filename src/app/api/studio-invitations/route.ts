@@ -5,6 +5,7 @@ import {sendEmailDetailed} from "@/lib/mailer";
 import {getSettings} from "@/lib/integration-settings";
 import {getAppBaseUrl} from "@/lib/website-content.server";
 import {normalizeEmail} from "@/lib/identity";
+import {isInvitationOriginAllowed} from "@/lib/invitation-origin";
 export async function GET(){
  const db=await createRequestClient();
  const user=await db.auth.lookup();
@@ -13,7 +14,7 @@ export async function GET(){
  return Response.json(rows,{headers:{"Cache-Control":"no-store"}});
 }
 export async function POST(req:Request){
- if(req.headers.get("origin")!==new URL(req.url).origin)return Response.json({error:"Invalid origin"},{status:403});
+ if(!isInvitationOriginAllowed(req))return Response.json({error:"Invalid origin"},{status:403});
  const ctx=await getTenant();
  if(!ctx||ctx.role!=="madam")return Response.json({error:"Owner access required"},{status:403});
  const b=await req.json().catch(()=>null);
@@ -22,7 +23,17 @@ export async function POST(req:Request){
  const {rows}=await pool.query("select id,email,phone from public.profiles where email_key=$1 and is_active=true and shop_id<>$2 limit 2",[normalizeEmail(b.email),ctx.shopId]);
  if(rows.length!==1)return Response.json({error:"No eligible existing account found"},{status:404});
  const id=rows[0].id;
- const result=await pool.query("insert into private.studio_invitations(shop_id,user_id,invited_by,role) select $1,$2,$3,$4 where not exists(select 1 from public.studio_memberships where shop_id=$1 and user_id=$2 and status='active') on conflict do nothing returning id",[ctx.shopId,id,ctx.userId,b.role]);
+ const client=await pool.connect();
+ const result=await (async()=>{
+  try{
+   await client.query("begin");
+   await client.query("select pg_advisory_xact_lock(hashtext($1))",[ctx.shopId+":"+id]);
+   await client.query("update private.studio_invitations set status='revoked',responded_at=now() where shop_id=$1 and user_id=$2 and status='pending' and expires_at<=now()",[ctx.shopId,id]);
+   const inserted=await client.query("insert into private.studio_invitations(shop_id,user_id,invited_by,role) select $1,$2,$3,$4 where not exists(select 1 from public.studio_memberships where shop_id=$1 and user_id=$2 and status='active') on conflict do nothing returning id",[ctx.shopId,id,ctx.userId,b.role]);
+   await client.query("commit");
+   return inserted;
+  }catch(e){await client.query("rollback");throw e;}finally{client.release();}
+ })();
  if(!result.rowCount)return Response.json({error:"Membership or invitation already exists"},{status:409});
  // The invitation is durable before optional delivery; external failure cannot undo it.
  const delivery: Record<string,string> = {};
@@ -45,7 +56,7 @@ export async function POST(req:Request){
  return Response.json({id:result.rows[0].id,status:"pending",delivery},{status:201});
 }
 export async function PATCH(req:Request){
- if(req.headers.get("origin")!==new URL(req.url).origin)return Response.json({error:"Invalid origin"},{status:403});
+ if(!isInvitationOriginAllowed(req))return Response.json({error:"Invalid origin"},{status:403});
  const user=await (await createRequestClient()).auth.lookup();
  if(!user)return Response.json({error:"Unauthorized"},{status:401});
  const b=await req.json().catch(()=>null);

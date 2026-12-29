@@ -1,0 +1,99 @@
+name: Approved studio pilot review
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'desktop/**'
+      - 'mobile/prototype/**'
+      - 'tests/**'
+      - '.github/workflows/approved-studio-pilot-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voice-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://fixture:fixture@127.0.0.1:1/studio_ui_fixture
+      NEXT_TELEMETRY_DISABLED: '1'
+      STUDIO_TEST_URL: http://127.0.0.1:3293
+      # Only exposes the local test interface; all voice/provider HTTP is intercepted.
+      STUDIO_VOICE_NAV_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/studio-security-primitives.test.cjs tests/studio-idle.test.cjs
+      - run: npm run build
+      - name: Install pinned isolated browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/voice-browser" --no-save --no-package-lock playwright@1.57.0
+          "$RUNNER_TEMP/voice-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Validate approved voice experience with synthetic responses only
+        env:
+          NODE_PATH: ${{ runner.temp }}/voice-browser/node_modules
+        run: |
+          ./node_modules/.bin/next start --hostname 127.0.0.1 --port 3293 > "$RUNNER_TEMP/pilot-review.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for ((i=0; i<40; i++)); do
+            if curl --fail --silent --noproxy '*' --max-time 2 "$STUDIO_TEST_URL/app" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --noproxy '*' "$STUDIO_TEST_URL/app" >/dev/null
+          node tests/studio-assistant-launcher-stability.cjs
+          node tests/studio-assistant-dialogue-browser.cjs
+          node tests/handsfree-call-browser.cjs
+          node tests/combined-assistant-browser.cjs
+          node tests/cloud-speech-browser.cjs
+  security-ui:
+    # The security renderer previously crashed after all seven voice cases.
+    # Keep the actual production build and every security assertion, but run
+    # them on a fresh hosted runner with no preceding microphone/browser jobs.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://fixture:fixture@127.0.0.1:1/studio_ui_fixture
+      NEXT_TELEMETRY_DISABLED: '1'
+      STUDIO_TEST_URL: http://127.0.0.1:3293
+      STUDIO_VOICE_NAV_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install pinned isolated browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/security-browser" --no-save --no-package-lock playwright@1.57.0
+          "$RUNNER_TEMP/security-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Validate security sign-in and enrollment on phone and laptop
+        env:
+          NODE_PATH: ${{ runner.temp }}/security-browser/node_modules
+        run: |
+          ./node_modules/.bin/next start --hostname 127.0.0.1 --port 3293 > "$RUNNER_TEMP/security-review.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for ((i=0; i<40; i++)); do
+            if curl --fail --silent --noproxy '*' --max-time 2 "$STUDIO_TEST_URL/app" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --noproxy '*' "$STUDIO_TEST_URL/app" >/dev/null
+          node tests/studio-security-browser.cjs
+  native-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test desktop/tests/*.test.cjs desktop/tests/*.test.mjs
+      - run: node --experimental-default-type=module --test mobile/tests/secure-session.test.mjs mobile/tests/workspace-model.test.mjs
+      - run: node --experimental-strip-types --test tests/workspace-navigation.test.mjs

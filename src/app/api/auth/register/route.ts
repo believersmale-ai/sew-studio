@@ -2,7 +2,16 @@ import { NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import { createAdminClient } from "@/lib/db/adminClient";
 import { createRequestClient } from "@/lib/db/requestClient";
+import {googleSignupProof,consumeGoogleSignup,clearGoogleSignup} from "@/lib/alternative-auth/google-signup";
+import {requestPublicOrigin} from "@/lib/public-links";
 import { findIdentityConflict, identityErrorMessage, isPlausiblePhone, MESSAGES } from "@/lib/identity";
+import { validateStudioContact, validateStudioDetails, validStudioPhone } from "@/lib/studio-registration";
+
+import { validatePersonalConsent } from "@/lib/account-consent-policy";
+import { recordRegistrationConsent } from "@/lib/account-consent.server";
+import { trialEndDate } from "@/lib/studio-trial";
+import { createStudioOwnerWelcome, deliverStudioOwnerWelcome } from "@/lib/studio-owner-welcome";
+import { studioActivationEnabled,registrationMailConfigured,reserveStudioActivationRequest,newStudioVerification,stageStudioActivation,deliverStudioActivation } from "@/lib/studio-registration-activation";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,6 +44,14 @@ export async function POST(req: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "A valid registration request is required." }, { status: 400 });
     }
+    const googleSignup=body.googleSignup===true;
+    let providerProof:string|undefined;
+    if(googleSignup){
+      if(req.headers.get("sec-fetch-site")==="cross-site"||req.headers.get("origin")!==requestPublicOrigin(req))return NextResponse.json({error:"Invalid registration."},{status:403});
+      try{providerProof=await googleSignupProof();}catch{return NextResponse.json({error:"Verify Google again before continuing."},{status:400});}
+    }
+    const consent=validatePersonalConsent(body.consent,"madam");
+    if(!consent)return NextResponse.json({error:"Review and acknowledge the current Terms of Use and Privacy Policy. Optional AI choices require your own adult eligibility confirmation."},{status:400});
     const shopName = typeof body.shopName === "string" ? body.shopName.trim() : "";
     const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const emailNorm = typeof body.email === "string" ? body.email.toLowerCase().trim() : "";
@@ -56,9 +73,20 @@ export async function POST(req: Request) {
     if (password.length < 8) {
       return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
     }
-    if (body.phone && !isPlausiblePhone(body.phone)) {
+    if (body.phone != null && (typeof body.phone !== "string" || !validStudioPhone(body.phone.trim()) || (body.phone.trim() && !isPlausiblePhone(body.phone)))) {
       return NextResponse.json({ error: MESSAGES.badPhone }, { status: 400 });
     }
+
+    const registration = body.registration === undefined ? null : validateStudioDetails(body.registration);
+    if (registration?.error) return NextResponse.json({error:registration.error},{status:400});
+    const contactResult = validateStudioContact(body);
+    if (contactResult.error) return NextResponse.json({error:contactResult.error},{status:400});
+    const contact = contactResult.contact!;
+
+    const verificationRequired=studioActivationEnabled();
+    if(verificationRequired && !await registrationMailConfigured()) return NextResponse.json({error:"Studio registration is temporarily unavailable. Try again later."},{status:503});
+    if(verificationRequired && !await reserveStudioActivationRequest(req,"register")) return NextResponse.json({error:"Too many registration attempts. Please try again later."},{status:429});
+    const verification=verificationRequired?newStudioVerification():null;
 
     // One account per email (Gmail dots / "+tags" count as the same address).
     const emailConflict = await findIdentityConflict(admin, { email: emailNorm, phone: body.phone });
@@ -69,7 +97,7 @@ export async function POST(req: Request) {
     if (!["Male","Female"].includes(gender)) return NextResponse.json({error:"Invalid gender selection."},{status:400});
     const ownerGender = gender;
     const ownerLabel = ownerGender === "Male" ? "Master" : "Madam";
-    const normalizedPhone = body.phone ? String(body.phone).trim().slice(0, 40) : null;
+    const normalizedPhone = typeof body.phone === "string" ? body.phone.trim() || null : null;
 
     // Keep the auth identity, shop, default settings and owner profile in the
     // same transaction so a failed insert cannot leave a partial shop behind.
@@ -78,9 +106,13 @@ export async function POST(req: Request) {
       password,
       email_confirm: true,
       provision: async (client: PoolClient, user) => {
+        await client.query("select pg_advisory_xact_lock(hashtextextended(public.normalize_email($1),98234))",[emailNorm]);
+        if(providerProof)await consumeGoogleSignup(client,providerProof,emailNorm,user.id);
         const baseSlug = slugify(shopName);
         await client.query("select pg_advisory_xact_lock(hashtext($1))", [baseSlug]);
 
+        const trialStart = new Date();
+        const trialExpiry = trialEndDate(trialStart);
         let shop: {
           id: string;
           name: string;
@@ -95,18 +127,18 @@ export async function POST(req: Request) {
           const candidate = `${baseSlug.slice(0, 40 - suffixText.length)}${suffixText}`;
           const result = await client.query(
             `insert into public.shops (name, slug, plan, currency, trial_started_at, trial_ends_at)
-             values ($1, $2, 'trial', 'GHS', now(), now() + interval '2 months')
+             values ($1, $2, 'trial', $3, $4, $5)
              on conflict (slug) do nothing
              returning id, name, slug, currency, plan, trial_started_at, trial_ends_at`,
-            [shopName, candidate]
+            [shopName, candidate, contact.currency, trialStart.toISOString(), trialExpiry.toISOString()]
           );
           shop = result.rows[0];
         }
         if (!shop) throw new Error("Could not allocate a unique shop address.");
         await client.query(
-          `insert into public.settings (shop_id, owner_gender, studio_name)
-           values ($1, $2, $3)`,
-          [shop.id, ownerLabel, shopName]
+          `insert into public.settings (shop_id, owner_gender, studio_name, currency, contact_phone, contact_email, address, tax_id)
+           values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [shop.id,ownerLabel,shopName,contact.currency,contact.contactPhone,contact.contactEmail,contact.address,contact.taxId]
         );
         await client.query(
           `insert into public.profiles
@@ -114,6 +146,12 @@ export async function POST(req: Request) {
            values ($1, $2, $3, 'madam', $4, $5, $6)`,
           [user.id, emailNorm, fullName, ownerGender, normalizedPhone, shop.id]
         );
+        if (registration?.details) {
+          await client.query("insert into private.studio_registration_details(shop_id,details) values($1,$2::jsonb)",[shop.id,JSON.stringify(registration.details)]);
+        }
+        await recordRegistrationConsent(client,user.id,shop.id,consent);
+        if(verification) await stageStudioActivation(client,user.id,emailNorm,verification);
+        await createStudioOwnerWelcome(client, shop.id, user.id, shop.name);
         return shop;
       },
     });
@@ -131,10 +169,17 @@ export async function POST(req: Request) {
     const shop = authData.provisioned;
     if (!shop) throw new Error("Shop registration completed without a shop record.");
     createdShopId = shop.id;
+    if(providerProof)await clearGoogleSignup().catch(()=>{});
+    if(verification) {
+      // Account is pending. No session cookie, no user payload, no rollback if
+      // mail delivery is uncertain. The resend path allows safe recovery.
+      const accepted=await deliverStudioActivation(emailNorm,verification).catch(()=>false);
+      return NextResponse.json({activationRequired:true,delivery:accepted?"accepted":"unconfirmed"},{status:202,headers:{"Cache-Control":"private, no-store"}});
+    }
 
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("id, email, full_name, role, gender, shop_id")
+      .select("id, email, full_name, role, gender, phone, shop_id")
       .eq("id", createdAuthUserId)
       .single();
     if (profileError || !profile) throw profileError ?? new Error("Could not load the owner profile.");
@@ -148,6 +193,13 @@ export async function POST(req: Request) {
     });
     if (signInError) throw signInError;
 
+    // The notification was committed with registration; mail transport cannot roll it back.
+    try {
+      await deliverStudioOwnerWelcome(shop.id, profile.id, emailNorm);
+    } catch {
+      console.error('[auth/register] studio welcome delivery unconfirmed');
+    }
+
     return NextResponse.json({
       user: {
         id: profile.id,
@@ -155,6 +207,7 @@ export async function POST(req: Request) {
         fullName: profile.full_name,
         role: profile.role,
         gender: profile.gender,
+        phone: profile.phone,
         shopId: shop.id,
         shop: {
           id: shop.id,
@@ -166,18 +219,18 @@ export async function POST(req: Request) {
           trial_ends_at: shop.trial_ends_at,
         },
       },
-    });
+    }, {headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
-    console.error("[auth/register]", error);
+    console.error("[auth/register] registration failed");
     // Auth/profile creation is transactional; this cleanup only covers a
     // failure after commit (for example, when the session cookie cannot be set).
     if (createdShopId) {
       const { error: shopCleanupError } = await admin.from("shops").delete().eq("id", createdShopId);
-      if (shopCleanupError) console.error("[auth/register] shop cleanup failed", shopCleanupError);
+      if (shopCleanupError) console.warn("[auth/register] shop cleanup failed");
     }
     if (createdAuthUserId) {
       const { error: authCleanupError } = await admin.auth.admin.deleteUser(createdAuthUserId);
-      if (authCleanupError) console.error("[auth/register] auth cleanup failed", authCleanupError);
+      if (authCleanupError) console.warn("[auth/register] auth cleanup failed");
     }
     const friendly = identityErrorMessage(error);
     if (friendly) return NextResponse.json({ error: friendly }, { status: 409 });

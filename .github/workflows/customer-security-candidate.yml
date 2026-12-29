@@ -1,0 +1,40 @@
+name: Customer release security candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/customer-management-release]
+    paths: ['.github/workflows/customer-security-candidate.yml', 'package.json', 'package-lock.json']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/customer-security-candidate.yml', 'package.json', 'package-lock.json']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve patched dependencies
+        run: |
+          if git grep -nE "['\"]next-auth(/[^'\"]*)?['\"]" -- src scripts tests; then
+            echo "NextAuth still referenced; manual migration required"
+            exit 1
+          fi
+          npm pkg delete dependencies.next-auth
+          npm install --package-lock-only --ignore-scripts next@^16.4.5 nodemailer@^10.6.6 @mdxeditor/editor@^4.6.2 sharp@^0.35.6 zod@^4.6.6 react-syntax-highlighter@^16.1.2
+          npm audit fix --package-lock-only --ignore-scripts || true
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx --no-install next typegen && npx --no-install tsc --noEmit
+      - run: node --experimental-strip-types --test tests/core-business.test.mjs
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: customer-security-candidate
+          path: |
+            package.json
+            package-lock.json
+          retention-days: 7

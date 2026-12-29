@@ -12,6 +12,7 @@ export type ViewKey =
   | "board"
   | "fittings"
   | "tasks"
+  | "staff-workspaces"
   | "style-assist"
   | "quote"
   | "costing"

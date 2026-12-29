@@ -4,12 +4,12 @@ export const MENU_DEFINITIONS = [
   { key: "dashboard", label: "Dashboard", section: "Overview" },
   { key: "customers", label: "Customers", section: "Clients" },
   { key: "orders", label: "Orders", section: "Studio" },
-  { key: "board", label: "Board", section: "Studio" },
+  { key: "board", label: "Production Board", section: "Studio" },
   { key: "fittings", label: "Fittings", section: "Studio" },
   { key: "tasks", label: "Tasks", section: "Studio" },
   { key: "quote", label: "Quotes", section: "Studio" },
-  { key: "payments", label: "Payments", section: "Money" },
-  { key: "costing", label: "True Costing", section: "Money" },
+  { key: "payments", label: "Finance", section: "Money" },
+  { key: "costing", label: "True cost", section: "Money" },
   { key: "projection", label: "Business Projection", section: "Money" },
   { key: "accra-runs", label: "Accra Runs", section: "Studio" },
   { key: "assets", label: "Inventory", section: "Studio" },
@@ -80,6 +80,7 @@ const API_MENU_PREFIXES: readonly [string, MenuKey][] = [
   ["/api/style-assist", "style-assist"],
   ["/api/style-concepts", "style-assist"],
   ["/api/users", "team"],
+  ["/api/manual-staff", "team"],
   ["/api/freelancers", "team"],
   ["/api/community", "community"],
   ["/api/training-programs", "curriculum"],
@@ -111,4 +112,31 @@ export function menuForPagePath(pathname: string): MenuKey | undefined {
     return "my-jobs";
   }
   return undefined;
+}
+
+export const ACADEMY_MENU_KEYS: readonly MenuKey[] = ["curriculum","progress","portfolio","certificate"];
+
+
+export type MenuMode = "available" | "platform-disabled" | "academy-disabled" | "academy-outline";
+export type MenuAvailability = {
+  enabled: Record<MenuKey, boolean>;
+  modes: Record<MenuKey, MenuMode>;
+  academyPaidUntil: string | null;
+};
+
+/** Platform switches and studio Academy eligibility are independent of business type. */
+export function resolveMenuAvailability(
+  switches: ReadonlyMap<string, boolean>, academyEnabled: boolean, academyPaidUntil: string | null = null
+): MenuAvailability {
+  const enabled = {} as Record<MenuKey, boolean>;
+  const modes = {} as Record<MenuKey, MenuMode>;
+  for (const { key } of MENU_DEFINITIONS) {
+    const mode: MenuMode = switches.get(key) === false ? "platform-disabled"
+      : !academyEnabled && ACADEMY_MENU_KEYS.includes(key)
+        ? key === "curriculum" ? "academy-outline" : "academy-disabled"
+        : "available";
+    modes[key] = mode;
+    enabled[key] = mode === "available" || mode === "academy-outline";
+  }
+  return { enabled, modes, academyPaidUntil };
 }

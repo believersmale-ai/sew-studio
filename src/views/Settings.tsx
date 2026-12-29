@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
+import { StudioDailyReminderSetting } from "@/components/atelier/StudioDailyReminderSetting";
+import { StudioWhatsAppReminderSetting } from "@/components/atelier/StudioWhatsAppReminderSetting";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,30 +44,13 @@ import { formatCurrency, setStudioCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { OverheadItem, Settings as ShopSettings } from "@/lib/types";
 import { PlanSettingsPanel } from "@/views/PlanSettingsPanel";
+import { StudioRegistrationDialog } from "@/components/atelier/StudioRegistrationFields";
+import { STUDIO_CURRENCIES } from "@/lib/studio-registration";
 import { DEFAULT_GARMENT_LABOUR, DEFAULT_QUOTE_COMPLEXITIES, parseGarmentLabour, parseQuoteComplexities, validateQuotePricing, type GarmentLabourRate, type QuoteComplexityLevel } from "@/lib/quote-pricing";
 
 // ISO 4217 currency codes. Formatting itself is done by Intl.NumberFormat, so
 // symbols/placement are always correct for whichever code is chosen.
-const CURRENCIES = [
-  { value: "GHS", label: "GHS — Ghanaian Cedi" },
-  { value: "NGN", label: "NGN — Nigerian Naira" },
-  { value: "KES", label: "KES — Kenyan Shilling" },
-  { value: "UGX", label: "UGX — Ugandan Shilling" },
-  { value: "TZS", label: "TZS — Tanzanian Shilling" },
-  { value: "RWF", label: "RWF — Rwandan Franc" },
-  { value: "ZAR", label: "ZAR — South African Rand" },
-  { value: "XOF", label: "XOF — West African CFA Franc" },
-  { value: "XAF", label: "XAF — Central African CFA Franc" },
-  { value: "EGP", label: "EGP — Egyptian Pound" },
-  { value: "MAD", label: "MAD — Moroccan Dirham" },
-  { value: "USD", label: "USD — US Dollar" },
-  { value: "EUR", label: "EUR — Euro" },
-  { value: "GBP", label: "GBP — British Pound" },
-  { value: "CAD", label: "CAD — Canadian Dollar" },
-  { value: "AUD", label: "AUD — Australian Dollar" },
-  { value: "AED", label: "AED — UAE Dirham" },
-  { value: "INR", label: "INR — Indian Rupee" },
-] as const;
+const CURRENCIES = STUDIO_CURRENCIES.map(([value,name])=>({value,label:`${value} — ${name}`}));
 
 const SETTINGS_TABS = [
   { key: "general", label: "General & business", icon: Store },
@@ -108,6 +93,7 @@ export default function Settings() {
   });
 
   const [tab, setTab] = useState<SettingsTab>("general");
+  const [registrationOpen,setRegistrationOpen]=useState(false);
   const [studioName, setStudioNameField] = useState("");
   const [ownerGender, setOwnerGender] = useState("Female");
   const [currency, setCurrency] = useState("GHS");
@@ -124,8 +110,11 @@ export default function Settings() {
   const [newItemName, setNewItemName] = useState("");
   const [newItemAmount, setNewItemAmount] = useState("");
   const [overheadAmount, setOverheadAmount] = useState<number>(0);
-  const [overheadAllocationMethod,setOverheadAllocationMethod]=useState<'material'|'revenue'>('material');
+  const [overheadAllocationMethod,setOverheadAllocationMethod]=useState<'material'|'revenue'>('revenue');
   const [overheadRevenueBasis,setOverheadRevenueBasis]=useState(0);
+  const [normalOrders,setNormalOrders]=useState("");
+  const [averageOrderPrice,setAverageOrderPrice]=useState("");
+  const updateSalesEstimate=(orders:string,price:string)=>{if(orders!==""&&price!==""){const total=Number(orders)*Number(price);if(Number.isFinite(total)&&total>=0&&total<=100000000)setOverheadRevenueBasis(total);}};
   const [overheadRecoveryBasis, setOverheadRecoveryBasis] = useState<number>(0);
   const [selfPayout, setSelfPayout] = useState<number>(0);
   const [defaultMarkupPercent, setDefaultMarkupPercent] = useState<number>(30);
@@ -283,7 +272,7 @@ export default function Settings() {
   if (isLoading) {
     return (
       <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-2xl mx-auto w-full">
-        <PageHeader eyebrow="Admin" title="Studio Settings" eyebrowIcon={SettingsIcon} />
+        <PageHeader eyebrow="Admin" title="Studio settings" eyebrowIcon={SettingsIcon} />
         <div className="mt-6 space-y-4">
           <div className="h-40 rounded-xl bg-stone-100 animate-pulse" />
           <div className="h-56 rounded-xl bg-stone-100 animate-pulse" />
@@ -296,7 +285,7 @@ export default function Settings() {
   if (isError) {
     return (
       <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-2xl mx-auto w-full">
-        <PageHeader eyebrow="Admin" title="Studio Settings" eyebrowIcon={SettingsIcon} />
+        <PageHeader eyebrow="Admin" title="Studio settings" eyebrowIcon={SettingsIcon} />
         <p className="mt-6 text-sm text-red-600">
           Couldn&apos;t load settings. Try refreshing the page.
         </p>
@@ -308,8 +297,7 @@ export default function Settings() {
     <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-6xl mx-auto w-full pb-28">
       <PageHeader
         eyebrow="Admin"
-        title="Studio Settings"
-        subtitle="Studio identity, cost, and alert settings applied across the atelier."
+        title="Studio settings"
         eyebrowIcon={SettingsIcon}
       />
 
@@ -328,8 +316,9 @@ export default function Settings() {
         }}
         className="mt-6"
       >
-        <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
-          <nav aria-label="Settings sections" className="lg:sticky lg:top-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
+        <div className="grid gap-3 lg:gap-6 xl:grid-cols-[220px_minmax(0,1fr)] items-start">
+          <div className="xl:hidden"><label htmlFor="settings-section" className="mb-1 block text-xs font-semibold text-stone-600">Settings section</label><select id="settings-section" value={tab} onChange={e=>{const next=SETTINGS_TABS.find(t=>t.key===e.target.value);if(next)setTab(next.key);}} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{SETTINGS_TABS.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select></div>
+          <nav aria-label="Settings sections" className="hidden xl:sticky xl:top-6 xl:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
             {SETTINGS_TABS.map((t) => (
               <button
                 key={t.key}
@@ -338,7 +327,7 @@ export default function Settings() {
                 aria-current={tab === t.key ? "page" : undefined}
                 aria-controls={`settings-${t.key}`}
                 className={cn(
-                  "flex min-w-0 items-center gap-2 rounded-lg px-3 py-3 text-left text-xs sm:text-sm leading-tight transition",
+                  "flex min-w-0 items-center gap-2 rounded-md px-3 min-h-11 py-2 text-left text-xs sm:text-sm leading-tight transition",
                   tab === t.key ? "bg-[#800020] text-white font-medium" : "text-stone-600 hover:bg-stone-50"
                 )}
               >
@@ -351,11 +340,7 @@ export default function Settings() {
           <div className="min-w-0">
           {tab === "plan" && <div id="settings-plan"><PlanSettingsPanel /></div>}
           <div id="settings-general" className={tab === "general" ? "grid gap-5" : "hidden"}>
-            <div className="pb-1">
-              <h2 className="font-sans font-semibold text-[#30272A] text-lg leading-tight">General & business details</h2>
-              <p className="text-sm text-stone-500 mt-1 max-w-xl">Studio identity, contact information and the registration details printed on invoices.</p>
-            </div>
-        <SectionCard title="Studio identity" action={<Store className="w-4 h-4 text-stone-400" />}>
+        <SectionCard title="Studio identity">
           <div className="grid gap-4 p-1">
             <div className="grid gap-1.5">
               <Label htmlFor="studio-name">Studio name</Label>
@@ -367,7 +352,7 @@ export default function Settings() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="owner-gender">Your gender</Label>
                 <Select value={ownerGender} onValueChange={setOwnerGender}>
@@ -403,7 +388,7 @@ export default function Settings() {
 
             <div className="h-px bg-[#EEDFE3]" />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="contact-phone" className="flex items-center gap-1.5">
                   <Phone className="w-3.5 h-3.5 text-stone-400" /> Studio phone
@@ -441,7 +426,7 @@ export default function Settings() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="tax-id" className="flex items-center gap-1.5">
                   <Hash className="w-3.5 h-3.5 text-stone-400" /> Tax / business reg. no.
@@ -468,18 +453,19 @@ export default function Settings() {
             </div>
           </div>
         </SectionCard>
+        {canManageQuotePricing&&<SectionCard title="Studio registration" action={<PremiumButton type="button" variant="outline" size="sm" onClick={()=>setRegistrationOpen(true)}>Edit registration</PremiumButton>}>
+          <p className="text-sm text-stone-600">Business activities, dashboard priorities, services, location and team details.</p>
+        </SectionCard>}
+        {canManageQuotePricing&&registrationOpen&&<StudioRegistrationDialog onClose={()=>setRegistrationOpen(false)} />}
           </div>
           <div id="settings-costing" className={tab === "costing" ? "grid gap-5" : "hidden"}>
             <div className="pb-1">
-              <h2 className="font-sans font-semibold text-[#30272A] text-lg leading-tight">Costing & overhead</h2>
               <p className="text-sm text-stone-500 mt-1 max-w-xl">Monthly overheads and the selected recovery method for new orders.</p>
             </div>
-        <SectionCard title="Overhead breakdown" action={<Coins className="w-4 h-4 text-stone-400" />}>
+        <SectionCard title="1. What do you pay each month to keep the shop running?">
           <div className="grid gap-4 p-1">
             <p className="text-xs text-stone-500 -mt-1">
-              List your monthly studio overhead items — rent, electricity, data, transport, maintenance…
-              While at least one item is listed, their total replaces the flat amount below and is added
-              to every order&apos;s True Cost.
+              Rent, electricity, data, transport and maintenance.
             </p>
 
             {overheadItems.length > 0 && (
@@ -550,17 +536,17 @@ export default function Settings() {
 
             <div className="rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4 grid gap-3">
               <div>
-                <p className="text-sm font-semibold text-[#2F151B]">Overhead recovery rate</p><label className="block text-sm">Allocation method<select className="block w-full rounded-md border p-3" value={overheadAllocationMethod} onChange={e=>setOverheadAllocationMethod(e.target.value==="revenue"?"revenue":"material")}><option value="material">Material-based</option><option value="revenue">Revenue-based</option></select></label>
+                <p className="text-sm font-semibold text-[#2F151B]">2. How much do you expect to sell?</p><details open={overheadAllocationMethod==="material"}><summary className="cursor-pointer py-2 text-xs font-medium">Advanced: allocation method</summary><label className="block text-sm">Allocation method<select className="block w-full rounded-md border p-3" value={overheadAllocationMethod} onChange={e=>setOverheadAllocationMethod(e.target.value==="revenue"?"revenue":"material")}><option value="revenue">Revenue-based</option><option value="material">Material-based</option></select></label></details>
                 <p className="text-xs text-stone-500 mt-0.5">
                   {overheadAllocationMethod==="revenue" ? "Monthly overhead divided by expected monthly sales revenue. Applied to the order’s price before overhead (materials, labour, other costs and mark-up)." : "Best when most orders use fabric and materials you buy."}
                 </p>
               </div>
               {overheadAllocationMethod === "revenue" ? (
                 <div className="grid gap-1.5">
-                  <p className="text-xs text-stone-500">Best when clients often bring their own fabric, or when your work is mostly skill and time.</p>
-                  <Label htmlFor="revenue-basis">Expected average monthly sales revenue ({currency})</Label>
+                  <p className="text-xs text-stone-500">Best when customers often bring their own fabric, or when your work is mostly skill and time.</p>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-3"><div className="grid gap-1"><Label htmlFor="normal-orders">Orders in a normal month</Label><Input id="normal-orders" type="number" min={0} step={1} value={normalOrders} onChange={e=>{setNormalOrders(e.target.value);updateSalesEstimate(e.target.value,averageOrderPrice);}} placeholder="Optional"/></div><div className="grid gap-1"><Label htmlFor="average-order-price">Average price of an order ({currency})</Label><Input id="average-order-price" type="number" min={0} step="0.01" value={averageOrderPrice} onChange={e=>{setAverageOrderPrice(e.target.value);updateSalesEstimate(normalOrders,e.target.value);}} placeholder="Optional"/></div></div><Label htmlFor="revenue-basis">Expected monthly sales ({currency})</Label>
                   <p id="revenue-basis-help" className="text-xs text-stone-600">The total money you expect customers to pay you in a month, with all orders added together.</p>
-                  <Input id="revenue-basis" aria-describedby="revenue-basis-help" type="number" min={0} step="0.01" value={overheadRevenueBasis || ""} onChange={e => setOverheadRevenueBasis(Math.max(0, Number(e.target.value) || 0))} />
+                  <Input id="revenue-basis" aria-describedby="revenue-basis-help" type="number" min={0} step="0.01" value={overheadRevenueBasis || ""} onChange={e => {setNormalOrders("");setAverageOrderPrice("");setOverheadRevenueBasis(Math.max(0, Number(e.target.value) || 0));}} />
                 </div>
               ) : (
                 <div className="grid gap-1.5">
@@ -569,10 +555,10 @@ export default function Settings() {
                   <Input id="recovery-basis" aria-describedby="recovery-basis-help" type="number" min={0} step="0.01" value={overheadRecoveryBasis} onChange={e => setOverheadRecoveryBasis(Math.max(0, Number(e.target.value) || 0))} />
                 </div>
               )}
-              <div className="rounded-md bg-white border border-[#EEDFE3] px-3 py-3 space-y-2" aria-live="polite">
+              <div className="rounded-xl bg-white border border-[#EEDFE3] px-4 py-4 space-y-2 clean-surface" aria-live="polite"><h3 className="text-sm font-semibold">3. Your share on each order</h3>
                 {(overheadAllocationMethod === "revenue" ? overheadRevenueBasis : overheadRecoveryBasis) > 0 ? (
                   <>
-                    <p className="text-sm font-semibold text-[#800020] tabular-nums">
+                    <p className="text-xl font-semibold text-[#800020]">Each example order carries about {formatCurrency((overheadAllocationMethod==="revenue" ? 2600 : 400)*recoveryRate/100,currency)} of running costs.</p><p className="text-xs text-stone-600 tabular-nums">
                       Overhead recovery rate: {recoveryRate.toFixed(1)}% <span className="font-normal text-stone-600">({formatCurrency(effectiveOverheadPerOrder, currency)} ÷ {formatCurrency(overheadAllocationMethod === "revenue" ? overheadRevenueBasis : overheadRecoveryBasis, currency)})</span>
                     </p>
                     <p className="text-xs text-stone-600">
@@ -588,7 +574,7 @@ export default function Settings() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="overhead">Overhead per order</Label>
                 <Input
@@ -622,9 +608,9 @@ export default function Settings() {
 
             <div className="rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4 grid gap-3">
               <div>
-                <p className="text-sm font-semibold text-[#2F151B]">Mark-up on True Cost</p>
+                <p className="text-sm font-semibold text-[#2F151B]">Mark-up on true cost</p>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  When you book an order, the price is worked out from its True Cost (materials, labour,
+                  When you book an order, the price is worked out from its true cost (materials, labour,
                   other costs and overhead) plus this mark-up. You can still change the final price on every order.
                 </p>
               </div>
@@ -655,11 +641,11 @@ export default function Settings() {
           </div>
           <div id="settings-operations" className={tab === "operations" ? "grid gap-5" : "hidden"}>
             <div className="pb-1">
-              <h2 className="font-sans font-semibold text-[#30272A] text-lg leading-tight">Operations & alerts</h2>
               <p className="text-sm text-stone-500 mt-1 max-w-xl">Capacity and outstanding-balance alerts used by the dashboard.</p>
             </div>
-        <SectionCard title="Alerts &amp; capacity" action={<Gauge className="w-4 h-4 text-stone-400" />}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-1">
+        {tab === "operations" && <><StudioDailyReminderSetting /><StudioWhatsAppReminderSetting /></>}
+        <SectionCard title="Alerts &amp; capacity">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4 p-1">
             <div className="grid gap-1.5">
               <Label htmlFor="outstanding-threshold">Outstanding balance alert threshold</Label>
               <Input
@@ -693,41 +679,38 @@ export default function Settings() {
           </div>
           <div id="settings-policies" className={tab === "policies" ? "grid gap-5" : "hidden"}>
             <div className="pb-1">
-              <h2 className="font-sans font-semibold text-[#30272A] text-lg leading-tight">Pricing policies & terms</h2>
-              <p className="text-sm text-stone-500 mt-1 max-w-xl">Deposits, rush fees, fittings and the client-facing terms shown on quotes and invoices.</p>
+              <p className="text-sm text-stone-500 mt-1 max-w-xl">Deposits, rush fees, fittings and the customer-facing terms shown on quotes and invoices.</p>
             </div>
-        {canManageQuotePricing && <SectionCard title="Garment labour prices" action={<Scissors className="size-4 text-stone-400" />}>
+        {canManageQuotePricing && <details className="rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Garment labour prices</summary><div className="px-2 pb-2"><SectionCard>
           <div className="space-y-3 p-1">
-            <p className="text-xs text-stone-500">Studio-wide base labour defaults for new quotes. Each quote can still override its labour without changing these prices.</p>
+            <p className="text-xs text-stone-500">Default labour prices for new quotes.</p>
             {garmentLabour.map((item, index) => (
-              <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(90px,130px)_auto] items-end gap-2">
+              <div key={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-end gap-3 rounded-lg border border-[#EEDFE3] p-3 [&>div:first-child]:col-span-2">
                 <div className="min-w-0"><Label htmlFor={`garment-name-${index}`}>Garment</Label><Input id={`garment-name-${index}`} maxLength={80} value={item.name} onChange={e=>setGarmentLabour(prev=>prev.map((x,i)=>i===index?{...x,name:e.target.value}:x))} /></div>
                 <div className="min-w-0"><Label htmlFor={`garment-price-${index}`}>Base labour ({currency})</Label><Input id={`garment-price-${index}`} type="number" min={0} max={10000000} step="0.01" value={item.baseLabour} onChange={e=>setGarmentLabour(prev=>prev.map((x,i)=>i===index?{...x,baseLabour:Number(e.target.value)}:x))} /></div>
-                <button type="button" aria-label={`Remove ${item.name}`} disabled={garmentLabour.length <= 1} onClick={()=>setGarmentLabour(prev=>prev.filter((_,i)=>i!==index))} className="grid size-10 place-items-center rounded-lg border border-[#EEDFE3] text-stone-500 disabled:opacity-40"><X className="size-4" /></button>
+                <button type="button" aria-label={`Remove ${item.name}`} disabled={garmentLabour.length <= 1} onClick={()=>setGarmentLabour(prev=>prev.filter((_,i)=>i!==index))} className="grid size-11 place-items-center rounded-lg border border-[#EEDFE3] text-stone-500 disabled:opacity-40"><X className="size-4" /></button>
               </div>
             ))}
             <div className="flex flex-wrap gap-2"><Input className="min-w-0 flex-1" maxLength={80} placeholder="New garment type" aria-label="New garment type" value={newGarmentName} onChange={e=>setNewGarmentName(e.target.value)} /><PremiumButton type="button" variant="outline" size="sm" onClick={()=>{const name=newGarmentName.trim();if(!name)return;setGarmentLabour(prev=>[...prev,{name,baseLabour:0}]);setNewGarmentName("");}}><Plus className="size-4"/> Add garment</PremiumButton></div>
           </div>
-        </SectionCard>}
-        {canManageQuotePricing && <SectionCard title="Complexity levels" action={<Percent className="size-4 text-stone-400" />}>
+        </SectionCard></div></details>}
+        {canManageQuotePricing && <details className="rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Complexity levels</summary><div className="px-2 pb-2"><SectionCard>
           <div className="space-y-3 p-1">
-            <p className="text-xs text-stone-500">Rename, add or remove levels and set the labour multiplier used by new quotes. Example: 1.3 means 130% of base labour.</p>
+            <p className="text-xs text-stone-500">Labour multiplier for new quotes (1.3 = 130%).</p>
             {complexityLevels.map((item,index)=>(
-              <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(90px,130px)_auto] items-end gap-2">
+              <div key={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-end gap-3 rounded-lg border border-[#EEDFE3] p-3 [&>div:first-child]:col-span-2">
                 <div className="min-w-0"><Label htmlFor={`complexity-name-${index}`}>Level</Label><Input id={`complexity-name-${index}`} maxLength={80} value={item.name} onChange={e=>setComplexityLevels(prev=>prev.map((x,i)=>i===index?{...x,name:e.target.value}:x))}/></div>
                 <div className="min-w-0"><Label htmlFor={`complexity-multiplier-${index}`}>Multiplier ×</Label><Input id={`complexity-multiplier-${index}`} type="number" min={0.01} max={100} step={0.01} value={item.multiplier} onChange={e=>setComplexityLevels(prev=>prev.map((x,i)=>i===index?{...x,multiplier:Number(e.target.value)}:x))}/></div>
-                <button type="button" aria-label={`Remove ${item.name}`} disabled={complexityLevels.length<=1} onClick={()=>setComplexityLevels(prev=>prev.filter((_,i)=>i!==index))} className="grid size-10 place-items-center rounded-lg border border-[#EEDFE3] text-stone-500 disabled:opacity-40"><X className="size-4"/></button>
+                <button type="button" aria-label={`Remove ${item.name}`} disabled={complexityLevels.length<=1} onClick={()=>setComplexityLevels(prev=>prev.filter((_,i)=>i!==index))} className="grid size-11 place-items-center rounded-lg border border-[#EEDFE3] text-stone-500 disabled:opacity-40"><X className="size-4"/></button>
               </div>
             ))}
             <div className="flex flex-wrap gap-2"><Input className="min-w-0 flex-1" maxLength={80} placeholder="New complexity level" aria-label="New complexity level" value={newComplexityName} onChange={e=>setNewComplexityName(e.target.value)} /><PremiumButton type="button" variant="outline" size="sm" onClick={()=>{const name=newComplexityName.trim();if(!name)return;setComplexityLevels(prev=>[...prev,{name,multiplier:1}]);setNewComplexityName("");}}><Plus className="size-4"/> Add level</PremiumButton></div>
           </div>
-        </SectionCard>}
-        <SectionCard
-          title="Money"
-          action={<Percent className="w-4 h-4 text-stone-400" />}
+        </SectionCard></div></details>}
+        <details className="rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Money</summary><div className="px-2 pb-2"><SectionCard
         >
           <div className="grid gap-5 p-1">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="deposit-percent">Deposit required (%)</Label>
                 <Input
@@ -774,13 +757,11 @@ export default function Settings() {
               <Switch checked={fullBalanceBeforePickup} onCheckedChange={setFullBalanceBeforePickup} />
             </div>
           </div>
-        </SectionCard>
+        </SectionCard></div></details>
 
-        <SectionCard
-          title="Fittings & alterations"
-          action={<Scissors className="w-4 h-4 text-stone-400" />}
+        <details className="rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Fittings & alterations</summary><div className="px-2 pb-2"><SectionCard
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3 p-1">
             <div className="grid gap-1.5">
               <Label htmlFor="fittings-included">Fittings included</Label>
               <Input
@@ -804,15 +785,13 @@ export default function Settings() {
               <p className="text-xs text-stone-500">Days after delivery to bring the garment back for adjustments.</p>
             </div>
           </div>
-        </SectionCard>
+        </SectionCard></div></details>
 
-        <SectionCard
-          title="In your words"
-          action={<MessagesSquare className="w-4 h-4 text-stone-400" />}
+        <details className="rounded-xl border border-[#EEDFE3] bg-white clean-disclosure"><summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-[#580F2B]">Customer policy wording</summary><div className="px-2 pb-2"><SectionCard
         >
           <div className="grid gap-5 p-1">
             <p className="text-xs text-stone-500 -mt-1">
-              These are shown to clients exactly as written, at the bottom of their portal.
+              These are shown to customers exactly as written, at the bottom of their portal.
             </p>
 
             <div className="grid gap-1.5">
@@ -846,18 +825,18 @@ export default function Settings() {
                 rows={3}
                 value={cancellationPolicyText}
                 onChange={(e) => setCancellationPolicyText(e.target.value)}
-                placeholder="Explain what happens if a client cancels an order."
+                placeholder="Explain what happens if a customer cancels an order."
                 className="bg-white"
               />
             </div>
           </div>
-        </SectionCard>
+        </SectionCard></div></details>
           </div>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3 rounded-lg border border-[#E4DEDD] bg-white px-3 py-2 sm:px-4 sm:py-3 sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 z-20">
-          <p role="status" className="mr-auto text-xs text-stone-500">{saveMutation.isPending ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}</p>
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-[#E4DEDD] bg-white p-2 sm:px-4 sm:py-3 md:sticky md:bottom-4 z-20 clean-surface">
+          <p role="status" className="mr-auto min-w-0 text-xs text-stone-500">{saveMutation.isPending ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}</p>
           <PremiumButton type="submit" disabled={!dirty || !formReady} loading={saveMutation.isPending} size="lg">
             <Save className="w-4 h-4" />
             Save settings

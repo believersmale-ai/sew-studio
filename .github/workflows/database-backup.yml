@@ -1,0 +1,95 @@
+name: Encrypted database backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: production-database-backup
+  cancel-in-progress: false
+jobs:
+  disabled:
+    if: github.ref != 'refs/heads/main' || vars.PRODUCTION_DATABASE_BACKUP_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Production backup disabled or non-main branch; no export attempted. Backup and restore are unverified." >> "$GITHUB_STEP_SUMMARY"
+  backup:
+    if: github.ref == 'refs/heads/main' && vars.PRODUCTION_DATABASE_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: database-backup
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.BACKUP_AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate configuration
+        run: |
+          set -euo pipefail
+          printf '%s\n' '{"schema":1,"scope":"production-export","result":"failed","stage":"configuration","restore":"unverified"}' > backup-attempt-evidence.json
+          node scripts/backup-connection-policy.mjs
+          for key in BACKUP_DATABASE_URL BACKUP_AGE_RECIPIENT BACKUP_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing backup configuration: $key"
+              exit 1
+            fi
+          done
+          [[ "$BACKUP_AGE_RECIPIENT" == age1* ]]
+          [[ "$BACKUP_BUCKET" =~ ^[a-z0-9][a-z0-9.-]+$ ]]
+      - name: Install encryption utility
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age
+      - name: Export, validate, encrypt and upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          record_stage() { printf '{"schema":1,"scope":"production-export","result":"%s","stage":"%s","restore":"unverified"}\n' "$1" "$2" > backup-attempt-evidence.json; }
+          record_stage failed export
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          export PGSSLMODE=verify-full
+          export PGCONNECT_TIMEOUT=15
+          export PGDATABASE="$BACKUP_DATABASE_URL"
+          # PostgreSQL 18 client matches the production server major version.
+          docker run --rm -e PGDATABASE -e PGSSLMODE -e PGCONNECT_TIMEOUT postgres:18 pg_dump --format=custom --no-owner --no-privileges --lock-wait-timeout=15s > "$tmp/database.dump" 2> "$tmp/export.stderr"
+          test -s "$tmp/database.dump"
+          record_stage failed catalog
+          docker run --rm -i postgres:18 pg_restore --list < "$tmp/database.dump" > "$tmp/catalog" 2> "$tmp/catalog.stderr"
+          test -s "$tmp/catalog"
+          record_stage failed encryption
+          age -r "$BACKUP_AGE_RECIPIENT" -o "$tmp/database.dump.age" "$tmp/database.dump" 2> "$tmp/encryption.stderr"
+          rm "$tmp/database.dump" "$tmp/catalog"
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)-"$GITHUB_RUN_ID"-"$GITHUB_RUN_ATTEMPT"
+          file="$stamp.dump.age"
+          mv "$tmp/database.dump.age" "$tmp/$file"
+          (cd "$tmp" && sha256sum "$file" > "$file.sha256")
+          record_stage failed upload
+          # Ciphertext/checksum complete markers contain only status, not database metadata.
+          printf '{"schema":1,"scope":"production-export","archive":"encrypted","catalog":"inspected","restore":"unverified","sha256":"%s"}\n' "$(awk '{print $1}' "$tmp/$file.sha256")" > "$tmp/$file.manifest.json"
+          prefixes=(daily)
+          [[ $(date -u +%u) != 7 ]] || prefixes+=(weekly)
+          [[ $(date -u +%d) != 01 ]] || prefixes+=(monthly)
+          for prefix in "${prefixes[@]}"; do
+            aws s3 cp "$tmp/$file" "s3://$BACKUP_BUCKET/sewsiness/$prefix/$file" --only-show-errors 2> "$tmp/upload.stderr"
+            aws s3 cp "$tmp/$file.sha256" "s3://$BACKUP_BUCKET/sewsiness/$prefix/$file.sha256" --only-show-errors 2> "$tmp/upload.stderr"
+            aws s3 cp "$tmp/$file.manifest.json" "s3://$BACKUP_BUCKET/sewsiness/$prefix/$file.manifest.json" --only-show-errors 2> "$tmp/upload.stderr"
+          done
+          record_stage passed encrypted-upload
+          echo "Encrypted export, checksum and manifest uploaded. Restore remains unverified." >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish sanitized attempt evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-backup-attempt-evidence
+          path: backup-attempt-evidence.json
+          if-no-files-found: warn
+          retention-days: 14

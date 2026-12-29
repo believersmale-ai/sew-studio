@@ -3,6 +3,7 @@ import { json } from "@/lib/academy/http";
 import { getPool } from "@/lib/db/pool";
 
 export async function POST(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  if (_req.headers.get("sec-fetch-site") === "cross-site" || !_req.headers.get("content-type")?.startsWith("application/json")) return json({ error: "Invalid enrolment request." }, 400);
   const learner = await getLearner();
   if (!learner) return json({ error: "Please sign in to start this course." }, 401);
   const { slug } = await params;

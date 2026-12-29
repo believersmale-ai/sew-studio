@@ -43,7 +43,7 @@ export async function reconcilePayment(reference:string){
   if(!Number.isSafeInteger(expected)||transaction.amount!==expected){await client.query("ROLLBACK");return {verified:false};}
   if(order.payment_status==="Paid"){await client.query("COMMIT");return {verified:true,orderId:order.id};}
   if(order.status!=="Pending payment"||!["Unpaid","Pending verification"].includes(order.payment_status)){await client.query("ROLLBACK");return {verified:false};}
-  await client.query("update public.rtw_orders set payment_status='Paid',status='Paid',paid_at=now(),updated_at=now() where id=$1",[order.id]);
+  await client.query("update public.rtw_orders set payment_status='Paid',status='Paid',paid_at=now(),payment_checkout_url=null,updated_at=now() where id=$1",[order.id]);
   await client.query("COMMIT");
   return {verified:true,orderId:order.id};
  }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}

@@ -1,4 +1,5 @@
 "use client";
+import { CleanValueRow, CleanEmpty } from "@/components/atelier/clean/WorkspaceUI";
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -67,8 +68,8 @@ export default function Projection() {
   }, [orders, settings]);
 
   if (!canSee) return (
-    <div className="mx-auto w-full max-w-[820px] px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
-      <PageHeader eyebrow="Money" eyebrowIcon={CircleDollarSign} title="Business Projection" />
+    <div className="mx-auto w-full max-w-[820px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
+      <PageHeader eyebrow="Money" eyebrowIcon={CircleDollarSign} title="Business projection" />
       <SectionCard><EmptyState icon={Lock} title="Projection is for the studio owner" description="Business figures are only shown to the owner." /></SectionCard>
     </div>
   );
@@ -77,25 +78,25 @@ export default function Projection() {
   const marginPercent = projection.booked > 0 ? Math.round((projection.grossMargin / projection.booked) * 100) : 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
-      <PageHeader eyebrow="Financial overview" eyebrowIcon={CircleDollarSign} title="Business Projection" subtitle="A forward-looking view of booked work, money still due, production costs and what the studio may retain." />
+    <div className="mx-auto w-full max-w-[1440px] @container px-3 pb-6 pt-4 sm:px-5 lg:pt-5">
+      <PageHeader eyebrow="Financial overview" eyebrowIcon={CircleDollarSign} title="Business projection" subtitle="A forward-looking view of booked work, money still due, production costs and what the studio may retain." />
 
       {isLoading || settingsLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map((n) => <div key={n} className="h-28 animate-pulse rounded-2xl border border-[#EEDFE3] bg-white" />)}</div>
+        <div className="grid gap-4 sm:grid-cols-2 @min-[900px]:grid-cols-4">{[1,2,3,4].map((n) => <div key={n} className="h-28 animate-pulse rounded-2xl border border-[#EEDFE3] bg-white clean-surface" />)}</div>
       ) : isError || settingsError ? (
         <SectionCard><EmptyState icon={AlertCircle} title="Projection could not load" description="Please check your connection and try again." /><button type="button" className="mt-3 text-sm font-semibold text-[#800020] underline" onClick={() => { void retryOrders(); void retrySettings(); }}>Retry loading</button></SectionCard>
       ) : (
         <>
-          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 @min-[900px]:grid-cols-4">
             <MetricCard label="BOOKED REVENUE" value={fmt(projection.booked)} sub={`${projection.active.length} active orders`} />
             <MetricCard label="PAYMENTS RECEIVED" value={fmt(projection.collected)} sub="Against active orders" />
             <MetricCard label="OUTSTANDING BALANCE" value={fmt(projection.toCollect)} sub="Still to collect" accent />
-            <MetricCard label="PROJECTED TRUE COST" value={fmt(projection.cost)} sub="Direct costs + overhead share" />
+            <MetricCard label="Projected true cost" value={fmt(projection.cost)} sub="Direct costs + overhead share" />
           </div>
 
-          <div className="mb-5 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,.85fr)]">
+          <div className="mb-5 grid gap-4 @min-[900px]:grid-cols-[minmax(0,1.55fr)_minmax(300px,.85fr)]">
             <SectionCard title="Expected revenue by delivery month" description="Booked order value grouped by its expected delivery month.">
-              {projection.chart.length ? (
+              {projection.chart.length >= 2 && new Set(projection.chart.map(entry=>entry.revenue)).size > 1 ? (
                 <div className="h-[270px] w-full pt-3">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={projection.chart} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
@@ -108,20 +109,21 @@ export default function Projection() {
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
+              ) : projection.chart.length ? (
+                <div>{projection.chart.map(entry=><CleanValueRow key={entry.month} label={entry.month} value={fmt(entry.revenue)}/>)}</div>
               ) : (
-                <div className="flex h-[220px] items-center justify-center text-center text-sm text-stone-500">Add delivery dates to active orders to build your revenue forecast.</div>
+                <CleanEmpty title="No revenue forecast yet" description="Add delivery dates to active orders to see expected revenue."/>
               )}
             </SectionCard>
 
             <SectionCard title="Your projected position" description="An estimate based on the work currently in progress.">
               <div className="rounded-xl border border-[#EEDFE3] bg-[#FCF8F9] p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-stone-500">Margin after production costs</p>
+                <p className="text-[11px] font-semibold text-stone-500">Margin after production costs</p>
                 <p className="mt-2 text-2xl font-semibold tracking-tight text-[#35121D]">{fmt(projection.grossMargin)}</p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#EADDE0]"><div className="h-full rounded-full bg-[#800020]" style={{ width: `${Math.max(0, Math.min(100, marginPercent))}%` }}/></div>
                 <p className="mt-2 text-xs text-stone-500">{marginPercent}% of booked revenue after estimated costs</p>
               </div>
               <dl className="mt-3 divide-y divide-[#F0E5E7]">
-                <Row label="Projected margin" value={fmt(projection.grossMargin)} />
                 <Row label="Planned owner pay" value={`− ${fmt(projection.ownerPay)}`} />
                 <Row label="Estimated balance after pay" value={fmt(projection.leftAfterPay)} strong warn={projection.leftAfterPay < 0}/>
               </dl>
@@ -129,7 +131,7 @@ export default function Projection() {
             </SectionCard>
           </div>
 
-          <div className="mb-5 grid gap-4 lg:grid-cols-2">
+          <div className="mb-5 grid gap-4 @min-[760px]:grid-cols-2">
             <SectionCard title="Production cost breakdown" description="Estimated cost of all active orders, using your true-cost settings.">
               <dl className="divide-y divide-[#F0E5E7]">
                 <Row label="Fabric and materials" value={fmt(projection.fabric)}/>
@@ -155,7 +157,7 @@ export default function Projection() {
             {projection.active.length ? (
               <div className="overflow-x-auto" role="region" aria-label="Active orders in the projection" tabIndex={0}>
                 <table className="w-full min-w-[680px] text-left text-sm">
-                  <thead><tr className="border-b border-[#EEDFE3] text-[11px] uppercase tracking-[.14em] text-stone-500"><th className="px-3 py-3 font-semibold">Order / client</th><th className="px-3 py-3 font-semibold">Stage</th><th className="px-3 py-3 font-semibold">Due date</th><th className="px-3 py-3 text-right font-semibold">Order value</th><th className="px-3 py-3 text-right font-semibold">Balance</th></tr></thead>
+                  <thead><tr className="border-b border-[#EEDFE3] text-[11px] uppercase tracking-[.14em] text-stone-500"><th className="px-3 py-3 font-semibold">Order / customer</th><th className="px-3 py-3 font-semibold">Stage</th><th className="px-3 py-3 font-semibold">Due date</th><th className="px-3 py-3 text-right font-semibold">Order value</th><th className="px-3 py-3 text-right font-semibold">Balance</th></tr></thead>
                   <tbody>{projection.active.slice().sort((a,b) => (a.deliveryDate || "9999").localeCompare(b.deliveryDate || "9999")).map((o) => {
                     const paid = (o.payments || []).reduce((n,p) => n + (Number(p.amount) || 0), 0);
                     return <tr key={o.id} className="border-b border-[#F4ECEE] last:border-0"><td className="px-3 py-3"><p className="font-medium text-[#35121D]">{o.garmentDesign || "Custom order"}</p><p className="mt-0.5 text-xs text-stone-500">{o.customer?.name || "Client not specified"}</p></td><td className="px-3 py-3"><span className="inline-flex rounded-full bg-[#F7EEF0] px-2.5 py-1 text-xs font-medium text-[#6B1D32]">{o.status}</span></td><td className="px-3 py-3 text-xs text-stone-600">{o.deliveryDate ? new Date(o.deliveryDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Not set"}</td><td className="px-3 py-3 text-right font-medium tabular-nums">{fmt(Number(o.sellingPrice) || 0)}</td><td className="px-3 py-3 text-right tabular-nums text-stone-600">{fmt(Math.max(0, (Number(o.sellingPrice) || 0) - paid))}</td></tr>;

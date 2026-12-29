@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/imageUpload";
+import { AvatarCropDialog } from "@/components/atelier/AvatarCropDialog";
 
 /**
  * Direct picture upload (file picker / phone camera) with preview. `value`
@@ -30,9 +31,17 @@ export function ImageUpload({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [cropSource, setCropSource] = useState("");
+  useEffect(() => () => { if (cropSource.startsWith("blob:")) URL.revokeObjectURL(cropSource); }, [cropSource]);
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
+    if (kind === "avatar") {
+      if (!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)) { toast.error("Choose a JPG, PNG, WebP or GIF photo."); return; }
+      setCropSource(URL.createObjectURL(file));
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
     setBusy(true);
     try {
       onChange(await uploadImage(file, kind));
@@ -45,7 +54,7 @@ export function ImageUpload({
   }
 
   return (
-    <div className={cn("flex items-center gap-4", className)}>
+    <div className={cn("flex flex-wrap items-center gap-3", className)}>
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -53,7 +62,7 @@ export function ImageUpload({
         aria-label={label}
         className={cn(
           "relative shrink-0 overflow-hidden rounded-xl border border-dashed border-[#F0D1D8] bg-[#FAF0F2] flex items-center justify-center text-stone-400 hover:border-[#800020]/50 hover:text-[#800020] transition-colors",
-          shape === "wide" ? "h-28 w-40" : "size-24"
+          kind === "avatar" ? "size-24 rounded-full" : shape === "wide" ? "h-28 w-40" : "size-24"
         )}
       >
         {value ? (
@@ -78,6 +87,7 @@ export function ImageUpload({
           >
             <Upload className="size-3.5" /> {value ? "Change" : label}
           </button>
+          {value && kind === "avatar" && !busy && <button type="button" onClick={()=>setCropSource(value)} className="min-h-11 rounded-md border border-[#EEDFE3] px-3 text-xs font-medium text-[#800020]">Adjust photo</button>}
           {value && !busy && (
             <button
               type="button"
@@ -90,6 +100,7 @@ export function ImageUpload({
         </div>
         <p className="mt-1.5 text-xs text-stone-400">{busy ? "Uploading…" : hint}</p>
       </div>
+      {cropSource && <AvatarCropDialog key={cropSource} source={cropSource} onClose={()=>setCropSource("")} onSaved={url=>{onChange(url);setCropSource("");}} />}
       <input
         ref={inputRef}
         type="file"

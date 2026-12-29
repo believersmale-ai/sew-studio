@@ -1,0 +1,77 @@
+const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),ts=require("typescript"),crypto=require("node:crypto");
+const load=(path,deps={})=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:m,exports:m.exports,require:k=>{assert.ok(Object.hasOwn(deps,k),k);return deps[k]},Response,Request,TextDecoder,TextEncoder,crypto:crypto.webcrypto,Uint8Array,console},{filename:path});return m.exports;};
+const policy=load("src/lib/customer-privacy-policy.ts",{zod:require("zod")});
+const id=()=>crypto.randomUUID(),version=policy.CUSTOMER_NOTICE_VERSION,scope=(c,id)=>crypto.createHash("sha256").update(`customer-privacy:${c.userId}:${c.shopId}:${id}`).digest("hex");
+const owner={userId:id(),shopId:id(),role:"madam"},customer=id(),ctx={params:Promise.resolve({id:customer})};
+const notice=(revision=null,authority="customer_service_request")=>({action:"record-notice",scope:scope(owner,customer),expectedRevision:revision,confirmed:true,noticeVersion:version,authority});
+const grant=(noticeRevision,purpose="email_marketing",expectedRevision=null)=>({action:"grant-marketing",scope:scope(owner,customer),expectedRevision,confirmed:true,noticeVersion:version,noticeRevision,purpose,evidence:"customer_written",adultCustomerConfirmed:true});
+const withdraw=(purpose="email_marketing",expectedRevision=null)=>({action:"withdraw-marketing",scope:scope(owner,customer),expectedRevision,confirmed:true,purpose});
+test("strict choice schemas: not implied consent, no minors, no additional PII, separate channel withdrawal",()=>{
+ for(const value of [notice(),grant(id()),withdraw()])assert.ok(policy.customerPrivacySubmission.safeParse(value).success);
+ for(const bad of [{...notice(),confirmed:false},{...notice(),noticeVersion:"old"},{...notice(),customerName:"Example"},{...grant(id()),adultCustomerConfirmed:false},{...grant(id()),purpose:"all"},{...grant(id()),contact:"example.invalid"},{...grant(id()),evidence:"studio_assumed"},{...withdraw(),noticeVersion:version}])assert.equal(policy.customerPrivacySubmission.safeParse(bad).success,false);
+ assert.equal(policy.currentMarketingDecision(null,null,true),false);
+});
+test("route fails closed for absent/trainee owner, wrong origin, malformed payload, stale scope and no-store",async()=>{
+ let active=null; const service={getCustomerPrivacy:async(c,id)=>c.shopId===owner.shopId&&id===customer?{scope:scope(c,id),notice:null}:null,recordCustomerPrivacy:async(c,id,v)=>v.scope!==scope(c,id)?"conflict":c.shopId!==owner.shopId?"missing":{scope:v.scope}};
+ const route=load("src/app/api/customers/[id]/privacy/route.ts",{"@/lib/db/session":{getTenant:async()=>active},"@/lib/invitation-origin":{isInvitationOriginAllowed:r=>r.headers.get("origin")==="https://sewsiness.com"},"@/lib/customer-privacy-policy":policy,"@/lib/customer-privacy.server":service});
+ const req=(method,body,origin="https://sewsiness.com")=>new Request("https://sewsiness.com/api",{method,headers:{origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+ assert.equal((await route.GET(req("GET"),ctx)).status,401);
+ active={...owner,role:"trainee"};assert.equal((await route.GET(req("GET"),ctx)).status,403);assert.equal((await route.POST(req("POST",notice()),ctx)).status,403);
+ active=owner; const response=await route.GET(req("GET"),ctx);assert.equal(response.status,200);assert.match(response.headers.get("Cache-Control"),/no-store/);
+ assert.equal((await route.POST(req("POST",notice(),"https://evil.invalid"),ctx)).status,403);
+ assert.equal((await route.POST(req("POST",{...notice(),extra:"a".repeat(4000)}),ctx)).status,400);
+ assert.equal((await route.POST(req("POST",{...notice(),confirmed:false}),ctx)).status,400);
+ active={...owner,userId:id()};assert.equal((await route.POST(req("POST",notice()),ctx)).status,409);
+ active={...owner,shopId:id()};assert.equal((await route.GET(req("GET"),ctx)).status,404);
+ active=owner;assert.equal((await route.POST(req("POST",notice()),ctx)).status,200);
+ assert.equal((await route.POST(req("POST",withdraw()),ctx)).status,400);
+ assert.equal((await route.DELETE(req("DELETE",notice()),ctx)).status,400);
+ assert.equal((await route.DELETE(req("DELETE",withdraw()),ctx)).status,200);
+});
+const db=process.env.CUSTOMER_PRIVACY_FIXTURE_DB;
+test("actual PostgreSQL privacy audit: tenancy, strict authority, channel-specific invalidation and withdrawal, revision concurrency",{skip:!db},async()=>{
+ const u=new URL(db);assert.equal(u.hostname,"127.0.0.1");assert.equal(u.pathname,"/customer_privacy_fixture");
+ const {Pool}=require("pg"),pool=new Pool({connectionString:db,max:5});const other=id(),shop2=id(),customer2=id();
+ try{
+ await pool.query(`create schema private;create schema auth;create role anon;create role authenticated;create table auth.users(id uuid primary key,banned_until timestamptz);create table public.shops(id uuid primary key,suspended_at timestamptz);create table public.profiles(id uuid primary key,shop_id uuid,role text,is_active boolean);create table public.studio_memberships(user_id uuid,shop_id uuid,role text,status text,unique(user_id,shop_id));create table public.customers(id uuid primary key,shop_id uuid not null,name text,email text,phone text,whatsapp text,unique(id,shop_id));`);
+ await pool.query(fs.readFileSync("db/migrations/20270225_customer_privacy.sql","utf8"));
+ await pool.query("insert into auth.users(id) values($1),($2)",[owner.userId,other]);
+ await pool.query("insert into shops(id) values($1),($2)",[owner.shopId,shop2]);
+ await pool.query("insert into profiles values($1,$2,'madam',true),($3,$4,'madam',true)",[owner.userId,owner.shopId,other,shop2]);
+ await pool.query("insert into studio_memberships values($1,$2,'madam','active'),($3,$4,'madam','active')",[owner.userId,owner.shopId,other,shop2]);
+ await pool.query("insert into customers values($1,$2,'Example','test@example.invalid','0100000000','0200000000'),($3,$4,'Other',null,null,null)",[customer,owner.shopId,customer2,shop2]);
+ const srv=load("src/lib/customer-privacy.server.ts",{"node:crypto":crypto,"@/lib/db/pool":{getPool:()=>pool},"@/lib/customer-privacy-policy":policy});
+ let s=await srv.getCustomerPrivacy(owner,customer);assert.equal(s.notice,null); assert.equal(s.marketing.email_marketing,null);assert.equal(s.contacts.email_marketing,true);
+ assert.equal(await srv.getCustomerPrivacy(owner,customer2),null);assert.equal(await srv.getCustomerPrivacy({...owner,role:"staff"},customer),null);
+ assert.equal(await srv.getCustomerPrivacy({userId:other,shopId:shop2,role:"madam"},customer),null);
+ assert.equal(await srv.recordCustomerPrivacy(owner,customer,grant(id())),"ineligible");
+ s=await srv.recordCustomerPrivacy(owner,customer,withdraw("sms_marketing"));assert.equal(s.marketing.sms_marketing.decision,"withdrawn");
+ s=await srv.recordCustomerPrivacy(owner,customer,notice(null,"guardian_service_request"));assert.equal(await srv.recordCustomerPrivacy(owner,customer,grant(s.notice.revision)),"ineligible");
+ s=await srv.recordCustomerPrivacy(owner,customer,notice(s.notice.revision));const n=s.notice.revision;
+ s=await srv.recordCustomerPrivacy(owner,customer,grant(n));assert.equal(policy.currentMarketingDecision(s.marketing.email_marketing,s.notice,true),true);
+ s=await srv.recordCustomerPrivacy(owner,customer,grant(n,"whatsapp_marketing"));assert.equal(s.marketing.whatsapp_marketing.decision,"granted");
+ const rev=s.marketing.email_marketing.revision;
+ const race=await Promise.all([srv.recordCustomerPrivacy(owner,customer,withdraw("email_marketing",rev)),srv.recordCustomerPrivacy(owner,customer,grant(n,"email_marketing",rev))]);assert.equal(race.filter(x=>x==="conflict").length,1);
+ s=await srv.getCustomerPrivacy(owner,customer);s=await srv.recordCustomerPrivacy(owner,customer,grant(n,"email_marketing",s.marketing.email_marketing.revision));
+ await pool.query("update customers set email='new@example.invalid' where id=$1",[customer]);s=await srv.getCustomerPrivacy(owner,customer);assert.equal(s.marketing.email_marketing.decision,"invalidated");assert.equal(s.marketing.whatsapp_marketing.decision,"granted");
+ await pool.query("update customers set email='test@example.invalid' where id=$1",[customer]);s=await srv.getCustomerPrivacy(owner,customer);assert.equal(s.marketing.email_marketing.decision,"invalidated");
+ await pool.query("update customers set name='Renamed' where id=$1",[customer]);s=await srv.getCustomerPrivacy(owner,customer);assert.equal(s.notice.decision,"invalidated");assert.equal(s.marketing.whatsapp_marketing.decision,"invalidated");
+ s=await srv.recordCustomerPrivacy(owner,customer,notice(s.notice.revision));s=await srv.recordCustomerPrivacy(owner,customer,grant(s.notice.revision,"email_marketing",s.marketing.email_marketing.revision));
+ s=await srv.recordCustomerPrivacy(owner,customer,notice(s.notice.revision,"guardian_service_request"));assert.equal(s.marketing.email_marketing.decision,"invalidated");
+ assert.equal(await srv.recordCustomerPrivacy(owner,customer,grant(s.notice.revision,"email_marketing",s.marketing.email_marketing.revision)),"ineligible");
+ await pool.query("update studio_memberships set status='removed' where user_id=$1",[owner.userId]);assert.equal(await srv.getCustomerPrivacy(owner,customer),null);
+ const {rows:[perms]}=await pool.query("select relrowsecurity,has_table_privilege('anon','private.customer_privacy_receipts','select') a,has_table_privilege('authenticated','private.customer_privacy_receipts','select') b from pg_class where oid='private.customer_privacy_receipts'::regclass");assert.deepEqual(perms,{relrowsecurity:true,a:false,b:false});
+ const columns=(await pool.query("select column_name from information_schema.columns where table_schema='private' and table_name='customer_privacy_receipts'")).rows.map(r=>r.column_name);assert.deepEqual(columns.sort(),["sequence","revision","customer_id","shop_id","actor_id","purpose","decision","evidence","notice_version","recorded_at"].sort());
+ }finally{await pool.end();}
+});
+test("manual messages are operational records, not a claimed delivery; wrong order and unconfirmed promotion denied",async()=>{
+ let inserted=null,match=true;
+ const db={from(table){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:table==="customers"?{id:customer,email:"sample@example.invalid"}:match?{id:"order"}:null}),insert(row){inserted=row;return q},single:async()=>({data:{...inserted,id:id(),order:null}})};return q}};
+ const route=load("src/app/api/customers/[id]/send-message/route.ts",{"@/lib/db/session":{getTenant:async()=>({...owner,db})},"@/lib/invitation-origin":{isInvitationOriginAllowed:r=>r.headers.get("origin")==="https://sewsiness.com"},"@/lib/notify":{detectChannel:()=>({channel:"email",recipient:"sample@example.invalid"})}});
+ const req=(body,origin="https://sewsiness.com")=>new Request("https://sewsiness.com/api",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify(body)});
+ const payload={body:"Fitting tomorrow",title:"Fitting",channel:"email",orderId:"order",operationalConfirmed:true};
+ assert.equal((await route.POST(req({...payload,operationalConfirmed:false}),ctx)).status,400);assert.equal(inserted,null);
+ assert.equal((await route.POST(req(payload,"https://elsewhere.invalid"),ctx)).status,403);
+ match=false;assert.equal((await route.POST(req(payload),ctx)).status,404);assert.equal(inserted,null);
+ match=true;const result=await route.POST(req(payload),ctx);assert.equal(result.status,201);assert.equal(inserted.delivery_status,"logged_only");assert.equal(inserted.recipient,null);assert.equal((await result.json()).deliveryStatus,"logged_only");
+});

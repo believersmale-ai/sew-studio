@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
 import { sendEmail } from "@/lib/mailer";
 import { clean, isEmail, isPastSession, tooManyRequests } from "@/lib/public-trainings";
+import { publicTrainingLink } from "@/lib/public-links";
 import { getAppBaseUrl } from "@/lib/website-content.server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (insert.rowCount === 0 && !alreadyIn) return NextResponse.json({ error: "Sorry, this session is full." }, { status: 409 });
 
   const base = await getAppBaseUrl(req);
-  const link: string | null = onsite ? `${base}/academy/live/${id}` : past ? t.replay_url : t.meeting_url;
+  const link: string | null = onsite ? `${base}/academy/live/${id}` : publicTrainingLink(past ? t.replay_url : t.meeting_url);
   const when = t.starts_at ? new Date(t.starts_at).toUTCString().replace("GMT", "UTC") : "date to be announced";
   if (!alreadyIn) {
     void sendEmail({

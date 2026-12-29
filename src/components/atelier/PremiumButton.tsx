@@ -9,22 +9,22 @@ type Size = "sm" | "md" | "lg" | "icon";
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    "text-white bg-[#800020] shadow-xs hover:bg-[#650019] active:bg-[#561625]",
+    "text-white bg-[#800020] hover:bg-[#650019] active:bg-[#561625]",
   secondary:
-    "bg-[#512E36] text-white hover:bg-[#3F2027]",
+    "border border-[#800020] bg-white text-[#800020] hover:bg-[#FAF5F6]",
   ghost:
     "bg-transparent text-stone-600 hover:bg-[#F7EFF1] hover:text-[#2F151B]",
   outline:
-    "bg-white border border-[#D2B9BF] text-[#3E282D] hover:border-[#650019] hover:bg-[#FCF8F9] active:bg-[#F5EBED]",
+    "bg-white border border-[#800020] text-[#800020] hover:border-[#650019] hover:bg-[#FCF8F9] active:bg-[#F5EBED]",
   danger:
     "bg-[#B42318] text-white hover:bg-[#912018]",
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5",
-  md: "h-10 px-4 text-sm gap-2",
-  lg: "h-11 px-5 text-sm gap-2",
-  icon: "h-9 w-9",
+  sm: "min-h-11 px-3 text-xs gap-1.5",
+  md: "min-h-11 px-4 text-sm gap-2",
+  lg: "min-h-11 px-5 text-sm gap-2",
+  icon: "h-11 w-11",
 };
 
 interface PremiumButtonProps
@@ -54,14 +54,16 @@ export const PremiumButton = forwardRef<
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center font-medium rounded-lg transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#650019]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap select-none",
+        "inline-flex items-center justify-center font-medium rounded-lg transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#650019]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none whitespace-normal break-words max-w-full select-none",
         VARIANTS[variant],
         SIZES[size],
         className
       )}
       {...props}
+      data-clean-button={variant}
+      aria-busy={loading || undefined}
     >
-      {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+      {loading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin motion-reduce:animate-none" />}
       {children}
     </button>
   );
