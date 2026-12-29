@@ -45,6 +45,8 @@ jobs:
             sleep 1
           done
           curl --fail --silent --noproxy '*' "$STUDIO_TEST_URL/app" >/dev/null
+          node tests/studio-assistant-launcher-stability.cjs
+          node tests/studio-assistant-dialogue-browser.cjs
           node tests/handsfree-call-browser.cjs
           node tests/combined-assistant-browser.cjs
           node tests/cloud-speech-browser.cjs

@@ -175,6 +175,29 @@ async function main(){
           {clientDataJSON:text(r.clientDataJSON),authenticatorData:text(r.authenticatorData),signature:text(r.signature),userHandle:text(r.userHandle)}};
       },{options,registration});
     }
+    // Controlled pilot uses only exact fixture UUIDs; nothing in the public
+    // capabilities exposes the list. Global configuration is otherwise unchanged.
+    const pilotConfig=load(path.join(ROOT,"src/lib/alternative-auth/config.ts"),pool);
+    assert.equal(pilotConfig.passkeyPilotEligible(owner.id,{}),true);
+    for(const env of [
+      {SEW_PASSKEY_PILOT_MODE:"1"},
+      {SEW_PASSKEY_PILOT_USER_IDS:owner.id},
+      {SEW_PASSKEY_PILOT_MODE:"0",SEW_PASSKEY_PILOT_USER_IDS:owner.id},
+      {SEW_PASSKEY_PILOT_MODE:"1",SEW_PASSKEY_PILOT_USER_IDS:owner.id+",bad"},
+      {SEW_PASSKEY_PILOT_MODE:"1",SEW_PASSKEY_PILOT_USER_IDS:Array(41).fill(owner.id).join(",")},
+    ])assert.equal(pilotConfig.passkeyPilotEligible(owner.id,env),false);
+    process.env.SEW_PASSKEY_PILOT_MODE="1";process.env.SEW_PASSKEY_PILOT_USER_IDS=owner.id;
+    await pool.query("delete from private.login_attempts"); // new synthetic rate window for independent cases
+    delete process.env.SEW_PASSKEYS_ENABLED;
+    assert.deepEqual(await (await route.GET(request("GET"))).json(),{google:true,passkeys:false});
+    assert.equal((await post(anonymous,{action:"passkey-login"})).status,400);
+    process.env.SEW_PASSKEYS_ENABLED="1";
+    const publicFlags=await (await route.GET(request("GET"))).json();
+    assert.deepEqual(publicFlags,{google:true,passkeys:true});
+    const manage=async jar=>(await cookieScope.run(jar,()=>route.GET(new Request(ORIGIN+"/api/auth/alternative?manage=1")))).json();
+    assert.equal((await manage(owner.jar)).passkeys,true);
+    assert.equal((await manage(other.jar)).passkeys,false);
+    assert.equal((await post(other.jar,{action:"passkey-enroll",password:PW})).status,400);
     let start=await ok(owner.jar,{action:"passkey-enroll",password:PW});
     const registered=await credential(start.options,true);
     assert.equal((await post(other.jar,{action:"passkey-enroll-finish",state:start.state,response:registered})).status,400);
@@ -191,6 +214,34 @@ async function main(){
     assertion=await credential(start.options,false);
     const bad={...assertion,response:{...assertion.response,userHandle:randomBytes(32).toString("base64url")}};
     assert.equal((await post(anonymous,{action:"passkey-login-finish",state:start.state,response:bad})).status,400);
+    // Removing an enrolled user from the allowlist during an existing
+    // assertion prevents sign-in; ordinary password and Google still work.
+    start=await ok(anonymous,{action:"passkey-login"});
+    assertion=await credential(start.options,false);
+    process.env.SEW_PASSKEY_PILOT_USER_IDS=other.id;
+    assert.equal((await post(anonymous,{action:"passkey-login-finish",state:start.state,response:assertion})).status,400);
+    assert.equal(await signedIn(anonymous),undefined);
+    const excludedInfo=await manage(owner.jar);
+    assert.equal(excludedInfo.passkeys,false);assert.equal(excludedInfo.keys[0].id,registered.id);
+    const fallbackJar=new Map();assert.ifError((await authFor(fallbackJar).signInWithPassword({email:owner.email,password:PW})).error);
+    assert.equal(await signedIn(fallbackJar),owner.id);
+    const googleWhileExcluded=new Map();let existingGoogle=await begin(googleWhileExcluded,"google-login");
+    googleToken=signedToken(existingGoogle.nonce,owner.email,"fixture-sub");
+    assert.match((await call(googleWhileExcluded,existingGoogle.state)).headers.get("location"),/signin=signed-in/);
+    assert.equal(await signedIn(googleWhileExcluded),owner.id);
+    // Permit a different fixture to START enrollment, then revoke admission
+    // before the authenticator response. The response must never be persisted.
+    const pilotPending=await ok(other.jar,{action:"passkey-enroll",password:PW});
+    const pendingResponse=await credential(pilotPending.options,true);
+    process.env.SEW_PASSKEY_PILOT_USER_IDS=owner.id;
+    assert.equal((await post(other.jar,{action:"passkey-enroll-finish",state:pilotPending.state,response:pendingResponse})).status,400);
+    assert.equal((await pool.query("select 1 from private.studio_passkeys where credential_id=$1",[pendingResponse.id])).rowCount,0);
+    const virtual=await cdp.send("WebAuthn.getCredentials",{authenticatorId});
+    const temporary=virtual.credentials.find(c=>Buffer.from(c.credentialId,"base64").toString("base64url")===pendingResponse.id);
+    assert.ok(temporary);await cdp.send("WebAuthn.removeCredential",{authenticatorId,credentialId:temporary.credentialId});
+    // Pilot remains restricted to owner for the existing MFA/recovery suite.
+    await pool.query("delete from private.login_attempts"); // new synthetic rate window for independent cases
+    console.log("Passkey pilot: default deny, private capabilities, enrolled assertion exclusion and mid-enrollment revocation, password and Google fallbacks passed.");
     // Opt-in studio MFA across real provider proof, ordinary password sign-in,
     // native login/refresh, verified-phone login, and password recovery.
     const mfa=load(path.join(ROOT,"src/lib/studio-mfa.server.ts"),pool),primitives=load(path.join(ROOT,"src/lib/studio-security-primitives.ts"),pool);
@@ -298,6 +349,15 @@ async function main(){
     // Other studio cannot delete a passkey even with their own real password.
     await ok(other.jar,{action:"passkey-remove",password:PW,id:registered.id});
     assert.equal((await pool.query("select 1 from private.studio_passkeys where credential_id=$1",[registered.id])).rowCount,1);
+    // If excluded after the pilot or password changes, an account can still
+    // revoke its OWN old passkey following its normal fresh password sign-in.
+    process.env.SEW_PASSKEY_PILOT_USER_IDS=other.id;
+    await pool.query("delete from private.login_attempts"); // independent fixture rate window
+    const revokeJar=new Map();assert.ifError((await authFor(revokeJar).signInWithPassword({email:owner.email,password:PW+"changed"})).error);
+    assert.equal((await manage(revokeJar)).passkeys,false);
+    await ok(revokeJar,{action:"passkey-remove",password:PW+"changed",id:registered.id});
+    assert.equal((await pool.query("select 1 from private.studio_passkeys where credential_id=$1",[registered.id])).rowCount,0);
+    delete process.env.SEW_PASSKEY_PILOT_MODE;delete process.env.SEW_PASSKEY_PILOT_USER_IDS;
     await pool.query("update public.shops set suspended_at=now() where id=$1",[owner.shop]);
     await assert.rejects(()=>storage.inTransaction(db=>storage.lockAccount(db,owner.id)));
     await cdp.send("WebAuthn.removeVirtualAuthenticator",{authenticatorId});
