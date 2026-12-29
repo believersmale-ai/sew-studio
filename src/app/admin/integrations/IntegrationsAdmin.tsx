@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, MessageCircle, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { api, apiErrorMessage, apiGet } from "@/lib/api";
 
 type Source = "admin" | "environment" | "default" | "none";
@@ -11,7 +11,7 @@ interface SettingView {
   value: string; effective: string; source: Source; secretSet: boolean; secretHint: string; unreadable: boolean;
 }
 interface Loaded { settings: SettingView[]; appUrl: string; fallbackEncryptionKey: boolean; adminEmail: string }
-type Target = "email" | "apps-script" | "anthropic" | "openai";
+type Target = "email" | "apps-script" | "anthropic" | "openai" | "cloudflare";
 
 const input = "mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none transition focus:border-[#800020] focus:ring-4 focus:ring-[#800020]/10";
 const card = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7";
@@ -21,7 +21,7 @@ const GROUPS: { id: SettingView["group"]; title: string; intro: string; tests: {
   { id: "email", title: "Email delivery", intro: "Password resets, Academy sign-in codes, freelancer verification and training sign-ups are sent with this. Resend is tried first, then SMTP, then the Apps Script.", tests: [{ target: "email", label: "Send test email" }] },
   { id: "notifications", title: "Customer notifications", intro: "Order updates to customers (WhatsApp, SMS, email) go through your Google Apps Script web app.", tests: [{ target: "apps-script", label: "Send test notification" }] },
   { id: "payments", title: "Ready-to-Wear payments", intro: "Configure Paystack later. Checkout remains disabled until you enable it and provide a valid secret key. Configure the webhook in Paystack before accepting live payments.", tests: [] },
-  { id: "ai", title: "AI features", intro: "Style Assist concepts, concept sketches and Trend Insights.", tests: [{ target: "anthropic", label: "Check Anthropic key" }, { target: "openai", label: "Check OpenAI key" }] },
+  { id: "ai", title: "AI features", intro: "Cloudflare Workers AI Free is the default provider, off until a dedicated Free account is verified and enabled. No paid providers run without separate server approval. No account upgrade or AI Gateway paid credits. Trial studios receive up to twelve visual batches in each of the three registration-anniversary trial months (up to thirty-six batches, with up to three sketches per batch; no rollover), subject to shared free capacity; paid-plan allowances start at zero. The free local style guide does not use a provider. A key check verifies model access only; it does not spend generation credits or guarantee funded billing. Existing legacy model overrides may need to be replaced with the supported IDs.", tests: [{ target: "cloudflare", label: "Check Cloudflare key" }, { target: "anthropic", label: "Check Anthropic key" }, { target: "openai", label: "Check OpenAI key" }] },
 ];
 
 const SOURCE_LABEL: Record<Source, string> = { admin: "Set here", environment: "From server settings", default: "Default", none: "Not set" };
@@ -67,7 +67,7 @@ export function IntegrationsAdmin() {
   async function runTest(target: Target) {
     setTesting(target);
     try {
-      const r = await api<{ ok: boolean; message: string }>("/api/admin/integrations/test", { method: "POST", body: JSON.stringify({ target, to: testTo.trim() || undefined }) });
+      const r = await api<{ ok: boolean; message: string }>((target === "apps-script" ? "/api/admin/integrations/test-notification" : "/api/admin/integrations/test"), { method: "POST", body: JSON.stringify({ target, to: testTo.trim() || undefined }) });
       setResults((x) => ({ ...x, [target]: r }));
     } catch (err) { setResults((x) => ({ ...x, [target]: { ok: false, message: apiErrorMessage(err, "The test could not run.") } })); }
     finally { setTesting(null); }
@@ -114,8 +114,14 @@ export function IntegrationsAdmin() {
           <p className="text-xs font-semibold text-[#85563A]">Platform</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Integrations and API keys</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">Change email, notification and AI settings without redeploying. A value saved here wins over the server setting; remove it to fall back. Keys are stored encrypted and are never shown again.</p>
-          {data && <p className="mt-2 text-sm text-slate-600">App address in use: <strong>{data.appUrl || "the address the site is opened from"}</strong>. Change it under <a className="font-medium text-[#800020] underline" href="/admin/website">Website content → Addresses and links</a>.</p>}
+          {data && <p className="mt-2 text-sm text-slate-600">Secure public address for emails and certificates: <strong>{data.appUrl}</strong>. Website navigation can be edited under <a className="font-medium text-[#800020] underline" href="/admin/website">Website content → Addresses and links</a>.</p>}
         </header>
+
+        {data && <section className={card}>
+          <h2 className="flex items-center gap-2 text-lg font-semibold"><MessageCircle className="size-5 text-[#800020]" aria-hidden="true" /> WhatsApp connection</h2>
+          <p className="mt-1 text-sm text-slate-500">Connect the official business number through iZap. Existing email alerts remain independent.</p>
+          <a className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#800020] px-4 py-2 text-sm font-medium text-white hover:bg-[#650019]" href="/admin/integrations/whatsapp">Open WhatsApp setup</a>
+        </section>}
 
         {data?.fallbackEncryptionKey && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">For stronger protection, add a <code className="rounded bg-amber-100 px-1">SETTINGS_ENCRYPTION_KEY</code> variable (any long random text) to the server. Until then keys are encrypted using the database address. Set it once and keep it: changing it later means keys must be entered again.</div>}
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle className="mr-2 inline size-4" />{error}</div>}

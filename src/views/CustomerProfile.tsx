@@ -1,5 +1,8 @@
 "use client";
 
+import { isActiveStudioOrder, isCollectedStudioOrder, isWaitingStudioOrder } from "@/lib/production-stages";
+import { compareFittingsByDate, formatFittingDate, fittingScheduleStatus, isUpcomingFitting } from "@/lib/fitting-status";
+
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -49,6 +52,7 @@ import {
 } from "@/lib/format";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
+import {CustomerCollectionNotice, CustomerPrivacyPanel} from "@/components/atelier/CustomerPrivacy";
 import { cn } from "@/lib/utils";
 
 import { Input } from "@/components/ui/input";
@@ -334,13 +338,13 @@ export default function CustomerProfile() {
   const sortedOrders = [...orders].sort(
     (a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()
   );
-  const filteredOrders = sortedOrders.filter(o=>(orderFilter==="all"||(orderFilter==="completed"?FINISHED.has(o.status):!FINISHED.has(o.status)))&&[o.garmentDesign,o.status,o.assignedStaff?.fullName].some(v=>(v||"").toLowerCase().includes(orderSearch.trim().toLowerCase())));
+  const filteredOrders = sortedOrders.filter(o=>(orderFilter==="all"||(orderFilter==="completed"?isCollectedStudioOrder(o):orderFilter==="waiting"?isWaitingStudioOrder(o):isActiveStudioOrder(o)))&&[o.garmentDesign,o.status,o.assignedStaff?.fullName].some(v=>(v||"").toLowerCase().includes(orderSearch.trim().toLowerCase())));
   const latestOrder = sortedOrders[0];
-  const inProgress = orders.filter((o) => !FINISHED.has(o.status)).length;
+  const inProgress = orders.filter(isActiveStudioOrder).length;
   const bookedValue = orders.reduce((n, o) => n + (Number(o.sellingPrice) || 0), 0);
   const stats: { label: string; value: string; hideOnPhone?: boolean }[] = [
     { label: "Orders", value: String(orders.length) },
-    { label: "In progress", value: String(inProgress) },
+    { label: "Active", value: String(inProgress) },
     ...(canSeeMoney ? [{ label: "Booked", value: formatCurrency(bookedValue) }] : []),
     { label: "Last order", value: latestOrder ? shortDate(latestOrder.orderDate) : "None", hideOnPhone: canSeeMoney },
   ];
@@ -365,10 +369,10 @@ export default function CustomerProfile() {
   ].filter((g) => !!g.value);
 
   const latestMeasurements = [...measurements].sort((a, b) => new Date(b.dateTaken).getTime() - new Date(a.dateTaken).getTime())[0];
-  const completedOrders = orders.filter((o) => FINISHED.has(o.status)).length;
-  const pendingOrders = orders.filter((o) => /pending|new|quoted|awaiting/i.test(o.status)).length;
+  const completedOrders = orders.filter(isCollectedStudioOrder).length;
+  const pendingOrders = orders.filter(isWaitingStudioOrder).length;
   const fittings = orders.flatMap((o) => (o.fittings ?? []).map((f) => ({ ...f, garment: o.garmentDesign, orderId: o.id })));
-  const upcomingFittings = fittings.filter((f) => !/complete|done|cancel/i.test(f.status) && new Date(f.date).getTime() >= new Date().setHours(0,0,0,0)).sort((a,b) => Date.parse(a.date) - Date.parse(b.date));
+  const upcomingFittings = fittings.filter(f => isUpcomingFitting(f)).sort(compareFittingsByDate);
   const nextFitting = upcomingFittings[0];
   const completedFittings = fittings.filter((f) => /complete|done/i.test(f.status));
   const alterations = alterationRecords.filter((a) => !["Completed","Cancelled"].includes(a.status));
@@ -394,8 +398,8 @@ export default function CustomerProfile() {
     { key: "measurements", title: "Measurements", icon: Ruler, summary: latestMeasurements ? `Updated ${shortDate(latestMeasurements.dateTaken)}` : "No measurements recorded", lines: latestMeasurements ? (["bust", "waist", "hip"] as const).filter((k) => latestMeasurements[k] != null).map((k) => `${k}: ${fromCm(toCm(latestMeasurements[k], latestMeasurements.unit || "cm"), DEFAULT_MEASUREMENT_UNIT)} ${DEFAULT_MEASUREMENT_UNIT}`) : [], action: "View measurements" },
     { key: "fit", title: "Proportions & fit", icon: ClipboardList, summary: customer.preferredFit || "Fit preference not recorded", lines: [latestMeasurements?.posture && `Posture: ${latestMeasurements.posture}`, latestMeasurements?.notes, customer.styleNotes].filter(Boolean) as string[], action: "View fit details" },
     { key: "style", title: "Style profile", icon: Sparkles, summary: customer.preferredStyles || "No preferred styles recorded", lines: [customer.favouriteColours && `Colours: ${customer.favouriteColours}`, customer.favouriteFabrics && `Fabrics: ${customer.favouriteFabrics}`, customer.designPreferences].filter(Boolean) as string[], action: "View style" },
-    { key: "orders", title: "Orders", icon: ShoppingBag, summary: `${orders.length} total · ${inProgress} active`, lines: [`${completedOrders} completed · ${pendingOrders} pending`, latestOrder && `Latest: ${latestOrder.garmentDesign}`].filter(Boolean) as string[], action: "View orders" },
-    { key: "fittings", title: "Fittings", icon: CalendarDays, summary: `${upcomingFittings.length} upcoming · ${completedFittings.length} completed`, lines: [`${alterations.length} open alterations · ${overdueAlterations.length} overdue`, upcomingFittings[0] && `Next fitting: ${shortDate(upcomingFittings[0].date)}`, upcomingAppointments[0] && `Next appointment: ${shortDate(upcomingAppointments[0].occurredAt)}`].filter(Boolean) as string[], action: "View fittings" },
+    { key: "orders", title: "Orders", icon: ShoppingBag, summary: `${orders.length} total · ${inProgress} active`, lines: [`${completedOrders} completed · ${pendingOrders} waiting`, latestOrder && `Latest: ${latestOrder.garmentDesign}`].filter(Boolean) as string[], action: "View orders" },
+    { key: "fittings", title: "Fittings", icon: CalendarDays, summary: `${upcomingFittings.length} upcoming · ${completedFittings.length} completed`, lines: [`${alterations.length} open alterations · ${overdueAlterations.length} overdue`, upcomingFittings[0] && `Next fitting: ${formatFittingDate(upcomingFittings[0])}`, upcomingAppointments[0] && `Next appointment: ${shortDate(upcomingAppointments[0].occurredAt)}`].filter(Boolean) as string[], action: "View fittings" },
     { key: "gallery", title: "Gallery", icon: ImageIcon, summary: `${gallery.length} saved images`, lines: gallery.slice(0,2).map((g) => g.title), action: "View gallery" },
     { key: "documents", title: "Documents", icon: FileText, summary: `${quotes.length} quotations · ${customerDocuments.length} files`, lines: [...quotes.slice(0,1).map((q) => `${q.garment} · ${shortDate(q.createdAt)}`), ...customerDocuments.slice(0,2).map((d) => `${d.category}: ${d.name}`)], action: "View documents" },
     { key: "feedback", title: "Feedback", icon: Heart, summary: `${feedback.length} feedback entries`, lines: [...feedback].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0,1).map((f) => `${f.rating}/5 · ${f.feedback || f.type}`), action: "View feedback" },
@@ -405,7 +409,7 @@ export default function CustomerProfile() {
     "grid size-10 shrink-0 place-items-center rounded-lg border border-[#E6D4D8] bg-white text-[#650019] transition-colors hover:bg-[#FBF1F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C79A45]";
 
   return (
-    <div className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
+    <div data-atelier-surface="customer-profile" className="@container p-3 sm:p-5 max-w-[1200px] mx-auto w-full">
       {/* Back link */}
       <button
         onClick={() => go("customers")}
@@ -519,7 +523,7 @@ export default function CustomerProfile() {
           </div>
         </div>
 
-        <dl data-keep-cols className={cn("grid divide-x divide-[#EEDFE3] border-t border-[#EEDFE3] bg-[#FDF9FA]", canSeeMoney ? "grid-cols-3 sm:grid-cols-4" : "grid-cols-3")}>
+        <dl data-customer-soft-summary data-keep-cols className={cn("grid gap-1 rounded-xl bg-[#F8EEF1]", canSeeMoney ? "grid-cols-3 sm:grid-cols-4" : "grid-cols-3")}>
           {stats.map((st) => (
             <div key={st.label} className={cn("min-w-0 px-3 py-2.5 sm:px-5", st.hideOnPhone && "hidden sm:block")}>
               <dd className="break-words text-sm font-semibold tabular-nums text-[#2F151B] sm:text-base">{st.value}</dd>
@@ -531,7 +535,7 @@ export default function CustomerProfile() {
 
       {/* Sections */}
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <div className="mb-2"><label htmlFor="customer-section" className="mb-1 block text-xs font-semibold text-stone-600">Customer section</label><select id="customer-section" value={tab} onChange={e=>setTab(e.target.value)} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{[
+        <div className="mb-2 lg:hidden"><label htmlFor="customer-section" className="mb-1 block text-xs font-semibold text-stone-600">Customer section</label><select id="customer-section" value={tab} onChange={e=>setTab(e.target.value)} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{[
             { v: "overview", l: "Overview", n: null },
             { v: "orders", l: "Orders", n: orders.length },
             { v: "measurements", l: "Measurements", n: measurements.length },
@@ -544,7 +548,7 @@ export default function CustomerProfile() {
             { v: "activity", l: "Activity", n: null },
             { v: "notes", l: "Notes", n: null },
           ].map(t=><option key={t.v} value={t.v}>{t.l}{t.n ? " ("+t.n+")" : ""}</option>)}</select></div>
-        <TabsList className="hidden">
+        <TabsList aria-label="Customer sections" className="hidden lg:flex lg:min-h-11 lg:w-full lg:flex-wrap lg:justify-start lg:gap-1 lg:h-auto">
           {[
             { v: "overview", l: "Overview", n: null },
             { v: "orders", l: "Orders", n: orders.length },
@@ -579,7 +583,7 @@ export default function CustomerProfile() {
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <button type="button" onClick={() => nextFitting ? openOrder(nextFitting.orderId) : setTab("fittings")} className="flex min-h-16 w-full items-center gap-3 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9] focus-visible:ring-2 focus-visible:ring-[#800020]">
                 <CalendarDays className="size-5 shrink-0 text-[#800020]" aria-hidden="true"/>
-                <span className="min-w-0 flex-1"><span className="block text-xs font-medium text-stone-600">Next fitting</span><span className="block break-words text-sm font-semibold text-[#351322]">{nextFitting ? nextFitting.garment : "None scheduled"}</span>{nextFitting && <span className="block text-xs text-stone-600">{shortDate(nextFitting.date)} · {nextFitting.status}</span>}</span>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-medium text-stone-600">Next fitting</span><span className="block break-words text-sm font-semibold text-[#351322]">{nextFitting ? nextFitting.garment : "None scheduled"}</span>{nextFitting && <span className="block text-xs text-stone-600">{formatFittingDate(nextFitting)} · {nextFitting.status}</span>}</span>
                 <ChevronRight className="size-4 shrink-0 text-stone-400" aria-hidden="true"/>
               </button>
               <button type="button" onClick={() => setTab("activity")} className="flex min-h-16 w-full items-center gap-3 rounded-lg border border-[#EADDE0] p-3 text-left hover:bg-[#FCF8F9] focus-visible:ring-2 focus-visible:ring-[#800020]">
@@ -591,7 +595,7 @@ export default function CustomerProfile() {
             {(owner || canCreate) && overdueAlterations.length > 0 && <button type="button" onClick={() => setTab("alterations")} className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 text-left text-sm font-medium text-amber-900 focus-visible:ring-2 focus-visible:ring-[#800020]"><span>{overdueAlterations.length} overdue {overdueAlterations.length === 1 ? "alteration" : "alterations"}</span><ChevronRight className="size-4 shrink-0" aria-hidden="true"/></button>}
           </section>
           <h3 className="mb-2 text-base font-semibold text-[#351322]">Profile details</h3>
-          <div className="divide-y divide-[#E4DEDD]">
+          <div data-atelier-soft-rows>
             {snapshotCards.map((card) => {
               const Icon = card.icon;
               return <button key={card.key} type="button" onClick={() => card.key === "personal" ? setEditOpen(true) : card.key === "fit" ? setTab("measurements") : setTab(card.key)}
@@ -603,7 +607,8 @@ export default function CustomerProfile() {
               </button>;
             })}
           </div>
-          {owner && <details className="mt-4 border-y border-[#E4DEDD]" aria-label="Remote customer tools">
+          {owner && <CustomerPrivacyPanel key={"privacy-"+customer.id} customerId={customer.id}/>}
+          {owner && <details className="mt-4 rounded-lg bg-[#f8eef1] px-2" aria-label="Remote customer tools">
             <summary className="min-h-11 cursor-pointer py-3 font-semibold text-[#351322]">Remote customer tools</summary>
             <RemoteMeasurementReview key={"remote-measure-"+customer.id} customerId={customer.id}/>
             <RemoteClientPreferences key={customer.id} customerId={customer.id}/>
@@ -618,8 +623,8 @@ export default function CustomerProfile() {
           <section aria-label="Customer order summary" className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322] sm:p-5 clean-surface">
             <p className="text-sm font-medium text-[#580F2B]">{canSeeMoney?"Total booked value":"Total orders"}</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{canSeeMoney?formatCurrency(bookedValue):orders.length}</h3>
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#EEDFE3] pt-3">
-              {[{label:"All",value:orders.length,filter:"all"},{label:"Active",value:inProgress,filter:"active"},{label:"Completed",value:completedOrders,filter:"completed"}].map(item=><button key={item.filter} type="button" aria-pressed={orderFilter===item.filter} onClick={()=>setOrderFilter(item.filter)} className={cn("min-h-16 rounded-lg p-2 text-left",orderFilter===item.filter?"border-b-2 border-[#800020] text-[#800020]":"border-b border-[#E4DEDD] text-stone-700")}><span className="block text-xs text-stone-600">{item.label}</span><span className="block text-xl font-semibold tabular-nums">{item.value}</span></button>)}
+            <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg bg-[#f8eef1] p-2 sm:grid-cols-4">
+              {[{label:"All",value:orders.length,filter:"all"},{label:"Active",value:inProgress,filter:"active"},{label:"Waiting",value:pendingOrders,filter:"waiting"},{label:"Completed",value:completedOrders,filter:"completed"}].map(item=><button key={item.filter} type="button" aria-pressed={orderFilter===item.filter} onClick={()=>setOrderFilter(item.filter)} className={cn("min-h-16 rounded-lg p-2 text-left",orderFilter===item.filter?"border-b-2 border-[#800020] text-[#800020]":"border-b border-[#E4DEDD] text-stone-700")}><span className="block text-xs text-stone-600">{item.label}</span><span className="block text-xl font-semibold tabular-nums">{item.value}</span></button>)}
             </div>
           </section>
           <SectionCard
@@ -647,8 +652,8 @@ export default function CustomerProfile() {
                 }
               />
             ) : (
-              <div className="divide-y divide-[#EEDFE3]/70">
-                <div className="space-y-2 p-3"><input aria-label="Search customer orders" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="Search garment, status or designer" className="min-h-11 w-full rounded-md border px-3 text-sm"/><div role="group" aria-label="Filter customer orders" className="flex flex-wrap gap-2">{["all","active","completed"].map(v=><button key={v} type="button" aria-pressed={orderFilter===v} onClick={()=>setOrderFilter(v)} className={cn("min-h-11 rounded-lg px-3 py-2 text-sm capitalize",orderFilter===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div></div>
+              <div data-atelier-soft-rows>
+                <div className="space-y-2 p-3"><input aria-label="Search customer orders" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="Search garment, status or designer" className="min-h-11 w-full rounded-md border px-3 text-sm"/><div role="group" aria-label="Filter customer orders" className="flex flex-wrap gap-2">{["all","active","waiting","completed"].map(v=><button key={v} type="button" aria-pressed={orderFilter===v} onClick={()=>setOrderFilter(v)} className={cn("min-h-11 rounded-lg px-3 py-2 text-sm capitalize",orderFilter===v?"bg-[#800020] text-white":"bg-stone-100")}>{v}</button>)}</div></div>
                 {filteredOrders.length===0 && <div className="p-5 text-center text-sm text-stone-600">No matching orders. <button type="button" className="min-h-11 font-medium text-[#580F2B] underline" onClick={()=>{setOrderSearch("");setOrderFilter("all");}}>Clear filters</button></div>}
                 {filteredOrders.map((o) => (
                   <OrderRow key={o.id} o={o} showPrice={canSeeMoney} onOpen={openOrder} />
@@ -817,10 +822,10 @@ export default function CustomerProfile() {
           <section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322] clean-surface">
             <p className="text-sm text-[#580F2B]">Upcoming fittings</p>
             <h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingFittings.length}</h3>
-            {nextFitting && <button type="button" onClick={()=>openOrder(nextFitting.orderId)} className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-[#EEDFE3] p-3 text-left hover:bg-[#FCF8F9]"><span className="min-w-0"><span className="block text-xs text-[#580F2B]">Next fitting · {shortDate(nextFitting.date)}</span><span className="block break-words font-medium">{nextFitting.garment}</span></span><ChevronRight className="size-4 shrink-0"/></button>}
+            {nextFitting && <button type="button" onClick={()=>openOrder(nextFitting.orderId)} className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-[#EEDFE3] p-3 text-left hover:bg-[#FCF8F9]"><span className="min-w-0"><span className="block text-xs text-[#580F2B]">Next fitting · {formatFittingDate(nextFitting)}</span><span className="block break-words font-medium">{nextFitting.garment}</span></span><ChevronRight className="size-4 shrink-0"/></button>}
           </section>
           <SectionCard title="Fitting history">
-            {fittings.length ? <div className="divide-y divide-[#EEDFE3]">{[...fittings].sort((a,b)=>new Date(b.date).getTime()-new Date(a.date).getTime()).map(f=><button type="button" key={f.id} onClick={()=>openOrder(f.orderId)} className="flex min-h-16 w-full items-start gap-3 py-3 text-left"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#FAF0F2] text-[#580F2B]"><CalendarDays className="size-5"/></span><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{f.garment}</span><span className="block text-xs text-stone-600">{shortDate(f.date)} · {f.status}</span>{f.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-xs text-stone-600">{f.notes}</span>}</span><ChevronRight className="mt-2 size-4 shrink-0"/></button>)}</div> : <p className="text-sm text-stone-500">No fittings linked to recorded orders.</p>}
+            {fittings.length ? <div data-atelier-soft-rows>{[...fittings].sort((a,b)=>new Date(b.date).getTime()-new Date(a.date).getTime()).map(f=><button type="button" key={f.id} onClick={()=>openOrder(f.orderId)} className="flex min-h-16 w-full items-start gap-3 py-3 text-left"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#FAF0F2] text-[#580F2B]"><CalendarDays className="size-5"/></span><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{f.garment}</span><span className="block text-xs text-stone-600">{formatFittingDate(f)} · {fittingScheduleStatus(f)}</span>{f.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-xs text-stone-600">{f.notes}</span>}</span><ChevronRight className="mt-2 size-4 shrink-0"/></button>)}</div> : <p className="text-sm text-stone-500">No fittings linked to recorded orders.</p>}
           </SectionCard>
         </TabsContent>
         <TabsContent value="alterations" className="mt-3">
@@ -834,7 +839,7 @@ export default function CustomerProfile() {
             <button type="submit" disabled={!alterationOrder||!alterationDescription.trim()||addAlteration.isPending} className="min-h-12 w-full rounded-lg bg-[#580F2B] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Create alteration</button>
           </form>}
           {overdueAlterations.length > 0 && <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">{overdueAlterations.length} overdue alteration{overdueAlterations.length===1?"":"s"} require attention.</p>}
-          {alterationRecords.length ? <div className="divide-y divide-[#EEDFE3]">{[...alterationRecords].sort((a,b)=>Number(overdueAlterations.includes(b))-Number(overdueAlterations.includes(a))).map((a)=><div key={a.id} className="space-y-2 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><button type="button" onClick={()=>openOrder(a.orderId)} className="text-sm font-semibold text-[#351322] hover:text-[#800020]">{a.garment} <ChevronRight className="inline size-3"/></button><span className="text-xs text-stone-500">{a.dueDate ? `Due ${shortDate(a.dueDate)}` : "No due date"}</span></div><p className="text-sm text-stone-600">{a.description}</p><div className="flex flex-wrap items-center gap-2">{(owner||canCreate) && <label className="text-xs text-stone-600">Designer <select aria-label={`Designer for ${a.garment}`} value={a.assignedTo ?? ""} disabled={updateAlteration.isPending} onChange={(e)=>{if(e.target.value)updateAlteration.mutate({id:a.id,status:a.status==="Requested"?"Assigned":a.status,assignedTo:e.target.value});}} className="ml-1 min-h-11 rounded-md border border-[#EEDFE3] bg-white px-2 py-1.5 text-sm"><option value="">Unassigned</option>{alterationStaff.map((member)=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
+          {alterationRecords.length ? <div data-atelier-soft-rows>{[...alterationRecords].sort((a,b)=>Number(overdueAlterations.includes(b))-Number(overdueAlterations.includes(a))).map((a)=><div key={a.id} className="space-y-2 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><button type="button" onClick={()=>openOrder(a.orderId)} className="text-sm font-semibold text-[#351322] hover:text-[#800020]">{a.garment} <ChevronRight className="inline size-3"/></button><span className="text-xs text-stone-500">{a.dueDate ? `Due ${shortDate(a.dueDate)}` : "No due date"}</span></div><p className="text-sm text-stone-600">{a.description}</p><div className="flex flex-wrap items-center gap-2">{(owner||canCreate) && <label className="text-xs text-stone-600">Designer <select aria-label={`Designer for ${a.garment}`} value={a.assignedTo ?? ""} disabled={updateAlteration.isPending} onChange={(e)=>{if(e.target.value)updateAlteration.mutate({id:a.id,status:a.status==="Requested"?"Assigned":a.status,assignedTo:e.target.value});}} className="ml-1 min-h-11 rounded-md border border-[#EEDFE3] bg-white px-2 py-1.5 text-sm"><option value="">Unassigned</option>{alterationStaff.map((member)=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
           <span className="text-xs text-stone-500">Status</span>{(owner||canCreate) ? <select aria-label={`Status for ${a.garment}`} value={a.status} disabled={updateAlteration.isPending} onChange={(e)=>updateAlteration.mutate({id:a.id,status:e.target.value})} className="min-h-11 rounded-md border border-[#EEDFE3] bg-white px-2 py-1.5 text-sm">{["Requested","Assigned","In Progress","Ready","Completed","Cancelled"].map((v)=><option key={v}>{v}</option>)}</select> : <span className="text-xs font-medium text-[#800020]">{a.status}</span>}</div></div>)}</div> : <p className="text-sm text-stone-500">No alteration requests recorded.</p>}
         </SectionCard></TabsContent>
         <TabsContent value="gallery" className="mt-3"><section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322] clean-surface"><p className="text-sm text-[#580F2B]">Saved images</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{gallery.length}</h3></section><SectionCard title="Gallery">
@@ -853,7 +858,7 @@ export default function CustomerProfile() {
             <button type="button" disabled={!documentFile || documentUploading} onClick={uploadDocument} aria-busy={documentUploading} className="min-h-12 w-full rounded-xl bg-[#800020] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{documentUploading ? "Uploading…" : "Upload document"}</button>
             <p className="text-xs text-stone-500">PDF, JPG, PNG or WebP · maximum 8 MB. Accessible only to signed-in studio members.</p>
           </div>}
-          {customerDocuments.length > 0 && <div className="divide-y divide-[#EEDFE3]">{[...customerDocuments].sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()).map((d) => <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-3 min-h-14 py-3 hover:text-[#800020]"><FileText className="size-5 shrink-0 text-[#580F2B]"/><span className="min-w-0 flex-1"><span className="block break-all text-sm font-medium">{d.name}</span><span className="text-xs text-stone-500">{d.category.replace(/_/g," ")} · {shortDate(d.createdAt)}</span></span><ChevronRight className="size-4 shrink-0"/></a>)}</div>}
+          {customerDocuments.length > 0 && <div data-atelier-soft-rows>{[...customerDocuments].sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()).map((d) => <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-3 min-h-14 py-3 hover:text-[#800020]"><FileText className="size-5 shrink-0 text-[#580F2B]"/><span className="min-w-0 flex-1"><span className="block break-all text-sm font-medium">{d.name}</span><span className="text-xs text-stone-500">{d.category.replace(/_/g," ")} · {shortDate(d.createdAt)}</span></span><ChevronRight className="size-4 shrink-0"/></a>)}</div>}
           {quotes.length > 0 && <div className="mt-4 border-t border-[#EEDFE3] pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">Saved quotations</p>{quotes.map((q) => <div key={q.id} className="flex items-center justify-between gap-3 py-2"><span className="text-sm">{q.garment} · {shortDate(q.createdAt)}</span>{canSeeMoney && <span className="text-sm font-medium">{formatCurrency(q.total)}</span>}</div>)}</div>}
           {!customerDocuments.length && !quotes.length && <p className="text-sm text-stone-500">No documents have been added for this customer.</p>}
         </SectionCard></TabsContent>
@@ -862,7 +867,7 @@ export default function CustomerProfile() {
         </SectionCard></TabsContent>
         <TabsContent value="activity" className="mt-3"><section className="mb-4 rounded-lg border border-[#EEDFE3] bg-white p-3 text-[#351322] clean-surface"><p className="text-sm text-[#580F2B]">Upcoming appointments</p><h3 className="mt-1 text-3xl font-semibold tabular-nums">{upcomingAppointments.length}</h3><p className="mt-3 border-t border-[#EEDFE3] pt-3 text-sm">{recentActivity.length} timeline entries</p></section><SectionCard title="Customer activity">
           {upcomingAppointments.length > 0 && <div className="mb-4 rounded-lg border border-[#E6D4D8] bg-[#FDF9FA] p-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#800020]">Upcoming appointments</p>{upcomingAppointments.slice(0,5).map((a) => <div key={a.id} className="flex flex-wrap justify-between gap-2 py-1 text-sm"><span>{a.subject}</span><time className="text-stone-500">{new Date(a.occurredAt).toLocaleString()}</time></div>)}</div>}
-          {recentActivity.length ? <div className="divide-y divide-[#EEDFE3]">{(showAllActivity?recentActivity:recentActivity.slice(0,30)).map((item) => <button type="button" key={item.id} onClick={() => setTab(item.tab)} className="flex min-h-14 w-full items-center gap-3 py-3 text-left hover:text-[#800020]"><Activity className="size-5 shrink-0 text-[#580F2B]"/><span className="min-w-0 flex-1 break-words text-sm">{item.title}</span><span className="shrink-0 text-xs text-stone-500">{shortDate(item.date)}</span></button>)}</div> : <p className="text-sm text-stone-500">No recorded order, measurement, fitting or feedback activity.</p>}
+          {recentActivity.length ? <div data-atelier-soft-rows>{(showAllActivity?recentActivity:recentActivity.slice(0,30)).map((item) => <button type="button" key={item.id} onClick={() => setTab(item.tab)} className="flex min-h-14 w-full items-center gap-3 py-3 text-left hover:text-[#800020]"><Activity className="size-5 shrink-0 text-[#580F2B]"/><span className="min-w-0 flex-1 break-words text-sm">{item.title}</span><span className="shrink-0 text-xs text-stone-500">{shortDate(item.date)}</span></button>)}</div> : <p className="text-sm text-stone-500">No recorded order, measurement, fitting or feedback activity.</p>}
           {recentActivity.length>30&&<button type="button" onClick={()=>setShowAllActivity(v=>!v)} className="mt-3 min-h-11 w-full rounded-lg border text-sm font-medium text-[#580F2B]">{showAllActivity?"Show fewer":"Show all activity"}</button>}
           {(owner || canCreate) && <form onSubmit={(event) => { event.preventDefault(); if (!addInteraction.isPending && activitySubject.trim()) addInteraction.mutate(); }} className="mt-5 space-y-3 rounded-xl border border-[#EEDFE3] bg-[#FDF9FA] p-4">
             <h4 className="text-sm font-semibold text-[#351322]">Record an interaction or appointment</h4>
@@ -921,7 +926,6 @@ export default function CustomerProfile() {
 }
 
 /** Orders that are done and no longer need attention. */
-const FINISHED = new Set<string>(["Collected/Delivered", "Completed"]);
 
 /** One order as a compact, tappable card: image, name and price, then status and dates. */
 function OrderRow({ o, showPrice, onOpen }: { o: Order; showPrice: boolean; onOpen: (id: string) => void }) {
@@ -1239,6 +1243,7 @@ function EditPersonalDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4">
+          <CustomerCollectionNotice/>
           <div className="grid gap-2">
             <Label htmlFor="e-name" className="text-xs text-stone-600">
               Name <span className="text-[#800020]">*</span>
@@ -1709,7 +1714,7 @@ function AddMeasurementDialog({
             {suggested.length>0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>I have reviewed the suggested values and will verify them before cutting.</label>}
           </div>}
 
-          <DialogFooter className="sticky bottom-0 gap-2 border-t border-[#EEDFE3] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 [&>button]:w-full sm:[&>button]:w-auto">
+          <DialogFooter className="gap-2 border-t border-[#EEDFE3] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:sticky sm:bottom-0 sm:px-6 [&>button]:w-full sm:[&>button]:w-auto">
             <PremiumButton type="button" variant="outline" size="md" onClick={() => handleOpenChange(false)} disabled={saving}>
               Cancel
             </PremiumButton>

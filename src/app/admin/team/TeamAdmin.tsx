@@ -148,7 +148,7 @@ function ChangePassword() {
       <h2 className="text-lg font-semibold">Change my password</h2>
       <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={async (e) => {
         e.preventDefault(); setSaving(true); setState(null);
-        try { await api("/api/admin-auth/change-password", { method: "POST", body: JSON.stringify(f) }); setF({ current: "", next: "" }); setState({ ok: true, msg: "Password changed." }); }
+        try { await api("/api/admin-auth/change-password", { method: "POST", body: JSON.stringify(f) }); setF({ current: "", next: "" }); setState({ ok: true, msg: "Password changed. Sign in again to continue." }); window.location.assign("/admin"); }
         catch (err) { setState({ ok: false, msg: apiErrorMessage(err, "Could not change the password.") }); } finally { setSaving(false); }
       }}>
         <label className="block text-sm font-medium text-slate-700">Current password<input required type="password" autoComplete="current-password" className={input} value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>

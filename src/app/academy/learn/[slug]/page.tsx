@@ -8,6 +8,8 @@ import { LessonView } from "@/components/academy/LessonView";
 import { SignInPanel } from "@/components/academy/SignInPanel";
 import { getLearner } from "@/lib/academy/auth";
 import { getCourse, getLesson, getProgress } from "@/lib/academy/data";
+import { isCourseEnrolled } from "@/lib/academy/course-enrolment";
+import { CourseEnrollment } from "@/components/academy/CourseEnrollment";
 import { getPool } from "@/lib/db/pool";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +27,15 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
       <CleanScreen><h1 className="text-2xl font-semibold">{course.title}</h1><CleanEmpty title="No lessons yet" description="The Academy has not added lessons to this course. Choose another course or check back later."/></CleanScreen>
     </AcademyLearningShell>
   );
-  const progress = learner ? await getProgress(learner.id, course.id) : {};
+  const enrolled = !!learner && await isCourseEnrolled(learner.id, course.id);
+  const progress = enrolled && learner ? await getProgress(learner.id, course.id) : {};
   const wanted = course.lessons.find((l) => l.id === lessonParam);
   const target = wanted ?? course.lessons.find((l) => !progress[l.id]?.completed) ?? course.lessons[0];
   const next = `/academy/learn/${encodeURIComponent(course.slug)}?lesson=${encodeURIComponent(target.id)}`;
+
+  if (learner && !enrolled && !target.isPreview) return <AcademyLearningShell studio={!!studio} learner={true}>
+    <CleanScreen><h1 className="text-2xl font-semibold">{course.title}</h1><CourseEnrollment slug={course.slug}/></CleanScreen>
+  </AcademyLearningShell>;
 
   if (!learner && !target.isPreview) {
     return (
@@ -41,10 +48,11 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
   }
   const lesson = await getLesson(course.id, target.id);
   if (!lesson) notFound();
-  const cert = learner ? (await getPool().query("select code from public.academy_certificates where learner_id = $1 and course_id = $2", [learner.id, course.id])).rows[0]?.code ?? null : null;
+  const cert = enrolled && learner ? (await getPool().query("select code from public.academy_certificates where learner_id = $1 and course_id = $2", [learner.id, course.id])).rows[0]?.code ?? null : null;
   return (
     <AcademyLearningShell studio={!!studio} learner={!!learner}>
-      <LessonView course={course} current={{ ...lesson, position: 0 } as never} progress={progress} signedIn={!!learner} existingCertificate={cert} />
+      {learner && !enrolled && <CleanScreen><CourseEnrollment slug={course.slug}/></CleanScreen>}
+      <LessonView course={course} current={{ ...lesson, position: 0 } as never} progress={progress} signedIn={enrolled} existingCertificate={cert} />
     </AcademyLearningShell>
   );
 }

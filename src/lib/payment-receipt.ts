@@ -1,7 +1,8 @@
 import type { Payment } from "./types";
 
-/** Use the stored payment identifier, not the payment's position or timestamp. */
-export function receiptNumber(payment: Pick<Payment, "id">): string {
+/** New references are stored at issuance; preserve the exact old reference otherwise. */
+export function receiptNumber(payment: Pick<Payment, "id" | "receiptNumber">): string {
+  if (payment.receiptNumber && /^RCPT-\d{4}-\d{5,}$/.test(payment.receiptNumber)) return payment.receiptNumber;
   return `RCPT-${payment.id}`;
 }
 
@@ -21,4 +22,9 @@ export function formatReceiptAmount(amount: number, currency: string): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
+}
+
+
+export function receiptCurrency(payment: Pick<Payment, "receiptCurrency">, fallback: string): string {
+  return payment.receiptCurrency && /^[A-Z]{3}$/.test(payment.receiptCurrency) ? payment.receiptCurrency : fallback;
 }

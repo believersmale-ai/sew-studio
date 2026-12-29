@@ -27,7 +27,9 @@ import {
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { StudioCurriculumTemplates, EditStudioCurriculum, SuggestedTemplateOutlines } from "@/components/atelier/CurriculumTemplates";
 import { CleanButton } from "@/components/atelier/clean/WorkspaceUI";
-import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
+import { AcademyCover } from "@/components/atelier/AcademyCards";
+import dynamic from "next/dynamic";
+const DesignPlanner=dynamic(()=>import("@/components/atelier/design-planner/DesignPlanner"),{ssr:false,loading:()=> <p className="p-5 text-sm text-stone-600">Loading practice planner…</p>});
 import { LearningTabs } from "@/components/atelier/LearningTabs";
 import { EmptyState, SkeletonList } from "@/components/atelier/EmptyState";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
@@ -189,49 +191,35 @@ function QueryProblem({ what, onRetry }: { what: string; onRetry: () => void }) 
 export default function Curriculum() {
   const role = useRole();
   const canManage = role.isOwner() || role.isTrainer();
+  const user=useAuth(s=>s.user);
+  const [practice,setPractice]=useState(false);
+  const practiceRole=user?.role==="trainer"||user?.role==="trainee"?user.role:undefined;
+  if(practice&&practiceRole&&user?.shopId)return <DesignPlanner key={user.id+":"+user.shopId} studioId={user.shopId} ownerId={user.id} practiceRole={practiceRole} onBack={()=>setPractice(false)}/>;
 
   return (
     <div className="@container p-3 sm:p-5 max-w-[1100px] mx-auto w-full">
       <PageHeader
-        eyebrow={canManage ? "Academy curriculum" : "My training"}
+        eyebrow={canManage ? "Studio apprenticeship" : "My training"}
         eyebrowIcon={BookOpen}
         title={canManage || role.isStaff() ? "Curriculum" : "My course"}
         subtitle={
           canManage
             ? "Review your studio curriculum and trainee progress. Copy suggested Academy templates for your studio."
-            : role.isStaff() ? "Explore published Academy programmes." : "Your programme: what you'll learn, how you're doing, and what to do next."
+            : role.isStaff() ? "View suggested apprenticeship templates." : "Your programme: what you'll learn, how you're doing, and what to do next."
         }
       />
       {!role.isStaff() && <LearningTabs current="curriculum" />}
-      <AcademyOnlineCourses source="curriculum"/>
+      {practiceRole&&<section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EADDE0] bg-white p-3">
+        <div><h2 className="font-semibold text-[#35121d]">Practice design planner</h2><p className="text-sm text-stone-600">{practiceRole==="trainer"?"Create learning exercises and review your apprentices’ submissions.":"Sketch garments, apply fabrics and practise with sample measurements."}</p></div>
+        <PremiumButton variant="outline" onClick={()=>setPractice(true)}>Open practice planner</PremiumButton>
+      </section>}
       {canManage&&<StudioCurriculumTemplates/>}
       <h2 className="mb-3 text-base font-semibold">Apprenticeship programmes</h2>
-      {role.isTrainer() ? <MaterialLibrary scope="studio"/> : role.isTrainee() ? <MaterialLibrary scope="apprentice"/> : null}
-      {canManage ? <ManagerView /> : role.isStaff() ? <AcademyProgrammeCatalogue /> : <><LearnerView /><AcademyProgrammeCatalogue excludeEnrolled /></>}
+      {role.isTrainer() && <MaterialLibrary scope="studio"/>}
+      {canManage ? <ManagerView /> : role.isStaff() ? null : <LearnerView />}
       {!canManage&&<SuggestedTemplateOutlines/>}
     </div>
   );
-}
-
-function AcademyProgrammeCatalogue({excludeEnrolled=false}:{excludeEnrolled?:boolean}) {
-  const { user } = useAuth();
-  const {data:users} = useQuery<User[]>({queryKey:["users"],queryFn:()=>apiGet<User[]>("/api/users"),enabled:excludeEnrolled});
-  const enrolled=users?.find(u=>u.id===user?.id)?.programId;
-  const programs=useQuery<TrainingProgram[]>({queryKey:["training-programs"],queryFn:()=>apiGet<TrainingProgram[]>("/api/training-programs")});
-  if(programs.isLoading)return <SkeletonList rows={3}/>;
-  if(programs.isError)return <QueryProblem what="Academy programmes" onRetry={()=>programs.refetch()}/>;
-  const available=(programs.data??[]).filter(p=>p.scope==="academy"&&!p.withdrawnAt&&(!excludeEnrolled||p.id!==enrolled));
-  return <section className="mt-6 space-y-3">
-    <h2 className="text-base font-semibold">Academy-wide programmes</h2>
-    {!available.length?<p className="text-sm text-stone-600">No additional Academy-wide programmes have been published yet.</p>:available.map(p=><details key={p.id} className="min-w-0 border-b border-[#E4DEDD] py-2">
-      <summary className="min-h-11 cursor-pointer break-words py-2 font-semibold text-[#800020]">{p.name}</summary>
-      <div className="space-y-3 pb-3 text-sm">
-        <p className="text-stone-600">{p.level} · {p.durationWeeks} {p.durationWeeks===1?"week":"weeks"}</p>
-        {p.description&&<p className="whitespace-pre-wrap break-words">{p.description}</p>}
-        {(p.units??[]).map(u=><div key={u.id} className="border-t border-[#E4DEDD] pt-2"><h3 className="break-words font-semibold">{u.title}</h3>{u.learningOutcomes&&<p className="whitespace-pre-wrap break-words">{u.learningOutcomes}</p>}{u.assessmentCriteria&&<p className="whitespace-pre-wrap break-words text-stone-600">Assessment: {u.assessmentCriteria}</p>}</div>)}
-      </div>
-    </details>)}
-  </section>;
 }
 
 /* ============================== Learner view ============================== */
@@ -267,7 +255,7 @@ function LearnerView() {
       <EmptyState
         icon={BookOpen}
         title="You're not enrolled in a programme yet"
-        description="Ask your trainer to enrol you. Once they do, your units, assignments and progress will appear here."
+        description="Ask your trainer to enrol you. After enrolment, your units, assignments and progress appear here, along with any materials shared for your programme."
       />
     );
   }
@@ -285,6 +273,7 @@ function LearnerView() {
   return (
     <div className="space-y-6">
       <CourseHeader program={program} progress={progress} me={me} weekNow={weekNow} />
+      <MaterialLibrary scope="apprentice" key={program.id}/>
 
       {/* Continue / next due */}
       {progress.totalUnits > 0 && (
@@ -373,6 +362,7 @@ function CourseHeader({
 
   return (
     <section aria-labelledby="course-title" className="rounded-lg border border-[#E6D4D8] bg-white p-5 md:p-6 clean-surface">
+      <div className="mb-4"><AcademyCover compact kind="programme" topic={program.name}/></div>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <span className="inline-flex rounded-full bg-[#800020]/10 px-2 py-0.5 text-xs font-medium text-[#650019]">
@@ -580,7 +570,7 @@ function UnitRow({
         <button
           type="button"
           onClick={onToggle}
-          aria-expanded={open}
+          data-studio-disclosure-trigger aria-expanded={open}
           aria-controls={panelId}
           className="flex w-full items-center gap-3 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#800020]/40 md:gap-4 md:p-5"
         >
@@ -614,8 +604,8 @@ function UnitRow({
         </button>
       </h3>
 
-      {open && (
-        <div id={panelId} role="region" aria-label={`${u.unit.title} details`} className="space-y-5 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
+      <div id={panelId} data-studio-disclosure-content hidden={!open}>{open && (
+        <div role="region" aria-label={`${u.unit.title} details`} className="space-y-5 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
           <div className="sm:hidden">
             <StatusPill status={u.status} />
           </div>
@@ -697,7 +687,7 @@ function UnitRow({
             )}
           </div>
         </div>
-      )}
+      )}</div>
     </div>
   );
 }
@@ -747,6 +737,7 @@ function ManagerView() {
 
   return (
     <div className="space-y-5">
+      <PremiumButton onClick={() => setCreateOpen(true)}><Plus className="size-4"/> New studio programme</PremiumButton>
       {programsQ.isLoading ? (
         <SkeletonList rows={3} />
       ) : programsQ.isError ? (
@@ -754,8 +745,8 @@ function ManagerView() {
       ) : programs.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="No training programmes yet"
-          description="Choose a suggested template above to create your own studio curriculum, or ask the Academy administrator to publish a programme for your studio."
+          title="No studio apprenticeship programmes yet"
+          description="Create your own apprenticeship programme or customize a suggested template."
         />
       ) : (
         <>
@@ -807,7 +798,7 @@ function ManagerView() {
       )}
 
       <ProgramFormDialog open={createOpen} onOpenChange={setCreateOpen} mode="create" />
-      {editProgram?.originTemplateId&&<EditStudioCurriculum key={editProgram.id} program={editProgram} onClose={()=>setEditProgram(null)}/>}
+      {editProgram?.scope==="studio"&&<EditStudioCurriculum key={editProgram.id} program={editProgram} onClose={()=>setEditProgram(null)}/>}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(v) => !v && setDeleteTarget(null)}>
         <AlertDialogContent>
@@ -871,18 +862,19 @@ function ProgramCard({
 
   return (
     <div className="overflow-hidden rounded-lg border border-[#E6D4D8] bg-white">
+      <div className="mx-4 mt-4 md:mx-5 md:mt-5"><AcademyCover compact kind="programme" topic={program.name}/></div>
       <div className="flex items-start gap-2 p-4 md:p-5">
         <button
           type="button"
           onClick={onToggle}
-          aria-expanded={expanded}
+          data-studio-disclosure-trigger="title" aria-expanded={expanded}
           aria-controls={panelId}
           className="min-w-0 flex-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#800020]/40"
         >
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base font-semibold text-[#3B0010]">{program.name}</span>
             {program.withdrawnAt&&<span className="text-xs text-stone-600">Withdrawn · existing trainees only</span>}
-            {program.scope==="academy"&&<span className="text-xs text-stone-600">Academy-wide</span>}
+            {program.scope==="academy"&&<span className="text-xs text-stone-600">Legacy Academy enrolment</span>}
             <span className="rounded-full bg-[#800020]/10 px-2 py-0.5 text-xs font-medium text-[#650019]">{program.level}</span>
           </span>
           {program.description && <span className="mt-1.5 block max-w-xl text-sm text-slate-600">{program.description}</span>}
@@ -906,6 +898,7 @@ function ProgramCard({
           <button
             type="button"
             onClick={onToggle}
+            data-studio-disclosure-trigger aria-expanded={expanded} aria-controls={panelId}
             aria-label={expanded ? `Collapse ${program.name}` : `Expand ${program.name}`}
             tabIndex={-1}
             className="rounded-md p-2 text-slate-500"
@@ -915,9 +908,9 @@ function ProgramCard({
         </div>
       </div>
 
-      {expanded && (
-        <div id={panelId} className="space-y-6 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
-          {program.originTemplateId&&!program.withdrawnAt&&<CleanButton variant="outline" onClick={onEdit}>Edit studio curriculum</CleanButton>}
+      <div id={panelId} data-studio-disclosure-content hidden={!expanded}>{expanded && (
+        <div className="space-y-6 border-t border-[#F5EBED] bg-[#FCF8F9] p-4 md:p-5">
+          {program.scope==="studio"&&!program.withdrawnAt&&<div className="flex flex-wrap gap-2"><CleanButton variant="outline" onClick={onEdit}>Edit studio curriculum</CleanButton><CleanButton variant="outline" onClick={()=>setAddUnitOpen(true)}>Add competency unit</CleanButton></div>}
           <section aria-label="Trainee progress">
             <h4 className="mb-2 text-xs font-semibold text-slate-600">Trainee progress</h4>
             {learners.length === 0 ? (
@@ -955,7 +948,7 @@ function ProgramCard({
             <TrainerRecommendation programId={program.id}/>
           </section>
         </div>
-      )}
+      )}</div>
 
       <UnitFormDialog open={addUnitOpen} onOpenChange={setAddUnitOpen} programId={program.id} />
     </div>

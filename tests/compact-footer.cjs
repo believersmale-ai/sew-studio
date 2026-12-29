@@ -26,10 +26,16 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
             assert.equal(await footer.getByRole("link",{name,exact:true}).getAttribute("href"),href);
           }
           assert.match(await footer.getByRole("link",{name:/^Sign in$|^Enter your studio$/i}).getAttribute("href"),/\/app$/);
+          const credit=footer.locator("[data-developer-credit]:visible");
+          await credit.getByText("BMLE Tech",{exact:true}).waitFor();
+          const legal=footer.getByRole("navigation",{name:"Legal links"});
+          const [creditBox,legalBox]=await Promise.all([credit.boundingBox(),legal.boundingBox()]);
+          assert.ok(creditBox && legalBox && creditBox.y>=legalBox.y+legalBox.height-1,"Developer credit must have its own row below the legal links");
+          assert.ok(await credit.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Developer row must not overflow");
           const explore=footer.getByRole("navigation",{name:"Footer navigation"});
           if(width<640){
             const bounds=await footer.boundingBox();
-            assert.ok(bounds && bounds.height<=265,`Closed mobile footer must fit within 265px; got ${bounds?.height}`);
+            assert.ok(bounds && bounds.height<=300,`Closed mobile footer must fit within 300px; got ${bounds?.height}`);
             assert.equal(await explore.count(),0,"Explore is tucked away by default");
             assert.match(await footer.getByRole("link",{name:"WhatsApp",exact:true}).getAttribute("href"),/^https?:\/\//);
             if (width===390 && path==="/" && process.env.COMPACT_FOOTER_SCREENSHOT) {

@@ -1,3 +1,14 @@
 node_modules
 /android/
+
+# Local startup files generated from public/ brand artwork
+/assets/
+/www/atelier-login.jpg
+/www/brand-icon.png
+/www/brand-wordmark.png
+/prototype/atelier-login.jpg
+/prototype/brand-icon.png
+/prototype/brand-wordmark.png
+/www/brand-emblem.png
+/prototype/brand-emblem.png
 replica/android/dist

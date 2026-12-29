@@ -121,10 +121,10 @@ export default function Contacts() {
                       {c.notes && <p className="mt-0.5 text-sm text-stone-600">{c.notes}</p>}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {c.phone && <a href={`tel:${digits(c.phone) ? c.phone.replace(/[^\d+]/g, "") : ""}`} aria-label={`Call ${c.name}`} className="grid size-9 place-items-center rounded-lg border border-[#E6D4D8] text-[#650019] hover:bg-[#FBF1F3]"><Phone className="size-4" /></a>}
-                      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${c.name}`} className="grid size-9 place-items-center rounded-lg border border-[#E6D4D8] text-[#650019] hover:bg-[#FBF1F3]"><MessageCircle className="size-4" /></a>}
+                      {c.phone && <a href={`tel:${digits(c.phone) ? c.phone.replace(/[^\d+]/g, "") : ""}`} aria-label={`Call ${c.name}`} className="grid size-11 place-items-center rounded-lg border border-[#E6D4D8] text-[#650019] hover:bg-[#FBF1F3]"><Phone className="size-4" /></a>}
+                      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${c.name}`} className="grid size-11 place-items-center rounded-lg border border-[#E6D4D8] text-[#650019] hover:bg-[#FBF1F3]"><MessageCircle className="size-4" /></a>}
                       {canEdit && kind === "artisans" && <button type="button" onClick={() => usedToday.mutate(c.id)} className="h-9 rounded-lg border border-[#E6D4D8] px-3 text-xs font-medium text-[#650019] hover:bg-[#FBF1F3]">Used today</button>}
-                      {canEdit && <button type="button" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`} className="grid size-9 place-items-center rounded-lg text-stone-500 hover:bg-[#F7EFF1] hover:text-[#2F151B]"><Pencil className="size-4" /></button>}
+                      {canEdit && <button type="button" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`} className="grid size-11 place-items-center rounded-lg text-stone-500 hover:bg-[#F7EFF1] hover:text-[#2F151B]"><Pencil className="size-4" /></button>}
                     </div>
                   </li>
                 );

@@ -7,6 +7,9 @@ on:
       - 'src/lib/db/**'
       - 'db/migrations/**'
       - 'tests/native-session-db.test.ts'
+      - 'tests/native-connected-db.test.ts'
+      - 'tests/tsconfig.native-db.json'
+      - 'tests/server-only-test.ts'
       - '.github/workflows/native-postgres-validation.yml'
   push:
     branches: [main]
@@ -16,6 +19,9 @@ on:
       - 'src/lib/db/**'
       - 'db/migrations/**'
       - 'tests/native-session-db.test.ts'
+      - 'tests/native-connected-db.test.ts'
+      - 'tests/tsconfig.native-db.json'
+      - 'tests/server-only-test.ts'
       - '.github/workflows/native-postgres-validation.yml'
   workflow_dispatch:
 permissions:
@@ -44,3 +50,4 @@ jobs:
       - run: npm ci
       - run: node scripts/migrate.mjs
       - run: npm exec --yes --package=tsx@4.23.15 -- tsx tests/native-session-db.test.ts
+      - run: npm exec --yes --package=tsx@4.23.15 -- tsx --tsconfig tests/tsconfig.native-db.json tests/native-connected-db.test.ts

@@ -1,0 +1,96 @@
+/* Consistent, quiet studio disclosures. Scope to the signed-in workspace
+ * without disturbing independently designed Style Assist, Production Board or
+ * Design Planner controls. Native details keep the browser's draft state,
+ * keyboard behavior and accessibility semantics. */
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  min-height:44px;
+  list-style:none;
+  cursor:pointer;
+  border-radius:.5rem;
+  padding-block:.375rem;
+  color:var(--studio-ink);
+  font-weight:600;
+  transition:background-color 160ms ease,color 160ms ease;
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary::-webkit-details-marker{display:none}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:is(.clean-disclosure,.clean-section,[data-workflow-disclosure],[data-customer-privacy]):not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details) {
+  border:1px solid var(--studio-line);
+  border-radius:.625rem;
+  background:white;
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:is(.clean-disclosure,.clean-section,[data-workflow-disclosure],[data-customer-privacy]):not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary {
+  min-height:48px;
+  padding-inline:.75rem;
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details[open]:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary,
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary:hover {
+  background:#faf2f4;
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:is(.clean-disclosure,.clean-section,[data-workflow-disclosure],[data-customer-privacy])[open]:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary {
+  border-radius:.625rem .625rem 0 0;
+  border-bottom:1px solid var(--studio-line);
+}
+
+/* One marker, never both the native triangle and the existing glyph.
+ * Tailwind's rotate utility uses the separate CSS rotate property; explicitly
+ * neutralize it so the chevron turns exactly once. */
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary svg.lucide-chevron-down,
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) [data-studio-disclosure-trigger] svg.lucide-chevron-down {
+  width:1rem;height:1rem;flex:none;color:#800020;
+  rotate:0deg!important;
+  transform:rotate(0deg);
+  transition:transform 180ms ease;
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details[open]:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary svg.lucide-chevron-down,
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) [data-studio-disclosure-trigger][aria-expanded="true"] svg.lucide-chevron-down{
+  rotate:0deg!important;transform:rotate(180deg);
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary span[aria-hidden="true"][class*="rotate-180"],
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary:not(:has(svg.lucide-chevron-down,span[aria-hidden="true"][class*="rotate-180"]))::after,
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) [data-studio-disclosure-trigger]:not([data-studio-disclosure-trigger="title"]):not(:has(svg.lucide-chevron-down))::after{
+  content:"";display:inline-block;flex:none;width:8px;height:8px;
+  margin-inline-start:.375rem;margin-inline-end:.25rem;
+  border-right:1.8px solid #800020;border-bottom:1.8px solid #800020;
+  font-size:0;vertical-align:middle;rotate:0deg!important;
+  transform:translateY(-2px) rotate(45deg);transition:transform 180ms ease;
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary:not(:has(svg.lucide-chevron-down,span[aria-hidden="true"][class*="rotate-180"]))::after{margin-inline-start:auto}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details[open]:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary span[aria-hidden="true"][class*="rotate-180"],
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) details[open]:not([data-independent-disclosure],[data-independent-disclosure] details,[data-design-planner] details)>summary:not(:has(svg.lucide-chevron-down,span[aria-hidden="true"][class*="rotate-180"]))::after,
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) [data-studio-disclosure-trigger][aria-expanded="true"]:not([data-studio-disclosure-trigger="title"]):not(:has(svg.lucide-chevron-down))::after{
+  rotate:0deg!important;transform:translateY(2px) rotate(225deg);
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) [data-studio-disclosure-trigger] {
+  min-height:44px;gap:.5rem;align-items:center;
+  border-radius:.5rem;transition:background-color 160ms ease;
+}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) [data-studio-disclosure-trigger]:not([data-studio-disclosure-trigger="title"]){display:flex}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) [data-studio-disclosure-trigger][aria-expanded="true"]{background:#faf2f4}
+.studio-shell.studio-professional [data-studio-view] [data-studio-disclosure-content][hidden]{display:none!important}
+.studio-shell.studio-professional [data-studio-view]:not([data-studio-view="style-assist"],[data-studio-view="board"]) :is(summary,[data-studio-disclosure-trigger]):focus-visible{outline:2px solid #800020;outline-offset:-2px}
+@media(min-width:1024px){
+ .studio-shell.studio-professional #studio-sidebar {transition:width 220ms cubic-bezier(.22,.68,.24,1);}
+ .studio-shell.studio-professional >main[data-workspace-main] {transition:padding-left 220ms cubic-bezier(.22,.68,.24,1);}
+ .studio-shell.studio-professional #studio-sidebar[data-collapsed="true"]>nav button[aria-current="page"]{border-left:0;box-shadow:inset 2px 0 #800020;}
+ .studio-shell.studio-professional [data-workspace-sidebar-toggle]{transition:background-color 160ms ease;}
+}
+@keyframes studio-menu-enter{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+@keyframes studio-menu-exit{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@keyframes studio-overlay-enter{from{opacity:0}to{opacity:1}}
+@keyframes studio-overlay-exit{from{opacity:1}to{opacity:0}}
+[data-workspace-menu][data-state="open"]{animation:studio-menu-enter 220ms cubic-bezier(.22,.68,.24,1) both}
+[data-workspace-menu][data-state="closed"]{animation:studio-menu-exit 160ms ease-in both}
+[data-workspace-menu-overlay][data-state="open"]{animation:studio-overlay-enter 220ms ease-out both}
+[data-workspace-menu-overlay][data-state="closed"]{animation:studio-overlay-exit 160ms ease-in both}
+@media(prefers-reduced-motion:reduce){
+ .studio-shell.studio-professional :is(#studio-sidebar,main[data-workspace-main],[data-workspace-sidebar-toggle],summary,[data-studio-disclosure-trigger],summary svg,summary span,[data-studio-disclosure-trigger] svg){transition:none!important}
+ .studio-shell.studio-professional :is(summary,[data-studio-disclosure-trigger])::after{transition:none!important}
+ [data-workspace-menu],[data-workspace-menu-overlay]{animation:none!important}
+}
+@media(forced-colors:active){
+ .studio-shell.studio-professional [data-studio-view] :is(summary,[data-studio-disclosure-trigger]):focus-visible{outline-color:Highlight}
+ .studio-shell.studio-professional [data-studio-view] :is(summary,[data-studio-disclosure-trigger])::after{border-color:ButtonText}
+}

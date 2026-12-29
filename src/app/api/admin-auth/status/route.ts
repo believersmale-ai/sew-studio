@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
+import { getSystemAdminSession } from "@/lib/db/session";
+import { privateJson } from "@/lib/private-response";
 
 // GET /api/admin-auth/status — quick check that the app can reach its
 // Railway Postgres database and that the schema is in place. Reports only
@@ -7,11 +8,14 @@ import { getPool } from "@/lib/db/pool";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const admin=await getSystemAdminSession();
+  if(!admin) return privateJson({error:"Unauthorized"},401);
+  if(!admin.isSuper) return privateJson({error:"Forbidden"},403);
   const hints: string[] = [];
   const out = { configured: !!process.env.DATABASE_URL, reachable: false, schemaReady: false, adminExists: false, hints };
   if (!out.configured) {
     hints.push("DATABASE_URL is not set. Link the Railway Postgres service to this app.");
-    return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
+    return privateJson(out);
   }
   try {
     const pool = getPool();
@@ -29,7 +33,7 @@ export async function GET() {
       if (!out.adminExists) hints.push("No platform admin yet. Run: npm run create-admin");
     }
   } catch (e) {
-    hints.push(`Could not reach the database: ${(e as Error).message}`);
+    hints.push("Database diagnostics could not complete. Review the protected deployment logs.");
   }
-  return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
+  return privateJson(out);
 }

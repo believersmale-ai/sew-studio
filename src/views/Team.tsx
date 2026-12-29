@@ -2,7 +2,7 @@
 import {InviteExistingAccount} from "@/components/atelier/StudioInvitations";
 
 import { ImageUpload } from "@/components/atelier/ImageUpload";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -179,6 +179,7 @@ export default function Team() {
   const [availability,setAvailability]=useState("all");
   const [tab, setTab] = useState("staff");
   const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsId=useId();
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [initialManual, setInitialManual] = useState(false);
   const openMember = (manual: boolean) => { setInitialManual(manual); setAddMemberOpen(true); };
@@ -292,15 +293,15 @@ export default function Team() {
           <PremiumButton variant={tab==="staff"?"primary":"outline"} onClick={() => openMember(false)}>Add staff</PremiumButton>
           <PremiumButton variant="outline" onClick={() => openMember(true)}>Add existing account</PremiumButton>
           {traineeState.canAdd && <PremiumButton variant={tab==="trainees"?"primary":"outline"} onClick={openTrainee}>Add trainee</PremiumButton>}
-          <button type="button" aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="inline-flex min-h-11 items-center rounded-lg border border-[#EEDFE3] bg-white px-4 text-sm font-medium text-[#800020] hover:bg-[#F5E9ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{actionsOpen ? "Fewer options" : "More options"}</button>
+          <button type="button" data-studio-disclosure-trigger aria-controls={actionsId} aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="inline-flex min-h-11 items-center rounded-lg border border-[#EEDFE3] bg-white px-4 text-sm font-medium text-[#800020] hover:bg-[#F5E9ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{actionsOpen ? "Fewer options" : "More options"}</button>
         </div>
-        {actionsOpen && <div className="mt-3 grid gap-2 border-t border-[#EEDFE3] pt-3 sm:grid-cols-2">
+        <div id={actionsId} data-studio-disclosure-content hidden={!actionsOpen}>{actionsOpen && <div className="mt-3 grid gap-2 border-t border-[#EEDFE3] pt-3 sm:grid-cols-2">
           <PremiumButton variant="outline" onClick={() => go("tasks")}>Manage staff tasks</PremiumButton>
           <details className="rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] px-3 sm:col-span-2">
             <summary className="cursor-pointer py-3 text-sm font-medium text-[#800020]">Invite a team member</summary>
             <div className="pb-3"><InviteExistingAccount/></div>
           </details>
-        </div>}
+        </div>}</div>
       </div>}
       {!role.isOwner() && traineeState.canAdd && <div className="mb-4"><PremiumButton onClick={openTrainee}>Add trainee</PremiumButton></div>}
       <Tabs value={tab} onValueChange={v=>{setTab(v);setSearch("");}} className="min-w-0 w-full">
@@ -1596,7 +1597,7 @@ function AddTraineeDialog({
                     setForm(f=>({...f,programId:id,trainingDurationWeeks:f.trainingDurationWeeks||(program?.durationWeeks?String(program.durationWeeks):"")}));
                   }}>
                     <SelectTrigger id="trainee-programme" className={registrationControl+" data-[size=default]:h-12"}><SelectValue placeholder="Choose programme"/></SelectTrigger>
-                    <SelectContent><SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>{(programsQ.data??[]).filter(p=>!p.withdrawnAt).map(p=><SelectItem key={p.id} value={p.id}>{p.name} · {p.level}</SelectItem>)}</SelectContent>
+                    <SelectContent><SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>{(programsQ.data??[]).filter(p=>p.scope==="studio"&&!p.withdrawnAt&&p.units?.length>0).map(p=><SelectItem key={p.id} value={p.id}>{p.name} · {p.level}</SelectItem>)}</SelectContent>
                   </Select>
                 </RegistrationField>
                 {!programsQ.isSuccess&&<p className="text-xs text-stone-600">{programsQ.isLoading?"Loading programmes…":"Programmes unavailable. Assign one later."}</p>}
@@ -2314,12 +2315,12 @@ function EditTraineeDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_PROGRAM}>Not enrolled</SelectItem>
-                {(programsQ.data ?? []).filter(p=>!p.withdrawnAt||p.id===trainee?.programId).length === 0 ? (
+                {(programsQ.data ?? []).filter(p=>p.scope==="studio"&&!p.withdrawnAt&&p.units?.length>0||p.id===trainee?.programId).length === 0 ? (
                   <SelectItem value="__no_programs" disabled>
                     No training programs yet — create one under Curriculum
                   </SelectItem>
                 ) : (
-                  (programsQ.data ?? []).filter(p=>!p.withdrawnAt||p.id===trainee?.programId).map((p) => (
+                  (programsQ.data ?? []).filter(p=>p.scope==="studio"&&!p.withdrawnAt&&p.units?.length>0||p.id===trainee?.programId).map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name} · {p.level}
                     </SelectItem>

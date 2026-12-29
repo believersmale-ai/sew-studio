@@ -25,6 +25,12 @@ export async function listPublishedCoursesStrict(limit: number | null = null): P
   return rows;
 }
 
+export async function listEnrolledCourses(learnerId:string): Promise<CourseCard[]> {
+  const { rows } = await getPool().query(
+    `select ${CARD} from public.academy_courses c join public.academy_enrollments e on e.course_id=c.id where c.published and e.learner_id=$1 order by c.sort_order,c.created_at desc,c.id`, [learnerId]);
+  return rows;
+}
+
 export async function listPublishedCourses(limit = 50): Promise<CourseCard[]> {
   try { return await listPublishedCoursesStrict(limit); }
   catch (e) { console.error("[academy] could not list courses", e); return []; }
@@ -67,27 +73,34 @@ export async function getProgress(learnerId: string, courseId: string): Promise<
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => { const b = randomBytes(8); const s = Array.from(b, (x) => ALPHABET[x % ALPHABET.length]).join(""); return `SEW-${s.slice(0, 4)}-${s.slice(4)}`; };
 
-/** After a lesson is finished: enrol, and when every lesson is done, mark the course complete and issue a certificate. */
+/** After an enrolled learner finishes a lesson, when every lesson is done, mark the course complete and issue a certificate. */
 export async function afterLessonComplete(learnerId: string, courseId: string) {
   const pool = getPool();
-  await pool.query(`insert into public.academy_enrollments (learner_id, course_id) values ($1, $2) on conflict do nothing`, [learnerId, courseId]);
+  if (!(await pool.query("select 1 from public.academy_enrollments where learner_id=$1 and course_id=$2", [learnerId,courseId])).rowCount) return {courseCompleted:false,certificate:null as string|null};
+  // Preserve already-issued documents exactly. For a new award, each quiz
+  // needs an actual server-graded passing attempt, not a progress marker.
+  const existing = await pool.query("select code from public.academy_certificates where learner_id=$1 and course_id=$2", [learnerId,courseId]);
+  if (existing.rows[0]) return {courseCompleted:true,certificate:existing.rows[0].code as string};
   const { rows } = await pool.query(
-    `select (select count(*)::int from public.academy_lessons where course_id = $2) as total,
-            (select count(*)::int from public.academy_progress p join public.academy_lessons l on l.id = p.lesson_id
-              where p.learner_id = $1 and l.course_id = $2 and p.completed_at is not null) as done`, [learnerId, courseId]);
-  const { total, done } = rows[0];
-  if (total === 0 || done < total) return { courseCompleted: false, certificate: null as string | null };
-  await pool.query(`update public.academy_enrollments set completed_at = coalesce(completed_at, now()) where learner_id = $1 and course_id = $2`, [learnerId, courseId]);
-  const course = (await pool.query("select title, certificate_enabled from public.academy_courses where id = $1", [courseId])).rows[0];
-  if (!course?.certificate_enabled) return { courseCompleted: true, certificate: null };
-  const existing = await pool.query("select code from public.academy_certificates where learner_id = $1 and course_id = $2", [learnerId, courseId]);
-  if (existing.rows[0]) return { courseCompleted: true, certificate: existing.rows[0].code as string };
+    `select count(*)::int as total,
+      count(*) filter(where l.kind='quiz')::int as quizzes,
+      count(*) filter(where p.completed_at is not null and
+        (l.kind<>'quiz' or exists(select 1 from public.academy_quiz_attempts a where a.learner_id=$1 and a.lesson_id=l.id and a.passed and a.total>0 and a.score between 0 and a.total)))::int as done
+      from public.academy_lessons l left join public.academy_progress p on p.lesson_id=l.id and p.learner_id=$1
+      where l.course_id=$2`,[learnerId,courseId]);
+  const {total,quizzes,done}=rows[0];
+  if(total===0||done<total)return {courseCompleted:false,certificate:null as string|null};
+  const course=(await pool.query("select title,certificate_enabled from public.academy_courses where id=$1 and published",[courseId])).rows[0];
+  if(!course)return {courseCompleted:false,certificate:null as string|null};
+  await pool.query("update public.academy_enrollments set completed_at=coalesce(completed_at,now()) where learner_id=$1 and course_id=$2",[learnerId,courseId]);
+  if(!course.certificate_enabled)return {courseCompleted:true,certificate:null};
+  const awardKind=quizzes>0?"quiz_assessed":"participation";
   const learner = (await pool.query("select full_name from public.academy_learners where id = $1", [learnerId])).rows[0];
   for (let i = 0; i < 5; i++) {
     const code = newCode();
     const ins = await pool.query(
-      `insert into public.academy_certificates (code, learner_id, course_id, learner_name, course_title) values ($1, $2, $3, $4, $5)
-       on conflict do nothing returning code`, [code, learnerId, courseId, learner.full_name, course.title]);
+      `insert into public.academy_certificates (code, learner_id, course_id, learner_name, course_title, award_kind, lesson_count, quiz_count) values ($1, $2, $3, $4, $5, $6, $7, $8)
+       on conflict do nothing returning code`, [code, learnerId, courseId, learner.full_name, course.title, awardKind,total,quizzes]);
     if (ins.rows[0]) return { courseCompleted: true, certificate: code };
     const again = await pool.query("select code from public.academy_certificates where learner_id = $1 and course_id = $2", [learnerId, courseId]);
     if (again.rows[0]) return { courseCompleted: true, certificate: again.rows[0].code as string };
@@ -120,6 +133,6 @@ export async function getLearnerDashboard(learnerId: string) {
        from public.academy_enrollments e join public.academy_courses c on c.id = e.course_id
       where e.learner_id = $1 and c.published order by e.enrolled_at desc`, [learnerId]);
   const certs = await pool.query(
-    `select code, course_title as "courseTitle", issued_at as "issuedAt" from public.academy_certificates where learner_id = $1 order by issued_at desc`, [learnerId]);
+    `select code, course_title as "courseTitle", issued_at as "issuedAt", award_kind as "awardKind" from public.academy_certificates where learner_id = $1 order by issued_at desc`, [learnerId]);
   return { courses: courses.rows, certificates: certs.rows, streak: await learningStreak(learnerId) };
 }

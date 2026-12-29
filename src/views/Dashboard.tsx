@@ -1,5 +1,6 @@
 "use client";
-import {productionBoardStage,BOARD_STAGE_LABELS} from "@/lib/production-stages";
+import { productionBoardStage, BOARD_STAGE_LABELS, isActiveStudioOrder } from "@/lib/production-stages";
+import { compareFittingsByDate, isUpcomingFitting } from "@/lib/fitting-status";
 
 import { useEffect, useMemo, useState } from "react";
 import { useMenuSettings } from "@/stores/menu-settings";
@@ -35,9 +36,9 @@ import {
   isWithinDays,
   isOverdue,
   ORDER_STATUSES,
-  ACTIVE_STATUSES,
   ENTRY_SOURCES,
-  orderTrueCost,
+  currentGhanaOrderProfitSummary,
+  isBookedPricedOrder,
 } from "@/lib/format";
 import type {
   Order,
@@ -89,10 +90,6 @@ function paymentTotalsByOrder(payments: Payment[]) {
   return totals;
 }
 
-function orderCostTotal(order: Order, settings?: Settings | null) {
-  return orderTrueCost(order, settings);
-}
-
 function sameDay(d: string | Date | null | undefined, ref: Date) { return !!d && new Date(d).toDateString()===ref.toDateString(); }
 
 function sameMonth(d: string | Date | null | undefined, ref: Date) {
@@ -130,8 +127,6 @@ function monthlyBuckets<T>(
   }
   return buckets;
 }
-
-const ACTIVE = ACTIVE_STATUSES as readonly string[];
 
 /** Status category → text color class for the pipeline tile count. */
 const STATUS_CATEGORY_COLOR: Record<string, string> = {
@@ -210,9 +205,8 @@ function MainDashboard() {
     const outstandingAlertThreshold = Number.isFinite(configuredThreshold) && configuredThreshold >= 0 ? configuredThreshold : 2000;
     const staffCapacity = Math.max(1, Number(settings?.typicalActiveOrdersPerStaff) || 4);
 
-    const salesThisMonth = orders
-      .filter((o) => sameMonth(o.orderDate, now))
-      .reduce((s, o) => s + (Number(o.sellingPrice) || 0), 0);
+    const bookedOrders = orders.filter(isBookedPricedOrder);
+    const profitSummary = currentGhanaOrderProfitSummary(orders, settings, now);
 
     const receivedThisMonth = payments
       .filter((p) => sameMonth(p.date, now))
@@ -225,19 +219,13 @@ function MainDashboard() {
         return s + Math.max(0, (Number(o.sellingPrice) || 0) - paid);
       }, 0);
 
-    const profit = orders.reduce(
-      (s, o) => s + (Number(o.sellingPrice) || 0) - orderCostTotal(o, settings),
-      0
-    );
-
-    const activeOrders = orders.filter((o) => ACTIVE.includes(o.status));
+    const activeOrders = orders.filter(isActiveStudioOrder);
 
     const statusCounts: {status: string; count: number}[] = Object.entries(BOARD_STAGE_LABELS).map(([key,status])=>({status,count:orders.filter(o=>productionBoardStage(o)===key).length}));
-    statusCounts.unshift({status:"Before production",count:orders.filter(o=>productionBoardStage(o)===null).length});
 
-    const scheduledFittings = fittings.filter(f=>f.status==="Scheduled" && !isOverdue(f.date));
+    const scheduledFittings = fittings.filter(f => isUpcomingFitting(f, now.getTime()));
     const upcomingFittings = scheduledFittings
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .sort(compareFittingsByDate)
       .slice(0, 5);
 
     const overdueTasks = tasks.filter(
@@ -272,13 +260,7 @@ function MainDashboard() {
       };
     });
 
-    const margins = orders.map(
-      (o) => (Number(o.sellingPrice) || 0) - orderCostTotal(o, settings)
-    );
-    const avgMargin =
-      margins.length > 0
-        ? margins.reduce((a, b) => a + b, 0) / margins.length
-        : 0;
+    const avgMargin = profitSummary.averageMargin;
 
     const healthStatus =
       outstanding > outstandingAlertThreshold || overdueTasks.length > 3 || overdueOrders.length > 0
@@ -377,13 +359,12 @@ function MainDashboard() {
     }
 
     return {
-      salesThisMonth,
       receivedThisMonth,
       outstanding,
       outstandingAlertThreshold,
       outstandingOverThreshold: outstanding > outstandingAlertThreshold,
       staffCapacity,
-      profit,
+      profitSummary,
       activeOrders,
       statusCounts,
       upcomingFittings,
@@ -391,6 +372,8 @@ function MainDashboard() {
       avgMargin,
       healthStatus,
       overdueTaskCount: overdueTasks.length,
+      overdueTasks,
+      paidByOrder,
       openTasks,
       readyOrders,
       incomeSeries,
@@ -886,6 +869,7 @@ function timeAgo(iso: string) {
 
 function TraineeDashboard({ userId }: { userId: string }) {
   const { go } = useNav();
+  const shopId=useAuth(s=>s.user?.shopId);
 
   const tasksQ = useQuery<Task[]>({
     queryKey: ["tasks"],
@@ -896,10 +880,14 @@ function TraineeDashboard({ userId }: { userId: string }) {
     queryFn: () =>
       apiGet<TrainingLog[]>(`/api/training-logs?traineeId=${userId}`),
   });
-  const ordersQ = useQuery<Order[]>({
-    queryKey: ["orders"],
-    queryFn: () => apiGet<Order[]>("/api/orders"),
+  // The dashboard returns only this trainee's assigned work through the
+  // server-verified union of Orders and Board access. Do not call general Orders.
+  const ordersQ = useQuery<{orders:Order[];orderAccess:{orders:boolean;board:boolean}}>({
+    queryKey: ["dashboard","trainee-orders",shopId,userId],
+    queryFn: () => apiGet("/api/dashboard"),
   });
+  const orderAccess=ordersQ.data?.orderAccess;
+  const showAssigned=orderAccess?.orders===true || orderAccess?.board===true;
   const communityQ = useQuery<CommunityPost[]>({
     queryKey: ["community"],
     queryFn: () => apiGet<CommunityPost[]>("/api/community"),
@@ -919,7 +907,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
 
   const myOrders = useMemo(
     () =>
-      (ordersQ.data ?? [])
+      (ordersQ.data?.orders ?? [])
         .filter((o) => o.assignedStaffId === userId)
         .sort(
           (a, b) =>
@@ -1091,21 +1079,21 @@ function TraineeDashboard({ userId }: { userId: string }) {
       {/* My Assigned Orders + Recent Community */}
       <div className="grid grid-cols-1 xl:grid-cols-3 xl:items-start gap-4">
         {/* My Assigned Orders (NO prices) */}
-        <div className="xl:col-span-2">
+        {(showAssigned || ordersQ.isError) && <div className="xl:col-span-2">
           <SectionCard
             title="My Assigned Orders"
-            action={
+            action={showAssigned ? (
               <button
-                onClick={() => go("orders")}
+                onClick={() => go(orderAccess?.orders ? "orders" : "board")}
                 className="text-xs text-[#800020] font-medium hover:underline flex items-center gap-1"
               >
-                All orders
+                {orderAccess?.orders ? "All orders" : "Production board"}
                 <ChevronRight className="w-3 h-3" />
               </button>
-            }
+            ) : undefined}
             bodyClassName="p-0"
           >
-            {myOrders.length === 0 ? (
+            {ordersQ.isError ? <EmptyState icon={AlertCircle} title="Could not load assigned work" description="Retry to check your current access." action={<PremiumButton variant="outline" size="sm" onClick={()=>void ordersQ.refetch()}>Retry</PremiumButton>}/> : myOrders.length === 0 ? (
               <EmptyState
                 icon={ShoppingBag}
                 title="No orders assigned yet"
@@ -1118,7 +1106,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
                   return (
                     <button
                       key={o.id}
-                      onClick={() => go("order", { id: o.id })}
+                      onClick={() => orderAccess?.orders ? go("order", { id: o.id }) : go("board")}
                       className="w-full flex items-center gap-3 px-5 py-3.5 text-left hover:bg-[#FAF0F2] transition group"
                     >
                       <div className="w-11 h-11 rounded-md overflow-hidden bg-[#FAF0F2] border border-[#EEDFE3] flex items-center justify-center shrink-0">
@@ -1156,7 +1144,7 @@ function TraineeDashboard({ userId }: { userId: string }) {
               </div>
             )}
           </SectionCard>
-        </div>
+        </div>}
 
         {/* Recent Community teaser */}
         <div>

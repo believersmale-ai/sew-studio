@@ -1,105 +1,61 @@
-import { NextResponse } from "next/server";
 import { createRequestClient } from "@/lib/db/requestClient";
+import { verifyAdminLoginFactor } from "@/lib/admin-mfa.server";
+import { privateJson } from "@/lib/private-response";
 
-export async function POST(req: Request) {
-  try {
-    const { email, password } = await req.json();
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: "Email and password are required." },
-        { status: 400 }
-      );
+export async function POST(req:Request){
+ let db:Awaited<ReturnType<typeof createRequestClient>>|null=null;
+ try{
+  if(req.headers.get("sec-fetch-site")==="cross-site")return privateJson({error:"Not allowed."},403);
+  const body=await req.json().catch(()=>null);
+  if(!body || typeof body.email!=="string" || !body.email.trim() || body.email.length>254 ||
+    typeof body.password!=="string" || !body.password || body.password.length>1024)
+    return privateJson({error:"Email and password are required."},400);
+  db=await createRequestClient();
+  const {data,error}=await db.auth.signInWithPassword({email:body.email.toLowerCase().trim(),password:body.password});
+  if(error || !data.user){
+    const code=error?.code??"",message=error?.message??"";
+    if(error?.status===429||code==="over_request_rate_limit"){
+      console.warn("[admin-auth/login] throttled");
+      return privateJson({error:"Too many attempts. Please wait a minute and try again."},429);
     }
-
-    const db = await createRequestClient();
-    const { data, error } = await db.auth.signInWithPassword({
-      email: String(email).toLowerCase().trim(),
-      password: String(password),
-    });
-    if (error || !data.user) {
-      // Log the real reason on the server (visible in your host's logs) so a
-      // failing sign-in can be diagnosed; show the visitor a safe message.
-      const code = (error as { code?: string } | null)?.code ?? "";
-      const msg = error?.message ?? "";
-      console.error("[admin-auth/login] sign-in failed:", code || "(no code)", msg);
-
-      if (code === "email_not_confirmed" || /not confirmed/i.test(msg)) {
-        return NextResponse.json(
-          { error: "This account's email isn't confirmed yet. Run: npm run create-admin -- <email> <password>" },
-          { status: 401 }
-        );
-      }
-      if (code === "over_request_rate_limit" || error?.status === 429) {
-        return NextResponse.json(
-          { error: "Too many attempts. Please wait a minute and try again." },
-          { status: 429 }
-        );
-      }
-      if (code === "user_banned" || /banned/i.test(msg)) {
-        return NextResponse.json({ error: "This account has been disabled." }, { status: 403 });
-      }
-      if (code === "invalid_credentials" || /invalid login credentials/i.test(msg)) {
-        return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
-      }
-
-      // Everything below is NOT a wrong password: the request to the database
-      // itself failed. Say what kind of failure, and point at the status page.
-      const name = (error as { name?: string } | null)?.name ?? "";
-      const detail = code || name || "unknown error";
-      const status = error?.status;
-      let reason: string;
-      if (code === "email_provider_disabled" || /email.*(disabled|not enabled)/i.test(msg)) {
-        reason = "Email sign-in is switched off in your database (Authentication → Providers → Email).";
-      } else if (code === "invalid_api_key" || /invalid api key|apikey/i.test(msg) || status === 401 || status === 403) {
-        reason = "The database rejected the API key this site uses (wrong key, or one from a different project).";
-      } else if (name === "AuthRetryableFetchError" || !status || status >= 500) {
-        reason = "The site couldn't connect to the database (wrong URL, or the project is paused).";
-      } else {
-        reason = "The database returned an unexpected error.";
-      }
-      return NextResponse.json(
-        { error: `${reason} [${detail}] Open /api/admin-auth/status on this site for exact steps.` },
-        { status: 502 }
-      );
+    if(code==="user_banned"||/deactivated|banned/i.test(message)){
+      console.warn("[admin-auth/login] disabled account");
+      return privateJson({error:"This account has been disabled."},403);
     }
-
-    // Delegation columns (migration 041) may not exist yet on an older database.
-    // Fall back to the original columns so a missing migration can't lock every admin out.
-    let admin: { id: string; email: string; full_name: string; disabled_at?: string | null; is_super?: boolean; areas?: string[] | null } | null = null;
-    const full = await db
-      .from("system_admins")
-      .select("id, email, full_name, disabled_at, is_super, areas")
-      .eq("id", data.user.id)
-      .maybeSingle();
-    if (full.error) {
-      const legacy = await db.from("system_admins").select("id, email, full_name").eq("id", data.user.id).maybeSingle();
-      admin = legacy.data ? { ...legacy.data, is_super: true, areas: [] } : null;
-    } else {
-      admin = full.data;
+    if(code==="invalid_credentials"||/invalid login credentials/i.test(message)){
+      console.warn("[admin-auth/login] invalid credentials");
+      return privateJson({error:"Invalid email or password."},401);
     }
-
-    if (admin?.disabled_at) {
-      await db.auth.signOut();
-      return NextResponse.json({ error: "This admin account has been disabled." }, { status: 403 });
-    }
-    if (!admin) {
-      // This login works for shop members and freelancers too — a correct
-      // password for one of those doesn't make them a system admin.
-      await db.auth.signOut();
-      return NextResponse.json(
-        { error: "No system admin account found for that email." },
-        { status: 401 }
-      );
-    }
-
-    return NextResponse.json({
-      admin: { id: admin.id, email: admin.email, fullName: admin.full_name, isSuper: Boolean(admin.is_super), areas: admin.areas ?? [] },
-    });
-  } catch (error) {
-    console.error("[admin-auth/login]", error);
-    return NextResponse.json(
-      { error: "Could not sign you in. Please try again." },
-      { status: 500 }
-    );
+    console.warn("[admin-auth/login] authentication unavailable");
+    return privateJson({error:"Sign-in is temporarily unavailable. Contact the administrator if this continues."},502);
   }
+  // Migration 041 is required in the deployed schema. A query failure cannot
+  // safely mean "legacy super administrator"; terminate the new session.
+  const {data:admin,error:authorityError}=await db.from("system_admins")
+    .select("id,email,full_name,disabled_at,is_super,areas").eq("id",data.user.id).maybeSingle();
+  if(authorityError){
+    console.warn("[admin-auth/login] authority verification unavailable");
+    await db.auth.signOut().catch(()=>null);
+    return privateJson({error:"Administrator access could not be verified. Try again later."},503);
+  }
+  if(!admin || admin.disabled_at){
+    await db.auth.signOut().catch(()=>null);
+    return privateJson({error:admin?"This admin account has been disabled.":"No system admin account found."},admin?403:401);
+  }
+  const factor=await verifyAdminLoginFactor(admin.id,body.factorCode);
+  if(factor!=="ok"){
+    // A password-only session cannot survive the challenge; the second
+    // request must prove the password again along with the factor.
+    await db.auth.signOut();
+    if(factor==="required")return privateJson({mfaRequired:true});
+    if(factor==="throttled")return privateJson({error:"Too many verification attempts. Try again in ten minutes."},429);
+    if(factor==="unavailable")return privateJson({error:"Two-step verification is unavailable. Contact support."},503);
+    return privateJson({error:"Invalid or recently used verification code."},401);
+  }
+  return privateJson({admin:{id:admin.id,email:admin.email,fullName:admin.full_name,isSuper:admin.is_super===true,areas:Array.isArray(admin.areas)?admin.areas:[]}});
+ }catch{
+  if(db)await db.auth.signOut().catch(()=>null);
+  console.warn("[admin-auth/login] request unavailable");
+  return privateJson({error:"Could not sign you in. Please try again."},500);
+ }
 }

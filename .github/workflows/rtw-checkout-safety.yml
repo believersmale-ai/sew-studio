@@ -1,0 +1,39 @@
+name: Ready-to-wear checkout safety
+on:
+  pull_request:
+    paths:
+      - 'src/app/api/ready-to-wear/**'
+      - 'src/lib/ready-to-wear-*.ts'
+      - 'db/migrations/*rtw*.sql'
+      - 'tests/rtw-checkout-safety-db.test.cjs'
+      - '.github/workflows/rtw-checkout-safety.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: rtw_checkout_safety_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d rtw_checkout_safety_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test tests/rtw-checkout-safety-db.test.cjs
+        env:
+          RTW_CHECKOUT_TEST_DB: postgres://fixture:fixture@127.0.0.1:5432/rtw_checkout_safety_fixture

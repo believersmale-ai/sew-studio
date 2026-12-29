@@ -40,6 +40,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (b.disabled) await client.query("delete from private.sessions where user_id = $1", [id]);
     }
     if (b.resetPassword === true) {
+      await client.query("select id from auth.users where id=$1 for update",[id]);
       temporaryPassword = generateTempPassword();
       await client.query(
         `insert into private.credentials (user_id, password_hash) values ($1, $2)

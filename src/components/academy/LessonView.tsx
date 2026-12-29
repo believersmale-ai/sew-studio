@@ -22,6 +22,8 @@ export function LessonView({ course, current, progress, signedIn, existingCertif
   const [done, setDone] = useState<Set<string>>(() => new Set(Object.entries(progress).filter(([, p]) => p.completed).map(([id]) => id)));
   const [certificate, setCertificate] = useState<string | null>(existingCertificate);
   const [saveError, setSaveError] = useState(false);
+  const [completionPending,setCompletionPending]=useState(false);
+  const lastCompletionAttempt=useRef(0);
   const lastSave = useRef(0);
   const completing = useRef(false);
 
@@ -36,15 +38,16 @@ export function LessonView({ course, current, progress, signedIn, existingCertif
       if (!res.ok) throw new Error();
       setSaveError(false);
       const data = await res.json();
-      if (completed) setDone((d) => new Set(d).add(current.id));
+      if (data.lessonCompleted) setDone((d) => new Set(d).add(current.id));
       if (data.certificate) setCertificate(data.certificate);
+      if(completed){setCompletionPending(!data.lessonCompleted);if(!data.lessonCompleted)completing.current=false;}
     } catch { setSaveError(true); completing.current = false; }
   }, [current.id, signedIn]);
 
   const onTick = useCallback((t: number, d: number) => {
     const now = Date.now();
     if (now - lastSave.current > 10000) { lastSave.current = now; void send(t, false); }
-    if (d > 0 && t / d >= 0.9 && !completing.current && !done.has(current.id)) { completing.current = true; void send(t, true); }
+    if (d > 0 && t / d >= 0.9 && !completing.current && !done.has(current.id)&&now-lastCompletionAttempt.current>3000) { completing.current = true;lastCompletionAttempt.current=now; void send(t, true); }
   }, [send, done, current.id]);
 
   const sections = course.lessons.reduce<Record<string, LessonRow[]>>((acc, l) => { (acc[l.section] ||= []).push(l); return acc; }, {});
@@ -59,12 +62,13 @@ export function LessonView({ course, current, progress, signedIn, existingCertif
         {current.summary && <p className="mt-3 max-w-2xl text-base leading-7 text-[#6F565D]">{current.summary}</p>}
 
         {!signedIn && <p className="mt-6 rounded-2xl bg-[#fff4e5] px-5 py-4 text-sm leading-6 text-[#7a4a00]">You are watching a free preview. <Link href={`/academy/sign-in?next=${encodeURIComponent(href(current.id))}`} className="font-bold underline">Sign in</Link> to save your progress and earn your certificate.</p>}
+        {completionPending&&<p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Completion needs recorded participation. Continue the lesson normally; fast-forwarding does not record viewing time.</p>}
         {saveError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 px-5 py-4 text-sm text-red-800">We could not save your progress just now. Check your connection. Your video keeps playing.</p>}
 
         <div className="mt-6">
           {current.kind === "video" && (current.mediaId
             ? <VideoPlayer key={current.id} src={`/api/academy/media/${current.mediaId}`} captionsSrc={current.captionsMediaId ? `/api/academy/media/${current.captionsMediaId}` : null} title={current.title}
-                startAt={progress[current.id]?.position ?? 0} onTick={onTick} onPause={(t) => void send(t, false)} onEnded={() => { if (!done.has(current.id)) void send(0, true); }} />
+                startAt={progress[current.id]?.position ?? 0} onTick={onTick} onPause={(t) => void send(t, false)} onEnded={() => { if (!done.has(current.id)) void send(current.durationSeconds, true); }} />
             : <p className="rounded-2xl border border-dashed border-[#d9bdc4] p-10 text-center text-sm text-[#6F565D]">The video for this lesson has not been added yet.</p>)}
           {current.kind === "reading" && current.body && <article className={`border-y border-[#E4DEDD] bg-white py-4 ${md}`}><ReactMarkdown>{current.body}</ReactMarkdown></article>}
           {current.kind === "quiz" && current.quiz && (signedIn
