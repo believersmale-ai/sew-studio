@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canShowNavigationItem, filterNavigationSections, matchesNavigationItem, navigationItemKey, primaryNavigation } from "../src/lib/workspace-navigation.ts";
+import { canShowNavigationItem, filterNavigationSections, matchesNavigationItem, navigationItemKey, primaryNavigation, uniqueNavigationSections } from "../src/lib/workspace-navigation.ts";
 import { MENU_DEFINITIONS, menuForView } from "../src/lib/menu-config.ts";
 
 const rows = [
@@ -60,4 +60,15 @@ test("Dashboard utility dialogs have distinct navigation keys and matching terms
   assert.notEqual(navigationItemKey(overview),navigationItemKey(rows[0]));
   assert.equal(matchesNavigationItem(overview,"Studio tools","workload"),true);
   assert.equal(matchesNavigationItem(overview,"Studio tools","home"),false);
+});
+
+test("Quick and recent destinations appear only once without hiding authorized tools",()=>{
+  const overview={to:"dashboard",label:"Studio overview",params:{dashboardPanel:"overview"}};
+  const catalog=[{label:"Quick access",items:[rows[1],rows[2]]},{label:"Recently visited",items:[rows[1],rows[4]]},{label:"Studio tools",items:[overview]},...sections];
+  const deduplicated=uniqueNavigationSections(catalog);
+  const keys=deduplicated.flatMap(s=>s.items.map(navigationItemKey));
+  assert.deepEqual(keys.slice(0,3),["customers","orders","fittings"]);
+  assert.equal(keys.length,new Set(keys).size);
+  assert.deepEqual([...keys].sort(),[...rows.map(navigationItemKey),navigationItemKey(overview)].sort());
+  assert.equal(catalog[1].items.length,2,"source catalog is not mutated");
 });

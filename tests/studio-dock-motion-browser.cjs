@@ -4,6 +4,16 @@ assert.equal(base.hostname,"127.0.0.1");
 const capture=process.env.NAV_CAPTURE_DIR;
 const keys=["dashboard","customers","messages","orders","board","fittings","tasks","style-assist","quote","payments","costing","projection","accra-runs","assets","contacts","asset-register","ready-to-wear","team","community","curriculum","webinars","progress","portfolio","certificate","settings","studio-sop","about-studio","staff-workspaces","profile","my-jobs"];
 const ownerDest=["dashboard","customers","orders","board","fittings"];
+// CSS matrices can differ by a few last-place digits while a transition settles.
+function assertDockTransform(value, scale) {
+ const match=/^matrix\(([^)]+)\)$/.exec(value);
+ assert.ok(match,"Expected a 2D transform matrix: "+value);
+ const matrix=match[1].split(",").map(Number);
+ const expected=[scale,0,0,scale,0,-8];
+ assert.equal(matrix.length,expected.length);
+ for(let i=0;i<expected.length;i++)assert.ok(Math.abs(matrix[i]-expected[i])<0.001,"Unexpected dock transform: "+value);
+}
+
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
  try{
@@ -42,7 +52,7 @@ const ownerDest=["dashboard","customers","orders","board","fittings"];
        assert.ok(metrics.width>=44&&metrics.height>=44,"touch target");
        assert.ok(metrics.overflow<=metrics.viewport+1);
        assert.equal(metrics.color,"rgb(255, 255, 255)");assert.match(metrics.background,/radial-gradient/);assert.equal(metrics.circleOpacity,"1");
-       assert.match(metrics.transform,/matrix\(1\.13, 0, 0, 1\.13, 0, -8\)/);
+       assertDockTransform(metrics.transform,1.13);
        assert.ok(metrics.mask&&metrics.mask!=="none");assert.ok(Math.abs(metrics.parentLeft+parseFloat(metrics.x)/100*metrics.parentWidth-metrics.center)<1.5,JSON.stringify(metrics));
       }
       console.log(mode,width,role,key,JSON.stringify(metrics));
@@ -52,7 +62,7 @@ const ownerDest=["dashboard","customers","orders","board","fittings"];
       const trigger=page.locator("[data-workspace-header]").getByRole("button",{name:"Workspace menu"});await trigger.click();const menu=page.locator("[data-workspace-menu]");await menu.locator("[data-nav-destination=style-assist]").click();await menu.waitFor({state:"hidden"});await page.waitForFunction(()=>document.querySelector("[data-studio-view=style-assist]"));
       assert.equal(await nav.locator("[aria-current=page]").count(),0);assert.equal(await nav.locator("[data-atelier-dock-cradle]").evaluate(el=>getComputedStyle(el).maskImage),"none");
       await page.emulateMedia({reducedMotion:"reduce"});await button("dashboard").click();await page.waitForFunction(()=>document.querySelector("[data-workspace-bottom-nav] [aria-current=page]"));assert.ok(await nav.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)<=.001),"reduced motion disables visible animation");assert.ok(await button("dashboard").locator("[data-atelier-dock-icon]").evaluate(el=>getComputedStyle(el,"::before").transitionDuration.split(",").every(v=>parseFloat(v)<=.001)),"reduced-motion circle transition");
-      await page.emulateMedia({reducedMotion:"no-preference"});await button("dashboard").hover();await page.mouse.down();await page.waitForTimeout(150);assert.match(await button("dashboard").locator("[data-atelier-dock-icon]").evaluate(el=>getComputedStyle(el).transform),/matrix\(1\.04, 0, 0, 1\.04, 0, -8\)/);await page.mouse.up();await button("orders").click();await page.waitForTimeout(50);const moving=await nav.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue("--atelier-dock-x")));assert.ok(moving>10&&moving<50,"moving cradle between Home and Orders: "+moving);await page.waitForTimeout(430);assert.equal(await nav.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue("--atelier-dock-x"))),50);
+      await page.emulateMedia({reducedMotion:"no-preference"});await button("dashboard").hover();await page.mouse.down();await page.waitForTimeout(150);assertDockTransform(await button("dashboard").locator("[data-atelier-dock-icon]").evaluate(el=>getComputedStyle(el).transform),1.04);await page.mouse.up();await button("orders").click();await page.waitForTimeout(50);const moving=await nav.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue("--atelier-dock-x")));assert.ok(moving>10&&moving<50,"moving cradle between Home and Orders: "+moving);await page.waitForTimeout(430);assert.equal(await nav.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue("--atelier-dock-x"))),50);
      }
      assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
     }finally{await ctx.close();}

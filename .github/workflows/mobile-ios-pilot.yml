@@ -1,0 +1,42 @@
+name: Archive signed iPhone and iPad pilot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-pilot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: macos-15
+    environment: ios-pilot
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/config.test.cjs tests/secure-session.test.mjs
+      - name: Build and verify signed pilot archive
+        env:
+          IOS_PILOT_TEAM_ID: ${{ vars.IOS_PILOT_TEAM_ID }}
+          IOS_PILOT_CERTIFICATE_BASE64: ${{ secrets.IOS_PILOT_CERTIFICATE_BASE64 }}
+          IOS_PILOT_CERTIFICATE_PASSWORD: ${{ secrets.IOS_PILOT_CERTIFICATE_PASSWORD }}
+          IOS_PILOT_PROFILE_BASE64: ${{ secrets.IOS_PILOT_PROFILE_BASE64 }}
+        run: bash scripts/build-ios-pilot.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sewsiness-iPhone-iPad-pilot
+          path: mobile/ios-pilot-output/
+          if-no-files-found: error
+          retention-days: 7
