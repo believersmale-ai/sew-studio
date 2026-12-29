@@ -2,8 +2,9 @@
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   LayoutDashboard,
@@ -62,7 +63,7 @@ import { WorkspaceNavigationContext, type NavItem, type NavSection } from "@/com
 import { cn } from "@/lib/utils";
 import { StudioReleaseNotice } from "@/components/atelier/StudioReleaseNotice";
 import { WorkspaceHeader } from "@/components/atelier/clean/WorkspaceUI";
-import { BrandMark } from "@/components/atelier/BrandMark";
+import { BrandLogo } from "@/components/atelier/BrandMark";
 import { ForcePasswordChange } from "@/components/atelier/ForcePasswordChange";
 import { getPlanEntitlements } from "@/lib/plans";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
@@ -246,13 +247,13 @@ const SHORT_LABEL: Partial<Record<ViewKey, string>> = {
   progress: "Progress",
 };
 
-// Mobile: top 5 priority items per role (rest in a "More" sheet)
+// Five authorized daily shortcuts maximum; complete menu in masthead.
 const MOBILE_PRIORITY: Record<Role, ViewKey[]> = {
-  // Owners start with the everyday four; every other tool is under "More".
-  madam: ["dashboard", "customers", "orders", "board"],
-  trainer: ["dashboard", "orders", "progress", "board", "community", "tasks"],
-  staff: ["dashboard", "orders", "board", "tasks", "community"],
-  trainee: ["dashboard", "tasks", "progress", "curriculum", "orders", "board", "community"],
+  // Owner daily workflow: calendar/fittings follows the existing four shortcuts.
+  madam: ["dashboard", "customers", "orders", "board", "fittings"],
+  trainer: ["dashboard", "orders", "progress", "board", "tasks", "community"],
+  staff: ["dashboard", "orders", "board", "tasks", "fittings", "community"],
+  trainee: ["dashboard", "tasks", "progress", "curriculum", "portfolio", "orders", "board", "community"],
   freelancer: ["dashboard", "my-jobs", "portfolio", "community", "orders"],
 };
 
@@ -335,9 +336,29 @@ function AccountPhoto({url,name}:{url?:string|null;name:string}) {
   return <Avatar className="size-full"><AvatarImage src={url || undefined} alt="" className="object-cover"/><AvatarFallback className="bg-transparent text-inherit">{name.trim().charAt(0).toUpperCase() || "?"}</AvatarFallback></Avatar>;
 }
 
-export function AppShell({ children, release = null }: { children: ReactNode; release?: string | null }) {
+export function AppShell({ children, release = null, assistant }: { children: ReactNode; release?: string | null; assistant?: ReactNode }) {
   const { role, studioName } = useRole();
   const { view, go, selectedId, params } = useNav();
+  const mainRef=useRef<HTMLElement>(null);
+  const [assistantKeyboard,setAssistantKeyboard]=useState(false);
+  const assistantEnabled=Boolean(assistant);
+  // The only visibility adjustment is a real raised keyboard while editing.
+  // No content queries, scroll listener or collision-driven movement.
+  useEffect(()=>{
+    if(!assistantEnabled)return;
+    const viewport=window.visualViewport;
+    const coarse=window.matchMedia("(pointer: coarse)");
+    const update=()=>{
+      const active=document.activeElement;
+      const editing=active?.closest("[data-workspace-main]")&&active.matches("input:not([type=button]):not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]");
+      setAssistantKeyboard(Boolean(editing&&coarse.matches&&viewport&&Math.abs(viewport.scale-1)<.05&&window.innerHeight-viewport.height-viewport.offsetTop>80));
+    };
+    viewport?.addEventListener("resize",update);
+    document.addEventListener("focusin",update);document.addEventListener("focusout",update);
+    update();
+    return ()=>{viewport?.removeEventListener("resize",update);document.removeEventListener("focusin",update);document.removeEventListener("focusout",update);};
+  },[assistantEnabled]);
+  useLayoutEffect(()=>{if(assistantEnabled)mainRef.current?.scrollTo({top:0,behavior:"instant"});},[view,assistantEnabled]);
   const { user, logout } = useAuth();
   const activities = useWorkspaceActivities();
   const personalized = role==="madam" && hasPersonalizedWorkspace(activities);
@@ -349,14 +370,17 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   const toggleSidebar = () => {
     const next = !sidebarHidden;
     setSidebarHidden(next);
+    if (next) setNavSearch("");
     try { localStorage.setItem("sewsiness-sidebar-hidden", String(next)); } catch { /* optional preference */ }
   };
   const [navSearch, setNavSearch] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
+  const [menuSearch, setMenuSearch] = useState("");
+  function changeMore(open: boolean) { setMoreOpen(open); if (!open) setMenuSearch(""); }
   useEffect(() => {
     if (!moreOpen) return;
-    const desktop = window.matchMedia("(min-width: 768px)");
-    const onResize = () => { if (desktop.matches) setMoreOpen(false); };
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onResize = () => { if (desktop.matches) {setMoreOpen(false);setMenuSearch("");} };
     desktop.addEventListener("change", onResize);
     return () => desktop.removeEventListener("change", onResize);
   }, [moreOpen]);
@@ -388,10 +412,12 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   // Trainee access to Orders + Board is gated by trainer-granted permissions.
   // Default trainee sees only Tasks in the Studio section; permitted trainees see the granted items.
   const traineeStudioItems: NavItem[] = [{ to: "tasks", label: "Tasks", icon: CheckSquare }];
-  if (user?.canAccessBoard) {
+  const traineeOrders=roleAccess ? roleAccess.access.orders?.view === true : user?.canAccessOrders === true;
+  const traineeBoard=roleAccess ? roleAccess.access.board?.view === true : user?.canAccessBoard === true;
+  if (traineeBoard) {
     traineeStudioItems.unshift({ to: "board", label: "Production board", icon: LayoutGrid });
   }
-  if (user?.canAccessOrders) {
+  if (traineeOrders) {
     traineeStudioItems.unshift({ to: "orders", label: "Orders", icon: ShoppingBag });
   }
 
@@ -403,7 +429,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
           s.label === "Studio" ? { ...s, items: traineeStudioItems } : s
         )
       : baseSections;
-  const permitted = (item: NavItem) => canShowNavigationItem(item, menuForView, enabled, roleAccess?.access, role, { orders: user?.canAccessOrders, board: user?.canAccessBoard });
+  const permitted = (item: NavItem) => canShowNavigationItem(item, menuForView, enabled, roleAccess?.access, role, { orders: traineeOrders, board: traineeBoard });
   const visibleSections = roleSections
     .map(section => ({ ...section, items: section.items.filter(permitted) }))
     .filter(section => section.items.length > 0);
@@ -434,18 +460,14 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   ];
   const desktopSections = filterNavigationSections(menuSections, navSearch);
   const mobileItems = primaryNavigation(allItems, MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff);
-  const dockDestinations = new Set(mobileItems.map(navigationItemKey));
-  const mobileSections = filterNavigationSections(menuSections.map(section => ({
-    ...section,
-    items: section.items.filter(item => !dockDestinations.has(navigationItemKey(item))),
-  })));
-  const primaryActiveIndex = mobileItems.findIndex(itemActive);
-  const moreActive = moreOpen || primaryActiveIndex < 0;
-  const dockIndex = moreActive ? mobileItems.length : primaryActiveIndex;
-  const dockPosition = `${100 * (dockIndex + 0.5) / (mobileItems.length + 1)}%`;
-
+  // Complete role-authorized directory, including the five daily shortcuts.
+  const mobileSections = filterNavigationSections(menuSections, menuSearch);
+  // Retain the familiar moving cradle for whichever authorized daily tab owns
+  // the current page. A secondary menu page has no selected bottom tab.
+  const dockIndex = mobileItems.findIndex(itemActive);
+  const dockPosition = `${100 * (Math.max(0, dockIndex) + 0.5) / Math.max(1, mobileItems.length)}%`;
   function navigate(item: NavItem) {
-    setMoreOpen(false);
+    changeMore(false);
     go(item.to, item.params ? { params: item.params } : undefined);
   }
   function itemActive(item: NavItem) {
@@ -463,58 +485,49 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
   }
 
   return (
-    <div className="studio-shell clean-workspace min-h-dvh flex flex-col md:flex-row" data-ui-clean-dashboard={cleanOwnerDashboard?"true":undefined}>
+    <DialogPrimitive.Root open={moreOpen} onOpenChange={changeMore}>
+    <div className="studio-shell studio-professional clean-workspace min-h-dvh flex flex-col md:flex-row" data-ui-clean-dashboard={cleanOwnerDashboard?"true":undefined} data-assistant-shelf-enabled={assistant?"true":undefined} data-assistant-keyboard={assistantKeyboard?"true":undefined}>
       <SkipLink target="studio-main" />
       <ForcePasswordChange />
       {/* ─── Large-screen navigation ─────────────────────────────
-          Phones use bottom navigation; tablets and desktops can hide the sidebar. */}
-      <aside id="studio-sidebar" className={cn("hidden fixed left-0 top-0 bottom-0 w-[240px] xl:w-[272px] flex-col border-r border-sidebar-border bg-[#580F2B] z-30 pt-safe pb-safe pl-safe shadow-sm", !sidebarHidden && "md:flex")}>
+          Phones/tablets use bottom navigation; laptops retain every authorized link in an expanded or compact rail. */}
+      <aside id="studio-sidebar" data-collapsed={sidebarHidden?"true":"false"} className="hidden fixed left-0 top-0 bottom-0 w-[240px] xl:w-[272px] flex-col border-r border-sidebar-border bg-white z-30 pt-safe pb-safe pl-safe lg:flex">
         {/* Brand */}
-        <div className="px-4 md:px-5 min-h-16 flex items-center border-b border-sidebar-border shrink-0">
-          <button
-            onClick={() => go("dashboard")}
-            className="flex min-h-11 items-center gap-3 group w-full justify-start"
-            title={shopDisplayName}
-            aria-label={`${shopDisplayName} — dashboard`}
-          >
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
-              <BrandMark size={30} />
-            </div>
-            <span className="min-w-0 text-left">
-              <span className="block truncate text-base font-semibold tracking-tight text-white">Sewsiness</span>
-              <span className="block truncate text-[10px] tracking-wide text-[#E9CDA5]">Design · Manage · Grow</span>
-            </span>
-          </button>
+        <div className="px-4 md:px-5 py-3 border-b border-[#E8DFE1] shrink-0">
+          <button onClick={() => go("dashboard")} className="flex min-h-11 w-full items-center justify-center" title={shopDisplayName} aria-label={`${shopDisplayName} — dashboard`}><BrandLogo width={sidebarHidden?42:152}/></button>
+          <div className={cn("mt-2 min-w-0 border-t border-[#E8DFE1] pt-2 text-left",sidebarHidden && "sr-only")}><p className="truncate text-sm font-semibold text-[#30272A]" title={shopDisplayName || undefined}>{shopDisplayName || "Sewsiness"}</p><p className="text-xs text-[#685C60]">{ROLE_LABELS[role]}</p></div>
         </div>
 
         {/* Nav sections */}
         <nav
           aria-label="Primary"
-          className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-5"
+          className="flex-1 overflow-y-auto overflow-x-hidden scroll-slim px-3 md:px-3.5 py-3"
         >
-          <label className="mb-4 flex min-h-11 items-center gap-2 rounded-lg border border-white/25 px-3 text-white">
+          {!sidebarHidden && <label className="mb-4 flex min-h-11 items-center gap-2 rounded-lg border border-[#D8C8CE] bg-white px-3 text-[#685C60]">
             <Search className="size-4 shrink-0" aria-hidden="true"/>
-            <input aria-label="Search navigation" value={navSearch} onChange={e => setNavSearch(e.target.value)} type="search" placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-white/70"/>
-          </label>
+            <input aria-label="Search navigation" value={navSearch} onChange={e => setNavSearch(e.target.value)} type="search" placeholder="Search pages" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-[#685C60]"/>
+          </label>}
           {desktopSections.map(section => <section key={section.label} className="mb-4 last:mb-0">
-            <h2 className="px-3 pb-1 text-xs font-medium text-[#e7cfd5]">{section.label}</h2>
+            <h2 className={cn("px-3 pb-1 text-[11px] font-semibold text-[#685C60]",sidebarHidden && "sr-only")}>{section.label}</h2>
             {section.items.map(item => {
               const Icon = item.icon;
               const active = itemActive(item);
-              return <button key={navigationItemKey(item)} data-nav-destination={navigationItemKey(item)} type="button" onClick={() => navigate(item)} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left text-sm leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-white", active ? "bg-white/15 font-semibold text-white" : "text-white/85 hover:bg-white/10 hover:text-white")}>
-                <Icon className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true"/><span className="min-w-0 break-words">{item.label}</span>
+              const itemButton = <button key={navigationItemKey(item)} data-nav-destination={navigationItemKey(item)} type="button" onClick={() => navigate(item)} aria-label={item.label} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left text-sm leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]", active ? "bg-[#F6ECEF] font-semibold text-[#800020] border-l-2 border-[#800020]" : "text-[#51474B] hover:bg-[#FAF6F7] hover:text-[#800020]")}>
+                <Icon className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true"/><span className={cn("min-w-0 break-words",sidebarHidden && "sr-only")}>{item.label}</span>
               </button>;
+              return sidebarHidden?<Tooltip key={navigationItemKey(item)}><TooltipTrigger asChild>{itemButton}</TooltipTrigger><TooltipContent side="right" sideOffset={8}>{item.label}</TooltipContent></Tooltip>:itemButton;
             })}
           </section>)}
-          {!desktopSections.length && <p className="px-3 py-4 text-sm text-white/80">No matching pages. Try a different search.</p>}
+          {!desktopSections.length && <p className="px-3 py-4 text-sm text-[#685C60]">No matching pages. Try a different search.</p>}
         </nav>
 
       </aside>
 
       {/* One responsive title bar for the entire studio workspace. */}
-      <main id="studio-main" tabIndex={-1} data-workspace-main className={cn("flex-1 pl-safe pr-safe pb-mobile-nav md:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", !sidebarHidden && "md:pl-[240px] xl:pl-[272px]")}>
-        <WorkspaceHeader showDesktopLogo={sidebarHidden} title={cleanOwnerDashboard?"Dashboard":view==="dashboard"?shopDisplayName:pageTitle} brand={cleanOwnerDashboard?shopDisplayName:view==="dashboard"?"Sewsiness":shopDisplayName} overview={cleanOwnerDashboard}
-          leading={<button type="button" onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"} title={sidebarHidden ? "Show sidebar" : "Hide sidebar"} className="grid size-12 shrink-0 place-items-center rounded-lg text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+      <main ref={mainRef} id="studio-main" tabIndex={-1} data-workspace-main data-sidebar-open={!sidebarHidden?"true":undefined} data-sidebar-collapsed={sidebarHidden?"true":undefined} className={cn("flex-1 pl-safe pr-safe pb-mobile-nav lg:pb-0 flex flex-col min-w-0 overflow-x-clip bg-[#faf6f4]", sidebarHidden?"lg:pl-[72px]":"lg:pl-[240px] xl:pl-[272px]")}>
+        <WorkspaceHeader showDesktopLogo={false} title={cleanOwnerDashboard?"Dashboard":view==="dashboard"?shopDisplayName:pageTitle} brand={cleanOwnerDashboard?shopDisplayName:view==="dashboard"?"Sewsiness":shopDisplayName} overview={cleanOwnerDashboard}
+          mobileLeading={<DialogPrimitive.Trigger asChild><button type="button" data-workspace-menu-trigger aria-label="Workspace menu" title="Workspace menu" className="grid size-11 shrink-0 place-items-center rounded-lg border border-[#D8C8CE] bg-white text-[#800020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]"><Menu className="size-5" aria-hidden="true" strokeWidth={1.8}/></button></DialogPrimitive.Trigger>}
+          leading={<button type="button" data-workspace-sidebar-toggle onClick={toggleSidebar} aria-controls="studio-sidebar" aria-expanded={!sidebarHidden} aria-label={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"} title={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"} className="grid size-11 shrink-0 place-items-center rounded-lg border border-[#D8C8CE] bg-white text-[#800020] hover:bg-[#F6ECEF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">
             {sidebarHidden ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           </button>}
           actions={<><StudioNotificationCentre/>
@@ -603,38 +616,35 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
             <span className="flex-1">Feature availability could not be refreshed.</span><button type="button" className="min-h-11 shrink-0 font-semibold underline" onClick={() => void loadMenuSettings()}>Retry</button>
           </div>
         )}
-        <div key={view} className="w-full max-w-[1920px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in motion-reduce:animate-none">
+        <div key={view} data-studio-view={view} className="w-full max-w-[1920px] mx-auto flex-1 flex flex-col min-w-0 animate-fade-in motion-reduce:animate-none">
           <WorkspaceNavigationContext.Provider value={menuSections}>{children}</WorkspaceNavigationContext.Provider>
         </div>
       </main>
 
+      {assistant&&<div data-studio-assistant-shelf aria-hidden={assistantKeyboard||undefined} inert={assistantKeyboard||undefined}>
+        <WorkspaceNavigationContext.Provider value={menuSections}>{assistant}</WorkspaceNavigationContext.Provider>
+      </div>}
+
       {/* A five-slot maximum on every phone. The complete authorized directory is always one tap away. */}
-      <DialogPrimitive.Root open={moreOpen} onOpenChange={setMoreOpen}>
-        <nav data-workspace-bottom-nav data-atelier-motion-dock aria-label="Primary mobile navigation" style={{ "--atelier-dock-x": dockPosition } as CSSProperties} className="fixed inset-x-0 bottom-0 z-30 pb-safe pl-safe pr-safe md:hidden">
+      <nav data-workspace-bottom-nav data-atelier-motion-dock data-dock-current={dockIndex >= 0 ? "true" : "false"} aria-label="Primary mobile navigation" style={{ "--atelier-dock-x": dockPosition } as CSSProperties} className="fixed inset-x-0 bottom-0 z-30 pb-safe pl-safe pr-safe lg:hidden">
           <div data-workspace-nav-items className="relative isolate flex h-16 items-stretch">
             <span aria-hidden="true" data-atelier-dock-cradle />
             {mobileItems.map(item => {
               const Icon = item.icon;
               const active = itemActive(item);
-              return <button key={item.to} data-nav-destination={item.to} type="button" aria-label={item.label} aria-current={active ? "page" : undefined} onClick={() => navigate(item)} data-active={active && !moreOpen || undefined} className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", active ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
+              return <button key={item.to} data-nav-destination={item.to} type="button" aria-label={item.label} aria-current={active ? "page" : undefined} onClick={() => navigate(item)} data-active={active || undefined} className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", active ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
                 <span data-atelier-dock-icon className="grid h-8 w-11 place-items-center rounded-xl"><AtelierDockGlyph name={item.to} fallback={<Icon className="size-[21px]" strokeWidth={active ? 2 : 1.7} aria-hidden="true"/>}/></span>
-                <span className="block max-w-full truncate whitespace-nowrap px-0.5 text-center">{SHORT_LABEL[item.to] ?? item.label}</span>
+                <span data-workspace-dock-label className="block max-w-full text-center">{SHORT_LABEL[item.to] ?? item.label}</span>
               </button>;
             })}
-            <DialogPrimitive.Trigger asChild>
-              <button type="button" aria-label="Workspace menu" data-active={moreActive || undefined} className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#800020]", moreActive ? "font-semibold text-[#800020]" : "font-medium text-[#65595d]")}>
-                <span data-atelier-dock-icon className="grid h-8 w-11 place-items-center rounded-xl"><AtelierDockGlyph name="more" fallback={<Menu className="size-[21px]" strokeWidth={moreActive ? 2 : 1.7} aria-hidden="true"/>}/></span>
-                <span>More</span>
-              </button>
-            </DialogPrimitive.Trigger>
           </div>
         </nav>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-[#24151a]/60 md:hidden"/>
-          <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-x-0 top-[max(env(safe-area-inset-top),0.625rem)] z-[71] mx-auto flex h-[calc(min(100dvh,var(--mobile-visible-height,100dvh))_-_max(env(safe-area-inset-top),0.625rem))] w-full max-w-[36rem] min-w-0 flex-col overflow-hidden rounded-t-[22px] bg-[#fffdfc] font-sans text-[#30272a] shadow-xl outline-none md:hidden">
-            <div data-workspace-menu-heading className="relative isolate shrink-0 overflow-hidden bg-[#520c24] px-5">
+          <DialogPrimitive.Overlay data-workspace-menu-overlay className="fixed inset-0 z-[70] bg-[#24151a]/60 lg:hidden"/>
+          <DialogPrimitive.Content data-workspace-menu tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLElement>("[data-workspace-menu]")?.focus({ preventScroll: true }); }} className="fixed inset-y-0 left-0 z-[71] flex h-[min(100dvh,var(--mobile-visible-height,100dvh))] w-full max-w-[32rem] min-w-0 flex-col overflow-hidden bg-[#fffdfc] font-sans text-[#30272a] shadow-xl outline-none lg:hidden">
+            <div data-workspace-menu-heading className="relative isolate shrink-0 overflow-hidden bg-[#520c24] px-4 pt-safe">
               <span data-menu-photo aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-[57%] bg-[linear-gradient(90deg,#520c24_0%,transparent_42%),url(/sewsiness-atelier-hero.webp)] bg-cover bg-[position:center,72%_68%]"/>
-              <div className="flex min-h-[72px] items-center justify-between gap-3 py-2">
+              <div className="flex min-h-[68px] items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
                   <p className="truncate text-[11px] font-semibold uppercase tracking-[.13em] text-[#f6e2e8] max-w-[52vw]" title={shopDisplayName || undefined}>{shopDisplayName || "Sewsiness Studio"}</p>
                   <DialogPrimitive.Title className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-white">Menu</DialogPrimitive.Title>
@@ -647,6 +657,7 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
               </div>
             </div>
             <DialogPrimitive.Description className="sr-only">Choose a page available to your workspace role.</DialogPrimitive.Description>
+            <div className="shrink-0 border-b border-[#E8DFE1] bg-white px-4 py-2"><label className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-[#D8C8CE] px-3"><Search className="size-4 shrink-0 text-[#800020]" aria-hidden="true"/><input aria-label="Filter menu" type="search" value={menuSearch} onChange={e=>setMenuSearch(e.target.value)} placeholder="Search studio tools" className="min-w-0 flex-1 bg-transparent text-base text-[#30272A] outline-none placeholder:text-[#685C60]"/></label></div>
             <nav aria-label="Workspace destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 pt-1">
               {mobileSections.map(section => <section key={section.label} className="border-b border-[#efe6e7] pb-1.5 pt-2 last:border-b-0">
                 <h3 className="px-2 pb-1 pt-1 text-xs font-semibold text-[#68515b]">{section.label === "Finance" ? "Money and pricing" : section.label}</h3>
@@ -659,13 +670,14 @@ export function AppShell({ children, release = null }: { children: ReactNode; re
                   </button>;
                 })}
               </section>)}
+              {!mobileSections.length && <p role="status" className="px-3 py-4 text-sm text-[#685C60]">No matching tools. Try a different search.</p>}
             </nav>
             {user && <div className="shrink-0 border-t border-[#eadfe0] bg-[#fffaf7] px-5 pb-safe">
-              <button type="button" onClick={() => { setMoreOpen(false); logout(); }} className="flex min-h-12 w-full items-center gap-3 rounded-md px-1 text-sm font-medium text-[#680f2b] focus-visible:outline focus-visible:outline-[#800020]"><LogOut className="size-5" aria-hidden="true"/> Sign out</button>
+              <button type="button" onClick={() => { changeMore(false); logout(); }} className="flex min-h-12 w-full items-center gap-3 rounded-md px-1 text-sm font-medium text-[#680f2b] focus-visible:outline focus-visible:outline-[#800020]"><LogOut className="size-5" aria-hidden="true"/> Sign out</button>
             </div>}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
     </div>
+    </DialogPrimitive.Root>
   );
 }

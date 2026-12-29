@@ -32,8 +32,8 @@ export interface AccessCell { view: boolean; edit: boolean }
 /** What the admin screen shows before any override is saved. */
 export function defaultCell(role: StudioRole, key: MenuKey): AccessCell {
   if (role === "madam") return { view: true, edit: true };
-  const view = DEFAULT_NAV[role].includes(key);
-  return { view, edit: view && role !== "trainee" && !(role === "staff" && key === "curriculum") };
+  const view = key === "dashboard" || DEFAULT_NAV[role].includes(key);
+  return { view, edit: view && key !== "dashboard" && role !== "trainee" && !(role === "staff" && key === "curriculum") };
 }
 
 /** What the server enforces when no override exists: everything is open except owner-only tools. */

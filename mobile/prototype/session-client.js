@@ -12,7 +12,13 @@ export function createSessionClient(storage, request = globalThis.fetch) {
       headers:{"Content-Type":"application/json", ...(access ? {Authorization:"Bearer "+access}: {})},
       body:JSON.stringify(body), signal
     });
-    if (!response.ok) { const error = new Error("Authentication request failed"); error.status = response.status; throw error; }
+    if (!response.ok) {
+      const error = new Error("Authentication request failed"); error.status=response.status;
+      if(path==="login"&&[401,428,429,503].includes(response.status)){
+        try{const data=await response.json();if(["mfa_required","mfa_invalid","mfa_throttled","mfa_unavailable"].includes(data?.code))error.code=data.code;}catch{}
+      }
+      throw error;
+    }
     return response.json();
   }
   async function exchange(path, body, current, enableBiometrics = false) {
@@ -36,13 +42,14 @@ export function createSessionClient(storage, request = globalThis.fetch) {
     } finally { clearTimeout(timer); controller = undefined; }
   }
   return Object.freeze({
-    login(email,password,enableBiometrics = false) {
+    login(email,password,enableBiometrics = false,mfaCode) {
       const current = epoch;
       return serial(async()=>{
         if(current !== epoch) throw new Error("Session cancelled");
         expiry = 0;
         await storage.clear();
-        return exchange("login",{email,password},current,enableBiometrics);
+        if(mfaCode!==undefined&&(typeof mfaCode!=="string"||!mfaCode.trim()||mfaCode.length>80))throw Error("Invalid verification code");
+        return exchange("login",{email,password,...(mfaCode===undefined?{}:{mfaCode:mfaCode.trim()})},current,enableBiometrics);
       });
     },
     access() {

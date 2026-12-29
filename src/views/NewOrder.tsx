@@ -8,6 +8,7 @@ import { ArrowLeft, Pencil, TrendingUp, User as UserIcon, Shirt, CalendarDays, W
 import { apiGet, apiPost } from "@/lib/api";
 import { orderSaveFeedback, shouldRetryOrderSave } from "@/lib/order-save-feedback";
 import { useNav } from "@/stores/nav";
+import { validAssistantDay } from "@/lib/studio-assistant-dialogue";
 import { useRole } from "@/stores/role";
 import { useAuth } from "@/stores/auth";
 import { getOrderCostDraft, removeOrderCostDraft, saveOrderCostDraft, type OrderCostDraft } from "@/lib/order-cost-draft";
@@ -68,7 +69,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const [garmentDesign, setGarmentDesign] = useState(decodedGarment);
   const [designImage, setDesignImage] = useState("");
   const [orderDate, setOrderDate] = useState(todayISO());
-  const [deliveryDate, setDeliveryDate] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState(() => validAssistantDay(params.assistantDeliveryDate));
   const [status, setStatus] = useState<string>("Enquiry");
   const [assignedStaffId, setAssignedStaffId] = useState<string>("none");
   const [sellingPrice, setSellingPrice] = useState(params.quotePrice || "");

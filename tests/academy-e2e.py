@@ -53,12 +53,20 @@ r=anon.post(B+"/api/academy/auth/verify",json={"email":"ama@example.com","code":
 psql(f"update public.academy_auth_codes set code_hash='{hashlib.sha256((lid+':123456').encode()).hexdigest()}', attempts=0 where learner_id='{lid}'")
 r=anon.post(B+"/api/academy/auth/verify",json={"email":"ama@example.com","code":"123456"}); adopt(anon,r); check("right code signs in",r.status_code==200 and "sew_learner" in anon.headers.get("Cookie",""),r.text)
 check("me endpoint",anon.get(B+"/api/academy/me").json()["learner"]["fullName"]=="Ama Mensah")
+r=anon.get(B+f"/api/academy/media/{mid}"); check("unenrolled video denied",r.status_code==404)
+r=anon.post(B+f"/api/academy/courses/{slug}/enroll",json={}); check("explicit enrolment",r.status_code==200)
 r=anon.get(B+f"/api/academy/media/{mid}"); check("video served to learner",r.status_code==200 and r.content==data)
 r=anon.get(B+f"/api/academy/media/{mid}",headers={"Range":"bytes=10-19"}); check("range 206",r.status_code==206 and r.content==data[10:20] and r.headers["Content-Range"].startswith("bytes 10-19/"),str(r.headers))
 r=anon.get(B+f"/api/academy/media/{mid}",headers={"Range":"bytes=999999-"}); check("range 416",r.status_code==416)
 # progress & quiz
 r=anon.post(B+f"/api/academy/lessons/{l1}/progress",json={"position":0,"completed":True}); check("complete reading",r.status_code==200 and r.json()["courseCompleted"]==False,r.text)
-r=anon.post(B+f"/api/academy/lessons/{l2}/progress",json={"position":110,"completed":True}); check("complete video",r.status_code==200)
+r=anon.post(B+f"/api/academy/lessons/{l2}/progress",json={"position":110,"completed":True}); check("seek alone does not complete",r.status_code==200 and not r.json()["lessonCompleted"])
+# Observe synthetic bounded video progress using fixture clock adjustment.
+anon.post(B+f"/api/academy/lessons/{l2}/progress",json={"position":0,"completed":False})
+for position in (40,80,120):
+    psql(f"update public.academy_progress set video_last_observed_at=now()-interval '20 seconds' where learner_id='{lid}' and lesson_id='{l2}'")
+    r=anon.post(B+f"/api/academy/lessons/{l2}/progress",json={"position":position,"completed":position==120})
+check("complete video",r.status_code==200 and r.json()["lessonCompleted"])
 r=anon.post(B+f"/api/academy/lessons/{l3}/progress",json={"completed":True}); check("quiz cannot be self-completed",psql(f"select count(*) from public.academy_progress where lesson_id='{l3}' and completed_at is not null")=="0")
 html=anon.get(B+f"/academy/learn/{slug}?lesson={l3}").text; check("quiz answers not leaked to page","\"correct\"" not in html and "Right." not in html)
 r=anon.post(B+f"/api/academy/lessons/{l3}/quiz",json={"answers":[1,1]}); check("wrong quiz fails",r.status_code==200 and r.json()["passed"]==False,r.text)

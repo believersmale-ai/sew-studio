@@ -86,12 +86,13 @@ export function normalizePlan(value: string | null | undefined): PlanKey {
 
 export function getPlanEntitlements(
   value: string | null | undefined,
-  trialEndsAt: string | null | undefined,
+  trialEndsAt: string | Date | null | undefined,
   now = new Date(),
-  academyPaidUntil?: string | null
+  academyPaidUntil?: string | Date | null
 ) {
   const plan = normalizePlan(value);
-  const expiry = trialEndsAt ? Date.parse(trialEndsAt) : Number.NaN;
+  const time = (date?: string | Date | null) => date instanceof Date ? date.getTime() : date ? Date.parse(date) : Number.NaN;
+  const expiry = time(trialEndsAt);
   const trialExpired =
     plan === "trial" && (!Number.isFinite(expiry) || expiry <= now.getTime());
   const daysRemaining =
@@ -99,7 +100,7 @@ export function getPlanEntitlements(
       ? Math.max(0, Math.ceil((expiry - now.getTime()) / 86_400_000))
       : null;
 
-  const academyAddonActive = plan === "pro" && !!academyPaidUntil && Date.parse(academyPaidUntil) > now.getTime();
+  const academyAddonActive = plan === "pro" && !!academyPaidUntil && time(academyPaidUntil) > now.getTime();
   const writable = academyAddonActive ? [...new Set([...PLANS[plan].features,...ACADEMY_MENU_KEYS])] : PLANS[plan].features;
   return {
     academyAddonActive,

@@ -59,6 +59,7 @@ test("studio login safely owns its own Academy learning identity without OTP", a
     const lessonId=(await pool.query("insert into public.academy_lessons(course_id,title,kind) values($1,'Lesson','reading') returning id",[courseId])).rows[0].id;
     await pool.query("insert into public.academy_progress(learner_id,lesson_id,position_seconds) values($1,$2,99)",[publicId,lessonId]);
     await pool.query(migration("20270201_studio_academy_identity.sql"));
+    await pool.query(migration("20270302_academy_completion_integrity.sql"));
     const auth=load("lib/academy/auth");
     const identity=load("lib/academy/material-access");
     const enroll=load("app/api/academy/courses/[slug]/enroll/route");
@@ -93,9 +94,27 @@ test("studio login safely owns its own Academy learning identity without OTP", a
     assert.equal((await auth.getLearner()).id,studioLearner.id);
     // The studio password alone must not authorize a public applicant's private files.
     assert.equal((await identity.materialIdentity())[4],null);
+    // A verified identity is not an enrolment. Direct progress and quiz calls cannot self-enrol.
+    assert.equal((await progress.POST(new Request("https://fixture.test",{method:"POST",body:"{}"}),{params:Promise.resolve({id:lessonId})})).status,404);
+    assert.equal((await pool.query("select count(*)::int n from public.academy_enrollments where learner_id=$1",[studioLearner.id])).rows[0].n,0);
+    const course2=(await pool.query("insert into public.academy_courses(slug,title,published) values('advanced','Advanced',true) returning id")).rows[0].id;
+    const quizId=(await pool.query("insert into public.academy_lessons(course_id,title,kind,quiz) values($1,'Quiz','quiz',$2) returning id",[course2,JSON.stringify([{q:"Question",options:["A","B"],correct:0}])])).rows[0].id;
+    const quiz=load("app/api/academy/lessons/[id]/quiz/route");
+    assert.equal((await quiz.POST(new Request("https://fixture.test",{method:"POST",body:JSON.stringify({answers:[0]})}),{params:Promise.resolve({id:quizId})})).status,404);
+    const media=(await pool.query("insert into public.academy_media(kind,filename,content_type,size_bytes,storage_key,status) values('video','lesson.mp4','video/mp4',10,'synthetic-media','ready') returning *")).rows[0];
+    await pool.query("update public.academy_lessons set media_id=$1 where id=$2",[media.id,lessonId]);
+    const access=load("lib/academy/access");
+    assert.equal((await access.mediaAccess(media)).allowed,false);
+    const entitlement=load("lib/academy/course-enrolment");
+    assert.equal(await entitlement.isCourseEnrolled(studioLearner.id,courseId),false);
     // The real enrollment and progress APIs use the signed-in studio identity.
-    assert.equal((await enroll.POST(new Request("https://fixture.test"),{params:Promise.resolve({slug:"start"})})).status,200);
+    assert.equal((await enroll.POST(new Request("https://fixture.test",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}),{params:Promise.resolve({slug:"start"})})).status,200);
     assert.equal((await progress.POST(new Request("https://fixture.test",{method:"POST",body:JSON.stringify({position:8,completed:false})}),{params:Promise.resolve({id:lessonId})})).status,200);
+    assert.equal(await entitlement.isCourseEnrolled(studioLearner.id,courseId),true);
+    assert.deepEqual(await access.mediaAccess(media),{allowed:true,cache:"private, no-store"});
+    assert.equal(await entitlement.isCourseEnrolled(studioLearner.id,course2),false);
+    assert.equal((await quiz.POST(new Request("https://fixture.test",{method:"POST",body:JSON.stringify({answers:[0]})}),{params:Promise.resolve({id:quizId})})).status,404);
+    assert.deepEqual((await load("lib/academy/data").listEnrolledCourses(studioLearner.id)).map(c=>c.id),[courseId]);
     const saved=(await pool.query("select learner_id,position_seconds from public.academy_progress order by position_seconds")).rows;
     assert.deepEqual(saved,[{learner_id:studioLearner.id,position_seconds:8},{learner_id:publicId,position_seconds:99}]);
 
@@ -103,7 +122,52 @@ test("studio login safely owns its own Academy learning identity without OTP", a
     const other=await auth.getLearner();
     assert.notEqual(other.id,studioLearner.id);
     assert.notEqual(other.id,publicId);
+    assert.equal(await entitlement.isCourseEnrolled(other.id,courseId),false);
+    assert.equal((await access.mediaAccess(media)).allowed,false);
+    assert.equal((await progress.POST(new Request("https://fixture.test",{method:"POST",body:"{}"}),{params:Promise.resolve({id:lessonId})})).status,404);
     assert.equal((await pool.query("select count(*)::int as n from public.academy_progress where learner_id=$1",[other.id])).rows[0].n,0);
+
+    // Prospective completion: neither a direct flag nor a seek to the end
+    // earns video completion. Reading is an acknowledgment, not a quiz.
+    tenant={...tenant,userId:studioId};
+    const makeCourse=async(slug)=> (await pool.query("insert into public.academy_courses(slug,title,published) values($1,$1,true) returning id",[slug])).rows[0].id;
+    const makeLesson=async(course,kind,body,mediaId=null,duration=0,quizBody=null)=> (await pool.query("insert into public.academy_lessons(course_id,title,kind,body,media_id,duration_seconds,quiz) values($1,'Synthetic lesson',$2,$3,$4,$5,$6) returning id",[course,kind,body,mediaId,duration,quizBody])).rows[0].id;
+    const submit=async(lessonId,position,completed=true)=>progress.POST(new Request("https://fixture.test",{method:"POST",body:JSON.stringify({position,completed})}),{params:Promise.resolve({id:lessonId})});
+    const join=async(slug)=>enroll.POST(new Request("https://fixture.test",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}),{params:Promise.resolve({slug})});
+    const participationCourse=await makeCourse("sample-participation");
+    const reading=await makeLesson(participationCourse,"reading","Synthetic reading");
+    const video=await makeLesson(participationCourse,"video",null,media.id,20);
+    await join("sample-participation");
+    assert.equal((await (await submit(reading,0)).json()).lessonCompleted,true);
+    assert.equal((await (await submit(video,20)).json()).lessonCompleted,false);
+    assert.equal((await pool.query("select video_participation_seconds,completed_at from public.academy_progress where learner_id=$1 and lesson_id=$2",[studioLearner.id,video])).rows[0].video_participation_seconds,0);
+    assert.equal((await (await submit(video,0,false)).json()).lessonCompleted,false);
+    // Advance fixture clock observations, not wall clock or production.
+    await pool.query("update public.academy_progress set video_last_observed_at=now()-interval '10 seconds' where learner_id=$1 and lesson_id=$2",[studioLearner.id,video]);
+    const completeVideo=await (await submit(video,20)).json();
+    assert.equal(completeVideo.lessonCompleted,true);assert.ok(completeVideo.certificate);
+    const participation=(await pool.query("select award_kind,lesson_count,quiz_count from public.academy_certificates where code=$1",[completeVideo.certificate])).rows[0];
+    assert.deepEqual(participation,{award_kind:"participation",lesson_count:2,quiz_count:0});
+    assert.equal((await (await submit(video,20)).json()).certificate,completeVideo.certificate);
+    const assessedCourse=await makeCourse("sample-assessed");
+    const assessedReading=await makeLesson(assessedCourse,"reading","Synthetic reading");
+    const assessedQuiz=await makeLesson(assessedCourse,"quiz",null,null,0,JSON.stringify([{q:"Question",options:["Yes","No"],correct:0}]));
+    await join("sample-assessed");
+    await submit(assessedReading,0);
+    // Seed a historical/suspicious completion marker without a passing attempt:
+    // completion issuance still requires a graded quiz record.
+    await pool.query("insert into public.academy_progress(learner_id,lesson_id,completed_at) values($1,$2,now())",[studioLearner.id,assessedQuiz]);
+    assert.equal((await load("lib/academy/data").afterLessonComplete(studioLearner.id,assessedCourse)).certificate,null);
+    const fail=await quiz.POST(new Request("https://fixture.test",{method:"POST",body:JSON.stringify({answers:[1]})}),{params:Promise.resolve({id:assessedQuiz})});
+    assert.equal((await fail.json()).passed,false);
+    const pass=await quiz.POST(new Request("https://fixture.test",{method:"POST",body:JSON.stringify({answers:[0]})}),{params:Promise.resolve({id:assessedQuiz})});
+    const outcome=await pass.json();assert.ok(outcome.certificate);
+    assert.deepEqual((await pool.query("select award_kind,lesson_count,quiz_count from public.academy_certificates where code=$1",[outcome.certificate])).rows[0],{award_kind:"quiz_assessed",lesson_count:2,quiz_count:1});
+    // Historical certificate remains verifiable with legacy class and same number.
+    await pool.query("insert into public.academy_enrollments(learner_id,course_id) values($1,$2)",[publicId,courseId]);
+    await pool.query("insert into public.academy_certificates(code,learner_id,course_id,learner_name,course_title) values('SEW-ABCD-EFGH',$1,$2,'Public learner','START')",[publicId,courseId]);
+    assert.equal((await load("lib/academy/data").afterLessonComplete(publicId,courseId)).certificate,"SEW-ABCD-EFGH");
+    assert.equal((await pool.query("select award_kind from public.academy_certificates where code='SEW-ABCD-EFGH'")).rows[0].award_kind,"legacy");
 
     // A verified studio account's email change cannot replace or steal a learner ID.
     tenant={...tenant,userId:studioId,email:"new@example.test"};
@@ -115,7 +179,7 @@ test("studio login safely owns its own Academy learning identity without OTP", a
     cookies.set(auth.LEARNER_COOKIE,publicCookie);
     await pool.query("insert into public.system_menu_settings values('curriculum',false),('webinars',false)");
     assert.equal(await auth.getLearner(),null);
-    assert.equal((await enroll.POST(new Request("https://fixture.test"),{params:Promise.resolve({slug:"start"})})).status,401);
+    assert.equal((await enroll.POST(new Request("https://fixture.test",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}),{params:Promise.resolve({slug:"start"})})).status,401);
     await pool.query("update public.system_menu_settings set enabled=true");
     tenant={...tenant,role:"staff"};
     await pool.query("insert into public.system_role_access values('staff','curriculum',false,false),('staff','webinars',false,false)");
@@ -123,7 +187,7 @@ test("studio login safely owns its own Academy learning identity without OTP", a
     assert.equal(await auth.getLearner(),null);
     tenant={...tenant,role:"madam"};
     await pool.query("update public.academy_courses set published=false where id=$1",[courseId]);
-    assert.equal((await enroll.POST(new Request("https://fixture.test"),{params:Promise.resolve({slug:"start"})})).status,404);
+    assert.equal((await enroll.POST(new Request("https://fixture.test",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}),{params:Promise.resolve({slug:"start"})})).status,404);
 
     // Even a forged database token/code for a studio learner is not an
     // email-login credential; only the password session can operate that ID.
@@ -143,7 +207,7 @@ test("studio login safely owns its own Academy learning identity without OTP", a
     await pool.query("delete from auth.users where id=$1",[studioId]);
     const retired=(await pool.query("select auth_kind,studio_user_id from public.academy_learners where id=$1",[studioLearner.id])).rows[0];
     assert.deepEqual(retired,{auth_kind:"studio",studio_user_id:null});
-    assert.equal((await pool.query("select position_seconds from public.academy_progress where learner_id=$1",[studioLearner.id])).rows[0].position_seconds,8);
+    assert.equal((await pool.query("select position_seconds from public.academy_progress where learner_id=$1 and lesson_id=$2",[studioLearner.id,lessonId])).rows[0].position_seconds,8);
     assert.equal(await auth.getLearner(),null);
     cookies.set(auth.LEARNER_COOKIE,publicCookie);
     assert.equal((await auth.getLearner()).id,publicId);

@@ -1,0 +1,20 @@
+{
+  "name":"sewsiness-desktop-review",
+  "productName":"Sewsiness",
+  "version":"0.1.0",
+  "private":true,
+  "description":"Synthetic standalone desktop review. Not a production release.",
+  "main":"main.cjs",
+  "scripts":{
+    "prepare:app":"node prepare.cjs",
+    "start":"npm run prepare:app && electron .",
+    "test":"node --test tests/*.test.cjs",
+    "package:windows":"node package-review.cjs win32 x64",
+    "package:mac:intel":"node package-review.cjs darwin x64",
+    "package:mac:silicon":"node package-review.cjs darwin arm64"
+  },
+  "devDependencies":{
+    "electron":"45.8.2",
+    "@electron/packager":"20.3.1"
+  }
+}

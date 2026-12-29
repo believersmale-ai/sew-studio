@@ -7,12 +7,19 @@ import { menuForApiPath, menuForPagePath, ACADEMY_MENU_KEYS } from "@/lib/menu-c
 import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { effectiveAccess } from "@/lib/role-access.server";
 import { adminAreaForPath, adminHasArea } from "@/lib/admin-access";
+import { syntheticFeedbackEnabled } from "@/lib/pilot-feedback-gate";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (/^\/(?:management(?:\/|$)|api\/business(?:\/|$))/.test(pathname) && process.env.SEW_BUSINESS_PORTAL_ENABLED!=="1") return NextResponse.json({error:"Not found."},{status:404,headers:{"Cache-Control":"private, no-store"}});
+  // Refuse the synthetic lab before any normal admin/auth/database checks
+  // in a production build; Next streaming notFound alone can return HTTP 200.
+  if (/^\/(?:api\/)?admin\/pilot-feedback(?:\/|$)/.test(pathname) && !syntheticFeedbackEnabled(process.env)) {
+    return NextResponse.json({error:"Not found."},{status:404,headers:{"Cache-Control":"private, no-store"}});
+  }
   // Opt-in dedicated application host. Keep existing deployments unchanged.
   const appHost = process.env.SEW_APP_HOST?.trim().toLowerCase();
   if (appHost && request.nextUrl.hostname.toLowerCase() === appHost && pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
@@ -40,7 +47,8 @@ export async function proxy(request: NextRequest) {
       }
     }
   }
-  const menuKey = menuForApiPath(pathname) ?? menuForPagePath(pathname);
+  const boardScope = /^\/api\/orders(?:\/[^/]+)?$/.test(pathname) && request.nextUrl.searchParams.get("scope")==="board" && ["GET","PATCH"].includes(request.method);
+  const menuKey = boardScope ? "board" : menuForApiPath(pathname) ?? menuForPagePath(pathname);
   if (menuKey) {
     try {
       const { rows } = await getPool().query(
@@ -140,10 +148,17 @@ export async function proxy(request: NextRequest) {
             pathname.startsWith("/api/freelancer-auth/") ||
             pathname.startsWith("/api/admin/");
 
+          // Only the strict privacy-record endpoints remain writable after
+          // plan expiry. Their handlers verify active studio owner, tenant
+          // customer and exact consent/withdrawal operation. Keep the original
+          // menu, session and role/edit checks above; no general customer write.
+          const isCustomerPrivacyControlWrite =
+            (request.method === "POST" || request.method === "DELETE") &&
+            /^\/api\/customers\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/privacy$/i.test(pathname);
           // Everything stays open to view. New entries and changes pause for a
           // tool outside the studio's plan, and for every tool once an unpaid
           // trial has ended.
-          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isFreeAcademyLearningWrite) {
+          if (isApiMutation && !canSubmitUpgradeRequest && !isAuthOrPlatformAdmin && !isDestinationStaffWorkspace && !isFreeAcademyLearningWrite && !isCustomerPrivacyControlWrite) {
             const paused = menuKey ? !access.canWrite(menuKey) : access.trialExpired;
             if (paused) {
               const message = access.trialExpired

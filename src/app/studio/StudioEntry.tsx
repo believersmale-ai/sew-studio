@@ -13,7 +13,7 @@ import { parseAttentionLink } from "@/lib/digest-attention-link";
 import { useIdleLogout } from "@/hooks/useIdleLogout";
 import { Lock, Crown, Eye } from "lucide-react";
 import { toast } from "sonner";
-import { BrandMark } from "@/components/atelier/BrandMark";
+import { FullScreenLoader, StudioIntro } from "./StudioStartup";
 import { menuForView, MENU_DEFINITIONS } from "@/lib/menu-config";
 import { useMenuSettings } from "@/stores/menu-settings";
 import { useRoleAccess } from "@/stores/role-access";
@@ -21,6 +21,7 @@ import { getPlanEntitlements, requiredPlanForFeature } from "@/lib/plans";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 
 // Load only the shell required by the verified session state.
+const StudioVoiceNavigation = dynamic(() => import("@/components/atelier/StudioVoiceNavigation").then(m => m.StudioVoiceNavigation), {ssr:false});
 const AppShell = dynamic(() => import("@/components/atelier/AppShell").then((m) => m.AppShell), { ssr: false, loading: FullScreenLoader });
 const PlatformLogin = dynamic(() => import("@/components/atelier/PlatformLogin").then((m) => m.PlatformLogin), { ssr: false, loading: FullScreenLoader });
 
@@ -187,7 +188,8 @@ function GuardView({ view, children }: { view: "orders" | "board"; children: Rea
   const { user } = useAuth();
   const { go } = useNav();
   const isTrainee = user?.role === "trainee";
-  const permitted = view === "orders" ? user?.canAccessOrders : user?.canAccessBoard;
+  const access=useRoleAccess(s=>s.data);
+  const permitted=access ? access.access[view]?.view===true : view==="orders" ? user?.canAccessOrders : user?.canAccessBoard;
   if (isTrainee && !permitted) {
     return (
       <div className="p-5 md:p-8 max-w-md mx-auto w-full">
@@ -203,78 +205,32 @@ function GuardView({ view, children }: { view: "orders" | "board"; children: Rea
   return <>{children}</>;
 }
 
-function FullScreenLoader() {
-  return (
-    <div role="status" aria-label="Preparing your studio" className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#580F2B] px-6 py-12 text-white">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(59,0,16,.76),rgba(48,8,24,.92)),url(/atelier-login.jpg)] bg-cover bg-center" />
-      <div className="relative flex flex-col items-center text-center">
-        <div className="grid size-28 place-items-center rounded-full border border-[#D9B77D]/60 bg-[#FCF8F5] sm:size-36">
-          <BrandMark size={72} />
-        </div>
-        <p className="mt-7 font-sans text-4xl tracking-tight text-white! sm:text-5xl">Sewsiness</p>
-        <p className="mt-3 text-[11px] font-medium text-[#F2D49A] sm:text-xs">Fashion Atelier Management</p>
-        <p className="mt-3 text-sm text-[#F5E4D2]">Design · Manage · Grow</p>
-        <div aria-hidden="true" className="mt-10 h-1 w-24 overflow-hidden rounded-full bg-white/20">
-          <div className="h-full w-1/2 animate-[loader-slide_1.1s_ease-in-out_infinite] rounded-full bg-[#D9B77D] motion-reduce:animate-none" />
-        </div>
-        <p className="mt-4 text-xs text-[#F5E4D2]">Preparing your studio</p>
-      </div>
-    </div>
-  );
-}
-
-const INTRO_SLIDES = [
-  { title: "Manage every order", description: "Customers, measurements, fittings and production.", image: "/site/seamstress.webp" },
-  { title: "Price with confidence", description: "Know your true costs, create quotes and protect your profit.", image: "/site/gown.webp" },
-  { title: "Grow your studio", description: "Track payments, manage your team and build your business.", image: "/site/hero.webp" },
-];
-
-function StudioIntro({ onContinue }: { onContinue: () => void }) {
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setIndex(value => (value + 1) % INTRO_SLIDES.length), 4500);
-    return () => window.clearInterval(timer);
-  }, []);
-  const slide = INTRO_SLIDES[index];
-  return (
-    <button type="button" onClick={onContinue} aria-label="Continue to sign in"
-      className="relative isolate flex min-h-dvh w-full flex-col items-center justify-between overflow-hidden bg-[#580F2B] px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-center text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#E6C58D]">
-      {INTRO_SLIDES.map((item, i) => (
-        <img key={item.image} src={item.image} alt="" aria-hidden="true" loading="eager" decoding="async"
-          className={"pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center transition-opacity duration-700 motion-reduce:transition-none " + (i === index ? "opacity-100" : "opacity-0")} />
-      ))}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-[#280813]/85 via-[#280813]/20 to-[#280813]/95" />
-      <span className="flex flex-col items-center gap-3">
-        <span className="grid size-14 place-items-center rounded-2xl bg-[#FCF8F5]"><BrandMark size={42} /></span>
-        <span className="text-xs font-semibold tracking-[0.22em] text-[#E6C58D]">SEWSINESS</span>
-      </span>
-      <span className="mt-auto flex w-full max-w-md flex-col items-center gap-4 pt-24">
-        <span className="text-xs font-semibold text-[#E6C58D]">Design · Manage · Grow</span>
-        <span className="font-sans text-4xl font-semibold leading-tight text-white sm:text-5xl">{slide.title}</span>
-        <span className="max-w-xs text-base leading-relaxed text-white">{slide.description}</span>
-        <span aria-hidden="true" className="mt-3 flex gap-2">{INTRO_SLIDES.map((item, i) => <span key={item.title} className={i === index ? "h-1.5 w-6 rounded-full bg-[#E6C58D]" : "size-1.5 rounded-full bg-white/50"} />)}</span>
-        <span className="mt-2 w-full max-w-xs rounded-full bg-[#E6C58D] px-8 py-4 text-sm font-semibold text-[#35121D]">Tap to sign in</span>
-      </span>
-    </button>
-  );
-}
-
-function AuthGate({ release }: { release: string | null }) {
+function AuthGate({ release, voiceNavigationEnabled }: { release: string | null; voiceNavigationEnabled: boolean }) {
   const { status, hydrate, user } = useAuth();
   const [introDismissed, setIntroDismissed] = useState(false);
   const [entry, setEntry] = useState<ReturnType<typeof getStudioEntry> | null>(null);
   useEffect(() => {
-    setEntry(getStudioEntry(window.location.pathname, window.location.search));
+    const url = new URL(window.location.href);
+    const nextEntry = getStudioEntry(url.pathname, url.search);
+    if (nextEntry.mode === "register" && url.pathname.replace(/\/$/, "") !== "/studio/register") {
+      url.pathname = "/studio/register";
+      url.searchParams.delete("mode");
+      window.location.replace(url.pathname + url.search + url.hash);
+      return;
+    }
+    setEntry(nextEntry);
   }, []);
   useEffect(() => {
-    if (status === "authenticated") setIntroDismissed(true);
-  }, [status]);
+    if (status === "authenticated") {
+      setIntroDismissed(true);
+      if (entry?.mode === "register") window.location.replace("/app");
+    }
+  }, [status, entry]);
   useEffect(() => {
     if (status === "loading") return;
     const url = new URL(window.location.href);
     const result = url.searchParams.get("signin");
-    if (!result || !["linked", "signed-in", "failed"].includes(result)) return;
+    if (!result || !["linked", "signed-in", "failed", "mfa-required"].includes(result)) return;
     url.searchParams.delete("signin");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     setIntroDismissed(true);
@@ -322,17 +278,17 @@ function AuthGate({ release }: { release: string | null }) {
   // Load only the active view. Background module downloads compete with the
   // dashboard on mobile connections; navigation retains its lazy imports.
 
-  if (!entry || status === "loading") return <FullScreenLoader />;
+  if (!entry || status === "loading" || (status === "authenticated" && entry.mode === "register")) return <FullScreenLoader />;
   if (status === "unauthenticated") return entry.showIntro && !introDismissed
     ? <StudioIntro onContinue={() => setIntroDismissed(true)} />
     : <PlatformLogin initialMode={entry.mode} />;
-  return <AppShell release={release}><CurrentView /></AppShell>;
+  return <AppShell release={release} assistant={voiceNavigationEnabled ? <StudioVoiceNavigation /> : undefined}><CurrentView /></AppShell>;
 }
 
-export default function StudioEntry({ release }: { release: string | null }) {
+export default function StudioEntry({ release, voiceNavigationEnabled }: { release: string | null; voiceNavigationEnabled: boolean }) {
   return (
     <PlatformExperience>
-      <Providers><AuthGate release={release} /></Providers>
+      <Providers><AuthGate release={release} voiceNavigationEnabled={voiceNavigationEnabled} /></Providers>
     </PlatformExperience>
   );
 }

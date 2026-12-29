@@ -1,6 +1,5 @@
 "use client";
 
-import { AcademyOnlineCourses } from "@/components/atelier/AcademyOnlineCourses";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { AcademyCard, AcademyCardGrid, AcademyCover } from "@/components/atelier/AcademyCards";
@@ -36,10 +35,9 @@ export function AcademyCurriculumOutlines() {
     }
   }, [activeId]);
   return <CleanScreen>
-    <AcademyOnlineCourses source="curriculum"/>
     <CleanSection title="Curriculum suggestions and outlines" action={<CleanButton variant="outline" onClick={() => void refresh()}>Refresh access</CleanButton>}>
-      <p className="text-sm leading-relaxed text-stone-600">Browse suggested templates and published apprenticeship outlines. Templates become studio programmes only when an eligible studio copies them. Apprenticeship enrolment, training materials, assessments and certificates require studio Academy access.</p>
-      {outlines.isPending ? <CleanLoading label="Loading programme outlines…"/> : outlines.isError ? <CleanError retry={() => void outlines.refetch()}/> : !outlines.data?.length ? <CleanEmpty title="No published apprenticeship programmes yet" description="Check back when the Academy publishes its curriculum."/> : active ? <div className="mt-4 space-y-3">
+      <p className="text-sm leading-relaxed text-stone-600">Browse suggested apprenticeship templates. Official Academy courses are available separately in the Academy. Templates become studio programmes only when an eligible studio copies them. Apprenticeship enrolment, training materials, assessments and certificates require studio Academy access.</p>
+      {outlines.isPending ? <CleanLoading label="Loading programme outlines…"/> : outlines.isError ? <CleanError retry={() => void outlines.refetch()}/> : !outlines.data?.length ? <CleanEmpty title="No suggested apprenticeship templates yet" description="Check back when the Academy publishes its curriculum."/> : active ? <div className="mt-4 space-y-3">
         <CleanButton variant="link" onClick={() => { restoreFocus.current = true; setSelected(null); }}>All programme outlines</CleanButton>
         <AcademyCover compact kind={active.kind === "template" ? "template" : "programme"} topic={active.name}/>
         <h3 ref={detailHeading} tabIndex={-1} className="text-lg font-semibold break-words">{active.name}</h3>

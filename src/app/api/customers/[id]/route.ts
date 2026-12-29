@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/db/database.types";
+import { studioDataAccess, scopedCustomerIds, scopedOrder } from "@/lib/studio-data-access";
 import { getTenant } from "@/lib/db/session";
 import {
   serializeCustomer,
@@ -17,6 +18,9 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+  const policy=await studioDataAccess(ctx);
+  if(!policy?.access("customers").view) return NextResponse.json({error:"Customer access is not enabled."},{status:403});
+  if(!policy.allOrders && !(await scopedCustomerIds(ctx)).includes(id)) return NextResponse.json({error:"Customer not found"},{status:404});
 
   const { data: customer } = await ctx.db
     .from("customers")
@@ -56,14 +60,14 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 
   for (const [section, result] of Object.entries({ orders: ordersRes, measurements: measurementsRes, feedback: feedbackRes, styleConcepts: styleConceptsRes })) {
     if (result.error) {
-      console.error("[customer-profile] required section query failed", { section, shopId: ctx.shopId, error: result.error });
+      console.error("[customer-profile] required section query failed", { section });
       return NextResponse.json({ error: "Unable to load customer data", section }, { status: 500 });
     }
   }
 
   // Load fittings through orders belonging to this customer and studio.
   // Quote visibility follows the existing owner-only policy.
-  const orderIds = (ordersRes.data ?? []).map((order) => order.id);
+  const orderIds = (ordersRes.data ?? []).filter(o=>policy.allOrders||o.assigned_staff_id===ctx.userId).map((order) => order.id);
   const [fittingsRes, quotesRes] = await Promise.all([
     orderIds.length
       ? ctx.db.from("fittings").select("*").in("order_id", orderIds)
@@ -74,8 +78,8 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   ]);
   // Fittings and quotations are supplementary profile sections. A schema mismatch,
   // missing migration or permission issue must not hide the customer record.
-  if (fittingsRes.error) console.error("[customer-profile] fittings query failed", { shopId: ctx.shopId, error: fittingsRes.error });
-  if (quotesRes.error) console.error("[customer-profile] quotations query failed", { shopId: ctx.shopId, error: quotesRes.error });
+  if (fittingsRes.error) console.error("[customer-profile] fittings query failed");
+  if (quotesRes.error) console.error("[customer-profile] quotations query failed");
   const fittingsByOrder = new Map<string, typeof fittingsRes.data>();
   for (const fitting of (fittingsRes.error ? [] : fittingsRes.data) ?? []) {
     const existing = fittingsByOrder.get(fitting.order_id) ?? [];
@@ -89,7 +93,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   // loose Record<string, any>) is correct.
   type OrderWithStaffRow = Database["public"]["Tables"]["orders"]["Row"] & Record<string, unknown>;
 
-  const rows = (ordersRes.data ?? []) as unknown as OrderWithStaffRow[];
+  const rows = ((ordersRes.data ?? []) as unknown as OrderWithStaffRow[]).filter(o=>policy.allOrders||o.assigned_staff_id===ctx.userId);
   const paymentHistory = ctx.role === "madam" && rows.every(row => Array.isArray(row.payments))
     ? rows.flatMap(row => (row.payments as Database["public"]["Tables"]["payments"]["Row"][]).map(p => ({
       id: p.id, orderId: row.id, amount: Number(p.amount), method: p.method, date: p.date,
@@ -100,7 +104,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     paymentHistory,
     customer: serializeCustomer(customer),
     orders: rows.map((o) =>
-      { const order = serializeOrder({ ...o, assigned_staff: o.assigned_staff }); return { ...order, fittings: (fittingsByOrder.get(o.id) ?? []).map((f) => ({ id: f.id, orderId: f.order_id, date: f.date, status: f.status, notes: f.notes })) }; }
+      { const order = scopedOrder({ ...o, assigned_staff: o.assigned_staff },policy); return { ...order, fittings: (fittingsByOrder.get(o.id) ?? []).map((f) => ({ id: f.id, orderId: f.order_id, date: f.date, status: f.status, notes: f.notes })) }; }
     ),
     measurements: (measurementsRes.data ?? []).map((m) => ({
       ...serializeMeasurementSet(m),
@@ -118,6 +122,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+  const policy=await studioDataAccess(ctx);
+  if(!policy?.access("customers").edit) return NextResponse.json({error:"Customer editing is not enabled."},{status:403});
+  if(!policy.allOrders && !(await scopedCustomerIds(ctx)).includes(id)) return NextResponse.json({error:"Customer not found"},{status:404});
   const body: Record<string, unknown> = await req.json().catch(() => ({}));
 
   const { data: existing } = await ctx.db
@@ -178,9 +185,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     .eq("id", id)
     .select("*")
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
-  return NextResponse.json(serializeCustomer(updated));
+  return NextResponse.json(serializeCustomer(updated),{headers:{"Cache-Control":"private, no-store"}});
 }
 
 // DELETE /api/customers/[id] → { ok: true }
@@ -212,14 +219,14 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
     .delete()
     .eq("customer_id", id)
     .eq("shop_id", ctx.shopId);
-  if (ordersError) return NextResponse.json({ error: ordersError.message }, { status: 500 });
+  if (ordersError) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
   const { error } = await ctx.db
     .from("customers")
     .delete()
     .eq("id", id)
     .eq("shop_id", ctx.shopId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
   return NextResponse.json({ ok: true });
 }

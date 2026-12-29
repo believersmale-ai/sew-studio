@@ -51,11 +51,12 @@ async function noHorizontalOverflow(page) {
           const loginAction = studio.getByRole("button", { name: "Sign in", exact: true });
           const bounds = await loginAction.boundingBox();
           assert.ok(bounds && bounds.y + bounds.height <= 680, "Sign in should be visible without scrolling");
-          const studioTab = page.getByRole("tab", { name: "Sign in", exact: true });
-          await studioTab.press("ArrowRight");
-          assert.equal(await page.getByRole("tab", { name: "Sign up" }).getAttribute("aria-selected"), "true");
-          await page.getByRole("heading", { name: "Create your studio" }).waitFor();
-          await page.getByRole("tab", { name: "Sign up" }).press("Home");
+          assert.equal(await page.getByRole("tab", {name:"Sign up"}).count(), 0);
+          await studio.getByRole("link",{name:"Create a studio account"}).click();
+          await page.waitForURL("**/studio/register");
+          await page.getByRole("heading",{name:"Create your studio"}).waitFor();
+          assert.equal(await page.locator("#panel-login").count(),0);
+          await page.locator("#panel-register").getByRole("link",{name:"Sign in",exact:true}).click();
           await studio.waitFor();
         }
         const freelancerSignIn = studio.getByRole("link", { name: "Freelancer sign in", exact: true });

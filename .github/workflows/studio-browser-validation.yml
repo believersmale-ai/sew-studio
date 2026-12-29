@@ -1,7 +1,7 @@
 name: Studio browser validation
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "review-base/consolidated-72157f48"]
     paths:
       - 'src/**'
       - 'public/**'
@@ -26,7 +26,7 @@ jobs:
   browser-regressions:
     # Playwright 1.57 supports Chromium on Ubuntu 24.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16

@@ -66,8 +66,8 @@ export function filterNavigationSections<T extends NavigationItem>(sections: rea
     .filter(section => section.items.length > 0);
 }
 
-/** Reserve one of five touch targets for More. Do not invent unauthorized shortcuts. */
+/** Use up to five authorized daily shortcuts; the complete menu is in the masthead. Do not invent unauthorized shortcuts. */
 export function primaryNavigation<T extends NavigationItem>(items: readonly T[], priority: readonly ViewKey[]): T[] {
   const available = new Map(items.map(item => [item.to, item]));
-  return [...new Set(priority)].filter(key => available.has(key)).slice(0, 4).map(key => available.get(key)!);
+  return [...new Set(priority)].filter(key => available.has(key)).slice(0, 5).map(key => available.get(key)!);
 }

@@ -62,6 +62,7 @@ export interface Database {
           plan: string;
           trial_started_at: string;
           trial_ends_at: string;
+          subscription_ends_at: string | null;
           currency: string;
           suspended_at: Nullable<string>;
           suspended_reason: Nullable<string>;
@@ -80,7 +81,7 @@ export interface Database {
           id: string;
           shop_id: string;
           requested_by: string;
-          requested_plan: "pro" | "enterprise";
+          requested_plan: "starter" | "pro" | "enterprise";
           status: "pending" | "approved" | "declined";
           message: string;
           reviewed_by: Nullable<string>;
@@ -91,7 +92,7 @@ export interface Database {
         Insert: Partial<Database["public"]["Tables"]["shop_plan_requests"]["Row"]> & {
           shop_id: string;
           requested_by: string;
-          requested_plan: "pro" | "enterprise";
+          requested_plan: "starter" | "pro" | "enterprise";
         };
         Update: Partial<Database["public"]["Tables"]["shop_plan_requests"]["Row"]>;
         Relationships: [];

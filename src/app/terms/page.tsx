@@ -1,6 +1,7 @@
 import { TRIAL_DURATION } from "@/lib/studio-trial";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AITermsSection } from "@/components/site/AIConsentLegalSections";
 import { LegalPage } from "@/components/site/SiteShell";
 import ReactMarkdown from "react-markdown";
 import { loadWebsiteContent } from "@/lib/website-content.server";
@@ -28,7 +29,7 @@ export default async function TermsPage() {
   );
   // An admin can replace this text from /admin/website (Legal pages). Empty = the built-in text below.
   if (legal.termsMarkdown.trim()) {
-    return <LegalPage title="Terms of Use"><ReactMarkdown>{legal.termsMarkdown}</ReactMarkdown>{readyToWear}</LegalPage>;
+    return <LegalPage title="Terms of Use"><ReactMarkdown>{legal.termsMarkdown}</ReactMarkdown>{readyToWear}<AITermsSection/></LegalPage>;
   }
   return (
     <LegalPage title="Terms of Use">
@@ -112,6 +113,7 @@ export default async function TermsPage() {
         </p>
       </section>
 
+      <AITermsSection/>
       <section>
         <h2>Changes and ending</h2>
         <p>

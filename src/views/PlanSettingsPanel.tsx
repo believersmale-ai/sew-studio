@@ -21,7 +21,7 @@ import { PLANS, type PlanKey } from "@/lib/plans";
 
 interface PlanRequest {
   id: string;
-  requestedPlan: PlanKey;
+  requestedPlan: PlanKey | "starter";
   status: "pending" | "approved" | "declined";
   message: string;
   createdAt: string;
@@ -143,12 +143,16 @@ export function PlanSettingsPanel() {
           }`}
         >
           <p className="font-semibold capitalize">
-            {request.status === "pending"
+            {request.requestedPlan === "starter"
+              ? "Previous plan proposal paused"
+              : request.status === "pending"
               ? `${PLANS[request.requestedPlan].name} upgrade request under review`
               : `${PLANS[request.requestedPlan].name} request ${request.status}`}
           </p>
           <p className="mt-1 text-xs opacity-80">
-            {request.status === "pending"
+            {request.requestedPlan === "starter"
+              ? "This previous request is retained for reference. Contact the administrator if it is still pending; your available plan choices are below."
+              : request.status === "pending"
               ? "A platform administrator will review your request. You can continue using your current plan in the meantime."
               : `Updated ${new Date(request.updatedAt).toLocaleDateString()}.`}
           </p>

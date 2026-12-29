@@ -5,6 +5,7 @@ import { getPool } from "@/lib/db/pool";
 import { getTenant } from "@/lib/db/session";
 import { studioSessionNotIdle } from "@/lib/db/studio-session-idle";
 import { cookies } from "next/headers";
+import {activeStudioFactor} from "../studio-mfa.server";
 
 export const BINDER_COOKIE = "__Host-sew_alt_intent";
 export const sha = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -12,7 +13,7 @@ export const token = () => randomBytes(32).toString("base64url");
 export const handle = (userId: string) => Buffer.from(sha("sewsiness-studio-passkey:" + userId), "hex");
 export const cookieOptions = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" };
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
-export type Kind = "google-login" | "google-link" | "passkey-login" | "passkey-enroll";
+export type Kind = "google-login" | "google-link" | "google-register" | "passkey-login" | "passkey-enroll";
 type Proof = { user_id: string; credential_version: string; session_hash: string };
 export type Intent = {
   kind: Kind; challenge: string; verifier: string | null;
@@ -48,7 +49,7 @@ export async function reserveAttempt(request: Request) {
 // Same lock order as password change/recovery. Alternate sign-in must never
 // bypass suspension, forced password replacement, or deactivation.
 export async function lockAccount(db: PoolClient, userId: string) {
-  const u = await db.query("select email from auth.users where id=$1 and (banned_until is null or banned_until<=now()) for update", [userId]);
+  const u = await db.query("select email from auth.users where id=$1 and not studio_activation_pending and (banned_until is null or banned_until<=now()) for update", [userId]);
   if (u.rowCount !== 1) throw new Error("unavailable");
   const c = await db.query("select password_hash from private.credentials where user_id=$1 and must_change_password is false for share", [userId]);
   if (c.rowCount !== 1) throw new Error("unavailable");
@@ -132,8 +133,9 @@ export async function newSession(db: PoolClient, userId: string) {
   // Called only inside the same transaction after account and provider proof
   // are verified while holding the account lock. Uses existing session system.
   const value = token();
-  await db.query("insert into private.sessions(token_hash,user_id,expires_at) values($1,$2,now()+interval '1 day')",[sha(value),userId]);
-  return value;
+  const factor=await activeStudioFactor(db,userId);
+  await db.query("insert into private.sessions(token_hash,user_id,expires_at,studio_mfa_pending,studio_mfa_version) values($1,$2,now()+case when $3 then interval '5 minutes' else interval '1 day' end,$3,$4)",[sha(value),userId,!!factor,factor?.version??null]);
+  return {token:value,pending:!!factor};
 }
 export async function writeSession(value: string) {
   (await cookies()).set(SESSION_COOKIE,value,cookieOptions);

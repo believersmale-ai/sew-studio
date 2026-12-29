@@ -2,6 +2,7 @@
 
 import { useEffect,useState } from "react";
 import { Fingerprint } from "lucide-react";
+import GoogleIcon from "../GoogleIcon";
 import { browserSupportsWebAuthn,startAuthentication,startRegistration } from "@simplewebauthn/browser";
 import type { PublicKeyCredentialRequestOptionsJSON,PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/browser";
 import { PremiumButton } from "./PremiumButton";
@@ -44,14 +45,14 @@ export function AlternativeSignIn({disabled=false}:{disabled?:boolean}){
       if(google){googleRedirect((await post({action:"google-login"})).url);return;}
       const start=await post({action:"passkey-login"}) as {state:string;options:PublicKeyCredentialRequestOptionsJSON};
       const response=await startAuthentication({optionsJSON:start.options});
-      await post({action:"passkey-login-finish",state:start.state,response});
-      window.location.assign("/app");
+      const result=await post({action:"passkey-login-finish",state:start.state,response});
+      window.location.assign(result.mfaRequired?"/app?signin=mfa-required":"/app");
     }catch{setError("Sign-in could not be completed. Try again or use your password.");setBusy(false);}
   }
   const style="min-h-11 w-full rounded-xl border border-[#E8DADD] bg-white px-3 text-sm font-medium text-[#2F151B] hover:bg-[#FCF5F6] disabled:opacity-60";
   return <div className="mt-4 space-y-2">
     <div className="flex items-center gap-3 text-xs text-stone-500 max-sm:text-white"><span className="h-px flex-1 bg-[#E8DADD] max-sm:bg-white/30"/>or<span className="h-px flex-1 bg-[#E8DADD] max-sm:bg-white/30"/></div>
-    {flags?.google&&<button type="button" className={style} disabled={busy||disabled} onClick={()=>void run(true)}>Continue with Google</button>}
+    {flags?.google&&<button type="button" className={style+" flex items-center justify-center gap-2"} disabled={busy||disabled} onClick={()=>void run(true)}><GoogleIcon className="size-5"/>Continue with Google</button>}
     {passkey&&<button type="button" className={style+" flex items-center justify-center gap-2"} disabled={busy||disabled} onClick={()=>void run(false)}><Fingerprint className="size-5" aria-hidden/>Sign in with a passkey</button>}
     <p className="text-xs text-stone-500 max-sm:text-white/85">Set up these sign-in methods first in your profile.</p>
     {error&&<p role="alert" className="rounded-lg bg-white px-3 py-2 text-sm text-[#800020]">{error}</p>}
@@ -65,7 +66,7 @@ export function AlternativeSignInSettings(){
     status(true).then(s=>{if(active)setInfo(s);}).catch(()=>{});
     return()=>{active=false;};
   },[]);
-  if(!info?.google&&!info?.passkeys)return null;
+  if(!info?.google&&!info?.passkeys&&!info?.keys?.length)return null;
   const passkeySupported=browserSupportsWebAuthn();
   async function run(action:string,id?:string){
     if(!password||busy)return;
@@ -96,11 +97,19 @@ export function AlternativeSignInSettings(){
       {info.linked&&<PremiumButton type="button" size="sm" variant="outline" disabled={!password||busy} onClick={()=>void run("google-unlink")}>Unlink Google</PremiumButton>}
       </div>
     </div>}
-    {info.passkeys&&<div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Passkeys</p><p className="text-xs text-stone-600">{passkeySupported?"Use a supported device to set up a passkey.":"Use a supported browser to add a passkey."}</p></div>
-      {passkeySupported&&<PremiumButton type="button" size="sm" variant="outline" disabled={!password||busy||(info.keys?.length??0)>=10} onClick={()=>void run("passkey-enroll")}>Add passkey</PremiumButton>}</div>
+    {(info.passkeys||!!info.keys?.length)&&<div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Passkeys</p><p className="text-xs text-stone-600">{!info.passkeys?"Passkey sign-in is unavailable for this account. You can still remove old passkeys.":passkeySupported?"Use a supported device to set up a passkey.":"Use a supported browser to add a passkey."}</p></div>
+      {info.passkeys&&passkeySupported&&<PremiumButton type="button" size="sm" variant="outline" disabled={!password||busy||(info.keys?.length??0)>=10} onClick={()=>void run("passkey-enroll")}>Add passkey</PremiumButton>}</div>
       {info.keys?.map((key,i)=><div className="flex items-center justify-between gap-3 border-t border-[#EEDFE3] pt-2" key={key.id}><div><p className="text-sm font-medium">Passkey {i+1}</p><p className="text-xs text-stone-600">Added {new Date(key.createdAt).toLocaleDateString()}{!key.current?" · Replace after password change":""}</p></div><PremiumButton type="button" size="sm" variant="outline" disabled={!password||busy} onClick={()=>void run("passkey-remove",key.id)}>Remove</PremiumButton></div>)}
     </div>}
     {message&&<p role="status" className="text-sm text-[#650019]">{message}</p>}
   </section>;
+}
+
+export function GoogleRegistrationOption({onVerified,disabled=false}:{onVerified:(email:string|null)=>void;disabled?:boolean}){
+ const [flag,setFlag]=useState(false),[verified,setVerified]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ useEffect(()=>{if(!availableBrowser())return;let active=true;fetch(PATH+"?signup=1",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{if(active&&data){setFlag(data.googleRegistration===true);if(typeof data.email==="string"){setVerified(data.email);onVerified(data.email);}}}).catch(()=>{});return()=>{active=false;};},[onVerified]);
+ if(!flag)return null;
+ async function run(){setBusy(true);setMessage("");try{if(verified){await post({action:"google-register-cancel"});setVerified(null);onVerified(null);}else{googleRedirect((await post({action:"google-register"})).url);return;}}catch{setMessage("Could not complete Google verification. Use email registration or try again.");}finally{setBusy(false);}}
+ return <div className="mt-3 rounded-xl border border-[#EEDFE3] bg-white p-3">{verified?<div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-[#2F151B]">Google email verified</p><p className="break-all text-xs text-stone-600">{verified}</p></div><button type="button" disabled={busy||disabled} className="min-h-11 text-sm font-semibold text-[#800020]" onClick={run}>Use email instead</button></div>:<button type="button" disabled={busy||disabled} onClick={run} className="min-h-11 w-full rounded-lg border border-[#E8DADD] px-3 text-sm font-semibold text-[#2F151B] flex items-center justify-center gap-2"><GoogleIcon className="size-5"/>Continue with Google</button>}<p className="mt-2 text-xs text-stone-600">Complete all studio details and create a password for account recovery.</p>{message&&<p role="alert" className="text-xs text-[#800020]">{message}</p>}</div>;
 }

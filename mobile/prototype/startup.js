@@ -1,4 +1,5 @@
 "use strict";
+import {requestNative} from "./platform.js";
 const connection = document.getElementById("connection");
 const panel = document.getElementById("connection-panel");
 const button = document.getElementById("check");
@@ -19,7 +20,7 @@ async function updateConnection() {
   connection.textContent = "Checking connection…";
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch("https://www.sewsiness.com/api/native/health", {
+    const response = await requestNative("https://www.sewsiness.com/api/native/health", {
       credentials: "omit", cache: "no-store", redirect: "error", signal: controller.signal
     });
     if (!response.ok) throw new Error("Unavailable");

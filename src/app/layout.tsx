@@ -9,6 +9,8 @@ import "./globals.css";
 import "./atelier-refinement.css";
 import "./atelier-motion.css";
 import "./atelier-soft-surfaces.css";
+import "./studio-professional.css";
+import "./studio-disclosures.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { MobileViewport } from "@/components/MobileViewport";

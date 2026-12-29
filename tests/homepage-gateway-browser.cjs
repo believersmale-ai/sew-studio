@@ -10,6 +10,16 @@ assert.equal(base.hostname, "127.0.0.1");
    const page=await browser.newPage({viewport:{width,height:850},reducedMotion:"reduce",serviceWorkers:"block"});
    try {
     await page.route("**/*",route=>new URL(route.request().url()).origin===base.origin&&["GET","HEAD"].includes(route.request().method())?route.continue():route.abort());
+    // Register before hydration so the real native hashchange can be held
+    // exactly once, reproducing a user who closes before that event arrives.
+    await page.addInitScript(()=>{
+      window.addEventListener("hashchange",event=>{
+        if (!window.__gatewayHoldHash || !event.newURL.endsWith("#app")) return;
+        window.__gatewayHoldHash=false;
+        window.__gatewayHeldHash={oldURL:event.oldURL,newURL:event.newURL};
+        event.stopImmediatePropagation();
+      },true);
+    });
     const visit=async path=>{await page.goto("about:blank");const r=await page.goto(new URL(path,base).href,{waitUntil:"domcontentloaded"});assert.equal(r.status(),200);await page.locator("h1").waitFor();await page.evaluate(()=>document.fonts.ready);};
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+"px overflow");
     const open=async id=>{await page.waitForFunction(id=>document.querySelector("#"+id+" > details")?.open,id);};
@@ -29,13 +39,30 @@ assert.equal(base.hostname, "127.0.0.1");
      assert.equal(await menu.evaluate(el=>el===document.activeElement),true);
     }
     // Native gateway, same hash after manually closing, back and forward.
+    await page.evaluate(()=>{window.__gatewayHoldHash=true;});
     await gate.getByRole("link",{name:/Studio management/}).click();
     await open("app");
+    await page.waitForFunction(()=>Boolean(window.__gatewayHeldHash));
     assert.equal(await page.evaluate(()=>location.hash),"#app");
     await page.locator("#app summary").press("Enter");
     await page.waitForFunction(()=>!document.querySelector("#app > details").open);
+    // Release the exact delayed native event after the visitor's close.
+    await page.evaluate(()=>window.dispatchEvent(new HashChangeEvent("hashchange",window.__gatewayHeldHash)));
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    assert.equal(await page.locator("#app > details").evaluate(el=>el.open),false,"delayed hashchange cannot undo a native keyboard close");
     await gate.getByRole("link",{name:/Studio management/}).click();
     await open("app");
+    for (const key of ["Enter","Space","Enter"]) {
+      await page.locator("#app summary").press(key);
+      await page.waitForFunction(()=>!document.querySelector("#app > details").open);
+      // Check that asynchronous scrolling or navigation cannot reopen it.
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      assert.equal(await page.locator("#app > details").evaluate(el=>el.open),false,"manual close must remain closed");
+      const historyLength=await page.evaluate(()=>history.length);
+      await gate.getByRole("link",{name:/Studio management/}).click();
+      await open("app");
+      assert.equal(await page.evaluate(()=>history.length),historyLength,"same-fragment navigation must not add history");
+    }
     await gate.getByRole("link",{name:/Business resources/}).click();
     await open("products");
     assert.equal(await page.evaluate(()=>location.hash),"#products");

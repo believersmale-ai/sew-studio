@@ -92,7 +92,7 @@ interface ShopDetail extends Omit<ShopSummary, "userCount" | "orderCount"> {
   trialEndsAt: string;
   latestPlanRequest: {
     id: string;
-    requestedPlan: "pro" | "enterprise";
+    requestedPlan: "starter" | "pro" | "enterprise";
     status: "pending" | "approved" | "declined";
     message: string;
     createdAt: string;
@@ -146,6 +146,8 @@ function AdminLogin({ onLoggedIn }: { onLoggedIn: (admin: AdminProfile) => void 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [mfaRequired,setMfaRequired]=useState(false);
+  const [factorCode,setFactorCode]=useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -155,11 +157,14 @@ function AdminLogin({ onLoggedIn }: { onLoggedIn: (admin: AdminProfile) => void 
     setError("");
     setLoading(true);
     try {
-      const result = await apiPost<{ admin: AdminProfile }>("/api/admin-auth/login", {
+      const result = await apiPost<{ admin?: AdminProfile; mfaRequired?:boolean }>("/api/admin-auth/login", {
         email: email.trim().toLowerCase(),
         password,
+        ...(mfaRequired?{factorCode}:{}),
       });
-      setPassword("");
+      if(result.mfaRequired){setMfaRequired(true);return;}
+      if(!result.admin)throw Error("Sign-in unavailable");
+      setPassword("");setFactorCode("");
       onLoggedIn(result.admin);
     } catch (err) {
       setError(apiErrorMessage(err, "Unable to sign in. Check your credentials and try again."));
@@ -220,6 +225,7 @@ function AdminLogin({ onLoggedIn }: { onLoggedIn: (admin: AdminProfile) => void 
                 <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} className="absolute right-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-[#85757D] transition hover:bg-[#F7EFF2] hover:text-[#650D2C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#800020]">{showPassword ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}</button>
               </div>
             </div>
+            {mfaRequired && <div><label htmlFor="admin-factor-code" className="mb-2 block text-sm font-semibold text-[#493A40]">Authenticator or recovery code</label><input id="admin-factor-code" required type="text" maxLength={80} autoComplete="one-time-code" value={factorCode} onChange={event=>setFactorCode(event.target.value)} className="h-12 w-full rounded-xl border border-[#E6DCE0] bg-white px-4 text-sm text-[#351322]"/><p className="mt-2 text-xs text-[#7E7479]">Enter the six-digit code from your authenticator, or an unused recovery code.</p></div>}
             <div className="flex justify-end"><a href="/admin/forgot-password" className="text-sm font-semibold text-[#720D31] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#720D31]">Forgot password?</a></div>
             {error && <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-5 text-red-800"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</div>}
             <button type="submit" disabled={loading} className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#720D31] px-5 text-sm font-semibold text-white shadow-[0_12px_24px_-14px_rgba(114,13,49,.7)] transition hover:bg-[#570D29] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#E9C68D] disabled:cursor-wait disabled:opacity-60">{loading ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-[18px]" />}{loading ? "Signing in securely…" : "Sign in to platform"}{!loading && <ArrowRight className="ml-auto size-4" />}</button>
@@ -642,9 +648,9 @@ function ShopDetailPanel({ shopId, onClose, onChanged, canExtendTrial }: { canEx
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Submitted {formatDate(shop.latestPlanRequest.createdAt)}. Plan approval does not verify payment.
+              Submitted {formatDate(shop.latestPlanRequest.createdAt)}. {shop.latestPlanRequest.requestedPlan==="starter" ? "This plan proposal is paused. Decline this request to let the owner choose an available plan." : "Plan approval does not verify payment."}
             </p>
-            {canExtendTrial && shop.latestPlanRequest.status==="pending" && <div className="mt-3 flex flex-wrap gap-2">{(["approve","decline"] as const).map(action=><button key={action} type="button" disabled={saving} onClick={async()=>{if(saving||!window.confirm(action==="approve"?"Approve this request and activate the requested plan? Payment must be verified separately.":"Decline this request without changing the current plan?"))return;setSaving(true);setError("");try{await apiPatch(`/api/admin/shops/${shopId}`,{reviewUpgrade:action,requestId:shop.latestPlanRequest?.id});const refreshed=await apiGet<ShopDetail>(`/api/admin/shops/${shopId}`);setShop(refreshed);setPlan(refreshed.plan);onChanged();}catch(err){setError(apiErrorMessage(err,"Could not review request. Refresh before retrying."));}finally{setSaving(false);}}} className={`rounded-lg border px-3 py-2 text-sm font-semibold capitalize disabled:opacity-50 ${action==="approve"?"bg-[#800020] text-white":"bg-white text-slate-700"}`}>{action}</button>)}</div>}
+            {canExtendTrial && shop.latestPlanRequest.status==="pending" && <div className="mt-3 flex flex-wrap gap-2">{(["approve","decline"] as const).filter(action=>action!=="approve" || shop.latestPlanRequest?.requestedPlan!=="starter").map(action=><button key={action} type="button" disabled={saving} onClick={async()=>{if(saving||!window.confirm(action==="approve"?"Approve this request and activate the requested plan? Payment must be verified separately.":"Decline this request without changing the current plan?"))return;setSaving(true);setError("");try{await apiPatch(`/api/admin/shops/${shopId}`,{reviewUpgrade:action,requestId:shop.latestPlanRequest?.id});const refreshed=await apiGet<ShopDetail>(`/api/admin/shops/${shopId}`);setShop(refreshed);setPlan(refreshed.plan);onChanged();}catch(err){setError(apiErrorMessage(err,"Could not review request. Refresh before retrying."));}finally{setSaving(false);}}} className={`rounded-lg border px-3 py-2 text-sm font-semibold capitalize disabled:opacity-50 ${action==="approve"?"bg-[#800020] text-white":"bg-white text-slate-700"}`}>{action}</button>)}</div>}
             {shop.latestPlanRequest.message && (
               <p className="mt-2 rounded-lg bg-white/70 p-2 text-xs leading-relaxed text-slate-600">{shop.latestPlanRequest.message}</p>
             )}
@@ -678,7 +684,7 @@ function DelegateHome({ admin, onLogout }: { admin: AdminProfile; onLogout: () =
           {areas.map((a) => (
             <li key={a.key}><a href={a.href} className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-[#800020]/40 hover:shadow-md"><span className="block font-semibold text-slate-900">{a.label}</span><span className="mt-1 block text-sm text-slate-500">{a.hint}</span></a></li>
           ))}
-          <li><a href="/admin/team" className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-[#800020]/40 hover:shadow-md"><span className="block font-semibold text-slate-900">My password</span><span className="mt-1 block text-sm text-slate-500">Change your sign-in password</span></a></li>
+          <li><a href="/admin/security" className="block rounded-2xl border border-slate-200 bg-white p-4"><span className="block font-semibold text-slate-900">Account security</span><span className="mt-1 block text-sm text-slate-500">Manage optional two-step verification</span></a></li><li><a href="/admin/team" className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-[#800020]/40 hover:shadow-md"><span className="block font-semibold text-slate-900">My password</span><span className="mt-1 block text-sm text-slate-500">Change your sign-in password</span></a></li>
         </ul>
         {areas.length === 0 && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">No areas have been given to you yet. Ask the main administrator.</p>}
         <button type="button" onClick={signOut} className="mt-8 text-sm font-medium text-[#800020] hover:underline">Sign out</button>
