@@ -10,3 +10,17 @@ export function authConfig() {
   const googleRegistration=google&&process.env.SEW_GOOGLE_REGISTRATION_ENABLED==="1";
   return { google, googleRegistration, passkeys, googleId, googleSecret, origin: CANONICAL_AUTH_ORIGIN, rpID: "www.sewsiness.com" };
 }
+
+
+// An explicitly configured pilot is fail-closed. Removing both variables is
+// the only way to return to the separately approved global passkey behavior.
+// Never expose this list from a public API or send it to the client.
+const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function passkeyPilotEligible(userId: string, env: NodeJS.ProcessEnv=process.env): boolean {
+  const mode=env.SEW_PASSKEY_PILOT_MODE, raw=env.SEW_PASSKEY_PILOT_USER_IDS;
+  if(mode===undefined&&raw===undefined)return true;
+  if(mode!=="1"||!raw||raw.length>1800||!USER_ID.test(userId))return false;
+  const ids=raw.split(",").map(id=>id.trim().toLowerCase());
+  if(ids.length>40||ids.some(id=>!USER_ID.test(id)))return false;
+  return ids.includes(userId.toLowerCase());
+}

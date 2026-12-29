@@ -66,7 +66,7 @@ export function AlternativeSignInSettings(){
     status(true).then(s=>{if(active)setInfo(s);}).catch(()=>{});
     return()=>{active=false;};
   },[]);
-  if(!info?.google&&!info?.passkeys)return null;
+  if(!info?.google&&!info?.passkeys&&!info?.keys?.length)return null;
   const passkeySupported=browserSupportsWebAuthn();
   async function run(action:string,id?:string){
     if(!password||busy)return;
@@ -97,9 +97,9 @@ export function AlternativeSignInSettings(){
       {info.linked&&<PremiumButton type="button" size="sm" variant="outline" disabled={!password||busy} onClick={()=>void run("google-unlink")}>Unlink Google</PremiumButton>}
       </div>
     </div>}
-    {info.passkeys&&<div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Passkeys</p><p className="text-xs text-stone-600">{passkeySupported?"Use a supported device to set up a passkey.":"Use a supported browser to add a passkey."}</p></div>
-      {passkeySupported&&<PremiumButton type="button" size="sm" variant="outline" disabled={!password||busy||(info.keys?.length??0)>=10} onClick={()=>void run("passkey-enroll")}>Add passkey</PremiumButton>}</div>
+    {(info.passkeys||!!info.keys?.length)&&<div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Passkeys</p><p className="text-xs text-stone-600">{!info.passkeys?"Passkey sign-in is unavailable for this account. You can still remove old passkeys.":passkeySupported?"Use a supported device to set up a passkey.":"Use a supported browser to add a passkey."}</p></div>
+      {info.passkeys&&passkeySupported&&<PremiumButton type="button" size="sm" variant="outline" disabled={!password||busy||(info.keys?.length??0)>=10} onClick={()=>void run("passkey-enroll")}>Add passkey</PremiumButton>}</div>
       {info.keys?.map((key,i)=><div className="flex items-center justify-between gap-3 border-t border-[#EEDFE3] pt-2" key={key.id}><div><p className="text-sm font-medium">Passkey {i+1}</p><p className="text-xs text-stone-600">Added {new Date(key.createdAt).toLocaleDateString()}{!key.current?" · Replace after password change":""}</p></div><PremiumButton type="button" size="sm" variant="outline" disabled={!password||busy} onClick={()=>void run("passkey-remove",key.id)}>Remove</PremiumButton></div>)}
     </div>}
     {message&&<p role="status" className="text-sm text-[#650019]">{message}</p>}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getTenant } from "@/lib/db/session";
 import { getPool } from "@/lib/db/pool";
-import { authConfig } from "@/lib/alternative-auth/config";
+import { authConfig, passkeyPilotEligible } from "@/lib/alternative-auth/config";
 import { googleStart } from "@/lib/alternative-auth/google";
 import {pendingGoogleSignup,clearGoogleSignup} from "@/lib/alternative-auth/google-signup";
 import { passkeyStart, passkeyFinish } from "@/lib/alternative-auth/passkeys";
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
       `select p.credential_id as id,p.created_at as "createdAt",p.last_used_at as "lastUsedAt",
        p.credential_version=encode(digest(c.password_hash,'sha256'),'hex') as current
        from private.studio_passkeys p join private.credentials c on c.user_id=p.user_id where p.user_id=$1 order by p.created_at desc`,[tenant.userId]);
-    return reply({google:cfg.google,passkeys:cfg.passkeys,linked:!!rows[0]?.linked,googleCurrent:!!rows[0]?.current,keys:passkeys.rows});
+    return reply({google:cfg.google,passkeys:cfg.passkeys&&passkeyPilotEligible(tenant.userId),linked:!!rows[0]?.linked,googleCurrent:!!rows[0]?.current,keys:cfg.passkeys?passkeys.rows:[]});
   } catch {return reply({error:"Sign-in settings unavailable."},503);}
 }
 export async function POST(request: Request) {
