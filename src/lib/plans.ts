@@ -1,5 +1,7 @@
 import { MENU_DEFINITIONS, ACADEMY_MENU_KEYS, type MenuKey } from "@/lib/menu-config";
 
+import { TRIAL_DURATION, TRIAL_MONTHS } from "@/lib/studio-trial";
+
 export type PlanKey = "trial" | "pro" | "enterprise";
 
 export interface PlanDefinition {
@@ -32,20 +34,7 @@ const proFeatures = [
   "projection",
 ] as const satisfies readonly MenuKey[];
 
-/** Length of the free trial, counted from each studio's own sign-up date. */
-export const TRIAL_MONTHS = 2;
-
-/** The moment a trial that began at `start` runs out: two calendar months on. */
-export function trialEndDate(start: Date = new Date()): Date {
-  const end = new Date(start.getTime());
-  const day = end.getUTCDate();
-  end.setUTCDate(1);
-  end.setUTCMonth(end.getUTCMonth() + TRIAL_MONTHS);
-  // Clamp 31 Dec -> end of Feb etc. rather than spilling into the next month.
-  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
-  end.setUTCDate(Math.min(day, lastDay));
-  return end;
-}
+export { TRIAL_MONTHS, trialEndDate } from "@/lib/studio-trial";
 
 const allFeatures = MENU_DEFINITIONS.map(({ key }) => key) as readonly MenuKey[];
 
@@ -53,13 +42,13 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
   trial: {
     key: "trial",
     name: "Trial",
-    summary: "Two months with every feature of Pro and Enterprise, so you see the whole app.",
+    summary: `${TRIAL_DURATION[0].toUpperCase() + TRIAL_DURATION.slice(1)} with every feature of Pro and Enterprise, so you see the whole app.`,
     maxMembers: null,
     // The trial opens everything. Pro and Enterprise are what you choose,
-    // and pay for, once the two months are up.
+    // and pay for, once the trial ends.
     features: allFeatures,
     highlights: [
-      "2 months, starting the day you sign up",
+      `${TRIAL_MONTHS} months, starting the day you sign up`,
       "Every Pro and Enterprise feature included",
       "Unlimited studio members while you try",
     ],
@@ -72,7 +61,7 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
     features: proFeatures,
     highlights: [
       "Customers, orders, board, fittings and tasks",
-      "Payments, True Costing, quotes, Style Assist and Business Projection",
+      "Finance, true cost, quotes, Style Assist and Business Projection",
       "Up to 10 studio members",
     ],
   },
@@ -97,12 +86,13 @@ export function normalizePlan(value: string | null | undefined): PlanKey {
 
 export function getPlanEntitlements(
   value: string | null | undefined,
-  trialEndsAt: string | null | undefined,
+  trialEndsAt: string | Date | null | undefined,
   now = new Date(),
-  academyPaidUntil?: string | null
+  academyPaidUntil?: string | Date | null
 ) {
   const plan = normalizePlan(value);
-  const expiry = trialEndsAt ? Date.parse(trialEndsAt) : Number.NaN;
+  const time = (date?: string | Date | null) => date instanceof Date ? date.getTime() : date ? Date.parse(date) : Number.NaN;
+  const expiry = time(trialEndsAt);
   const trialExpired =
     plan === "trial" && (!Number.isFinite(expiry) || expiry <= now.getTime());
   const daysRemaining =
@@ -110,7 +100,7 @@ export function getPlanEntitlements(
       ? Math.max(0, Math.ceil((expiry - now.getTime()) / 86_400_000))
       : null;
 
-  const academyAddonActive = plan === "pro" && !!academyPaidUntil && Date.parse(academyPaidUntil) > now.getTime();
+  const academyAddonActive = plan === "pro" && !!academyPaidUntil && time(academyPaidUntil) > now.getTime();
   const writable = academyAddonActive ? [...new Set([...PLANS[plan].features,...ACADEMY_MENU_KEYS])] : PLANS[plan].features;
   return {
     academyAddonActive,

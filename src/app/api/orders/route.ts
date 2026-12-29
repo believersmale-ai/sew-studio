@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/db/database.types";
 import { getTenant } from "@/lib/db/session";
-import { serializeOrder } from "@/lib/db/serializers";
+import { studioDataAccess, scopedOrder } from "@/lib/studio-data-access";
 import { saveStudioOrder } from "@/lib/save-studio-order";
 
 const ORDER_SELECT =
@@ -19,7 +19,10 @@ export async function GET(req: NextRequest) {
   const ctx = await getTenant();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const canSeeAll = ctx.role === "madam" || ctx.role === "trainer";
+  const policy = await studioDataAccess(ctx);
+  const key = req.nextUrl.searchParams.get("scope") === "board" ? "board" : "orders";
+  if (!policy?.access(key).view) return NextResponse.json({error:"Order access is not enabled."},{status:403});
+  const canSeeAll = policy.allOrders;
   let query = ctx.db
     .from("orders")
     .select(ORDER_SELECT)
@@ -44,7 +47,7 @@ export async function GET(req: NextRequest) {
   // .order() on nested payments/fittings isn't available via the top-level
   // query builder for embedded resources, so sort them client-side.
   const result = (orders as unknown as OrderRow[]).map((o) =>
-    serializeOrder({
+    scopedOrder({
       ...o,
       payments: [...(o.payments ?? [])].sort(
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
@@ -52,9 +55,9 @@ export async function GET(req: NextRequest) {
       fittings: [...(o.fittings ?? [])].sort(
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
       ),
-    })
+    },policy)
   );
-  return NextResponse.json(result);
+  return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
 }
 
 export async function POST(req: NextRequest) {

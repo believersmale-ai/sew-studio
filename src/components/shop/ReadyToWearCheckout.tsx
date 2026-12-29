@@ -120,13 +120,17 @@ export function ReadyToWearCheckout({
                 </div>
                 <p className="mt-2 text-xs leading-5 text-[#654D56]">{method === "manual" ? "Get verified payment details from the atelier after placing your order. The atelier will confirm receipt." : "You’ll continue to Paystack to pay. Enter an email address above."}</p>
               </fieldset>
+              <aside className="rounded-md border border-[#EADDE0] p-3 text-xs leading-5 text-[#654D56]">
+                Confirm delivery timing, any delivery charge, and the return policy with the atelier before ordering.
+                {" "}<a href="/terms#ready-to-wear" target="_blank" rel="noopener noreferrer" className="font-semibold underline">Order terms</a>
+                {" · "}<a href="/privacy#ready-to-wear" target="_blank" rel="noopener noreferrer" className="font-semibold underline">Order privacy</a>
+              </aside>
             </div>
           </div>
           <div className="sticky bottom-0 z-10 flex flex-col gap-2 border-t border-[#DCC9CE] bg-[#FFFCFA] px-4 pt-2 pb-[max(.65rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-3">
             <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-[#35121D]">
-              <span>Order total</span>
+              <span>Garment subtotal</span>
               <output aria-live="polite" className="text-lg font-semibold tabular-nums">{money(Number(product.price) * (quantity || 1))}</output>
-              <span className="text-xs text-[#654D56]">Delivery included</span>
             </div>
             <button type="submit" disabled={busy || !chosen || !Number.isInteger(quantity) || quantity < 1 || quantity > maxQuantity} className="min-h-11 rounded-md bg-[#800020] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] disabled:opacity-55">
               {busy ? "Submitting…" : method === "manual" ? "Place order" : "Continue to Paystack"}

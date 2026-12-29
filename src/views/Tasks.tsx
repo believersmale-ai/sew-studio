@@ -53,6 +53,7 @@ import { isOverdue, PRIORITY_LEVELS, shortDate, todayISO } from "@/lib/format";
 import type { Order, Task, User } from "@/lib/types";
 import type { ManualStaff } from "@/lib/manual-staff";
 import { useNav } from "@/stores/nav";
+import { validAssistantDay } from "@/lib/studio-assistant-dialogue";
 import { useAuth } from "@/stores/auth";
 import { useRole } from "@/stores/role";
 import { cn } from "@/lib/utils";
@@ -157,6 +158,8 @@ function LetterGradeBadge({ pct }: { pct: number }) {
 
 export default function Tasks() {
   const go = useNav((s) => s.go);
+  const entryAttention = useNav(s => s.params.attention === "1" ? s.selectedId : null);
+  const [attentionId, setAttentionId] = useState(entryAttention);
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isTrainee = useRole((s) => s.isTrainee);
@@ -175,15 +178,32 @@ export default function Tasks() {
   // Trainees are read-only (status set by mentor). Everyone else can move tasks.
   const canChangeStatus = !traineeMode;
 
+  const assistantParams = useNav(s => s.params);
+  const assistantNew = ownerMode && assistantParams.assistantNewTask === "1";
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [assistantPrefill,setAssistantPrefill]=useState<{title:string;dueDate:string}|undefined>();
+  useEffect(()=>{
+    if(!assistantNew)return;
+    setAssistantPrefill({title:assistantParams.assistantTaskTitle==="Fitting"?"Fitting":"",dueDate:validAssistantDay(assistantParams.assistantTaskDueDate)});
+    setDialogOpen(true);
+  },[assistantNew,assistantParams]);
   const [gradeDialogTask, setGradeDialogTask] = useState<TaskWithRelations | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<TaskWithRelations | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<TaskWithRelations | null>(null);
   const [search,setSearch]=useState("");
-  const [deadline,setDeadline]=useState("all");
+  const entryDeadline = useNav(s => s.params.deadline) === "overdue" ? "overdue" : "all";
+  const [deadline,setDeadline]=useState(entryDeadline);
+  useEffect(() => setDeadline(entryDeadline), [entryDeadline]);
   const [workType, setWorkType] = useState<"all"|"staff"|"trainee">("all");
   const [staffFilter, setStaffFilter] = useState<string>("All");
   const [priorityFilter, setPriorityFilter] = useState<string>("All Priority");
+  useEffect(() => {
+    setAttentionId(entryAttention);
+    if (entryAttention) {
+      setSearch(""); setDeadline("all"); setStaffFilter("All");
+      setWorkType("all"); setPriorityFilter("All Priority");
+    }
+  }, [entryAttention]);
 
   const { data: tasks = [], isLoading, isError, refetch } = useQuery<TaskWithRelations[]>({
     queryKey: ["tasks"],
@@ -254,6 +274,7 @@ export default function Tasks() {
 
   const filtered = useMemo(() => {
     return scopedTasks.filter((t) => {
+      if (attentionId && t.id !== attentionId) return false;
       if (staffFilter !== "All") {
         const assignee=t.manualStaffId?"manual:"+t.manualStaffId:t.staff?.id;
         if (staffFilter === "Unassigned" && assignee) return false;
@@ -267,7 +288,7 @@ export default function Tasks() {
       if(deadline==="missing" && (t.status==="Done"||t.dueDate))return false;
       return true;
     });
-  }, [scopedTasks, staffFilter, priorityFilter, search, deadline]);
+  }, [scopedTasks, staffFilter, priorityFilter, search, deadline, attentionId]);
 
   const grouped = useMemo(() => {
     const map: Record<ColumnStatus, TaskWithRelations[]> = {
@@ -323,7 +344,7 @@ export default function Tasks() {
       toast.success("Task created");
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      setDialogOpen(false);
+      setDialogOpen(false);setAssistantPrefill(undefined);
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -396,6 +417,14 @@ export default function Tasks() {
   });
 
   const showFilters = !traineeMode && staffOptions.length > 0;
+  const filtersActive = !!attentionId || search.trim() !== "" || deadline !== "all" || (showFilters && staffFilter !== "All") || (ownerMode && workType !== "all");
+  function resetFilters() {
+    setAttentionId(null);
+    setSearch("");
+    setDeadline("all");
+    setStaffFilter("All");
+    setWorkType("all");
+  }
 
   const subtitle = traineeMode
     ? "Your practice assignments and graded work from the atelier."
@@ -422,7 +451,7 @@ export default function Tasks() {
         subtitle={subtitle}
         actions={
           canCreate ? (
-            <PremiumButton onClick={() => setDialogOpen(true)} size="md">
+            <PremiumButton onClick={() => {setAssistantPrefill(undefined);setDialogOpen(true);}} size="md">
               <Plus className="w-4 h-4" />
               New task
             </PremiumButton>
@@ -430,10 +459,14 @@ export default function Tasks() {
         }
       />
 
+      {attentionId && <p role="status" className="mb-3 text-sm text-stone-600">Showing task from your daily alert. Clear filters to see all tasks.</p>}
       {ownerMode&&<div className="mb-4 flex flex-wrap gap-2" aria-label="Task type">{(["all","staff","trainee"] as const).map(kind=><button key={kind} type="button" aria-pressed={workType===kind} onClick={()=>{setWorkType(kind);setStaffFilter("All");}} className={cn("min-h-11 rounded-md border px-3 text-sm font-medium",workType===kind?"bg-[#800020] text-white border-[#800020]":"bg-white text-stone-700")}>{kind==="all"?"All work":kind==="staff"?"Staff work":"Trainee assignments"}</button>)}</div>}
       {ownerMode&&manualStaffError&&<p role="alert" className="mb-3 text-sm text-stone-600">Other-studio staff could not load. Refresh to assign them.</p>}
-      <div className="mb-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search tasks" placeholder="Search task, notes or garment" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Task deadline" className="rounded-md border p-2 text-sm" value={deadline} onChange={e=>setDeadline(e.target.value)}><option value="all">All deadlines</option><option value="overdue">Overdue tasks</option><option value="missing">No deadline</option></select></div>
-      <div className="mb-4 flex items-center justify-between gap-2 text-sm text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching tasks`}</span><button type="button" className="min-h-10 text-xs text-[#800020] underline" onClick={()=>{setSearch("");setDeadline("all")}}>Clear search and deadline</button></div>
+      <div className="mb-4 grid gap-2 sm:grid-cols-2"><Input aria-label="Search tasks" placeholder="Search task, notes or garment" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Task deadline" className="min-h-11 w-full rounded-md border bg-white px-3 text-base" value={deadline} onChange={e=>setDeadline(e.target.value)}><option value="all">All deadlines</option><option value="overdue">Overdue tasks</option><option value="missing">No deadline</option></select></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
+        {!isLoading && !isError && <span role="status">{filtered.length} {filtered.length === 1 ? "task" : "tasks"}</span>}
+        {filtersActive && <button type="button" className="min-h-11 text-[#800020] underline" onClick={resetFilters}>Clear filters</button>}
+      </div>
       {/* Premium stat strip */}
       <div data-keep-cols className="grid grid-cols-3 gap-2.5 sm:gap-4 mb-6">
         <PremiumMetric
@@ -605,14 +638,18 @@ export default function Tasks() {
           <EmptyState
             icon={traineeMode ? GraduationCap : ListTodo}
             title={
-              traineeMode
+              filtersActive
+                ? "No tasks match your filters"
+                : traineeMode
                 ? "No assignments yet"
                 : trainerOnlyMode||workType==="trainee"
                 ? "No trainee assignments"
                 : "No tasks yet"
             }
             description={
-              traineeMode
+              filtersActive
+                ? "Try a different search or clear the filters."
+                : traineeMode
                 ? "Your mentor will assign practice work and graded assignments here."
                 : trainerOnlyMode||workType==="trainee"
                 ? "Assign tasks to trainees to start tracking their grades."
@@ -686,7 +723,8 @@ export default function Tasks() {
       {canCreate && (
         <NewTaskDialog
           open={dialogOpen}
-          onOpenChange={setDialogOpen}
+          onOpenChange={(v)=>{setDialogOpen(v);if(!v)setAssistantPrefill(undefined);}}
+          initialDraft={assistantPrefill}
           orders={orders}
           members={assignableMembers}
           manualStaff={ownerMode?manualStaff:[]}
@@ -797,7 +835,7 @@ function TaskCard({
               onClick={onEdit}
               aria-label="Edit task"
               title="Edit task"
-              className="size-11 sm:size-9 rounded-md flex items-center justify-center text-stone-400 hover:text-[#800020] hover:bg-[#800020]/5 transition"
+              className="size-11 rounded-md flex items-center justify-center text-stone-400 hover:text-[#800020] hover:bg-[#800020]/5 transition"
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
@@ -808,7 +846,7 @@ function TaskCard({
               onClick={onDelete}
               aria-label="Delete task"
               title="Delete task"
-              className="size-10 sm:size-7 rounded-md flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition"
+              className="size-11 rounded-md flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -981,7 +1019,9 @@ function NewTaskDialog({
   onSubmit,
   submitting,
   task,
+  initialDraft,
 }: {
+  initialDraft?:{title:string;dueDate:string};
   open: boolean;
   onOpenChange: (v: boolean) => void;
   orders: Order[];
@@ -1009,6 +1049,13 @@ function NewTaskDialog({
     setNotes("");
   };
 
+  useEffect(()=>{
+    if(task)return;
+    // Any new-task dialog opening starts clean, including manual Cancel and
+    // assistant-to-manual re-entry. Do not inherit a previous unsaved draft.
+    reset();
+    if(open&&initialDraft){setTitle(initialDraft.title);setDueDate(initialDraft.dueDate);}
+  },[open,initialDraft,task]);
   useEffect(() => {
     if (!task) return;
     setTitle(task.title);

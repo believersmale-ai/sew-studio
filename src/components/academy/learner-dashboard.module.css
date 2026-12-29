@@ -1,0 +1,44 @@
+.dashboard{max-width:1380px;width:100%;min-width:0;margin:auto;padding:clamp(1rem,3.5vw,3rem);color:#30272a;background:#faf7f5}
+.intro{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:.5rem 1rem;margin-bottom:1.3rem}
+.eyebrow{font-size:.69rem;line-height:1.5;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#800020;margin:0 0 .25rem}
+.intro h1{font-size:clamp(1.7rem,3.2vw,2.5rem);font-weight:700;letter-spacing:-.035em;line-height:1.15;margin:0 0 .35rem}
+.account{font-size:.86rem;color:#5a4e51;overflow-wrap:anywhere}.email{margin-inline-start:.35rem;color:#6f6264}
+.accountActions{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1rem}.streak{display:flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600;color:#800020}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,34%);background:linear-gradient(125deg,#4e0a20,#800020);color:white;border-radius:16px;overflow:hidden;min-width:0}
+.heroContent{min-width:0;padding:clamp(1.3rem,3vw,2.75rem)}
+.heroEyebrow{display:flex;align-items:center;gap:.5rem;color:#eed5a9;font-size:.8rem;font-weight:700;letter-spacing:.06em;margin-bottom:.5rem}
+.hero .heroContent h2{color:#fff;font-size:clamp(1.5rem,3.2vw,2.65rem);font-weight:600;line-height:1.15;letter-spacing:-.035em;max-width:22ch;margin-bottom:.55rem}
+.heroCourse{font-size:1.05rem;font-weight:650;overflow-wrap:anywhere}.heroCopy{color:#f3e3e6;font-size:.88rem;line-height:1.55;max-width:48ch;margin-bottom:1rem}
+.heroArt{position:relative;min-width:0;min-height:100%;overflow:hidden}.heroImage{object-fit:cover;object-position:center 40%}
+.primary,.secondary,.textLink{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;max-width:100%;font-size:.82rem;font-weight:700;text-decoration:none;line-height:1.25;white-space:normal;border-radius:8px}
+.primary{background:#edd4a3;color:#4e0a20;padding:.6rem .85rem}.primary:hover{background:#f4e2bf}
+.secondary{padding:.5rem .7rem;border:1px solid #d8b7c0;color:#800020;background:white}.secondary:hover{background:#f7ecef}
+.textLink{color:#800020;padding:.25rem .15rem}.textLink:hover{text-decoration:underline}
+.primary:focus-visible,.secondary:focus-visible,.textLink:focus-visible{outline:3px solid #bf974b;outline-offset:3px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin:1rem 0 1.75rem}
+.metric{display:flex;align-items:center;gap:.7rem;background:white;border:1px solid #eae0dc;border-radius:11px;padding:1rem;min-width:0}
+.metricIcon,.panelIcon{display:grid;place-items:center;flex-shrink:0;color:#800020;background:#f8eef0;border-radius:9px;width:2.5rem;height:2.5rem}
+.metric strong{display:block;font-size:1.5rem;line-height:1.2;font-weight:700;color:#4e0a20}.metric div span{display:block;font-size:.72rem;line-height:1.35;color:#5a4e51;overflow-wrap:anywhere}
+.workspace{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(285px,1fr);align-items:start;gap:1.3rem}
+.courses,.aside{min-width:0}
+.sectionHeading,.panelHeading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.8rem}
+.sectionHeading h2,.panelHeading h2{font-size:1.35rem;letter-spacing:-.02em;line-height:1.25;font-weight:700;margin:0}
+.courseGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.course{border:1px solid #eae0dc;border-radius:11px;overflow:hidden;background:white;display:flex;flex-direction:column;min-width:0}
+.courseCover{display:block;width:100%;height:124px;object-fit:cover}
+.courseBody{min-width:0;display:flex;flex-direction:column;align-items:start;padding:.9rem;flex:1}
+.done,.inProgress{font-size:.7rem;font-weight:700;border-radius:5px;padding:.25rem .45rem;margin:0 0 .5rem;background:#f7ebef;color:#800020}
+.done{background:#e8f2ea;color:#225b37}
+.course h3{font-size:1.05rem;line-height:1.3;letter-spacing:-.015em;font-weight:700;overflow-wrap:anywhere}
+.subtitle{font-size:.78rem;color:#5a4e51;margin-top:.2rem;overflow-wrap:anywhere}.courseMeta{font-size:.72rem;color:#5a4e51;margin:.35rem 0 .85rem;overflow-wrap:anywhere}
+.progress{margin-top:auto;width:100%;min-width:0;margin-bottom:.7rem}.progressCaption{display:flex;align-items:center;justify-content:space-between;gap:.5rem;color:#5a4e51;font-size:.72rem;margin-bottom:.3rem}.progressCaption strong{color:#800020;font-weight:700}.track{height:7px;border-radius:99px;background:#f1e3e7;overflow:hidden}.track span{display:block;height:100%;background:#800020;border-radius:99px}
+.course .secondary{width:100%}
+.aside{display:grid;gap:.8rem}
+.sidePanel,.empty{background:white;border:1px solid #eae0dc;border-radius:11px;padding:1rem;min-width:0}
+.panelHeading{justify-content:start;flex-wrap:nowrap;gap:.7rem}.panelHeading h2{font-size:1.1rem}.panelCopy{font-size:.79rem;color:#5a4e51;line-height:1.6;margin-bottom:.9rem}
+.empty{display:grid;gap:.5rem;justify-items:start;color:#5a4e51;font-size:.86rem}.empty svg{color:#800020}.empty h3{font-weight:700;color:#30272a}
+.certEmpty{border-top:1px solid #eae0dc;padding:.8rem .1rem 0;color:#5a4e51;font-size:.78rem;line-height:1.5}.certEmpty svg{color:#800020;margin-bottom:.4rem}.certEmpty strong{color:#30272a}
+.certList{list-style:none;margin:0;padding:0}.certList li{border-top:1px solid #eae0dc;padding:.7rem 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}.certList li div{min-width:0;flex:1}.certList h3{font-size:.86rem;font-weight:700;overflow-wrap:anywhere}.certList p{font-size:.72rem;color:#5a4e51;overflow-wrap:anywhere}
+@media(max-width:950px){.workspace{grid-template-columns:1fr}.aside{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.dashboard{padding:1rem}.intro{margin-bottom:.8rem}.intro h1{font-size:1.7rem}.account{font-size:.78rem}.email{display:block;margin:0}.accountActions{font-size:.75rem}.hero{grid-template-columns:minmax(0,1fr) 86px;border-radius:12px}.heroContent{padding:1rem .85rem}.heroEyebrow{font-size:.7rem}.heroEyebrow svg{width:15px}.hero .heroContent h2{color:#fff;font-size:1.4rem}.heroCourse{font-size:.88rem}.heroCopy{font-size:.75rem;margin-bottom:.65rem}.heroImage{object-position:56% center}.primary{font-size:.75rem;padding:.5rem .6rem}.primary svg{width:15px;flex-shrink:0}.metrics{gap:.5rem;margin:.7rem 0 1.2rem}.metric{padding:.65rem;gap:.5rem}.metricIcon{width:2rem;height:2rem}.metricIcon svg{width:17px}.metric strong{font-size:1.2rem}.metric div span{font-size:.68rem}.workspace{gap:1rem}.courseGrid{grid-template-columns:1fr;gap:.65rem}.course{display:grid;grid-template-columns:94px minmax(0,1fr)}.courseCover{height:100%;min-height:166px}.courseCover svg{opacity:.65}.courseCover span{left:8px;bottom:8px;font-size:.66rem;max-width:85%;overflow-wrap:anywhere}.courseBody{padding:.7rem}.course h3{font-size:.95rem}.courseMeta{margin:.25rem 0 .55rem}.sectionHeading h2{font-size:1.2rem}.aside{grid-template-columns:1fr}.sidePanel{padding:.85rem}.textLink{font-size:.76rem}}
+@media(max-width:350px){.hero{grid-template-columns:1fr}.heroArt{display:none}.metric{gap:.3rem}.metricIcon{width:1.7rem;height:1.7rem}.course{grid-template-columns:70px minmax(0,1fr)}}

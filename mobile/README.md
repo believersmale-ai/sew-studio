@@ -1,8 +1,12 @@
 # Sewsiness mobile: Android testing
 
-The Android testing app installs alongside Sewsiness as **Sewsiness Testing** (`com.sewsiness.app.testing`). Its sign-in and mobile screens are bundled in the APK. It does not open the public website or the desktop app at startup. It needs an internet connection to a Sewsiness server where native authentication has been enabled and validated.
+The existing remote Capacitor wrapper remains development-only. The separate standalone prototype bundles a local studio renderer, with scoped native APIs and a synthetic test path; it does not load the public website. Native production releases remain blocked until the connected bundled client, signed packaging and physical devices are verified. See [native architecture and release gates](docs/native-architecture.md).
+
+The separate Android testing app installs alongside Sewsiness as **Sewsiness Testing** (`com.sewsiness.app.testing`). Its sign-in and mobile screens are bundled in the APK. It does not open the public website or the desktop app at startup. It needs an internet connection to a Sewsiness server where native authentication has been enabled and validated.
 
 ## Build an Android testing APK
+
+Use Node 22 and install dependencies in `mobile`. Set `APP_URL=https://www.sewsiness.com/app`. Before syncing run `npm run artwork:prepare` to bundle the official artwork in both local shells and prepare the native launcher source. Generate the platform project with `npx cap add android` or `npx cap add ios` if absent, then run the corresponding sync script and `npm run assets:generate -- --android` or `--ios` for the matching platform. Run `node native/refine-launch-artwork.cjs --android` or `--ios` after asset generation for the matching platform. It preserves launcher icons and refines only splash artwork. On Android run `node native/android/apply-launch-theme.cjs` afterwards to apply the same launch identity on newer system splash screens. Android requires the Android SDK and Java; iOS requires macOS and Xcode.
 
 1. In GitHub, open **Actions → Build Sewsiness Android testing APK → Run workflow** on the branch containing this workflow.
 2. Leave the emulator smoke test enabled. It installs the APK, disconnects the emulator network and opens the bundled sign-in screen. No account credentials are used.

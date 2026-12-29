@@ -103,10 +103,10 @@ export async function requestSignIn(email: string, name: string, next: string) {
     [learner.id, sha(`${learner.id}:${code}`), sha(token), String(CODE_MINUTES)]);
   const base = await getAppBaseUrl();
   const link = `${base}/api/academy/auth/link?t=${token}&next=${encodeURIComponent(safeNext(next))}`;
-  await sendEmail({
+  return await sendEmail({
     to: email, type: "academy-sign-in", subject: `Your Sewsiness Academy code: ${code}`,
     body: `Hello ${learner.full_name},\n\nYour sign-in code is ${code}. It works for ${CODE_MINUTES} minutes.\n\nOr open this link on the same device: ${link}\n\nIf you did not ask for this, you can ignore this email.\n\nThe Sewsiness team`,
-  }).catch(() => undefined);
+  }).catch(() => false);
 }
 
 /** Only same-site paths are allowed as a return address. */
@@ -125,11 +125,12 @@ export async function verifyCode(email: string, code: string): Promise<string | 
   if (!row || row.attempts >= 5) return null;
   const a = Buffer.from(sha(`${row.learner_id}:${code}`)), b = Buffer.from(row.code_hash);
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    await pool.query("update public.academy_auth_codes set attempts = attempts + 1 where id = $1", [row.id]);
+    await pool.query("update public.academy_auth_codes set attempts = attempts + 1 where id = $1 and used_at is null and expires_at > now() and attempts < 5", [row.id]);
     return null;
   }
-  await pool.query("update public.academy_auth_codes set used_at = now() where id = $1", [row.id]);
-  return row.learner_id;
+  const claimed = await pool.query(
+    "update public.academy_auth_codes set used_at = now() where id = $1 and used_at is null and expires_at > now() and attempts < 5 returning learner_id", [row.id]);
+  return claimed.rows[0]?.learner_id ?? null;
 }
 
 export async function verifyLinkToken(token: string): Promise<string | null> {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/db/database.types";
 import { getTenant } from "@/lib/db/session";
+import { studioDataAccess,scopedCustomerIds } from "@/lib/studio-data-access";
 import { serializeCustomer } from "@/lib/db/serializers";
 
 // GET /api/customers → Customer[] (each with computed _orderCount)
@@ -8,12 +9,17 @@ export async function GET(req: NextRequest) {
   const ctx = await getTenant();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: customers, error } = await ctx.db
+  const policy=await studioDataAccess(ctx);
+  if(!policy?.access("customers").view) return NextResponse.json({error:"Customer access is not enabled."},{status:403});
+  const ids=policy.allOrders?null:await scopedCustomerIds(ctx);
+  if(ids && !ids.length) return NextResponse.json([],{headers:{"Cache-Control":"private, no-store"}});
+  let query = ctx.db
     .from("customers")
     .select("*, orders(count)")
-    .eq("shop_id", ctx.shopId)
-    .order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    .eq("shop_id", ctx.shopId);
+  if(ids) query=query.in("id",ids);
+  const {data:customers,error}=await query.order("created_at", { ascending: false });
+  if (error) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
   // Cast needed: the `orders(count)` aggregate embed can't be resolved from
   // this file's hand-maintained Relationships metadata, so postgrest-js
@@ -22,10 +28,10 @@ export async function GET(req: NextRequest) {
   const result = (customers as unknown as CustomerRow[]).map((c) =>
     serializeCustomer({
       ...c,
-      _orderCount: Array.isArray(c.orders) ? (c.orders[0]?.count ?? 0) : 0,
+      _orderCount: ids ? undefined : Array.isArray(c.orders) ? (c.orders[0]?.count ?? 0) : 0,
     })
   );
-  return NextResponse.json(result);
+  return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store"}});
 }
 
 // POST /api/customers → Customer
@@ -33,6 +39,8 @@ export async function POST(req: NextRequest) {
   const ctx = await getTenant();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const policy=await studioDataAccess(ctx);
+  if(!policy?.access("customers").edit) return NextResponse.json({error:"Customer editing is not enabled."},{status:403});
   const body = await req.json().catch(() => ({}));
   if (!body?.name || typeof body.name !== "string" || !body.name.trim()) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
@@ -82,7 +90,7 @@ export async function POST(req: NextRequest) {
     .insert(data)
     .select("*")
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Unable to complete customer operation." }, { status: 500 });
 
-  return NextResponse.json(serializeCustomer(customer), { status: 201 });
+  return NextResponse.json(serializeCustomer(customer), { status: 201, headers:{"Cache-Control":"private, no-store"} });
 }

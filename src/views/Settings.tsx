@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
+import { StudioDailyReminderSetting } from "@/components/atelier/StudioDailyReminderSetting";
+import { StudioWhatsAppReminderSetting } from "@/components/atelier/StudioWhatsAppReminderSetting";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -606,9 +608,9 @@ export default function Settings() {
 
             <div className="rounded-lg border border-[#EEDFE3] bg-[#FAF0F2] p-4 grid gap-3">
               <div>
-                <p className="text-sm font-semibold text-[#2F151B]">Mark-up on True Cost</p>
+                <p className="text-sm font-semibold text-[#2F151B]">Mark-up on true cost</p>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  When you book an order, the price is worked out from its True Cost (materials, labour,
+                  When you book an order, the price is worked out from its true cost (materials, labour,
                   other costs and overhead) plus this mark-up. You can still change the final price on every order.
                 </p>
               </div>
@@ -641,6 +643,7 @@ export default function Settings() {
             <div className="pb-1">
               <p className="text-sm text-stone-500 mt-1 max-w-xl">Capacity and outstanding-balance alerts used by the dashboard.</p>
             </div>
+        {tab === "operations" && <><StudioDailyReminderSetting /><StudioWhatsAppReminderSetting /></>}
         <SectionCard title="Alerts &amp; capacity">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4 p-1">
             <div className="grid gap-1.5">

@@ -61,6 +61,8 @@ export function serializePayment(p: Record<string, any>) {
   return {
     id: p.id,
     orderId: p.order_id,
+    receiptNumber: p.receipt_number ?? null,
+    receiptCurrency: p.receipt_currency ?? null,
     amount: p.amount,
     method: p.method,
     date: p.date,
@@ -92,6 +94,7 @@ export function serializeOrder(o: Record<string, any>) {
     status: o.status,
     productionStage: o.production_stage ?? null,
     productionLog: o.production_log ?? {},
+    productionStartedAt: o.production_started_at ?? null,
     assignedStaffId: o.assigned_staff_id,
     assignedStaff: o.assigned_staff ? serializeUser(o.assigned_staff) : undefined,
     sellingPrice: o.selling_price,

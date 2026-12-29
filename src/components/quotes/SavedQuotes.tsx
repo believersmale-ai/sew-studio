@@ -18,6 +18,7 @@ export interface SavedQuote {
   customerName: string | null;
   garment: string;
   total: number;
+  inputs: Record<string, unknown>;
   deposit: number;
   status: "Draft" | "Sent" | "Accepted" | "Declined";
   validUntil: string | null;
@@ -36,7 +37,7 @@ const fmtDate = (d: string) =>
   new Date(d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /** Saved quotes: track each one from draft to accepted, share it, or turn it into an order. */
-export function SavedQuotes({ shopName }: { shopName?: string }) {
+export function SavedQuotes({ shopName, onOpen }: { shopName?: string; onOpen: (quote: SavedQuote) => void }) {
   const go = useNav((s) => s.go);
   const qc = useQueryClient();
   const [toDelete, setToDelete] = useState<SavedQuote | null>(null);
@@ -81,7 +82,7 @@ export function SavedQuotes({ shopName }: { shopName?: string }) {
           {data.map((q) => (
             <li key={q.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="truncate font-medium text-[#2F151B]">{q.garment}</p>
+                <button type="button" onClick={() => onOpen(q)} className="block max-w-full truncate text-left font-medium text-[#2F151B] hover:underline">{q.garment}</button>
                 <p className="text-xs text-stone-500">
                   {q.customerName || "No customer named"} · {fmtDate(q.createdAt)}
                   {q.validUntil ? ` · valid until ${fmtDate(q.validUntil)}` : ""}
@@ -98,6 +99,7 @@ export function SavedQuotes({ shopName }: { shopName?: string }) {
                 >
                   {STATUSES.map((s) => <option key={s}>{s}</option>)}
                 </select>
+                <button type="button" onClick={() => onOpen(q)} aria-label={`Open quote for ${q.garment}`} className="inline-flex min-h-11 items-center rounded-lg border border-[#EEDFE3] bg-white px-3 text-xs font-medium text-[#2F151B] hover:bg-[#FCF8F9]">Open</button>
                 <button type="button" onClick={() => share(q)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EEDFE3] bg-white px-3 text-xs font-medium text-[#2F151B] hover:bg-[#FCF8F9]">
                   <MessageCircle className="size-3.5" /> Share
                 </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -26,7 +26,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiDelete, apiGet } from "@/lib/api";
-import { formatDate, isOverdue } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { compareFittingsByDate, formatFittingDate, fittingScheduleStatus, isUpcomingFitting } from "@/lib/fitting-status";
 import type { Customer, Fitting } from "@/lib/types";
 import { useNav } from "@/stores/nav";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
@@ -46,11 +47,12 @@ interface DashboardFittingsResponse {
   fittings: FittingWithOrder[];
 }
 
-type StatusFilter = "All" | "Scheduled" | "Completed" | "Alterations Needed";
+type StatusFilter = "All" | "Scheduled" | "Overdue" | "Completed" | "Alterations Needed";
 
 const STATUS_FILTERS: StatusFilter[] = [
   "All",
   "Scheduled",
+  "Overdue",
   "Completed",
   "Alterations Needed",
 ];
@@ -71,9 +73,15 @@ function initialsOf(name: string) {
 
 export default function Fittings() {
   const go = useNav((s) => s.go);
+  const entryAttention = useNav(s => s.params.attention === "1" ? s.selectedId : null);
+  const [attentionId, setAttentionId] = useState(entryAttention);
   const [search,setSearch]=useState("");
   const [limit,setLimit]=useState(15);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
+  useEffect(() => {
+    setAttentionId(entryAttention);
+    if (entryAttention) { setSearch(""); setStatusFilter("All"); setLimit(15); }
+  }, [entryAttention]);
   const qc = useQueryClient();
   const owner = useRole((s) => s.isOwner)();
   const [toDelete, setToDelete] = useState<FittingWithOrder | null>(null);
@@ -98,14 +106,14 @@ export default function Fittings() {
   const fittings = data?.fittings ?? [];
 
   const filtered = useMemo(() => {
-    return fittings.filter(f=>(statusFilter==="All"||f.status===statusFilter)&&`${f.order?.customer?.name??""} ${f.order?.garmentDesign??""}`.toLowerCase().includes(search.trim().toLowerCase()));
-  }, [fittings, statusFilter, search]);
-  const overdue=filtered.filter(f=>f.status==="Scheduled"&&isOverdue(f.date)).sort((a,b)=>new Date(a.date).getTime()-new Date(b.date).getTime());
+    return fittings.filter(f=>(!attentionId || f.id === attentionId) && (statusFilter==="All"||fittingScheduleStatus(f)===statusFilter)&&`${f.order?.customer?.name??""} ${f.order?.garmentDesign??""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  }, [fittings, statusFilter, search, attentionId]);
+  const overdue=filtered.filter(f=>fittingScheduleStatus(f)==="Overdue").sort(compareFittingsByDate);
 
   const upcoming = useMemo(
     () =>
       [...filtered]
-        .filter((f) => f.status === "Scheduled" && !isOverdue(f.date))
+        .filter((f) => isUpcomingFitting(f))
         .sort(
           (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
         ),
@@ -115,7 +123,7 @@ export default function Fittings() {
   const recent = useMemo(
     () =>
       [...filtered]
-        .filter((f) => f.status !== "Scheduled")
+        .filter((f) => f.status !== "Scheduled" || fittingScheduleStatus(f) === "Date unavailable")
         .sort(
           (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
         )
@@ -125,7 +133,7 @@ export default function Fittings() {
 
   const stats = useMemo(() => {
     const now = new Date();
-    const scheduled = fittings.filter((f) => f.status === "Scheduled").length;
+    const scheduled = fittings.filter((f) => isUpcomingFitting(f)).length;
     const completedThisMonth = fittings.filter(
       (f) => f.status === "Completed" && sameMonth(f.date, now)
     ).length;
@@ -135,35 +143,34 @@ export default function Fittings() {
     return { scheduled, completedThisMonth, alterationsNeeded };
   }, [fittings]);
 
+  const filtersActive = !!attentionId || search.trim() !== "" || statusFilter !== "All";
+  function resetFilters() {
+    setAttentionId(null);
+    setSearch("");
+    setStatusFilter("All");
+    setLimit(15);
+  }
+
   return (
     <div className="@container px-3 pb-6 pt-4 sm:px-5 lg:pt-5 max-w-[1100px] mx-auto w-full">
-      <PageHeader
-        eyebrow="Atelier calendar"
-        eyebrowIcon={CalendarClock}
-        title="Fittings"
-        actions={
-          <Select
-            value={statusFilter}
-            onValueChange={(v) => setStatusFilter(v as StatusFilter)}
-          >
-            <SelectTrigger
-              className="w-full sm:w-[180px] min-h-12 bg-white"
-              aria-label="Filter by status"
-            >
+      <PageHeader eyebrow="Atelier calendar" eyebrowIcon={CalendarClock} title="Fittings" />
+
+      {attentionId && <p role="status" className="mb-3 text-sm text-stone-600">Showing fitting from your daily alert. Clear filters to see all fittings.</p>}
+      <div className="mb-4 space-y-2">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+          <input aria-label="Search fittings" className="min-h-12 w-full min-w-0 rounded-md border bg-white px-3 text-base" placeholder="Search customer or garment" value={search} onChange={e => { setSearch(e.target.value); setLimit(15); }} />
+          <Select value={statusFilter} onValueChange={value => { setStatusFilter(value as StatusFilter); setLimit(15); }}>
+            <SelectTrigger className="min-h-12 w-full bg-white" aria-label="Filter by status">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
-              {STATUS_FILTERS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
+            <SelectContent>{STATUS_FILTERS.map(status => <SelectItem key={status} value={status}>{status === "All" ? "All fitting statuses" : status}</SelectItem>)}</SelectContent>
           </Select>
-        }
-      />
-
-      <div className="mb-4 space-y-2"><input aria-label="Search fittings" className="w-full min-w-0 min-h-12 rounded-md border bg-white px-3 text-base" placeholder="Search customer or garment" value={search} onChange={e=>{setSearch(e.target.value);setLimit(15);}}/><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600"><span role="status">{isLoading||isError?"":`${filtered.length} matching appointments`}</span><button type="button" className="min-h-12 text-[#800020] underline" onClick={()=>{setSearch("");setLimit(15)}}>Clear search</button></div></div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
+          {!isLoading && !isError && <span role="status">{filtered.length} {filtered.length === 1 ? "fitting" : "fittings"}</span>}
+          {filtersActive && <button type="button" className="min-h-11 text-[#800020] underline" onClick={resetFilters}>Clear filters</button>}
+        </div>
+      </div>
       {!isLoading&&!isError&&<p className="mb-4 text-sm text-stone-600">{stats.completedThisMonth} completed this month · {stats.alterationsNeeded} {stats.alterationsNeeded===1?"alteration":"alterations"} needed</p>}
 
       {isError ? (
@@ -182,6 +189,10 @@ export default function Fittings() {
             <SkeletonList rows={4} />
           </SectionCard>
         </div>
+      ) : filtersActive && filtered.length === 0 ? (
+        <SectionCard>
+          <EmptyState icon={CalendarDays} title="No fittings match your filters" description="Try a different search or fitting status." />
+        </SectionCard>
       ) : (
         <div className="grid gap-5">
           {overdue.length>0&&<SectionCard title={`Overdue appointments · ${overdue.length}`} bodyClassName="p-0"><ul className="divide-y">{overdue.map(f=><FittingRow key={f.id} fitting={f} onClick={()=>go("order",{id:f.orderId})} onDelete={owner?()=>setToDelete(f):undefined}/>)}</ul></SectionCard>}
@@ -296,7 +307,8 @@ function FittingRow({
   onClick: () => void;
   onDelete?: () => void;
 }) {
-  const overdue = fitting.status === "Scheduled" && isOverdue(fitting.date);
+  const status = fittingScheduleStatus(fitting);
+  const overdue = status === "Overdue";
   const customerName = fitting.order?.customer?.name ?? "—";
   const garment = fitting.order?.garmentDesign ?? "—";
 
@@ -305,17 +317,17 @@ function FittingRow({
       <button
         onClick={onClick}
         className={cn(
-          "flex-1 min-w-0 text-left flex items-center gap-3 sm:gap-4 pl-4 sm:pl-5 pr-3 py-3.5 hover:bg-[#FAF0F2] transition group",
+          "grid flex-1 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 text-left pl-3 pr-2 py-3.5 hover:bg-[#FAF0F2] transition group @min-[560px]:flex @min-[560px]:gap-4 @min-[560px]:pl-5 @min-[560px]:pr-3",
           overdue && "bg-amber-50/60 hover:bg-amber-50"
         )}
       >
         <DateChip iso={fitting.date} />
 
         <div className="flex-1 min-w-0 grid gap-1">
-          <p className="text-sm font-medium text-[#2F151B] truncate">
+          <p className="break-words text-sm font-medium text-[#2F151B] @min-[560px]:truncate">
             {garment}
           </p>
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <span
               className={cn(
                 "w-1.5 h-1.5 rounded-full bg-[#800020]/60 shrink-0"
@@ -333,20 +345,13 @@ function FittingRow({
               overdue && "text-amber-700 font-medium"
             )}
           >
-            {formatDate(fitting.date)}
+            {formatFittingDate(fitting)}
           </span>
-          {overdue && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-              <AlertCircle className="w-3 h-3" />
-              Overdue
-            </span>
-          )}
         </div>
 
-        {overdue&&<span className="@min-[560px]:hidden text-xs text-amber-700">Overdue</span>}
-        <StatusBadge status={fitting.status} />
+        <StatusBadge status={status} />
 
-        <ChevronRight className="w-4 h-4 text-stone-300 group-hover:text-stone-500 transition shrink-0" />
+        <ChevronRight className="col-start-3 row-start-1 h-4 w-4 shrink-0 text-stone-500 transition group-hover:text-stone-700" />
       </button>
       {onDelete && (
         <button

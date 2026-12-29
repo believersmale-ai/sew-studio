@@ -1,86 +1,106 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/stores/auth";
-
-/** Minutes of no mouse/keyboard/touch activity before auto sign-out. */
-export const IDLE_TIMEOUT_MINUTES = 20;
-/** Warn this many seconds before actually signing out. */
-const WARNING_BEFORE_SECONDS = 60;
-
-const IDLE_TIMEOUT_MS = IDLE_TIMEOUT_MINUTES * 60 * 1000;
-const WARNING_BEFORE_MS = WARNING_BEFORE_SECONDS * 1000;
-const CHECK_INTERVAL_MS = 5_000;
+import {
+  STUDIO_ACTIVITY_SYNC_MS,
+  STUDIO_IDLE_CHECK_MS,
+  studioIdleState,
+} from "@/lib/studio-idle";
 
 const ACTIVITY_EVENTS = [
-  "mousemove",
-  "mousedown",
-  "keydown",
-  "wheel",
-  "scroll",
-  "touchstart",
+  "pointermove", "pointerdown", "keydown", "wheel", "touchstart", "click",
 ] as const;
 
-/**
- * Signs the user out after a period of inactivity — required for TVET/MIS
- * data-protection expectations around unattended sessions on shared
- * computers. Only runs while `enabled` (i.e. while authenticated); the
- * existing logout() call already clears the session cookie and drops the
- * client back to the login screen.
- */
+/** Never let timer throttling in an installed app extend the idle deadline. */
 export function useIdleLogout(enabled: boolean) {
-  const lastActivity = useRef(Date.now());
-  const warned = useRef(false);
-
   useEffect(() => {
     if (!enabled) return;
+    let lastActivity = Date.now();
+    let lastAttempt = -Infinity;
+    let registered = false;
+    let changed = false;
+    let requestPending = false;
+    let closed = false;
+    let warned = false;
+    let warning: string | number | undefined;
+    const abort = new AbortController();
 
-    lastActivity.current = Date.now();
-    warned.current = false;
-
-    let signingOut = false;
-    const markActive = () => {
-      if (signingOut || checkIdle()) return;
-      lastActivity.current = Date.now();
-      warned.current = false;
+    const dismissWarning = () => {
+      if (warning !== undefined) toast.dismiss(warning);
+      warning = undefined;
     };
-
-    ACTIVITY_EVENTS.forEach((evt) =>
-      window.addEventListener(evt, markActive, { passive: true }),
-    );
-
+    function expire() {
+      if (closed) return;
+      closed = true;
+      dismissWarning();
+      // Private screens disappear before waiting for a network response.
+      void useAuth.getState().logout("idle");
+      toast.info("Signed out after inactivity. Sign in to continue.");
+    }
     function checkIdle(): boolean {
-      if (signingOut) return true;
-      const idleForMs = Date.now() - lastActivity.current;
-
-      if (idleForMs >= IDLE_TIMEOUT_MS) {
-        signingOut = true;
-        toast.info("You've been signed out due to inactivity.");
-        useAuth.getState().logout();
+      if (closed) return true;
+      const state = studioIdleState(lastActivity, Date.now());
+      if (state === "expired") {
+        expire();
         return true;
       }
-
-      if (!warned.current && idleForMs >= IDLE_TIMEOUT_MS - WARNING_BEFORE_MS) {
-        warned.current = true;
-        toast.warning(
-          `You'll be signed out in ${WARNING_BEFORE_SECONDS} seconds due to inactivity — touch the screen or interact with the app to stay signed in.`,
-        );
+      if (document.visibilityState === "visible" && state === "warning" && !warned) {
+        warned = true;
+        warning = toast.warning("You’ll be signed out soon. Save your work or tap the screen to stay signed in.");
       }
       return false;
     }
-    const interval = setInterval(checkIdle, CHECK_INTERVAL_MS);
-    const onResume = () => { if (document.visibilityState === "visible") checkIdle(); };
+    function sync() {
+      if (closed || document.visibilityState !== "visible" || requestPending ||
+          (registered && !changed) || Date.now() - lastAttempt < STUDIO_ACTIVITY_SYNC_MS) return;
+      const reportInteraction = changed;
+      changed = false;
+      lastAttempt = Date.now();
+      requestPending = true;
+      void fetch("/api/auth/studio-activity", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "X-Sewsiness-Studio": reportInteraction ? "interaction" : "start" },
+        signal: abort.signal,
+      }).then(response => {
+        if (closed) return;
+        if (response.status === 401) expire();
+        else if (response.status === 204) registered = true;
+        else changed ||= reportInteraction;
+      }).catch(() => { changed ||= reportInteraction; })
+        .finally(() => { requestPending = false; });
+    }
+    function markActive(event: Event) {
+      // A focus change, programmatic control, or background refresh isn't a gesture.
+      if (!event.isTrusted || document.visibilityState !== "visible" || checkIdle()) return;
+      lastActivity = Date.now();
+      changed = true;
+      warned = false;
+      dismissWarning();
+      sync();
+    }
+    function onResume() {
+      if (document.visibilityState === "visible" && !checkIdle()) sync();
+    }
+
+    ACTIVITY_EVENTS.forEach(evt =>
+      window.addEventListener(evt, markActive, { passive: true, capture: true }));
     document.addEventListener("visibilitychange", onResume);
-    window.addEventListener("pageshow", onResume);
+    ["pageshow", "focus", "online"].forEach(evt => window.addEventListener(evt, onResume));
+    const interval = window.setInterval(() => { if (!checkIdle()) sync(); }, STUDIO_IDLE_CHECK_MS);
+    onResume();
 
     return () => {
-      ACTIVITY_EVENTS.forEach((evt) =>
-        window.removeEventListener(evt, markActive),
-      );
-      clearInterval(interval);
+      closed = true;
+      abort.abort();
+      dismissWarning();
+      ACTIVITY_EVENTS.forEach(evt => window.removeEventListener(evt, markActive, true));
       document.removeEventListener("visibilitychange", onResume);
-      window.removeEventListener("pageshow", onResume);
+      ["pageshow", "focus", "online"].forEach(evt => window.removeEventListener(evt, onResume));
+      window.clearInterval(interval);
     };
   }, [enabled]);
 }

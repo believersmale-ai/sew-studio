@@ -1,7 +1,7 @@
 name: Performance validation
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "review-base/consolidated-72157f48"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -12,16 +12,21 @@ export const ADMIN_AREAS = [
   { key: "academy_assessor", label: "Academy Assessor", hint: "Review and moderate submitted grades", href: "/admin/academy/assessments/moderation" },
   { key: "trainings", label: "Public trainings", hint: "Free sessions and sign-ups", href: "/admin/trainings" },
   { key: "studios", label: "Studios", hint: "View studios, suspend or reinstate them", href: "/admin" },
+  { key: "compliance", label: "Data rights oversight", hint: "Requires a separate designated privacy reviewer grant", href: "/admin/privacy-rights" },
   { key: "audit", label: "Activity log", hint: "See who changed what", href: "/admin" },
 ] as const;
 
 export type AdminArea = (typeof ADMIN_AREAS)[number]["key"];
 export const ADMIN_AREA_KEYS: readonly string[] = ADMIN_AREAS.map((a) => a.key);
 
-export const adminHasArea = (admin: { isSuper: boolean; areas: readonly string[] }, area: AdminArea) =>
-  admin.isSuper || admin.areas.includes(area) ||
-  (area === "trainings" && admin.areas.includes("academy_coordinator")) ||
-  (area === "academy_assessor" && admin.areas.includes("academy"));
+export const adminHasArea = (admin: { isSuper: boolean; areas: readonly string[] } | null | undefined, area: AdminArea) => {
+  // A malformed or incomplete identity is never an authority. Real sessions
+  // supply a boolean and explicit array, including for super administrators.
+  if (!admin || typeof admin.isSuper !== "boolean" || !Array.isArray(admin.areas)) return false;
+  return admin.isSuper === true || admin.areas.includes(area) ||
+    (area === "trainings" && admin.areas.includes("academy_coordinator")) ||
+    (area === "academy_assessor" && admin.areas.includes("academy"));
+};
 
 /** Which area guards an admin API path. "super" = only super admins. null = not an admin API. */
 export function adminAreaForPath(pathname: string): AdminArea | "super" | null {
@@ -40,6 +45,7 @@ export function adminAreaForPath(pathname: string): AdminArea | "super" | null {
     }
     case "trainings": return "trainings";
     case "shops": return "studios";
+    case "privacy-rights": case "privacy-retention": return "compliance";
     case "audit-log": return "audit";
     default: return "super"; // includes /api/admin/admins and anything added later
   }

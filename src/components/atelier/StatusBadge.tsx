@@ -37,6 +37,7 @@ const STATUS_HUE: Record<string, keyof typeof HUE> = {
   "Collected/Delivered": "final",
   Completed: "positive",
   Scheduled: "pending",
+  Overdue: "pending",
   "To Do": "neutral",
   "In Progress": "progress",
   Done: "positive",

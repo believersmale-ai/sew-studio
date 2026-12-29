@@ -15,6 +15,13 @@ with ZipFile(Path(argv[1])) as apk:
         "assets/public/device-session.js",
         "assets/public/atelier-login.jpg",
         "assets/public/brand-icon.png",
+        "assets/public/brand-wordmark.png",
+        "assets/public/brand-emblem.png",
+        "assets/public/operational-ui.js",
+        "assets/public/offline-ui.js",
+        "assets/public/platform.js",
+        "assets/public/session-idle.js",
+        "assets/public/workspace-model.js",
     }
     empty_or_missing = [name for name in sorted(required) if name not in apk.namelist() or not apk.getinfo(name).file_size]
     if empty_or_missing:
@@ -32,7 +39,7 @@ with ZipFile(Path(argv[1])) as apk:
         raise SystemExit("Expected the bundled sign-in screen, not a webpage redirect.")
     if pilot:
         expected = b"https://pilot.sewsiness.com"
-        for member in ("index.html","startup.js","auth-ui.js","session-client.js"):
+        for member in ("index.html","startup.js","auth-ui.js","session-client.js","platform.js"):
             data = apk.read("assets/public/" + member)
             if expected not in data or b"https://www.sewsiness.com" in data:
                 raise SystemExit("Pilot client is not isolated from production.")

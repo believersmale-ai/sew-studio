@@ -1,17 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canShowNavigationItem, filterNavigationSections, matchesNavigationItem, navigationItemKey, primaryNavigation } from "../src/lib/workspace-navigation.ts";
-import { menuForView } from "../src/lib/menu-config.ts";
+import { MENU_DEFINITIONS, menuForView } from "../src/lib/menu-config.ts";
 
 const rows = [
   {to:"dashboard",label:"Dashboard"}, {to:"customers",label:"Customers"}, {to:"orders",label:"Orders"},
   {to:"board",label:"Production board"}, {to:"fittings",label:"Fittings"}, {to:"tasks",label:"Tasks"},
-  {to:"quote",label:"Quotes"}, {to:"payments",label:"Payments"}, {to:"costing",label:"True costing"},
+  {to:"quote",label:"Quotes"}, {to:"payments",label:"Finance"}, {to:"costing",label:"True cost"},
   {to:"curriculum",label:"Curriculum"}, {to:"webinars",label:"Webinars & training"}, {to:"team",label:"Team members"},
 ];
 const sections=[{label:"Daily operations",items:rows.slice(0,6)},{label:"Finance",items:rows.slice(6,9)},{label:"Learning",items:rows.slice(9)}];
 
-test("Fittings and True costing stay visible for users with existing access",()=>{
+test("Finance and True cost keep their existing permission keys and consistent labels",()=>{
+  assert.equal(MENU_DEFINITIONS.find(item=>item.key==="payments").label,"Finance");
+  assert.equal(MENU_DEFINITIONS.find(item=>item.key==="costing").label,"True cost");
+  assert.equal(menuForView("payments"),"payments");
+  assert.equal(menuForView("costing"),"costing");
+});
+test("Fittings and True cost stay visible for users with existing access",()=>{
   assert.equal(canShowNavigationItem(rows[4],menuForView,{fittings:true},{fittings:{view:true,edit:false}},"madam"),true);
   assert.equal(canShowNavigationItem(rows[8],menuForView,{costing:true},{costing:{view:true,edit:true}},"staff"),true);
 });
@@ -29,11 +35,11 @@ test("Trainee orders and board cannot surface without the existing trainer grant
   }
   assert.equal(canShowNavigationItem(rows[3],menuForView,{board:false},{},"trainee",{board:true}),false);
 });
-test("Bottom navigation reserves the fifth position for More, even with duplicate or denied priorities",()=>{
-  assert.deepEqual(primaryNavigation(rows,["dashboard","dashboard","settings","customers","orders","payments","fittings","tasks"]).map(x=>x.to),["dashboard","customers","orders","payments"]);
+test("Bottom navigation allows five authorized destinations, even with duplicate or denied priorities",()=>{
+  assert.deepEqual(primaryNavigation(rows,["dashboard","dashboard","settings","customers","orders","payments","fittings","tasks"]).map(x=>x.to),["dashboard","customers","orders","payments","fittings"]);
   assert.deepEqual(primaryNavigation(rows,["dashboard","settings"]).map(x=>x.to),["dashboard"]);
 });
-test("Complete menu includes all permitted destinations even when the bottom bar only shows four",()=>{
+test("Complete menu includes all permitted destinations even when the bottom bar shows up to five",()=>{
   assert.deepEqual(filterNavigationSections(sections).flatMap(s=>s.items).map(i=>i.to),rows.map(i=>i.to));
   assert.deepEqual(filterNavigationSections(sections,"","Finance")[0].items.map(i=>i.to),["quote","payments","costing"]);
 });
@@ -41,6 +47,8 @@ test("Search supports case, matching multiple words, feature terminology, and pu
   assert.equal(matchesNavigationItem(rows[1],"Customers","Take measurement"),true);
   assert.equal(matchesNavigationItem(rows[1],"Customers","MEASUREMENTS"),true);
   assert.equal(matchesNavigationItem(rows[8],"Finance","true-cost"),true);
+  assert.equal(matchesNavigationItem(rows[8],"Finance","true costing"),true);
+  assert.equal(matchesNavigationItem(rows[7],"Finance","payments"),true);
   assert.equal(matchesNavigationItem(rows[10],"Learning","ACADEMY training"),true);
   assert.equal(matchesNavigationItem({to:"ready-to-wear",label:"Ready-to-wear shop"},"Resources","ready to wear"),true);
   assert.equal(matchesNavigationItem({to:"profile",label:"My profile"},"Account","password"),true);

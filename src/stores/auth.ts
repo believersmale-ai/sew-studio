@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { apiPost, apiGet, apiPatch } from "@/lib/api";
 import { useRole, type Role } from "@/stores/role";
 import { setStudioCurrency } from "@/lib/format";
+import { clearTabOrderCostDrafts } from "@/lib/order-cost-draft";
 import type { StudioSignup } from "@/lib/studio-registration";
 
 export interface AuthShop {
@@ -41,10 +42,10 @@ interface AuthState {
   user: AuthUser | null;
   status: Status;
   hydrate: () => Promise<void>;
-  login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
+  login: (email: string, password: string, rememberMe?: boolean, options?:{phone?:string;mfaCode?:string}) => Promise<AuthUser>;
   updateProfile: (patch: { fullName: string; phone: string | null; gender: string | null; avatarUrl?: string | null; certification?: string | null; yearsExperience?: string | number | null; country?: string | null }) => Promise<AuthUser>;
-  register: (data: StudioSignup) => Promise<AuthUser>;
-  logout: () => Promise<void>;
+  register: (data: StudioSignup) => Promise<AuthUser | {activationRequired:true;delivery:"accepted"|"unconfirmed"}>;
+  logout: (reason?: "idle") => Promise<void>;
 }
 
 const genderToOwnerLabel = (gender?: string | null): string => {
@@ -66,6 +67,7 @@ const syncRoleStore = (user: AuthUser) => {
 
 // Share only an in-flight startup request; never persist session responses.
 let hydration: Promise<void> | null = null;
+let signOutRequest: Promise<void> | null = null;
 
 export const useAuth = create<AuthState>((set, get) => ({
   user: null,
@@ -91,30 +93,42 @@ export const useAuth = create<AuthState>((set, get) => ({
     })().finally(() => { hydration = null; });
     return hydration;
   },
-  login: async (email, password, rememberMe = false) => {
-    const res = await apiPost<{ user: AuthUser }>("/api/auth/login", { email, password, rememberMe });
+  login: async (email, password, rememberMe = false, options) => {
+    if (signOutRequest) await signOutRequest;
+    const res = await apiPost<{ user: AuthUser }>("/api/auth/login", { email, password, rememberMe,...options });
     set({ user: res.user, status: "authenticated" });
     syncRoleStore(res.user);
     return res.user;
   },
   updateProfile: async (patch) => {
+    const before = get().user;
     const res = await apiPatch<{ user: AuthUser }>("/api/auth/profile", patch);
-    set({ user: res.user, status: "authenticated" });
-    syncRoleStore(res.user);
+    if (get().user === before && get().status === "authenticated") {
+      set({ user: res.user, status: "authenticated" });
+      syncRoleStore(res.user);
+    }
     return res.user;
   },
   register: async (data) => {
-    const res = await apiPost<{ user: AuthUser }>("/api/auth/register", data);
+    if (signOutRequest) await signOutRequest;
+    const res = await apiPost<{ user: AuthUser } | {activationRequired:true;delivery:"accepted"|"unconfirmed"}>("/api/auth/register", data);
+    if("activationRequired" in res) return res;
     set({ user: res.user, status: "authenticated" });
     syncRoleStore(res.user);
     return res.user;
   },
-  logout: async () => {
-    try {
-      await apiPost("/api/auth/logout", {});
-    } catch {
-      // ignore network errors on logout
+  logout: async (reason) => {
+    try { clearTabOrderCostDrafts(window.sessionStorage); } catch { /* Storage can be disabled. */ }
+    if (!signOutRequest) {
+      signOutRequest = apiPost("/api/auth/logout", {})
+        .then(() => undefined, () => undefined)
+        .finally(() => { signOutRequest = null; });
     }
-    set({ user: null, status: "unauthenticated" });
+    if (reason === "idle") {
+      set({ user: null, status: "unauthenticated" });
+    } else {
+      await signOutRequest;
+      set({ user: null, status: "unauthenticated" });
+    }
   },
 }));

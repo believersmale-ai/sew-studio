@@ -21,12 +21,15 @@ jobs:
           temp=$(mktemp -d)
           trap 'rm -rf "$temp"' EXIT
           failed=0
-          for path in / /app /api/health /api/ready; do
+          for path in / /app /studio /academy /ready-to-wear /api/health /api/ready /api/studio-release; do
             if result=$(curl --silent --show-error --location --max-redirs 3 --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 30 --retry 1 --retry-max-time 60 --output "$temp/body" --write-out '%{http_code} %{time_total} %{url_effective}' "$base$path"); then
               read -r status duration effective <<< "$result"
               echo "$path: HTTP $status, ${duration}s" | tee -a "$GITHUB_STEP_SUMMARY"
               if [[ "$status" != 200 || "$effective" != "$base/"* ]]; then
                 echo "::error::Unexpected HTTP status or redirect for $path ($status)"
+                failed=1
+              elif [[ "$path" =~ ^/studio$|^/academy$|^/ready-to-wear$ ]] && [[ "$effective" != "$base$path" ]]; then
+                echo "::error::$path redirected away from the expected page"
                 failed=1
               elif [[ "$path" == /api/health ]]; then
                 if ! jq -e '.ok == true and .service == "madam-studio"' "$temp/body" >/dev/null; then
@@ -36,6 +39,11 @@ jobs:
               elif [[ "$path" == /api/ready ]]; then
                 if ! jq -e '.ok == true' "$temp/body" >/dev/null; then
                   echo "::error::Invalid database readiness response"
+                  failed=1
+                fi
+              elif [[ "$path" == /api/studio-release ]]; then
+                if ! jq -e '.release | type == "string" and length > 0' "$temp/body" >/dev/null; then
+                  echo "::error::Missing Studio web-update identifier"
                   failed=1
                 fi
               elif ! grep -qi '<html' "$temp/body"; then

@@ -33,9 +33,10 @@ export async function POST(req: Request) {
 
     const { error: verifyError } = await db.auth.signInWithPassword({
       email: user.email,
-      password: currentPassword,
+      password: currentPassword,mfaCode:body.mfaCode,
     });
     if (verifyError) {
+      if(verifyError.code?.startsWith("mfa_"))return NextResponse.json({error:verifyError.message,code:verifyError.code},{status:verifyError.status??401});
       return NextResponse.json({ error: "Your current password is incorrect." }, { status: 401 });
     }
 

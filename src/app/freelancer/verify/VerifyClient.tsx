@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { PlatformLogin } from "@/components/atelier/PlatformLogin";
@@ -10,15 +10,20 @@ import { apiErrorMessage, apiPost } from "@/lib/api";
 
 export function VerifyClient() {
   const token = useSearchParams().get("token") || "";
-  const [state, setState] = useState<"working" | "ok" | "error">("working");
-  const [message, setMessage] = useState("");
+  const [state, setState] = useState<"ready" | "working" | "ok" | "error">(token ? "ready" : "error");
+  const [message, setMessage] = useState(token ? "" : "This verification link is incomplete.");
 
-  useEffect(() => {
-    if (!token) { setState("error"); setMessage("This verification link is incomplete."); return; }
-    apiPost("/api/freelancer-auth/verify", { token })
-      .then(() => setState("ok"))
-      .catch((e) => { setState("error"); setMessage(apiErrorMessage(e, "Could not verify your email.")); });
-  }, [token]);
+  async function confirm() {
+    if (!token || state !== "ready") return;
+    setState("working");
+    try {
+      await apiPost("/api/freelancer-auth/verify", { token });
+      setState("ok");
+    } catch (e) {
+      setState("error");
+      setMessage(apiErrorMessage(e, "Could not verify your email."));
+    }
+  }
 
   return (
     <PlatformLogin
@@ -28,6 +33,13 @@ export function VerifyClient() {
       description="Verified freelancers get a badge studios can trust, and can apply for open jobs."
     >
       <div className="animate-fade-in text-center sm:text-left">
+        {state === "ready" && (
+          <>
+            <h2 className="font-sans text-2xl font-semibold text-[#2F151B] max-sm:text-white">Confirm your email</h2>
+            <p className="mt-2 text-sm leading-6 text-[#776267] max-sm:text-white/85">Select the button to verify your account. Only continue if you requested this link.</p>
+            <PremiumButton size="lg" className="mt-6" onClick={confirm}>Confirm email</PremiumButton>
+          </>
+        )}
         {state === "working" && (
           <div className="flex items-center gap-3 text-[#776267] max-sm:text-white"><Loader2 className="size-5 animate-spin" /> Verifying your email…</div>
         )}

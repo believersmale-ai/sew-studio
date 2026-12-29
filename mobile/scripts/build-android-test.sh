@@ -7,8 +7,7 @@ export SEW_NATIVE_PROTOTYPE=1 SEW_NATIVE_PILOT=0
 
 # This target is never a release. Leave the config's production gate intact.
 node --test tests/config.test.cjs tests/secure-session.test.mjs
-cp ../public/atelier-login.jpg prototype/atelier-login.jpg
-cp ../public/icon-512.png prototype/brand-icon.png
+npm run artwork:prepare
 if [ ! -d android ]; then npx --no-install cap add android; fi
 npx --no-install cap sync android
 
