@@ -260,6 +260,18 @@ function AuthGate({ release, voiceNavigationEnabled }: { release: string | null;
     window.addEventListener("hashchange", openAttention);
     return () => window.removeEventListener("hashchange", openAttention);
   }, [status, user]);
+  // QR labels never carry credentials or public data; a signed-in user may
+  // only resolve the inventory record through the existing scoped API.
+  useEffect(()=>{
+    if(status!=="authenticated"||!user)return;
+    const openStock=()=>{
+      const match=window.location.hash.match(/^#stock=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+      if(!match)return;
+      window.history.replaceState(null,"",window.location.pathname+window.location.search);
+      useNav.getState().go("assets",{id:match[1]});
+    };
+    openStock();window.addEventListener("hashchange",openStock);return()=>window.removeEventListener("hashchange",openStock);
+  },[status,user]);
   useIdleLogout(status === "authenticated");
 
   useEffect(() => {

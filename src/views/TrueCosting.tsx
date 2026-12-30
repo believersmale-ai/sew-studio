@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Calculator, Plus, Settings as SettingsIcon, Lock, Percent, Coins, TrendingUp } from "lucide-react";
 
+import {formatInventoryMoney} from "@/lib/inventory-workflow";
 import { apiGet } from "@/lib/api";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
@@ -16,7 +17,7 @@ import {
   defaultMarkupPercent,
   markupAchieved,
   suggestedPriceFor,
-} from "@/lib/format";
+} from "@/lib/format.ts";
 import type { Order, Settings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,8 @@ export default function TrueCosting() {
     queryFn: () => apiGet<Settings>("/api/settings"),
     enabled: canSee,
   });
+  const {data:trackedInventory}=useQuery<{orderId:string;total:number;unpriced:number}[]>({queryKey:["inventory-cost-summary"],queryFn:()=>apiGet("/api/inventory/cost-summary"),enabled:canSee});
+  const stockUsage=new Map((trackedInventory??[]).map(row=>[row.orderId,row]));
   const currency = settings?.currency || "GHS";
 
   const {data:accuracy, isError: accuracyError, isLoading: accuracyLoading, refetch: retryAccuracy} = useQuery<{total:number;accurate:number;accuracyPercent:number|null;trend:{month:string;total:number;accurate:number;accuracyPercent:number;profit:number}[];rows:{orderId:string;garment:string;date:string;estimatedCost:number;actualCost:number;estimatedProfit:number;actualProfit:number}[]}>({
@@ -196,7 +199,7 @@ export default function TrueCosting() {
               <thead>
                 <tr className="text-left">
                   <th className="px-4 py-2.5">Order</th>
-                  <th className="px-4 py-2.5 text-right">True cost</th>
+                  <th className="px-4 py-2.5 text-right">Estimated true cost</th>
                   <th className="px-4 py-2.5 text-right">Suggested</th>
                   <th className="px-4 py-2.5 text-right">Final price</th>
                   <th className="px-4 py-2.5 text-right">Profit / loss</th>
@@ -220,7 +223,7 @@ export default function TrueCosting() {
                         <StatusBadge status={r.order.status} />
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(r.trueCost, currency)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(r.trueCost, currency)}{stockUsage.has(r.order.id)&&<span className="block text-xs text-stone-500">Stock used: {formatInventoryMoney(stockUsage.get(r.order.id)!.total,currency)}{stockUsage.get(r.order.id)!.unpriced?" (review)":""}</span>}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(r.suggested, currency)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       <span className="font-medium text-[#2F151B]">{formatCurrency(r.price, currency)}</span>

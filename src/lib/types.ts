@@ -107,6 +107,7 @@ export interface Order {
   assignedStaff?: User | null;
   sellingPrice: number;
   fabricCost: number;
+  customerSuppliedFabric?: boolean | null;
   labourCost: number;
   /** Other direct job costs (thread, zips, transport …). */
   otherCost?: number;
