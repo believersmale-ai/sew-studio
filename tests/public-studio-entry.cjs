@@ -7,6 +7,9 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.MOBILE_ENTRY_CHROMIUM || undefined });
   try {
+    const association = await fetch(new URL("/.well-known/assetlinks.json", base), { redirect: "manual" });
+    assert.equal(association.status, 404, "release association stays off without an approved release cert");
+    assert.match(association.headers.get("cache-control") || "", /no-store/);
     for (const [width, reducedMotion] of [[320, "reduce"], [390, "no-preference"], [768, "reduce"], [1440, "no-preference"]]) {
       const motionEnabled = reducedMotion === "no-preference";
       const page = await browser.newPage({ viewport: { width, height: 850 }, reducedMotion, serviceWorkers: "block" });
