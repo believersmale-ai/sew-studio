@@ -3,7 +3,7 @@ import type { Database } from "@/lib/db/database.types";
 import { getTenant } from "@/lib/db/session";
 import { serializeOrder, serializeSettings } from "@/lib/db/serializers";
 import { cleanImageRef } from "@/lib/image-ref";
-import { orderOverheadMargin, overheadRecoveryRatePercent } from "@/lib/format";
+import { orderOverheadMargin, overheadRecoveryRatePercent } from "@/lib/format.ts";
 import { validLines } from "@/lib/order-cost-reconciliation";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -71,6 +71,7 @@ export async function saveStudioOrder(req: Request, requireRequestId = false) {
         status: body.status || "Enquiry",
         selling_price: Number(body.sellingPrice) || 0,
         fabric_cost: Number(body.fabricCost) || 0,
+        customer_supplied_fabric: typeof body.customerSuppliedFabric==="boolean"?body.customerSuppliedFabric:null,
         labour_cost: Number(body.labourCost) || 0,
         other_cost: Math.max(0, Number(body.otherCost) || 0),
         markup_percent:

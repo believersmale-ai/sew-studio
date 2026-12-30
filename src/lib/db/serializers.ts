@@ -99,6 +99,7 @@ export function serializeOrder(o: Record<string, any>) {
     assignedStaff: o.assigned_staff ? serializeUser(o.assigned_staff) : undefined,
     sellingPrice: o.selling_price,
     fabricCost: o.fabric_cost,
+    customerSuppliedFabric: o.customer_supplied_fabric ?? null,
     labourCost: o.labour_cost,
     otherCost: o.other_cost ?? 0,
     markupPercent: o.markup_percent ?? null,

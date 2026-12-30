@@ -54,7 +54,7 @@ export function scopedOrder(row: Record<string, any>, policy: StudioDataPolicy) 
   const base = {
     id: order.id, customerId: order.customerId,
     customer: order.customer ? { id: order.customer.id, name: order.customer.name } : undefined,
-    garmentDesign: order.garmentDesign, designImage: order.designImage,
+    garmentDesign: order.garmentDesign, designImage: order.designImage, customerSuppliedFabric: order.customerSuppliedFabric,
     orderDate: order.orderDate, deliveryDate: order.deliveryDate, status: order.status,
     productionStage: order.productionStage, productionLog: order.productionLog,
     productionStartedAt: order.productionStartedAt, assignedStaffId: order.assignedStaffId,

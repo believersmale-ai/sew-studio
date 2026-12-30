@@ -9,7 +9,7 @@ import { apiErrorMessage, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { useAuth } from "@/stores/auth";
 import { useRole } from "@/stores/role";
 import type { Customer, Settings } from "@/lib/types";
-import { orderOverheadMargin, defaultMarkupPercent } from "@/lib/format";
+import { orderOverheadMargin, defaultMarkupPercent } from "@/lib/format.ts";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { AnimatedNumber } from "@/components/atelier/AnimatedNumber";
 import { PremiumButton } from "@/components/atelier/PremiumButton";
@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency } from "@/lib/format.ts";
 import { useNav } from "@/stores/nav";
 import { cn } from "@/lib/utils";
 import { parseGarmentLabour, parseQuoteComplexities } from "@/lib/quote-pricing";
@@ -339,6 +339,7 @@ export default function QuickQuote() {
           {key:"overhead",label:"Studio overhead allocation",amount:calc.overhead},
         ]),
         quoteFabricCost: String(calc.fabricCost + calc.wastage),
+        quoteCustomerFabric: clientFabric?"yes":"no",
         quoteLabourCost: String(calc.labour),
         quoteOtherCost: String(Math.max(0, calc.trueCost - calc.fabricCost - calc.wastage - calc.labour - calc.overhead)),
         quoteOverhead: String(calc.overhead),

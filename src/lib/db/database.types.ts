@@ -22,6 +22,7 @@ export interface Database {
           id: string; shop_id: string; name: string; sku: string | null; category: string;
           unit: string; quantity: number; reorder_level: number; unit_cost: number;
           location: string | null; supplier: string | null; notes: string | null;
+          variant_group: string | null; variant_color: string | null; variant_size: string | null; width_inches: number | null;
           created_at: string; updated_at: string;
         };
         Insert: Partial<Database["public"]["Tables"]["inventory_items"]["Row"]> & { shop_id: string; name: string };
@@ -32,6 +33,7 @@ export interface Database {
         Row: {
           id: string; shop_id: string; item_id: string; movement_type: string;
           quantity_delta: number; note: string | null; order_id: string | null; unit_cost_at_movement: number | null; created_at: string;
+          reversal_of: string | null; recorded_by: string | null; stocktake_expected: number | null; stocktake_counted: number | null;
         };
         Insert: Partial<Database["public"]["Tables"]["inventory_movements"]["Row"]> & {
           shop_id: string; item_id: string; movement_type: string; quantity_delta: number;
@@ -463,6 +465,7 @@ export interface Database {
           assigned_staff_id: Nullable<string>;
           selling_price: number;
           fabric_cost: number;
+          customer_supplied_fabric: boolean | null;
           labour_cost: number;
           other_cost: number;
           markup_percent: Nullable<number>;
