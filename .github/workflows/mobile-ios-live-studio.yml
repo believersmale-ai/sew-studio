@@ -1,0 +1,39 @@
+name: Validate Sewsiness Studio for iPhone and iPad
+on:
+  pull_request:
+    paths:
+      - "mobile/replica/ios/**"
+      - "public/brand/sewsiness-logo.png"
+      - ".github/workflows/mobile-ios-live-studio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile/replica/ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify toolchain and live-origin rules
+        run: |
+          xcodebuild -version
+          swiftc Sources/StudioOrigin.swift Tests/main.swift -o "$RUNNER_TEMP/studio-origin"
+          "$RUNNER_TEMP/studio-origin"
+      - name: Generate the branded Xcode project
+        run: |
+          brew install xcodegen
+          bash prepare.sh
+      - name: Compile the iPhone and iPad target
+        run: |
+          xcodebuild -project SewsinessStudio.xcodeproj -scheme SewsinessStudio \
+            -configuration Debug -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/sewsiness-build" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/sewsiness-build/Build/Products/Debug-iphonesimulator/SewsinessStudio.app"
+          /usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$app/Info.plist" | grep -q '1'
+          /usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$app/Info.plist" | grep -q '2'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.sewsiness.studio
