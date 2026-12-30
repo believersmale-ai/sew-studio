@@ -88,6 +88,7 @@ import { upsertRosterMember, type ManualStaff } from "@/lib/manual-staff";
 import { formatDate } from "@/lib/format";
 import type { Freelancer, FreelanceJob, TrainingLog, TrainingProgram, User } from "@/lib/types";
 import { useAuth } from "@/stores/auth";
+import {CommercialCheckout} from "@/components/atelier/CommercialCheckout";
 import { ConfirmDeleteDialog } from "@/components/atelier/ConfirmDeleteDialog";
 import { useNav } from "@/stores/nav";
 import { useRole } from "@/stores/role";
@@ -267,7 +268,7 @@ export default function Team() {
   );
 
   const q=search.trim().toLowerCase();
-  const matchingUsers=users.filter(u=>`${u.fullName} ${u.email??""} ${u.phone??""}`.toLowerCase().includes(q));
+  const matchingUsers=users.filter(u=>`${u.fullName} ${u.email??""} ${u.phone??""} ${u.referenceId??""}`.toLowerCase().includes(q));
   const staffUsers: RosterUser[] = [...matchingUsers, ...manualStaff.filter(u=>`${u.fullName} ${u.email}`.toLowerCase().includes(q))].filter(u=>u.role!=="trainee"&&(rosterRole==="all"||u.role===rosterRole));
   const matchingFreelancers=freelancers.filter(f=>`${f.name} ${f.specialty??""} ${f.skills??""}`.toLowerCase().includes(q)&&(availability==="all"||f.status===availability));
   const mentors = useMemo(
@@ -326,7 +327,7 @@ export default function Team() {
           </TabsTrigger>
         </TabsList>
 
-        <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2"><div className="relative min-w-0"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"/><Input className="min-h-11 pl-9" aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/></div>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
+        <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2"><div className="relative min-w-0"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"/><Input className="min-h-11 pl-9" aria-label="Search team" placeholder={tab==="freelancers"?"Search name, specialty or skills":users.some(u=>!!u.referenceId)?"Search name, ID, email or phone":"Search name, email or phone"} value={search} onChange={e=>setSearch(e.target.value)}/></div>{tab==="staff"&&<select aria-label="Staff role" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={rosterRole} onChange={e=>setRosterRole(e.target.value)}><option value="all">All staff roles</option><option value="madam">Owner</option><option value="staff">Staff</option><option value="trainer">Trainer</option></select>}{tab==="freelancers"&&<select aria-label="Freelancer availability" className="min-h-11 rounded-md border bg-white px-3 text-sm" value={availability} onChange={e=>setAvailability(e.target.value)}><option value="all">All availability</option>{FREELANCER_STATUSES.map(v=><option key={v}>{v}</option>)}</select>}</div>
         {((tab==="staff"&&usersQ.isError)||(tab==="trainees"&&usersQ.isError)||(tab==="freelancers"&&freelancersQ.isError))&&<p role="alert" className="mt-3 rounded-md border p-3 text-sm">Some team information could not load. <button className="underline text-[#800020]" onClick={()=>{if(tab==="freelancers")void freelancersQ.refetch();else{void usersQ.refetch();}}}>Retry</button></p>}
         <TabsContent value="staff" className="mt-5">
           {role.isOwner() && manualStaffQ.isError && <p role="alert" className="mb-3 rounded-md border p-3 text-sm">Manual staff could not load. <button className="underline text-[#800020]" onClick={()=>void manualStaffQ.refetch()}>Retry</button></p>}
@@ -573,6 +574,7 @@ function StaffTrainersCard({
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500 mt-1">
+                    {u.referenceId && <span className="font-mono font-medium text-[#800020] break-all">ID: {u.referenceId}</span>}
                     {u.email && (
                       <span className="inline-flex items-center gap-1 max-w-full break-all">
                         <Mail className="w-3 h-3 shrink-0" /> {u.email}
@@ -983,6 +985,7 @@ function TraineesCard({
                       <StatusBadge status="Trainee" />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500 mt-1">
+                      {t.referenceId && <span className="font-mono font-medium text-[#800020] break-all">ID: {t.referenceId}</span>}
                       {t.email && (
                         <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
                           <Mail className="w-3 h-3 shrink-0" /> {t.email}
@@ -1758,6 +1761,7 @@ function FreelanceJobsSection({ freelancers }: { freelancers: Freelancer[] }) {
                   ))}
                 </SelectContent>
               </Select>
+              {j.status==="Delivered"&&<CommercialCheckout jobId={j.id}/>}
             </div>
           ))}
         </div>

@@ -1,3 +1,5 @@
+import { studioReferences, profileReferences } from "@/lib/reference-ids.server";
+import { privateResponseHeaders } from "@/lib/private-response";
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
 import { getTenant } from "@/lib/db/session";
@@ -28,10 +30,14 @@ export async function GET() {
       .maybeSingle();
     if (!profile) return NextResponse.json({ user: null }, { status: 200 });
 
-    const mustChangePassword = await needsPasswordChange(profile.id);
+    const [mustChangePassword, studioIds, userIds] = await Promise.all([
+      needsPasswordChange(profile.id), studioReferences([ctx.shopId]), profileReferences(ctx.shopId, [profile.id]),
+    ]);
     return NextResponse.json({
       user: {
         id: profile.id,
+        referenceId: userIds.get(profile.id) ?? null,
+        studioReferenceId: studioIds.get(ctx.shopId) ?? null,
         email: profile.email,
         fullName: profile.full_name,
         role: profile.role,
@@ -48,7 +54,7 @@ export async function GET() {
         canManageFreelancers: profile.can_manage_freelancers,
         mustChangePassword,
       },
-    });
+    }, { headers: privateResponseHeaders });
   } catch {
     return NextResponse.json({ user: null }, { status: 200 });
   }

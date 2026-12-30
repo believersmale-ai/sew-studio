@@ -251,6 +251,11 @@ export default function UserProfile() {
               </div>
 
             </div>
+            {(profile.referenceId || (isSelf && profile.studioReferenceId)) && <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-[#EEDFE3] bg-[#FCF8F9] px-4 py-3 sm:px-6">
+              {profile.referenceId && <div className="min-w-0"><p className="text-xs font-medium text-stone-600">User ID</p><code className="select-all break-all text-sm font-semibold text-[#800020]">{profile.referenceId}</code></div>}
+              {isSelf && profile.studioReferenceId && <div className="min-w-0"><p className="text-xs font-medium text-stone-600">Studio ID</p><code className="select-all break-all text-sm font-semibold text-[#800020]">{profile.studioReferenceId}</code></div>}
+              <p className="w-full text-xs text-stone-500">Permanent support references. Not sign-in credentials.</p>
+            </div>}
           </div>
 
           <div className="grid min-w-0 gap-3">

@@ -134,7 +134,7 @@ export async function proxy(request: NextRequest) {
 
         if (shop) {
           const access = getPlanEntitlements(shop.plan, shop.trial_ends_at, new Date(), shop.academy_paid_until);
-          const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request" || pathname === "/api/plan/academy-request";
+          const canSubmitUpgradeRequest = pathname === "/api/plan/upgrade-request" || pathname === "/api/plan/academy-request" || pathname === "/api/plan/checkout" || pathname === "/api/commerce/verify";
           // This restricted workspace verifies the destination studio's plan in its own handler.
           const isDestinationStaffWorkspace = pathname === "/api/staff-workspaces";
           // These are free, personal Academy actions, not paid studio operations.

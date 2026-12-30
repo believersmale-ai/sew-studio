@@ -1,3 +1,5 @@
+import { profileReferences } from "@/lib/reference-ids.server";
+import { privateResponseHeaders } from "@/lib/private-response";
 import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import { cleanImageRef } from "@/lib/image-ref";
 import { getTenant } from "@/lib/db/session";
@@ -30,8 +32,10 @@ export async function GET(
     }
   }
 
+  const references = await profileReferences(ctx.shopId, [profile.id]);
   return Response.json({
     id: profile.id,
+    referenceId: references.get(profile.id) ?? null,
     email: profile.email,
     fullName: profile.full_name,
     role: profile.role,
@@ -47,7 +51,7 @@ export async function GET(
     trainingStartedAt: profile.training_started_at,
     programId: profile.program_id,
     createdAt: profile.created_at,
-  });
+  }, { headers: privateResponseHeaders });
 }
 
 // PATCH — update a user (used by trainer/owner to set mentor + training duration on trainees)

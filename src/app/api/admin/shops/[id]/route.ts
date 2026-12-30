@@ -1,3 +1,4 @@
+import { studioReferences, profileReferences } from "@/lib/reference-ids.server";
 import { NextResponse } from "next/server";
 import { adminHasArea } from "@/lib/admin-access";
 import { privateResponseHeaders } from "@/lib/private-response";
@@ -55,6 +56,10 @@ export async function GET(_req: Request, { params }: Ctx) {
       .maybeSingle(),
   ]);
 
+  const [references, memberReferences] = await Promise.all([
+    studioReferences([shop.id]),
+    profileReferences(shop.id, (members || []).map(m => m.id), true),
+  ]);
   const trialHistory = ctx.isSuper ? (await getPool().query("select id::text, admin_email as \"adminEmail\", previous_expiry as \"previousExpiry\", new_expiry as \"newExpiry\", days, reason, created_at as \"createdAt\" from private.trial_extension_history where shop_id = $1 order by created_at desc, id desc limit 100", [id])).rows : [];
   return NextResponse.json({
     trialHistory,
@@ -62,6 +67,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     academyPaidUntil: shop.academy_paid_until ?? null,
     academyEnabled: shop.academy_enabled ?? null,
     id: shop.id,
+    referenceId: references.get(shop.id) ?? null,
     name: shop.name,
     slug: shop.slug,
     plan: shop.plan,
@@ -84,6 +90,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       : null,
     members: (members || []).map((m) => ({
       id: m.id,
+      referenceId: memberReferences.get(m.id) ?? null,
       fullName: m.full_name,
       email: m.email,
       role: m.role,
@@ -99,7 +106,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       createdAt: o.created_at,
       customerName: ctx.isSuper?((o.customer as { name?: string } | null)?.name ?? null):null,
     })),
-  });
+  }, { headers: privateResponseHeaders });
 }
 
 // PATCH /api/admin/shops/:id — edit shop fields and/or suspend/unsuspend.

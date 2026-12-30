@@ -35,7 +35,7 @@ export function adminAreaForPath(pathname: string): AdminArea | "super" | null {
   const head = rest.split("/")[0];
   switch (head) {
     case "website-content": case "site-images": return "website";
-    case "integrations": return "integrations";
+    case "integrations": case "payment-readiness": return "integrations";
     case "role-access": return "roles";
     case "menus": case "platform-settings": case "releases": return "experience";
     case "academy": {
