@@ -1,0 +1,25 @@
+# Proposed plan scope — private review (not active)
+
+Basis: the 30 December CEO-response proposal. This candidate represents the **scope catalogue**, not entitlements, billing, pricing, or CEO acceptance. The existing trial, Pro and Enterprise access, trial dates, assigned users, pilot treatment and prices stay exactly as they are.
+
+## Review-only candidate
+
+- `/management/plan-scope` is a standalone, non-indexed read-only view. It returns not found unless both the existing CEO business portal and `SEW_PLAN_SCOPE_PREVIEW_ENABLED=1` are configured. An existing valid authenticated business session is required. It does not use studio credentials to authorize access and it does not expose company records. Do not enable this flag or publish links without approval.
+- All proposed product descriptions and seat counts live in `src/lib/proposed-plan-scope.ts`, with **no dependency from the operational plan functions**. No live API, settings, price, payment, registration, data migration or public website changes. No invoice, automatic debit or AI upgrade.
+- No backend capability is conferred by this review catalogue. Included means *proposed* inclusion and applies only to approved, released features, existing roles and feature flags. The distinction between basic and advanced controls may require additional engineering.
+- Proposed Free records/limits, new Starter plan, storage cap, monthly quotas, fair use, existing data retention, trial transition and pilot exceptions require explicit management sign-off; no automatic downgrade or deletion. Free Academy courses and independently enrolled learners are distinct from studio-managed apprenticeship features.
+
+## Post-approval implementation (not this change)
+
+1. CEO confirms the precise catalogue, cap definitions, fair-use policy and feature classifications. Check the existing API permissions, access modes and missing/untested features against every approved row. No access removal or migration during pilot testing.
+2. Implement versioned entitlements, the approved Starter/Free plan values, role-aware server checks for read and write, verified quota/reset/storage usage, trial/pilot preservation, and an explicit rollback plan. Keep manual payments, existing subscriptions and data intact. Protect tenant boundaries at each endpoint (including direct API access).
+3. Test existing paid users, active/expired trials, designated pilots, all roles, cross-tenant access, legacy data, monthly quota concurrency, uploads/storage, read/export and graceful upgrades; document behavior for features outside a newly selected plan. Verify real deployment and backups before changes affecting stored records.
+4. After management approves billing separately, verify announced pricing, taxes, company merchant and settlement accounts, test payments, manual renewals and refund/dispute flows; then release only through the approved change control. No paid AI without a separate approval.
+
+## Developer studio simulation
+The owner-only /app/plan-scope screen requires SEW_STUDIO_PLAN_SCOPE_PREVIEW_ENABLED=1 and SEW_STUDIO_PLAN_SCOPE_PREVIEW_STUDIO_ID set to the exact immutable lowercase UUID of the verified developer test studio. The user supplied Esma Studio / esmacloset.co as a label; the UUID is **not verified** here. The route uses the authenticated getTenant() active membership and existing madam role; cross-site requests, invalid/missing identifier, unrelated tenants and staff are denied. The selected plan is browser-local display state, not a write. Never change a plan, paid entitlement, trial date or billing record to preview it.
+
+## Isolated policy evaluator
+The evaluator implements draft tier, seat and quota decisions and preserves legacy when the flag is off, approval absent, or the subject is an existing pilot/trial. Its input must be derived from authenticated, server-verified facts. It is **not wired into production routes**. Before real rollout: approved plan/version register, assignment migration, transactional per-studio quota and seat counters, active-order field allowlist, storage accounting, endpoint/role mapping, upload and AI controls, reporting and apprenticeship mapping, no-loss migration and downgrade handling, plus integration tests and CEO approval. Free Academy enrollment remains independently authorized. Enterprise fair-use and paid-tier storage limits are unapproved and are not enforced. Existing plan code stays untouched.
+
+Runtime review: full TypeScript and 173 isolated migrations passed. On actual local Next browser, authenticated fixture owner switched all four tier representations at 390, 768 and 1440 pixels with studio session intact. Unauthorized, same-studio staff and other-studio owner routes denied protected content in separate runtime pass. A pre-existing webpack SSR window access in utils.js required a temporary local-only guard for the separate negative/CEO run; it was restored and excluded from both patches. The click run had baseline dev overlay warnings; subsequent dev hydration timing prevented a repeated complete click suite. No live or production readiness claim.
