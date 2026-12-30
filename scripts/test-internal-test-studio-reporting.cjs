@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),ts=require("typescript"),fs=require("node:fs");
+require.extensions[".ts"]=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file);
+const {internalTestStudioIds:ids}=require("../src/lib/internal-test-studios.ts");
+const id="12345678-1234-1234-1234-123456789abc",other="22345678-1234-1234-1234-123456789abc";
+assert.deepEqual(ids(undefined),[]);assert.deepEqual(ids("esmacloset.co"),[]);assert.deepEqual(ids(id+","+"bad"),[]);assert.deepEqual(ids(id+","+id),[id]);assert.deepEqual(ids(id+","+other),[id,other]);
+const server=fs.readFileSync("src/lib/business/server.ts","utf8");
+assert.match(server,/from public\.shops where not \(id=any\(\$1::uuid\[\]\)\)/);
+assert.match(server,/and \(plan='academy' or shop_id is null or not \(shop_id=any\(\$1::text\[\]\)\)\) group by currency/);
+assert.match(server,/const internalIds=internalTestStudioIds\(process\.env\.SEW_INTERNAL_TEST_STUDIO_IDS\)/);
+assert.doesNotMatch(server.match(/const \{rows:\[a\]\}=[^\n]+/)[0],/internalIds/);
+const report=fs.readFileSync("src/app/api/business/report/route.ts","utf8");assert.match(report,/await overview\(/);
+console.log("10 allowlist, parameterized-filter wiring, Academy separation and report-reuse assertions passed (not PostgreSQL integration)");

@@ -43,12 +43,13 @@ import {
   overheadRecoveryRatePercent,
   defaultMarkupPercent,
   suggestedPriceFor,
-} from "@/lib/format";
+} from "@/lib/format.ts";
 import type { Order, Settings } from "@/lib/types";
 
 import { Invoice } from "@/components/atelier/Invoice";
 import { PaymentReceipts } from "@/components/atelier/PaymentReceipts";
 import { receiptPayments } from "@/lib/payment-receipt";
+import {formatInventoryMoney} from "@/lib/inventory-workflow";
 import { OrderCostReconciliation } from "@/components/atelier/OrderCostReconciliation";
 import { PageHeader } from "@/components/atelier/PageHeader";
 import { SectionCard } from "@/components/atelier/SectionCard";
@@ -135,6 +136,9 @@ export default function OrderDetail() {
     queryFn: () => apiGet<Settings>("/api/settings"),
   });
 
+  const {data:inventoryUsage,isError:inventoryUsageError,refetch:retryInventoryUsage}=useQuery<{lines:{id:string;name:string;unit:string;quantityDelta:number;costImpact:number|null}[];totalMaterialCost:number;unpriced:number}>({
+    queryKey:["order-inventory",selectedId],queryFn:()=>apiGet(`/api/orders/${selectedId}/inventory`),enabled:!!selectedId&&canSeeMoney
+  });
   const currency = settings?.currency || "GHS";
   // Standard overhead recovery: this order's share of overhead is a % of its
   // direct (non-labour) cost — see orderOverheadMargin in lib/format.ts.
@@ -449,7 +453,7 @@ export default function OrderDetail() {
                 value={formatCurrency(overhead, currency)}
               />
               <Stat
-                label="True cost"
+                label="Estimated true cost"
                 value={formatCurrency(trueCost, currency)}
               />
               <Stat
@@ -687,6 +691,12 @@ export default function OrderDetail() {
       {activeTab === "costing" && canSeeMoney && (
         <div className="mx-auto w-full max-w-[900px] space-y-4">
           {financialsBlock}
+          {inventoryUsageError&&<p className="text-sm text-amber-800">Inventory material usage could not be loaded. <button type="button" className="underline" onClick={()=>void retryInventoryUsage()}>Retry</button></p>}
+          {!!inventoryUsage?.lines.length&&<SectionCard title="Actual stock used"><div className="space-y-3 p-3">
+            <div className="rounded-lg border border-[#EEDFE3] bg-[#FAF4F6] p-3"><p className="text-xs text-stone-600">Tracked material cost to date</p><p className="text-xl font-semibold text-[#800020] tabular-nums">{formatInventoryMoney(inventoryUsage.totalMaterialCost,currency)}</p><p className="text-xs mt-1 text-stone-600">Actual stock movements are separate from the original quote. Review the actual cost breakdown at completion.</p></div>
+            {!!inventoryUsage.unpriced&&<p className="text-xs text-amber-800">Some older movements have no recorded unit cost.</p>}
+            {inventoryUsage.lines.map(line=><div key={line.id} className="flex flex-wrap justify-between gap-2 border-b border-[#EEDFE3] py-2 text-sm"><span>{line.name} · {Math.abs(line.quantityDelta)} {line.unit} {line.quantityDelta<0?"issued":"returned"}</span><span className="font-medium tabular-nums">{line.costImpact===null?"Unpriced":formatInventoryMoney(line.costImpact,currency)}</span></div>)}
+          </div></SectionCard>}
           {owner && <SectionCard title="Estimated → Quoted → Actual → Final Profit"><OrderCostReconciliation orderId={order.id} currency={currency}/></SectionCard>}
         </div>
       )}

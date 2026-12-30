@@ -13,7 +13,7 @@ import { useRole } from "@/stores/role";
 import { useAuth } from "@/stores/auth";
 import { getOrderCostDraft, removeOrderCostDraft, saveOrderCostDraft, type OrderCostDraft } from "@/lib/order-cost-draft";
 import { parseCostDraftWrite } from "@/lib/order-cost-draft-sync";
-import { ORDER_STATUSES, PRIORITY_LEVELS, todayISO, formatCurrency, formatDate, orderOverheadMargin, overheadRecoveryRatePercent, defaultMarkupPercent, suggestedPriceFor } from "@/lib/format";
+import { ORDER_STATUSES, PRIORITY_LEVELS, todayISO, formatCurrency, formatDate, orderOverheadMargin, overheadRecoveryRatePercent, defaultMarkupPercent, suggestedPriceFor } from "@/lib/format.ts";
 import type { Customer, MeasurementSet, Order, Settings, User } from "@/lib/types";
 
 import { CleanLoading, CleanError } from "@/components/atelier/clean/WorkspaceUI";
@@ -74,6 +74,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
   const [assignedStaffId, setAssignedStaffId] = useState<string>("none");
   const [sellingPrice, setSellingPrice] = useState(params.quotePrice || "");
   const [fabricCost, setFabricCost] = useState(params.quoteFabricCost || "");
+  const [customerSuppliedFabric,setCustomerSuppliedFabric]=useState(params.quoteCustomerFabric??"unknown");
   const [labourCost, setLabourCost] = useState(params.quoteLabourCost || "");
   const [otherCost, setOtherCost] = useState(params.quoteOtherCost || "");
   // null = use the studio default from Settings until the owner types one.
@@ -270,6 +271,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
         priority,
         sellingPrice: Number(sellingPriceValue) || 0,
         fabricCost: Number(fabricCost) || 0,
+        customerSuppliedFabric: customerSuppliedFabric==="unknown"?null:customerSuppliedFabric==="yes",
         labourCost: Number(labourCost) || 0,
         otherCost: Number(otherCost) || 0,
         markupPercent,
@@ -553,6 +555,7 @@ export default function NewOrder({ embedded = false, onClose, onCreated }: { emb
                   </div>}
                   <p role="status" aria-atomic="true" className="text-sm text-[#512331]">{syncMessage}</p>
                 </details>}
+                <label className="block text-sm text-stone-600">Fabric source<select aria-label="Fabric source" className="mt-1 block min-h-12 w-full rounded-md border border-[#D2B9BF] bg-white px-3 text-base" value={customerSuppliedFabric} onChange={e=>setCustomerSuppliedFabric(e.target.value)}><option value="unknown">Not specified</option><option value="no">Studio supplies fabric</option><option value="yes">Customer supplies fabric</option></select></label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <Label>Materials / fabric ({currency})</Label>
