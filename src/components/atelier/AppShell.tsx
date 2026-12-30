@@ -37,7 +37,6 @@ import {
   UserRound,
   AlertCircle,
   Crown,
-  Clock3,
   Calculator,
   Radio,
   Wallet,
@@ -65,6 +64,7 @@ import { StudioReleaseNotice } from "@/components/atelier/StudioReleaseNotice";
 import { WorkspaceHeader } from "@/components/atelier/clean/WorkspaceUI";
 import { BrandLogo } from "@/components/atelier/BrandMark";
 import { ForcePasswordChange } from "@/components/atelier/ForcePasswordChange";
+import { TrialUpgradeReminder } from "@/components/atelier/TrialUpgradeReminder";
 import { getPlanEntitlements } from "@/lib/plans";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 import {
@@ -489,6 +489,7 @@ export function AppShell({ children, release = null, assistant }: { children: Re
     <div className="studio-shell studio-professional clean-workspace min-h-dvh flex flex-col md:flex-row" data-ui-clean-dashboard={cleanOwnerDashboard?"true":undefined} data-assistant-shelf-enabled={assistant?"true":undefined} data-assistant-keyboard={assistantKeyboard?"true":undefined}>
       <SkipLink target="studio-main" />
       <ForcePasswordChange />
+      <TrialUpgradeReminder />
       {/* ─── Large-screen navigation ─────────────────────────────
           Phones/tablets use bottom navigation; laptops retain every authorized link in an expanded or compact rail. */}
       <aside id="studio-sidebar" data-collapsed={sidebarHidden?"true":"false"} className="hidden fixed left-0 top-0 bottom-0 w-[240px] xl:w-[272px] flex-col border-r border-sidebar-border bg-white z-30 pt-safe pb-safe pl-safe lg:flex">
@@ -590,20 +591,6 @@ export function AppShell({ children, release = null, assistant }: { children: Re
               </span>
             ) : (
               <span className="shrink-0 text-xs">Ask your studio owner to upgrade.</span>
-            )}
-          </div>
-        ) : planAccess?.daysRemaining !== null && planAccess?.daysRemaining !== undefined && planAccess.daysRemaining <= 14 ? (
-          <div className="mx-4 mt-4 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between md:mx-8">
-            <span className="flex items-center gap-2">
-              <Clock3 className="size-4 shrink-0" />
-              {planAccess.daysRemaining === 0
-                ? "Your trial ends today."
-                : `${planAccess.daysRemaining} ${planAccess.daysRemaining === 1 ? "day" : "days"} left in your trial. Choose Pro or Enterprise to keep going.`}
-            </span>
-            {user?.role === "madam" && (
-              <button onClick={() => go("settings")} className="shrink-0 text-left font-semibold underline underline-offset-2">
-                Choose a plan
-              </button>
             )}
           </div>
         ) : null}

@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/select";
 import { apiGet, apiPatch, apiErrorMessage } from "@/lib/api";
 import { useRole } from "@/stores/role";
+import { useNav } from "@/stores/nav";
 import { formatCurrency, setStudioCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { OverheadItem, Settings as ShopSettings } from "@/lib/types";
@@ -92,7 +93,9 @@ export default function Settings() {
     queryFn: () => apiGet<ShopSettings>("/api/settings"),
   });
 
-  const [tab, setTab] = useState<SettingsTab>("general");
+  const requestedSettingsTab = useNav(s => s.params.settingsTab);
+  const [tab, setTab] = useState<SettingsTab>(requestedSettingsTab === "plan" ? "plan" : "general");
+  useEffect(() => { if (requestedSettingsTab === "plan") setTab("plan"); }, [requestedSettingsTab]);
   const [registrationOpen,setRegistrationOpen]=useState(false);
   const [studioName, setStudioNameField] = useState("");
   const [ownerGender, setOwnerGender] = useState("Female");
