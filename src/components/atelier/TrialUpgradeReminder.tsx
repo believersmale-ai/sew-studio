@@ -16,11 +16,17 @@ const pending = new Map<string, Promise<ClaimResult>>();
 function claimToday(key: string) {
   const existing = pending.get(key);
   if (existing) return existing;
-  const request = api<ClaimResult>("/api/plan/trial-reminder", {
-    method: "POST",
-    headers: { "X-Sewsiness-Trial-Reminder": "open" },
-    body: "{}",
-  }).finally(() => pending.delete(key));
+  const request = (async (): Promise<ClaimResult> => {
+    // Do not send a write on normal studio visits. Only the server decides
+    // whether the trial is eligible and has not been shown today.
+    const check = await api<{ eligible: boolean }>("/api/plan/trial-reminder", { method: "GET" });
+    if (check.eligible !== true) return { reminder: null };
+    return api<ClaimResult>("/api/plan/trial-reminder", {
+      method: "POST",
+      headers: { "X-Sewsiness-Trial-Reminder": "open" },
+      body: "{}",
+    });
+  })().finally(() => pending.delete(key));
   pending.set(key, request);
   return request;
 }
@@ -34,7 +40,7 @@ export function TrialUpgradeReminder() {
   const user = useAuth(s => s.user);
   const status = useAuth(s => s.status);
   const go = useNav(s => s.go);
-  const key = status === "authenticated" && user?.role === "madam" && user.shopId && !user.mustChangePassword
+  const key = status === "authenticated" && user?.role === "madam" && user.shopId && user.shop?.plan === "trial" && !user.mustChangePassword
     ? `${user.id}:${user.shopId}`
     : null;
   const [notice, setNotice] = useState<{ key: string; data: Reminder } | null>(null);

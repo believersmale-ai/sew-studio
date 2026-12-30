@@ -41,6 +41,12 @@ async function claim(user, options = {}) {
   let value; try { value = JSON.parse(raw); } catch { value = raw; }
   return { status: res.status, value, cache: res.headers.get("cache-control"), raw };
 }
+async function eligibility(user) {
+  const res = await fetch(new URL("/api/plan/trial-reminder", base), {
+    headers: user ? { Cookie: "sew_session=" + user.token } : {},
+  });
+  return { status: res.status, value: await res.json(), cache: res.headers.get("cache-control") };
+}
 test("owner-only actual expiry, strict 14-day window, immutable plan, one claim per Ghana day across devices", async () => {
   try {
     const studioA = await studio(336, "trial");
@@ -49,13 +55,19 @@ test("owner-only actual expiry, strict 14-day window, immutable plan, one claim 
     const trainee = await member(studioA.shop, "trainee");
     const another = await studio(23.99);
     assert.equal((await claim(null)).status, 401);
+    assert.equal((await eligibility(null)).status, 401);
     assert.equal((await claim(studioA, { withoutHeader: true })).status, 403);
     for (const other of [staff, trainee]) {
       const r = await claim(other);
       assert.equal(r.status, 403, r.raw);
       assert.equal(r.value.reminder, null);
+      assert.deepEqual((await eligibility(other)).value,{eligible:false});
+      assert.equal((await eligibility(other)).status,403);
     }
     assert.equal((await one("select count(*)::int as n from private.studio_trial_reminders")).n, 0);
+    assert.deepEqual(await eligibility(studioA),{status:200,value:{eligible:true},cache:"private, no-store"});
+    assert.deepEqual((await eligibility(secondOwner)).value,{eligible:true});
+    assert.equal((await one("SELECT count(*)::int AS n FROM private.studio_trial_reminders")).n,0,"GET never reserves a reminder");
     const simultaneous = await Promise.all([claim(studioA), claim(secondOwner), claim(studioA)]);
     assert.ok(simultaneous.every(r => r.status === 200 && r.cache === "private, no-store"), JSON.stringify(simultaneous));
     const successes = simultaneous.filter(r => r.value.reminder);
@@ -63,6 +75,7 @@ test("owner-only actual expiry, strict 14-day window, immutable plan, one claim 
     assert.equal(successes[0].value.reminder.daysRemaining, 14);
     assert.equal(successes[0].value.reminder.trialEndsAt, studioA.expiry.toISOString());
     assert.equal((await claim(studioA)).value.reminder, null);
+    assert.deepEqual((await eligibility(studioA)).value,{eligible:false});
     const distinct = await claim(another, { body: { shopId: studioA.shop } });
     assert.equal(distinct.status, 200, distinct.raw);
     assert.equal(distinct.value.reminder.daysRemaining, 1);
@@ -74,6 +87,7 @@ test("owner-only actual expiry, strict 14-day window, immutable plan, one claim 
       const user = await studio(hours, plan), result = await claim(user);
       assert.ok(result.status === 200 || (hours < 0 && result.status === 403), result.raw);
       assert.equal(result.value.reminder ?? null, null);
+      assert.deepEqual((await eligibility(user)).value,{eligible:false});
       assert.equal((await one("SELECT count(*)::int AS n FROM private.studio_trial_reminders WHERE shop_id=$1", [user.shop])).n, 0);
     }
     // The runtime schema requires a finite stored expiry, but a legacy/missing
@@ -93,6 +107,7 @@ test("owner-only actual expiry, strict 14-day window, immutable plan, one claim 
     const fixtures = {};
     for (const name of ["phone","tablet","laptop","small"]) fixtures[name] = await studio(13 * 24 + 23);
     fixtures.ineligible = await studio(15*24);
+    fixtures.expired = await studio(-1);
     fixtures.staff = await member((await studio(7*24)).shop, "staff");
     fixtures.trainee = await member((await studio(7*24)).shop, "trainee");
     fixtures.paid = await studio(7*24, "pro");

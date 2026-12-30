@@ -14,23 +14,24 @@ fs.mkdirSync(capture, { recursive: true });
       const fixture = fixtures[name];
       const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: "reduce", serviceWorkers: "block" });
       await context.addCookies([{ name: "sew_session", value: fixture.token, url: base.origin }]);
-      const page = await context.newPage(), writes = [], errors = [];
+      const page = await context.newPage(), writes = [], errors = [], reminderRequests = [];
       page.on("pageerror", e => errors.push(e.message));
-      page.on("request", req => { if (!["GET","HEAD"].includes(req.method())) writes.push(new URL(req.url()).pathname); });
+      page.on("request", req => { const path=new URL(req.url()).pathname; if (!["GET","HEAD"].includes(req.method())) writes.push(path); if (path==="/api/plan/trial-reminder") reminderRequests.push(req.method()); });
       await page.route("**/*", route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
       page.setDefaultTimeout(45000);
       await page.goto(base.origin+"/app", { timeout:120000 });
       await page.locator("[data-workspace-header]").waitFor({ timeout:120000 });
       await page.evaluate(() => document.fonts.ready);
       await page.addStyleTag({ content:"nextjs-portal { display: none !important; }" });
-      return { context, page, writes, errors };
+      return { context, page, writes, errors, reminderRequests };
     }
     const screens = [["phone",390,844],["tablet",768,1024],["laptop",1440,900],["small",320,600],["lastDay",390,844]];
     for (const [name,width,height] of screens) {
-      const {context,page,writes,errors} = await open(name,width,height);
+      const {context,page,writes,errors,reminderRequests} = await open(name,width,height);
       try {
         const popup = page.getByRole("dialog", { name:"Your free trial ends soon" });
         await popup.waitFor({timeout:60000});
+        assert.deepEqual(reminderRequests,["GET","POST"],"Only an eligible server check triggers a claim");
         assert.equal(await popup.getByText(name === "lastDay" ? "1 day left" : "14 days left",{exact:true}).count(),1);
         const rect = await popup.boundingBox();
         assert.ok(rect && rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= width + 1 && rect.y + rect.height <= height + 1, JSON.stringify(rect));
@@ -55,9 +56,10 @@ fs.mkdirSync(capture, { recursive: true });
           await page.keyboard.press("Escape");
           await popup.waitFor({state:"hidden"});
           assert.equal(await page.evaluate(()=>document.activeElement?.id==="studio-main"),true,"Focus returns to the workspace");
-          const response = page.waitForResponse(r=>r.url().endsWith("/api/plan/trial-reminder")&&r.request().method()==="POST");
+          const response = page.waitForResponse(r=>r.url().endsWith("/api/plan/trial-reminder")&&r.request().method()==="GET");
           await page.reload();
-          assert.equal((await (await response).json()).reminder,null,"Reload does not repeat reminder");
+          assert.deepEqual(await (await response).json(),{eligible:false},"Reload does not repeat reminder");
+          assert.deepEqual(reminderRequests,["GET","POST","GET"],"Already shown reminders do not write on reload");
           await page.locator("[data-workspace-header]").waitFor();
           assert.equal(await popup.isVisible(),false);
           await page.screenshot({path:path.join(capture,"phone-dismissed.png"),animations:"disabled"});
@@ -70,13 +72,14 @@ fs.mkdirSync(capture, { recursive: true });
         console.log(name,"eligible popup, touch targets, accessible dismissal and navigation passed");
       } finally { await context.close(); }
     }
-    for (const name of ["ineligible","paid","staff","trainee"]) {
-      const {context,page,writes,errors} = await open(name,390,844);
+    for (const name of ["ineligible","expired","paid","staff","trainee"]) {
+      const {context,page,writes,errors,reminderRequests} = await open(name,390,844);
       try {
-        if (["ineligible","paid"].includes(name)) await page.waitForFunction(()=>performance.getEntriesByName(location.origin+"/api/plan/trial-reminder").length>0);
+        if (["ineligible","expired"].includes(name)) await page.waitForFunction(()=>performance.getEntriesByName(location.origin+"/api/plan/trial-reminder").length>0);
         else await page.waitForTimeout(1000);
         assert.equal(await page.locator("[data-trial-reminder]").count(),0);
-        if (["staff","trainee"].includes(name)) assert.ok(!writes.includes("/api/plan/trial-reminder"),"Nonowner does not request the reminder.");
+        assert.deepEqual(reminderRequests,["ineligible","expired"].includes(name)?["GET"]:[],"Ineligible never claims; paid and nonowner never request");
+        assert.ok(!writes.includes("/api/plan/trial-reminder"),"Ineligible account performs no reminder writes");
         if (name==="ineligible" || name==="staff") await page.screenshot({path:path.join(capture,`${name}-no-reminder.png`),animations:"disabled"});
         assert.deepEqual(errors,[]);
         console.log(name,"no reminder");
