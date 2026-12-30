@@ -17,10 +17,11 @@ type Props = {
 };
 
 export function StudioAssistantDialog({open,onOpenChange,children,composer,mode,onBack,onSettings,settingsDisabled}:Props) {
+  const launcher=useRef<HTMLButtonElement>(null);
   const close=useRef<HTMLButtonElement>(null);
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Trigger asChild>
-      <button type="button" aria-label="Ask Sewsiness" title="Ask Sewsiness" data-studio-assistant-launcher className={styles.launcher}>
+      <button ref={launcher} type="button" aria-label="Ask Sewsiness" title="Ask Sewsiness" data-studio-assistant-launcher className={styles.launcher}>
         <span className={styles.launchIcon} aria-hidden="true"><MessageCircle size={23} strokeWidth={1.8}/><Sparkles size={12} strokeWidth={2.1}/></span>
         <span className={styles.launchShort} aria-hidden="true">Ask</span>
         <span className={styles.launchLong} aria-hidden="true">Ask Sewsiness</span>
@@ -28,7 +29,20 @@ export function StudioAssistantDialog({open,onOpenChange,children,composer,mode,
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className={styles.overlay}/>
-      <Dialog.Content data-studio-assistant-dialog data-assistant-mode={mode} className={styles.dialog} onOpenAutoFocus={event=>{event.preventDefault();close.current?.focus({preventScroll:true});}}>
+      <Dialog.Content data-studio-assistant-dialog data-assistant-mode={mode} className={styles.dialog} onOpenAutoFocus={event=>{event.preventDefault();close.current?.focus({preventScroll:true});}} onCloseAutoFocus={event=>{
+        // A closed trigger becomes visible after the dialog's render/portal
+        // cleanup. Restore focus once on the next frame, but never steal it
+        // from another form/modal opened by an explicitly reviewed action.
+        event.preventDefault();
+        requestAnimationFrame(()=>{
+          const target=launcher.current;
+          if(!target?.isConnected||target.closest("[inert]")||getComputedStyle(target).visibility!=="visible")return;
+          if(document.querySelector('[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]'))return;
+          const active=document.activeElement;
+          if(active&&active!==document.body&&active!==document.documentElement&&active!==target)return;
+          target.focus({preventScroll:true});
+        });
+      }}>
         <header className={styles.header}>
           <div className={styles.headerMain}>
             {mode==="chat"?<div className={styles.headerIcon} aria-hidden="true"><Sparkles size={21} strokeWidth={1.8}/></div>:<button type="button" aria-label="Back to chat" className={styles.headerAction} onClick={onBack}><ArrowLeft size={22} aria-hidden="true"/></button>}

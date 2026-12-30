@@ -66,6 +66,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    assert.equal(await page.getByRole("region",{name:"Studio voice navigation"}).count(),0,"no duplicate inline strip");
    if(width<768){
      await page.getByRole("button",{name:"Workspace menu",exact:true}).click();
+     await launcher.waitFor({state:"hidden",timeout:2000});
      assert.equal(await launcher.isVisible(),false,"launcher does not cover workspace menu");
      await page.getByRole("button",{name:"Close workspace menu"}).click();
      await launcher.waitFor({state:"visible"});
@@ -137,7 +138,9 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    const dateInputs=page.locator("input[type=date]");assert.ok((await dateInputs.evaluateAll(es=>es.map(e=>e.value))).includes(tomorrow));
    assert.deepEqual(writes,[]);
    await open();await send("Make a task for a fitting due tomorrow");await nav.getByRole("button",{name:"Open page"}).click();
-   const dialog=page.getByRole("dialog",{name:"New Task"});await dialog.waitFor();assert.equal(await launcher.isVisible(),false,"launcher hidden while another form dialog is active");assert.equal(await dialog.getByLabel("Title").inputValue(),"Fitting");assert.equal(await dialog.locator("input[type=date]").inputValue(),tomorrow);assert.deepEqual(writes,[]);
+   const dialog=page.getByRole("dialog",{name:"New Task"});await dialog.waitFor();await launcher.waitFor({state:"hidden",timeout:2000});assert.equal(await launcher.isVisible(),false,"launcher hidden while another form dialog is active");
+   await page.waitForFunction(()=>{const d=document.querySelector('[role="dialog"][data-state="open"]:not([data-studio-assistant-dialog])');return d?.contains(document.activeElement);},null,{timeout:2000});
+   assert.ok(await dialog.evaluate(el=>el.contains(document.activeElement)),"assistant close must not steal the new form's focus");assert.equal(await dialog.getByLabel("Title").inputValue(),"Fitting");assert.equal(await dialog.locator("input[type=date]").inputValue(),tomorrow);assert.deepEqual(writes,[]);
    if(process.env.STYLE_CAPTURE_DIR)await page.screenshot({path:process.env.STYLE_CAPTURE_DIR+"/assistant-prepared-task-"+width+".png"});
    await dialog.getByRole("button",{name:"Cancel"}).click();await dialog.waitFor({state:"hidden"});await page.waitForTimeout(200);
    await page.getByRole("button",{name:"New task",exact:true}).click();await dialog.waitFor();await page.waitForFunction(()=>document.querySelector("#task-title")?.value==="");assert.equal(await dialog.getByLabel("Title").inputValue(),"");assert.equal(await dialog.locator("input[type=date]").inputValue(),"");await dialog.getByRole("button",{name:"Cancel"}).click();
