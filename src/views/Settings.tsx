@@ -47,6 +47,7 @@ import type { OverheadItem, Settings as ShopSettings } from "@/lib/types";
 import { PlanSettingsPanel } from "@/views/PlanSettingsPanel";
 import { StudioRegistrationDialog } from "@/components/atelier/StudioRegistrationFields";
 import { STUDIO_CURRENCIES } from "@/lib/studio-registration";
+import "./settings-workspace.css";
 import { DEFAULT_GARMENT_LABOUR, DEFAULT_QUOTE_COMPLEXITIES, parseGarmentLabour, parseQuoteComplexities, validateQuotePricing, type GarmentLabourRate, type QuoteComplexityLevel } from "@/lib/quote-pricing";
 
 // ISO 4217 currency codes. Formatting itself is done by Intl.NumberFormat, so
@@ -54,11 +55,11 @@ import { DEFAULT_GARMENT_LABOUR, DEFAULT_QUOTE_COMPLEXITIES, parseGarmentLabour,
 const CURRENCIES = STUDIO_CURRENCIES.map(([value,name])=>({value,label:`${value} — ${name}`}));
 
 const SETTINGS_TABS = [
-  { key: "general", label: "General & business", icon: Store },
-  { key: "costing", label: "Costing & overhead", icon: Coins },
-  { key: "operations", label: "Operations & alerts", icon: Gauge },
-  { key: "policies", label: "Pricing & policies", icon: ShieldCheck },
-  { key: "plan", label: "Plan & upgrades", icon: Crown },
+  { key: "general", label: "General & business", short: "General", icon: Store },
+  { key: "costing", label: "Costing & overhead", short: "Costing", icon: Coins },
+  { key: "operations", label: "Operations & alerts", short: "Operations", icon: Gauge },
+  { key: "policies", label: "Pricing & policies", short: "Policies", icon: ShieldCheck },
+  { key: "plan", label: "Plan & upgrades", short: "Plan", icon: Crown },
 ] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number]["key"];
 
@@ -297,7 +298,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5 max-w-6xl mx-auto w-full pb-28">
+    <div className="settings-workspace mx-auto w-full max-w-[1440px] min-w-0 px-3 pt-3 pb-28 sm:px-5 lg:px-7 lg:pt-5">
       <PageHeader
         eyebrow="Admin"
         title="Studio settings"
@@ -317,30 +318,26 @@ export default function Settings() {
           if (pricingError) { setTab("policies"); toast.error(pricingError); return; }
           if (dirty && !saveMutation.isPending) saveMutation.mutate(changed);
         }}
-        className="mt-6"
+        className="min-w-0"
       >
-        <div className="grid gap-3 lg:gap-6 xl:grid-cols-[220px_minmax(0,1fr)] items-start">
-          <div className="xl:hidden"><label htmlFor="settings-section" className="mb-1 block text-xs font-semibold text-stone-600">Settings section</label><select id="settings-section" value={tab} onChange={e=>{const next=SETTINGS_TABS.find(t=>t.key===e.target.value);if(next)setTab(next.key);}} className="min-h-12 w-full rounded-xl border border-[#EEDFE3] bg-white px-3 text-base font-semibold text-[#580F2B]">{SETTINGS_TABS.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select></div>
-          <nav aria-label="Settings sections" className="hidden xl:sticky xl:top-6 xl:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1 min-w-0 rounded-lg border border-[#E4DEDD] bg-white p-2">
-            {SETTINGS_TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                aria-current={tab === t.key ? "page" : undefined}
-                aria-controls={`settings-${t.key}`}
-                className={cn(
-                  "flex min-w-0 items-center gap-2 rounded-md px-3 min-h-11 py-2 text-left text-xs sm:text-sm leading-tight transition",
-                  tab === t.key ? "bg-[#800020] text-white font-medium" : "text-stone-600 hover:bg-stone-50"
-                )}
-              >
-                <t.icon className="w-4 h-4 shrink-0" />
-                <span className="min-w-0 break-words">{t.label}</span>
+        <div className="settings-layout">
+          <nav aria-label="Settings sections" className="settings-nav">
+            <div className="settings-nav-heading">Workspace settings</div>
+            {SETTINGS_TABS.map(t => (
+              <button key={t.key} type="button" onClick={() => setTab(t.key)}
+                aria-label={t.label} aria-current={tab === t.key ? "page" : undefined}
+                aria-controls={`settings-${t.key}`} className={cn("settings-nav-item", tab === t.key && "is-selected")}>
+                <t.icon aria-hidden="true" className="settings-nav-icon" />
+                <span className="settings-nav-full">{t.label}</span>
+                <span className="settings-nav-short">{t.short}</span>
               </button>
             ))}
           </nav>
-
-          <div className="min-w-0">
+          <div className="settings-content min-w-0">
+            <div className="settings-section-heading">
+              <h2>{SETTINGS_TABS.find(item => item.key === tab)?.label}</h2>
+              {tab !== "plan" && <span className={cn("settings-save-status", dirty && "is-dirty")}>{dirty ? "Unsaved" : "Saved"}</span>}
+            </div>
           {tab === "plan" && <div id="settings-plan"><PlanSettingsPanel /></div>}
           <div id="settings-general" className={tab === "general" ? "grid gap-5" : "hidden"}>
         <SectionCard title="Studio identity">
@@ -482,7 +479,7 @@ export default function Settings() {
                     <button
                       type="button"
                       onClick={() => removeOverheadItem(it.id)}
-                      className="w-6 h-6 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition shrink-0"
+                      className="size-11 rounded-lg flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition shrink-0"
                       aria-label={`Remove ${it.name}`}
                     >
                       <X className="w-3.5 h-3.5" />
@@ -496,7 +493,7 @@ export default function Settings() {
                   <span className="text-sm font-semibold tabular-nums text-[#800020]">
                     {formatCurrency(overheadItemsTotal)}
                   </span>
-                  <span className="w-6 h-6 shrink-0" />
+                  <span className="size-11 shrink-0" />
                 </div>
               </div>
             )}
@@ -838,7 +835,7 @@ export default function Settings() {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-[#E4DEDD] bg-white p-2 sm:px-4 sm:py-3 md:sticky md:bottom-4 z-20 clean-surface">
+        <div className="settings-save-bar mt-4 flex flex-wrap items-center justify-end gap-2 bg-white p-3 sm:px-4 sm:py-3 md:sticky md:bottom-4 z-20">
           <p role="status" className="mr-auto min-w-0 text-xs text-stone-500">{saveMutation.isPending ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}</p>
           <PremiumButton type="submit" disabled={!dirty || !formReady} loading={saveMutation.isPending} size="lg">
             <Save className="w-4 h-4" />
