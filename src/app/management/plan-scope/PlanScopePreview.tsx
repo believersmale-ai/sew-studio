@@ -15,7 +15,7 @@ export function PlanScopePreview() {
         <div className="psc-lock">Nothing is activated. Current studio access, trial dates, prices and billing remain unchanged.</div>
       </section>
       <section aria-labelledby="tier-title" className="psc-section">
-        <div className="psc-heading"><h2 id="tier-title">Plans at a glance</h2><span>Proposed member limits</span></div>
+        <div className="psc-heading"><h2 id="tier-title">Plans at a glance</h2><span>Proposed staff limits</span></div>
         <div className="psc-tier-grid">
           {PROPOSED_TIERS.map(tier => <article key={tier.key} className={`psc-tier psc-tier-${tier.key}`}>
             <p className="psc-eyebrow">{tier.subtitle}</p><h3>{tier.label}</h3>

@@ -4,17 +4,19 @@ Module._resolveFilename=function(request,...args){if(request.startsWith("@/"))re
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,file);
 const {evaluateProposedEligibility:e, POLICY_VERSION, studioScopePreviewAllowed:preview}=require("../src/lib/proposed-plan-eligibility.ts");
 const id="12345678-1234-1234-1234-123456789abc",other="22345678-1234-1234-1234-123456789abc";
-const b={flag:"1",approvedVersion:POLICY_VERSION,verifiedDecision:true,verifiedAssignment:true,pilotOrLegacyTrial:false,tier:"starter",studioId:id,actorStudioId:id,role:"madam",existingRoleAllows:true,platformAllows:true,feature:"true_costing",action:"create",existingRecord:false,verifiedUsage:{newCustomers:0,newOrders:0,newStructuredBytes:0,addedStructuredBytes:0,activeSeats:1}};
+const b={flag:"1",approvedVersion:POLICY_VERSION,verifiedDecision:true,verifiedAssignment:true,pilotOrLegacyTrial:false,tier:"starter",studioId:id,actorStudioId:id,role:"madam",existingRoleAllows:true,platformAllows:true,feature:"true_costing",action:"create",existingRecord:false,verifiedUsage:{newCustomers:0,newOrders:0,newStructuredBytes:0,addedStructuredBytes:0,activeStaffSeats:1}};
 const d=x=>e({...b,...x});const is=(x,v)=>assert.equal(d(x).allowed,v);
 for(const x of [{flag:undefined},{flag:"true"},{approvedVersion:"unknown"},{verifiedDecision:false},{pilotOrLegacyTrial:true}])assert.equal(d(x).mode,"legacy");
 for(const x of [{verifiedAssignment:false},{tier:"trial"},{tier:"__proto__"},{actorStudioId:other},{existingRoleAllows:false},{platformAllows:false},{feature:"other"},{action:"other"}])is(x,false);
 is({},true);is({feature:"planner"},false);is({tier:"pro",feature:"planner"},true);is({tier:"pro",feature:"style_assist",action:"generate"},false);is({tier:"pro",feature:"style_assist",action:"generate",freeAiCapacityVerified:true},true);is({tier:"pro",feature:"studio_learning"},false);is({tier:"enterprise",feature:"studio_learning"},true);
+for(const tier of ["starter","pro","enterprise"]){is({tier,feature:"apprentice_enrollment",action:"create",verifiedUsage:{...b.verifiedUsage,activeStaffSeats:100}},true);is({tier,feature:"apprentice_enrollment",action:"invite",role:"staff"},false);}
+is({tier:"free",feature:"apprentice_enrollment",action:"create"},false);
 const free={tier:"free",feature:"orders",action:"create"};is(free,true);is({...free,role:"staff"},false);is({...free,verifiedUsage:{...b.verifiedUsage,newOrders:5}},false);is({...free,verifiedUsage:{...b.verifiedUsage,newOrders:4}},true);is({...free,feature:"customers",verifiedUsage:{...b.verifiedUsage,newCustomers:5}},false);is({...free,verifiedUsage:{...b.verifiedUsage,newStructuredBytes:24_999_999,addedStructuredBytes:2}},false);is({...free,verifiedUsage:{...b.verifiedUsage,newStructuredBytes:24_999_999,addedStructuredBytes:1}},true);is({...free,verifiedUsage:{...b.verifiedUsage,newOrders:-1}},false);is({...free,feature:"media",action:"upload"},false);is({...free,feature:"planner",action:"view",existingRecord:true},true);is({...free,action:"edit",existingRecord:true,activeOrder:true,essentialOrderUpdateVerified:true},true);is({...free,action:"edit",existingRecord:true,activeOrder:true},false);
-for(const [tier,max] of [["starter",5],["pro",10]])for(const n of [max-1,max])is({tier,feature:"team",action:"invite",verifiedUsage:{...b.verifiedUsage,activeSeats:n}},n<max);
-is({tier:"enterprise",feature:"team",action:"invite",verifiedUsage:{...b.verifiedUsage,activeSeats:100}},true);
+for(const [tier,max] of [["starter",5],["pro",10]])for(const n of [max-1,max])is({tier,feature:"team",action:"invite",verifiedUsage:{...b.verifiedUsage,activeStaffSeats:n}},n<max);
+is({tier:"enterprise",feature:"team",action:"invite",verifiedUsage:{...b.verifiedUsage,activeStaffSeats:100}},true);
 assert.equal(preview("1",id,{shopId:id,role:"madam"}),true);
 for(const [f,i,t] of [[undefined,id,{shopId:id,role:"madam"}],["1",undefined,{shopId:id,role:"madam"}],["1","esmacloset.co",{shopId:id,role:"madam"}],["1",id,null],["1",id,{shopId:other,role:"madam"}],["1",id,{shopId:id,role:"staff"}]])assert.equal(preview(f,i,t),false);
-console.log("35+ isolated policy, role, scope, quota, and allowlist assertions passed");
+console.log("42+ isolated policy, role, scope, quota, and allowlist assertions passed");
 const React=require("react"), {renderToStaticMarkup}=require("react-dom/server");
 const {PlanScopePreview}=require("../src/app/management/plan-scope/PlanScopePreview.tsx"),{PlanSimulation}=require("../src/app/app/plan-scope/PlanSimulation.tsx");
 const dir=process.env.PREVIEW_DIR;

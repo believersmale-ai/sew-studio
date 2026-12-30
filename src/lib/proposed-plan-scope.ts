@@ -14,9 +14,9 @@ const row = (title: string, description: string, free: ScopeCell, starter: Scope
 
 export const PROPOSED_TIERS = [
   {key:"free",label:"Free",subtitle:"Keep your studio records",seats:"1 owner",detail:"Limited new records; existing records retained."},
-  {key:"starter",label:"Starter",subtitle:"Everyday studio work",seats:"5 total",detail:"Owner + 4 active studio members."},
-  {key:"pro",label:"Pro",subtitle:"Grow and design",seats:"10 total",detail:"Owner + 9 active studio members."},
-  {key:"enterprise",label:"Enterprise",subtitle:"Scale and train",seats:"Unlimited*",detail:"Active studio members, subject to fair use."},
+  {key:"starter",label:"Starter",subtitle:"Everyday studio work",seats:"5 staff seats",detail:"Owner + 4 active staff seats; apprentices separate."},
+  {key:"pro",label:"Pro",subtitle:"Grow and design",seats:"10 staff seats",detail:"Owner + 9 active staff seats; apprentices separate."},
+  {key:"enterprise",label:"Enterprise",subtitle:"Scale and train",seats:"Unlimited staff*",detail:"Active staff seats, subject to fair use; apprentices separate."},
 ] as const satisfies readonly {key:ProposedTier;label:string;subtitle:string;seats:string;detail:string}[];
 
 // Display only. These values do not grant access, change assignments, count
@@ -44,6 +44,7 @@ export const PROPOSED_SCOPE = [
   ]},
   {name:"Academy & learning",rows:[
     row("Free Academy courses", "START, RUN, GROW and designated free learning tools; independently enrolled learner access",included("Separate learner access"),included("Separate learner access")),
+    row("Apprentice enrollment", "Basic studio apprentice enrollment, separately counted from staff seats",view("Existing authorized records only"),limited("Enrollment included; separate limit pending"),limited("Enrollment included; separate limit pending"),limited("Enrollment included; separate limit pending")),
     row("Studio-managed learning", "Apprenticeship curricula, trainers, competencies, assessment, learner records, progress, portfolio and internal certificates",view("Existing authorized records only"),excluded("Free Academy courses remain"),excluded("Free Academy courses remain"),included("Studio-managed; accreditation separate*")),
   ]},
   {name:"Storage & retention",rows:[
@@ -53,7 +54,7 @@ export const PROPOSED_SCOPE = [
 
 export const PROPOSED_SCOPE_NOTES = [
   "This is a draft catalogue for CEO review, not an existing or approved subscription policy. Current trial, Pro and Enterprise entitlements, assignments and prices continue unchanged.",
-  "Active studio seats include employees, trainers and apprentices with studio access. Customers, independent Academy learners and freelancer marketplace accounts are not studio seats merely because they have accounts. Existing role-based permissions and platform access switches still apply.",
+  "Active staff seats include owners, employees and staff trainers. Studio apprentices are enrolled separately from staff seats; their separate limit is pending. Customers, independent Academy learners and freelancer marketplace accounts are not staff seats merely because they have accounts. Existing role-based permissions and platform access switches still apply.",
   "The proposed Free plan, monthly allowances, storage cap, fair-use terms, retention and enforcement need CEO approval and a separate release. Existing data is preserved; no deletion, account migration or entitlement reduction is part of this preview.",
   "Design Planner and Style Assist quotas, shared AI capacity, advanced-feature enforcement and accreditation readiness remain subject to verification. No paid AI, payment activation or automatic billing. Designated pilot studios and trial dates are untouched.",
 ] as const;

@@ -6,9 +6,9 @@ export const POLICY_VERSION = "scope-review-2026-12";
 export const FREE_MONTHLY_LIMITS = { customers: 5, orders: 5, structuredBytes: 25_000_000 } as const;
 export const SEAT_LIMITS = { free: 1, starter: 5, pro: 10, enterprise: null } as const;
 export type Tier = keyof typeof SEAT_LIMITS;
-export type Feature = "dashboard"|"customers"|"measurements"|"orders"|"fittings"|"production"|"tasks"|"quotes"|"true_costing"|"finance"|"manual_payments"|"invoices"|"receipts"|"market_run"|"inventory_basic"|"assets_basic"|"contacts"|"messages"|"notifications"|"email_reminders"|"team"|"sop"|"settings"|"community"|"freelancer_discovery"|"freelancer_jobs"|"planner"|"style_assist"|"inventory_advanced"|"assets_advanced"|"finance_advanced"|"production_reports"|"projections"|"coordination"|"ready_to_wear"|"advanced_reports"|"studio_learning"|"studio_curriculum"|"studio_trainers"|"competencies"|"assessments"|"learning_records"|"portfolio"|"internal_certificates"|"media";
+export type Feature = "dashboard"|"customers"|"measurements"|"orders"|"fittings"|"production"|"tasks"|"quotes"|"true_costing"|"finance"|"manual_payments"|"invoices"|"receipts"|"market_run"|"inventory_basic"|"assets_basic"|"contacts"|"messages"|"notifications"|"email_reminders"|"team"|"sop"|"settings"|"community"|"freelancer_discovery"|"freelancer_jobs"|"planner"|"style_assist"|"inventory_advanced"|"assets_advanced"|"finance_advanced"|"production_reports"|"projections"|"coordination"|"ready_to_wear"|"advanced_reports"|"apprentice_enrollment"|"studio_learning"|"studio_curriculum"|"studio_trainers"|"competencies"|"assessments"|"learning_records"|"portfolio"|"internal_certificates"|"media";
 export type Action = "view"|"export"|"create"|"edit"|"invite"|"generate"|"upload"|"delete";
-const STARTER: readonly Feature[] = ["dashboard","customers","measurements","orders","fittings","production","tasks","quotes","true_costing","finance","manual_payments","invoices","receipts","market_run","inventory_basic","assets_basic","contacts","messages","notifications","email_reminders","team","sop","settings","community","freelancer_discovery","freelancer_jobs","media"];
+const STARTER: readonly Feature[] = ["dashboard","customers","measurements","orders","fittings","production","tasks","quotes","true_costing","finance","manual_payments","invoices","receipts","market_run","inventory_basic","assets_basic","contacts","messages","notifications","email_reminders","team","sop","settings","community","freelancer_discovery","freelancer_jobs","media","apprentice_enrollment"];
 const PRO: readonly Feature[] = [...STARTER,"planner","style_assist","inventory_advanced","assets_advanced","finance_advanced","production_reports","projections","coordination"];
 const ENTERPRISE: readonly Feature[] = [...PRO,"ready_to_wear","advanced_reports","studio_learning","studio_curriculum","studio_trainers","competencies","assessments","learning_records","portfolio","internal_certificates"];
 const ACTIONS: readonly Action[] = ["view","export","create","edit","invite","generate","upload","delete"];
@@ -17,7 +17,7 @@ type Input = {
  pilotOrLegacyTrial: boolean; tier: unknown; studioId: string; actorStudioId: string;
  role: "madam"|"staff"|"trainer"|"trainee"; existingRoleAllows: boolean; platformAllows: boolean;
  feature: string; action: string; existingRecord: boolean;
- verifiedUsage?: { newCustomers: number; newOrders: number; newStructuredBytes: number; addedStructuredBytes: number; activeSeats: number };
+ verifiedUsage?: { newCustomers: number; newOrders: number; newStructuredBytes: number; addedStructuredBytes: number; activeStaffSeats: number };
  activeOrder?: boolean; essentialOrderUpdateVerified?: boolean; freeAiCapacityVerified?: boolean;
 };
 export type Decision = {mode:"legacy";allowed:null;reason:string}|{mode:"candidate";allowed:boolean;reason:string};
@@ -45,11 +45,15 @@ export function evaluateProposedEligibility(x: Input): Decision {
  }
  const features = x.tier === "starter" ? STARTER : x.tier === "pro" ? PRO : ENTERPRISE;
  if (!features.includes(feature)) return deny("Not included in selected scope");
+ if (feature === "apprentice_enrollment" && (x.action === "create" || x.action === "invite")) {
+  if (x.role !== "madam") return deny("Owner-managed apprentice enrollment only");
+  return allow("Basic apprentice enrollment; separate limit pending, no staff seat consumption");
+ }
  if (x.action === "invite") {
   if (feature !== "team" || x.role !== "madam") return deny("Owner-managed team invitation only");
   const limit = SEAT_LIMITS[x.tier];
-  if (!x.verifiedUsage || !safeCount(x.verifiedUsage.activeSeats)) return deny("Trusted active-seat count required");
-  if (limit !== null && x.verifiedUsage.activeSeats >= limit) return deny("Active-seat limit");
+  if (!x.verifiedUsage || !safeCount(x.verifiedUsage.activeStaffSeats)) return deny("Trusted active-staff-seat count required");
+  if (limit !== null && x.verifiedUsage.activeStaffSeats >= limit) return deny("Active-staff-seat limit");
  }
  if (feature === "style_assist" && x.action === "generate" && !x.freeAiCapacityVerified) return deny("Verified free capacity required");
  return allow("Scope included; operational permission remains required");
