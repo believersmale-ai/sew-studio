@@ -342,6 +342,7 @@ export default function Settings() {
           <div id="settings-general" className={tab === "general" ? "grid gap-5" : "hidden"}>
         <SectionCard title="Studio identity">
           <div className="grid gap-4 p-1">
+            {data?.referenceId && <div className="grid gap-1 rounded-lg border border-[#EEDFE3] bg-[#FCF8F9] p-3"><p className="text-xs font-medium text-[#580F2B]">Studio ID</p><code className="select-all break-all text-sm font-semibold text-[#800020]">{data.referenceId}</code><p className="text-xs text-stone-500">Permanent support reference. Not a sign-in credential.</p></div>}
             <div className="grid gap-1.5">
               <Label htmlFor="studio-name">Studio name</Label>
               <Input

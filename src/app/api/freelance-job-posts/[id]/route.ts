@@ -85,11 +85,20 @@ async function patch_impl(req: Request, { params }: { params: Promise<{ id: stri
          on conflict (shop_id, freelancer_id) do nothing`,
         [ctx.shopId, freelancerId]
       );
-      await client.query(
+      const createdJob=await client.query(
         `insert into public.freelance_jobs (shop_id, freelancer_id, task_description, cost, due_date, status)
-         values ($1, $2, $3, $4, $5, 'Commissioned')`,
+         values ($1, $2, $3, $4, $5, 'Commissioned') returning id`,
         [ctx.shopId, freelancerId, post[0].task_description, cost, post[0].due_date]
       );
+      // Preserve the accepted application and agreed cost for future payment
+      // eligibility. No checkout or financial action occurs here.
+      if(cost!==null&&createdJob.rows[0]?.id){
+        await client.query(`insert into private.commercial_job_origins(job_id,shop_id,freelancer_id,post_id,application_id,amount_minor,currency,accepted_by)
+          select j.id,j.shop_id,j.freelancer_id,$2,$3,(j.cost*100)::bigint,'GHS',$4
+          from public.freelance_jobs j join public.settings s on s.shop_id=j.shop_id
+          where j.id=$1 and s.currency='GHS' and j.cost between 1 and 1000000`,
+          [createdJob.rows[0].id,id,applicationId,ctx.userId]);
+      }
       // A post that came from a studio task: note the hand-over on the task and mark it under way.
       if (post[0].task_id) {
         const { rows: who } = await client.query(

@@ -1,3 +1,4 @@
+import { studioReferences } from "@/lib/reference-ids.server";
 import { parseGarmentLabour, parseQuoteComplexities, validateQuotePricing } from "@/lib/quote-pricing";
 import { studioDataAccess } from "@/lib/studio-data-access";
 import { getTenant } from "@/lib/db/session";
@@ -17,7 +18,9 @@ export async function GET() {
       .eq("shop_id",ctx.shopId).maybeSingle();
     if(error) throw error;
     if(!settings) return Response.json(null);
-    return Response.json(full?serializeSettings(settings):{studioName:settings.studio_name,currency:settings.currency,ownerGender:settings.owner_gender,invoicePrefix:settings.invoice_prefix,typicalActiveOrdersPerStaff:settings.typical_active_orders_per_staff},{headers:{"Cache-Control":"private, no-store"}});
+    const referenceId = ctx.role === "madam" && policy.access("settings").view
+      ? (await studioReferences([ctx.shopId])).get(ctx.shopId) ?? null : null;
+    return Response.json(full?{...serializeSettings(settings),referenceId}:{studioName:settings.studio_name,currency:settings.currency,ownerGender:settings.owner_gender,invoicePrefix:settings.invoice_prefix,typicalActiveOrdersPerStaff:settings.typical_active_orders_per_staff},{headers:{"Cache-Control":"private, no-store"}});
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });
@@ -235,7 +238,9 @@ export async function PATCH(req: Request) {
       }
     }
 
-    return Response.json(serializeSettings(updated));
+    const referenceId = ctx.role === "madam" && policy.access("settings").view
+      ? (await studioReferences([ctx.shopId])).get(ctx.shopId) ?? null : null;
+    return Response.json({...serializeSettings(updated), referenceId}, {headers:{"Cache-Control":"private, no-store"}});
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });

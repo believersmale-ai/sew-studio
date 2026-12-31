@@ -17,6 +17,7 @@ export type OrderStatus =
 
 export interface User {
   id: string;
+  referenceId?: string | null;
   email: string;
   fullName: string;
   role: string;
@@ -259,6 +260,7 @@ export interface OverheadItem {
 }
 
 export interface Settings {
+  referenceId?: string | null;
   id: string;
   ownerGender: string;
   studioName: string;

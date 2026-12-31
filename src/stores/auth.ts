@@ -19,6 +19,8 @@ export interface AuthShop {
 
 export interface AuthUser {
   id: string;
+  referenceId?: string | null;
+  studioReferenceId?: string | null;
   email: string;
   fullName: string;
   role: string; // madam | staff | trainer | trainee | freelancer

@@ -1,5 +1,6 @@
 "use client";
 
+import {CommercialCheckout} from "@/components/atelier/CommercialCheckout";
 import { AcademyAccessRequest } from "./AcademyAccessRequest";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 import { useState } from "react";
@@ -174,6 +175,7 @@ export function PlanSettingsPanel() {
         </section>
       )}
       <AcademyAccessRequest/>
+      <CommercialCheckout/>
       {request && (
         <div
           role="status"

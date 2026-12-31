@@ -1,3 +1,5 @@
+import { studioReferences } from "@/lib/reference-ids.server";
+import { privateResponseHeaders } from "@/lib/private-response";
 import { adminHasArea } from "@/lib/admin-access";
 import { NextResponse } from "next/server";
 import { getSystemAdminSession } from "@/lib/db/session";
@@ -26,6 +28,7 @@ export async function GET() {
 
   const pending = await getPool().query("select shop_id, requested_plan from public.shop_plan_requests where status = 'pending'");
   const pendingByShop = new Map(pending.rows.map(row => [row.shop_id, row.requested_plan]));
+  const references = await studioReferences((shops || []).map(shop => shop.id));
   // Per-shop counts, fetched in parallel. Fine at this scale (tens to low
   // hundreds of shops); switch to a single grouped query if this platform
   // ever needs to list thousands.
@@ -44,6 +47,7 @@ export async function GET() {
       ]);
       return {
         id: shop.id,
+        referenceId: references.get(shop.id) ?? null,
         name: shop.name,
         slug: shop.slug,
         plan: shop.plan,
@@ -61,5 +65,5 @@ export async function GET() {
     })
   );
 
-  return NextResponse.json(withStats);
+  return NextResponse.json(withStats, { headers: privateResponseHeaders });
 }
