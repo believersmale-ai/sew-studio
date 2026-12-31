@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [compatible, editor, images, mail, highlighting, combined]
+        group: [compatible, images, mail, highlighting, combined]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
@@ -30,11 +30,10 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           case "$GROUP" in
-            editor) npm install --package-lock-only --ignore-scripts --save-exact @mdxeditor/editor@4.6.2 ;;
             images) npm install --package-lock-only --ignore-scripts --save-exact sharp@0.35.6 ;;
             mail) npm install --package-lock-only --ignore-scripts --save-exact nodemailer@10.6.5 ;;
             highlighting) npm install --package-lock-only --ignore-scripts --save-exact react-syntax-highlighter@16.1.2 ;;
-            combined) npm install --package-lock-only --ignore-scripts --save-exact @mdxeditor/editor@4.6.2 sharp@0.35.6 nodemailer@10.6.5 react-syntax-highlighter@16.1.2 ;;
+            combined) npm install --package-lock-only --ignore-scripts --save-exact sharp@0.35.6 nodemailer@10.6.5 react-syntax-highlighter@16.1.2 ;;
             compatible) ;;
             *) exit 1 ;;
           esac
