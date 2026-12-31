@@ -48,6 +48,13 @@ const closeEnough=(a,b)=>Math.abs(a-b)<=1;
       await page.locator('[data-assistant-keyboard="true"]').waitFor({state:'hidden'});await launcher.waitFor({state:'visible'});
     }
     await page.keyboard.press('Tab');await launcher.focus();await page.keyboard.press('Enter');const dialog=page.getByRole('dialog',{name:'Ask Sewsiness'});await dialog.waitFor();assert.ok(await dialog.getByRole('button',{name:'Close assistant'}).evaluate(e=>e===document.activeElement));await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await page.waitForFunction(()=>document.activeElement===document.querySelector('[data-studio-assistant-launcher]'));
+    // Closing via the visible button must restore the same launcher too, without
+    // scrolling the workspace or remounting its stable anchor.
+    const initialScroll=await page.locator('[data-workspace-main]').evaluate(el=>el.scrollTop);
+    await page.keyboard.press('Enter');await dialog.waitFor();await dialog.getByRole('button',{name:'Close assistant'}).click();await dialog.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('[data-studio-assistant-launcher]'));
+    assert.equal(await page.locator('[data-workspace-main]').evaluate(el=>el.scrollTop),initialScroll);
+    assert.equal(await launcher.evaluate(el=>el===window.__launcherNode),true);
     if(width<1024){const menu=page.getByRole('button',{name:'Workspace menu',exact:true});await menu.click();await page.locator('[data-workspace-menu]').waitFor();assert.equal(await launcher.isVisible(),false);await page.getByRole('button',{name:'Close workspace menu'}).click();await launcher.waitFor({state:'visible'});assert.equal(await page.locator('[data-workspace-bottom-nav] [data-nav-destination]').count(),5);}
     else {const toggle=page.getByRole('button',{name:'Collapse sidebar',exact:true});await toggle.click();await page.getByRole('button',{name:'Expand sidebar',exact:true}).waitFor();const b=await launcher.boundingBox();assert.ok(closeEnough(b.x,initial.x)&&closeEnough(b.y,initial.y));await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();}
     const dialogBox=await launcher.boundingBox();assert.ok(closeEnough(dialogBox.x,initial.x)&&closeEnough(dialogBox.y,initial.y));

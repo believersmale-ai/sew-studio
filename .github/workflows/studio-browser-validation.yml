@@ -54,7 +54,19 @@ jobs:
       - name: Install isolated Chromium test tools
         run: |
           npm install --prefix "$RUNNER_TEMP/studio-browser" --no-save --no-package-lock playwright@1.57.0
-          "$RUNNER_TEMP/studio-browser/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/studio-browser/node_modules"
+          playwright="$RUNNER_TEMP/studio-browser/node_modules/.bin/playwright"
+          "$playwright" install chromium
+          # Hosted Ubuntu runners generally already have Chromium's OS libraries.
+          # Verify both installation and launch before asking apt for dependencies;
+          # an unreachable package mirror must not consume the whole job timeout.
+          probe_chromium() {
+            timeout 60s node -e 'const { chromium } = require("playwright"); (async () => { const browser = await chromium.launch({headless:true}); await browser.close(); })().catch(error => { console.error(error); process.exitCode = 1; });'
+          }
+          if ! probe_chromium; then
+            timeout 240s "$playwright" install-deps chromium
+            probe_chromium
+          fi
       - name: Build and verify Studio workflows with test data
         env:
           NODE_PATH: ${{ runner.temp }}/studio-browser/node_modules
