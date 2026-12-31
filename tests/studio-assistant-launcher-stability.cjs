@@ -43,12 +43,12 @@ const closeEnough=(a,b)=>Math.abs(a-b)<=1;
       // Simulate only visualViewport height change for a raised mobile keyboard.
       // A normal focus alone must never suppress the button.
       await page.evaluate(()=>{const v=window.visualViewport;Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight-260});v.dispatchEvent(new Event('resize'));});
-      await page.locator('[data-assistant-keyboard="true"]').waitFor();assert.equal(await launcher.isVisible(),false);
+      await page.locator('[data-assistant-keyboard="true"]').waitFor();await launcher.waitFor({state:"hidden"});assert.equal(await launcher.isVisible(),false);
       await page.evaluate(()=>{const v=window.visualViewport;delete v.height;v.dispatchEvent(new Event('resize'));});
       await page.locator('[data-assistant-keyboard="true"]').waitFor({state:'hidden'});await launcher.waitFor({state:'visible'});
     }
     await page.keyboard.press('Tab');await launcher.focus();await page.keyboard.press('Enter');const dialog=page.getByRole('dialog',{name:'Ask Sewsiness'});await dialog.waitFor();assert.ok(await dialog.getByRole('button',{name:'Close assistant'}).evaluate(e=>e===document.activeElement));await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await page.waitForFunction(()=>document.activeElement===document.querySelector('[data-studio-assistant-launcher]'));
-    if(width<1024){const menu=page.getByRole('button',{name:'Workspace menu',exact:true});await menu.click();await page.locator('[data-workspace-menu]').waitFor();assert.equal(await launcher.isVisible(),false);await page.getByRole('button',{name:'Close workspace menu'}).click();await launcher.waitFor({state:'visible'});assert.equal(await page.locator('[data-workspace-bottom-nav] [data-nav-destination]').count(),5);}
+    if(width<1024){const menu=page.getByRole('button',{name:'Workspace menu',exact:true});await menu.click();await page.locator('[data-workspace-menu]').waitFor();await launcher.waitFor({state:'hidden'});assert.equal(await launcher.isVisible(),false);await page.getByRole('button',{name:'Close workspace menu'}).click();await launcher.waitFor({state:'visible'});assert.equal(await page.locator('[data-workspace-bottom-nav] [data-nav-destination]').count(),5);}
     else {const toggle=page.getByRole('button',{name:'Collapse sidebar',exact:true});await toggle.click();await page.getByRole('button',{name:'Expand sidebar',exact:true}).waitFor();const b=await launcher.boundingBox();assert.ok(closeEnough(b.x,initial.x)&&closeEnough(b.y,initial.y));await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();}
     const dialogBox=await launcher.boundingBox();assert.ok(closeEnough(dialogBox.x,initial.x)&&closeEnough(dialogBox.y,initial.y));
    }

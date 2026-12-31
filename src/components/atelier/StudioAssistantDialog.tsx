@@ -18,9 +18,25 @@ type Props = {
 
 export function StudioAssistantDialog({open,onOpenChange,children,composer,mode,onBack,onSettings,settingsDisabled}:Props) {
   const close=useRef<HTMLButtonElement>(null);
+  const trigger=useRef<HTMLButtonElement>(null);
+  function restoreLauncherFocus(event: Event) {
+    // The portal is removed asynchronously; only return focus when the
+    // launcher is visible and no other dialog or intentional focus owns it.
+    event.preventDefault();
+    const restore=()=>{
+      const button=trigger.current;
+      if(!button?.isConnected||button.closest("[inert]")||button.dataset.state==="open"||
+        document.querySelector('[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]'))return false;
+      if(document.activeElement!==document.body&&document.activeElement!==button&&document.activeElement?.isConnected)return true;
+      if(getComputedStyle(button).visibility!=="visible"||!button.getClientRects().length)return false;
+      button.focus({preventScroll:true});
+      return document.activeElement===button;
+    };
+    if(!restore())requestAnimationFrame(()=>{restore();});
+  }
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Trigger asChild>
-      <button type="button" aria-label="Ask Sewsiness" title="Ask Sewsiness" data-studio-assistant-launcher className={styles.launcher}>
+      <button ref={trigger} type="button" aria-label="Ask Sewsiness" title="Ask Sewsiness" data-studio-assistant-launcher className={styles.launcher}>
         <span className={styles.launchIcon} aria-hidden="true"><MessageCircle size={23} strokeWidth={1.8}/><Sparkles size={12} strokeWidth={2.1}/></span>
         <span className={styles.launchShort} aria-hidden="true">Ask</span>
         <span className={styles.launchLong} aria-hidden="true">Ask Sewsiness</span>
@@ -28,7 +44,7 @@ export function StudioAssistantDialog({open,onOpenChange,children,composer,mode,
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className={styles.overlay}/>
-      <Dialog.Content data-studio-assistant-dialog data-assistant-mode={mode} className={styles.dialog} onOpenAutoFocus={event=>{event.preventDefault();close.current?.focus({preventScroll:true});}}>
+      <Dialog.Content data-studio-assistant-dialog data-assistant-mode={mode} className={styles.dialog} onOpenAutoFocus={event=>{event.preventDefault();close.current?.focus({preventScroll:true});}} onCloseAutoFocus={restoreLauncherFocus}>
         <header className={styles.header}>
           <div className={styles.headerMain}>
             {mode==="chat"?<div className={styles.headerIcon} aria-hidden="true"><Sparkles size={21} strokeWidth={1.8}/></div>:<button type="button" aria-label="Back to chat" className={styles.headerAction} onClick={onBack}><ArrowLeft size={22} aria-hidden="true"/></button>}

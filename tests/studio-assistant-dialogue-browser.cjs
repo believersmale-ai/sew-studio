@@ -66,6 +66,8 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.
    assert.equal(await page.getByRole("region",{name:"Studio voice navigation"}).count(),0,"no duplicate inline strip");
    if(width<768){
      await page.getByRole("button",{name:"Workspace menu",exact:true}).click();
+     await page.locator("[data-workspace-menu]").waitFor({state:"visible"});
+     await launcher.waitFor({state:"hidden"});
      assert.equal(await launcher.isVisible(),false,"launcher does not cover workspace menu");
      await page.getByRole("button",{name:"Close workspace menu"}).click();
      await launcher.waitFor({state:"visible"});

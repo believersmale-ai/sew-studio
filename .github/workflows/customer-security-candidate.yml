@@ -24,7 +24,12 @@ jobs:
             exit 1
           fi
           npm pkg delete dependencies.next-auth
-          npm install --package-lock-only --ignore-scripts next@^16.4.5 nodemailer@^10.6.6 @mdxeditor/editor@^4.6.2 sharp@^0.35.6 zod@^4.6.6 react-syntax-highlighter@^16.1.2
+          if git grep -nE '@mdxeditor/editor|js-yaml' -- src scripts tests; then
+            echo "Editor or YAML dependency referenced; manual review required"
+            exit 1
+          fi
+          npm pkg delete 'dependencies.@mdxeditor/editor'
+          npm install --package-lock-only --ignore-scripts next@^16.4.5 nodemailer@^10.6.6 sharp@^0.35.6 zod@^4.6.6 react-syntax-highlighter@^16.1.2
           npm audit fix --package-lock-only --ignore-scripts || true
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
