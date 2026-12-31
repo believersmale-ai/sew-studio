@@ -55,6 +55,9 @@ export const SETTING_DEFS: SettingDef[] = [
 
   { key: "paystack_secret_key", env: "PAYSTACK_SECRET_KEY", group: "payments", kind: "secret", label: "Paystack secret key", help: "Configure later to enable secure hosted checkout. Never share this key with customers." },
   { key: "paystack_enabled", env: "PAYSTACK_ENABLED", group: "payments", kind: "bool", label: "Enable Paystack checkout", default: "false", help: "Only enable after Paystack credentials, webhook and test payments are verified." },
+  { key: "commercial_paystack_secret", group: "payments", kind: "secret", label: "Platform Paystack company key", help: "Separate subscription/freelancer company credential. Saving a key does not activate billing." },
+  { key: "commercial_stripe_secret", group: "payments", kind: "secret", label: "Platform Stripe company key", help: "Eligible company merchant only. Saving a key does not activate billing." },
+  { key: "commercial_stripe_webhook_secret", group: "payments", kind: "secret", label: "Platform Stripe webhook signing key", help: "Separate platform webhook signing secret; never share by chat or email." },
   { key: "style_ai_enabled", env: "STYLE_AI_ENABLED", group: "ai", kind: "bool", label: "Enable external Style Assist", default: "false", help: "Leave off until the provider and limits are verified. Free local guide remains available." },
   { key: "style_text_provider", env: "STYLE_TEXT_PROVIDER", group: "ai", kind: "text", label: "Style concepts provider", default: "cloudflare", help: "cloudflare (Workers AI Free) or openai or anthropic. Paid providers need separate server approval. No fallback." },
   { key: "style_image_provider", env: "STYLE_IMAGE_PROVIDER", group: "ai", kind: "text", label: "Style sketches provider", default:"cloudflare", help:"cloudflare (FLUX.2 klein 4B) or openai. No automatic paid fallback." },
@@ -227,6 +230,14 @@ export async function describeSettings(): Promise<SettingView[]> {
 export function validateSetting(def: SettingDef, raw: string): string | null {
   const v = raw.trim();
   if (v === "") return null;
+  if (["commercial_paystack_secret","commercial_stripe_secret"].includes(def.key)) {
+    if (!process.env.SETTINGS_ENCRYPTION_KEY || process.env.SETTINGS_ENCRYPTION_KEY.length<32) return "A dedicated platform settings encryption key is required.";
+    return /^sk_live_[A-Za-z0-9_-]{8,250}$/.test(v) ? null : "Use the company's authorised live key only after onboarding; test keys belong in the isolated sandbox.";
+  }
+  if (def.key==="commercial_stripe_webhook_secret") {
+    if (!process.env.SETTINGS_ENCRYPTION_KEY || process.env.SETTINGS_ENCRYPTION_KEY.length<32) return "A dedicated platform settings encryption key is required.";
+    return /^whsec_[A-Za-z0-9_-]{8,250}$/.test(v) ? null : "Use a valid dedicated platform webhook signing secret.";
+  }
   const aiLimits: Record<string, number> = {
     style_trial_text_limit:12,style_trial_image_limit:TRIAL_IMAGE_MONTHLY_MAX,style_paid_text_limit:200,style_paid_image_limit:100,
     style_platform_text_limit:5000,style_platform_image_limit:1000,

@@ -20,7 +20,7 @@ const ghostBtn = "inline-flex h-9 items-center gap-1.5 rounded-lg border border-
 const GROUPS: { id: SettingView["group"]; title: string; intro: string; tests: { target: Target; label: string }[] }[] = [
   { id: "email", title: "Email delivery", intro: "Password resets, Academy sign-in codes, freelancer verification and training sign-ups are sent with this. Resend is tried first, then SMTP, then the Apps Script.", tests: [{ target: "email", label: "Send test email" }] },
   { id: "notifications", title: "Customer notifications", intro: "Order updates to customers (WhatsApp, SMS, email) go through your Google Apps Script web app.", tests: [{ target: "apps-script", label: "Send test notification" }] },
-  { id: "payments", title: "Ready-to-Wear payments", intro: "Configure Paystack later. Checkout remains disabled until you enable it and provide a valid secret key. Configure the webhook in Paystack before accepting live payments.", tests: [] },
+  { id: "payments", title: "Payment credentials", intro: "Ready-to-Wear remains separate. Company subscription/freelancer keys are encrypted and never activate billing by themselves. The Payment readiness screen records the independently authorised release.", tests: [] },
   { id: "ai", title: "AI features", intro: "Cloudflare Workers AI Free is the default provider, off until a dedicated Free account is verified and enabled. No paid providers run without separate server approval. No account upgrade or AI Gateway paid credits. Trial studios receive up to twelve visual batches in each of the three registration-anniversary trial months (up to thirty-six batches, with up to three sketches per batch; no rollover), subject to shared free capacity; paid-plan allowances start at zero. The free local style guide does not use a provider. A key check verifies model access only; it does not spend generation credits or guarantee funded billing. Existing legacy model overrides may need to be replaced with the supported IDs.", tests: [{ target: "cloudflare", label: "Check Cloudflare key" }, { target: "anthropic", label: "Check Anthropic key" }, { target: "openai", label: "Check OpenAI key" }] },
 ];
 
@@ -121,6 +121,12 @@ export function IntegrationsAdmin() {
           <h2 className="flex items-center gap-2 text-lg font-semibold"><MessageCircle className="size-5 text-[#800020]" aria-hidden="true" /> WhatsApp connection</h2>
           <p className="mt-1 text-sm text-slate-500">Connect the official business number through iZap. Existing email alerts remain independent.</p>
           <a className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#800020] px-4 py-2 text-sm font-medium text-white hover:bg-[#650019]" href="/admin/integrations/whatsapp">Open WhatsApp setup</a>
+        </section>}
+
+        {data && <section className={card}>
+          <h2 className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="size-5 text-[#800020]" aria-hidden="true"/> Subscription & freelancer payment readiness</h2>
+          <p className="mt-1 text-sm text-slate-500">Company merchant onboarding, isolated hosted checkout tests and settlement safeguards. Live billing is disabled; existing Ready-to-Wear setup is unchanged.</p>
+          <a className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-[#800020] px-4 py-2 text-sm font-medium text-[#800020]" href="/admin/payment-readiness">Open payment readiness</a>
         </section>}
 
         {data?.fallbackEncryptionKey && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">For stronger protection, add a <code className="rounded bg-amber-100 px-1">SETTINGS_ENCRYPTION_KEY</code> variable (any long random text) to the server. Until then keys are encrypted using the database address. Set it once and keep it: changing it later means keys must be entered again.</div>}

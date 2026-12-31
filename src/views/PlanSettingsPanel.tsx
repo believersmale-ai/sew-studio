@@ -1,5 +1,6 @@
 "use client";
 
+import {CommercialCheckout} from "@/components/atelier/CommercialCheckout";
 import { AcademyAccessRequest } from "./AcademyAccessRequest";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 import { useState } from "react";
@@ -10,13 +11,14 @@ import {
   Clock3,
   Crown,
   LockKeyhole,
-  Sparkles,
   UsersRound,
 } from "lucide-react";
 import { SectionCard } from "@/components/atelier/SectionCard";
 import { apiGet, apiPost, apiErrorMessage } from "@/lib/api";
 import { MENU_DEFINITIONS } from "@/lib/menu-config";
 import { TRIAL_ADJECTIVE } from "@/lib/studio-trial";
+import { useAuth } from "@/stores/auth";
+import { PROPOSED_SCOPE, PROPOSED_TIERS, type ProposedTier } from "@/lib/proposed-plan-scope";
 import { PLANS, type PlanKey } from "@/lib/plans";
 
 interface PlanRequest {
@@ -37,15 +39,19 @@ interface PlanData {
   memberCount: number;
   maxMembers: number | null;
   latestRequest: PlanRequest | null;
+  studioScopePreviewAvailable?: boolean;
 }
 
 export function PlanSettingsPanel() {
   const queryClient = useQueryClient();
-  const { data, isLoading, isError, refetch } = useQuery<PlanData>({
-    queryKey: ["plan"],
+  const user = useAuth(s => s.user);
+  const { data, isLoading, isError, isFetching, refetch } = useQuery<PlanData>({
+    queryKey: ["plan", user?.shopId, user?.id, user?.role],
+    staleTime: 0,
     queryFn: () => apiGet<PlanData>("/api/plan"),
   });
   const [requestingPlan, setRequestingPlan] = useState<PlanKey | null>(null);
+  const [selectedTier, setSelectedTier] = useState<ProposedTier>("starter");
 
   async function requestUpgrade(plan: PlanKey) {
     if (requestingPlan !== null || data?.latestRequest?.status === "pending") return;
@@ -74,17 +80,12 @@ export function PlanSettingsPanel() {
 
   const currentIndex = (["trial", "pro", "enterprise"] as const).indexOf(data.plan);
   const request = data.latestRequest;
+  const preview = user?.role === "madam" && !isFetching && data.studioScopePreviewAvailable === true;
+  const proposed = PROPOSED_TIERS.find(t => t.key === selectedTier)!;
+  const LegacyOptions = preview ? "details" : "div";
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="text-xs font-semibold text-[#8E3232]">Studio plan</p>
-        <h2 className="mt-1 font-sans text-xl font-semibold text-[#2F151B]">Try everything, then choose your plan</h2>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-stone-500">
-          New studios get a {TRIAL_ADJECTIVE} trial that includes every Pro and Enterprise feature so you can see the whole app. When it ends, choose Pro or Enterprise to carry on. Send a request and our team will follow up to activate it.
-        </p>
-      </div>
-
       <SectionCard className="!p-0 overflow-hidden">
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
@@ -130,7 +131,51 @@ export function PlanSettingsPanel() {
         </div>
       </SectionCard>
 
+      {preview && (
+        <section aria-label="Available proposed plans" className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg font-semibold text-[#2F151B]">Choose a plan</h3>
+            <p className="text-xs font-medium text-[#765322]">Preview only · No pricing or changes to actual trial</p>
+          </div>
+          <div className="settings-plan-grid">
+            {PROPOSED_TIERS.map(t => (
+              <button key={t.key} type="button" aria-pressed={selectedTier === t.key}
+                aria-label={t.label} onClick={() => setSelectedTier(t.key)}
+                className={`settings-plan-choice ${selectedTier === t.key ? "is-selected" : ""}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-base font-semibold">{t.label}</h4>
+                  {selectedTier === t.key && <Check className="size-4 shrink-0 text-[#800020]" aria-hidden="true"/>}
+                </div>
+                <p className="text-sm font-semibold mt-2">{t.seats}</p>
+                <p className="text-xs leading-relaxed mt-1 text-stone-600">{t.subtitle}</p>
+                <span className="settings-plan-cta">{selectedTier === t.key ? "Selected" : "View features"}</span>
+              </button>
+            ))}
+          </div>
+          <div aria-live="polite" className="settings-plan-features">
+            <div className="flex flex-wrap justify-between gap-2 items-baseline">
+              <h3 className="text-base font-semibold text-[#2F151B]">{proposed.label} features</h3>
+              <span className="text-xs text-stone-600">{proposed.detail}</span>
+            </div>
+            {PROPOSED_SCOPE.map((group, index) => (
+              <details className="settings-feature-group" key={group.name} open={index === 0 || undefined}>
+                <summary>{group.name}</summary>
+                <div>{group.rows.map(row => (
+                  <div className="settings-feature-row" key={row.title}>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{row.title}</p>
+                      <p className="text-xs leading-relaxed text-stone-500">{row.description}</p>
+                    </div>
+                    <span className={`settings-feature-value ${row.tiers[selectedTier].kind}`}>{row.tiers[selectedTier].text}</span>
+                  </div>
+                ))}</div>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
       <AcademyAccessRequest/>
+      <CommercialCheckout/>
       {request && (
         <div
           role="status"
@@ -160,7 +205,11 @@ export function PlanSettingsPanel() {
         </div>
       )}
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-3">
+      <LegacyOptions className={preview ? "settings-live-plan-disclosure" : "space-y-3"}>
+        {preview ? <summary>Current upgrade options (existing plan rules)</summary> : (
+          <p className="text-sm leading-relaxed text-stone-600">New studios have a {TRIAL_ADJECTIVE} trial with Pro and Enterprise features. Request Pro or Enterprise to continue after trial; our team reviews each request.</p>
+        )}
+      <div className="grid min-w-0 gap-3 lg:grid-cols-3">
         {(Object.values(PLANS) as (typeof PLANS)[PlanKey][]).map((plan, index) => {
           const isCurrent = plan.key === data.plan;
           const requested = request?.status === "pending" && request.requestedPlan === plan.key;
@@ -231,6 +280,7 @@ export function PlanSettingsPanel() {
           );
         })}
       </div>
+      </LegacyOptions>
     </div>
   );
 }

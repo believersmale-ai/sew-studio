@@ -31,7 +31,7 @@ jobs:
             exit 1
           fi
           npm pkg delete dependencies.next-auth
-      - run: npm install --package-lock-only --ignore-scripts next@latest sharp@latest zod@latest react-syntax-highlighter@latest nodemailer@10.6.6 @mdxeditor/editor@4.6.2
+      - run: npm install --package-lock-only --ignore-scripts next@latest sharp@latest zod@latest react-syntax-highlighter@latest nodemailer@10.6.6
       - run: npm ci
       - run: npx --no-install next typegen
       - run: npx tsc --noEmit

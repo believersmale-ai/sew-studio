@@ -142,8 +142,9 @@ async function check(page,key,width,role) {
       assert.equal(await privacy.getAttribute("aria-expanded"),"false");
       assert.equal(await controlled.isVisible(),false);
       await navigate("settings");
-      if(width<1280)await page.getByRole("combobox",{name:"Settings section"}).selectOption("policies");
-      else await page.getByRole("button",{name:"Pricing & policies",exact:true}).click();
+      const settingsSection=page.getByRole("navigation",{name:"Settings sections"}).getByRole("button",{name:"Pricing & policies",exact:true});
+      await settingsSection.focus();await page.keyboard.press("Enter");
+      assert.equal(await settingsSection.getAttribute("aria-current"),"page","Selected settings section is announced consistently at every width");
       const money=page.locator("summary").filter({hasText:/^Money$/});
       await nativeDisclosure(money);
       await money.click();

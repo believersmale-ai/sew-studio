@@ -1,3 +1,4 @@
+import { profileReferences } from "@/lib/reference-ids.server";
 import { studioAcademyAccess } from "@/lib/academy/studio-access";
 import {effectiveMemberLimit} from "@/lib/member-limits.server";
 import { studioDataAccess } from "@/lib/studio-data-access";
@@ -32,7 +33,10 @@ export async function GET() {
       .order("created_at", { ascending: true });
     if (error || !users) throw error ?? new Error("Could not load team");
 
-    return Response.json(users.map(serializeUser), { headers: { "Cache-Control": "no-store" } });
+    const refs = ctx.role === "madam" && policy.access("team").view
+      ? await profileReferences(ctx.shopId, users.map(u => u.id))
+      : new Map<string, string>();
+    return Response.json(users.map(user => ({ ...serializeUser(user), referenceId: refs.get(user.id) ?? null })), { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     return Response.json({ error: msg }, { status: 500 });

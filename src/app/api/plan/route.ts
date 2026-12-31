@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getTenant } from "@/lib/db/session";
 import { getPool } from "@/lib/db/pool";
 import { getPlanEntitlements, PLANS } from "@/lib/plans";
+import { studioScopePreviewAllowed } from "@/lib/proposed-plan-eligibility";
 
 export async function GET() {
   const tenant = await getTenant();
@@ -36,6 +37,11 @@ export async function GET() {
       trialStartedAt: shop.trial_started_at,
       memberCount: shop.member_count,
       latestRequest: shop.latest_request,
+      studioScopePreviewAvailable: studioScopePreviewAllowed(
+        process.env.SEW_STUDIO_PLAN_SCOPE_PREVIEW_ENABLED,
+        process.env.SEW_STUDIO_PLAN_SCOPE_PREVIEW_STUDIO_ID,
+        tenant
+      ),
       plans: Object.values(PLANS),
     });
   } catch (error) {
