@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, MessageCircle, Settings2, Sparkles, X } from "lucide-react";
 import styles from "./StudioAssistantDialog.module.css";
@@ -19,25 +19,38 @@ type Props = {
 export function StudioAssistantDialog({open,onOpenChange,children,composer,mode,onBack,onSettings,settingsDisabled}:Props) {
   const close=useRef<HTMLButtonElement>(null);
   const launcher=useRef<HTMLButtonElement>(null);
-  // Restore focus after the modal focus trap is removed. Do not steal focus
-  // from a newly opened dialog or attempt to focus a hidden/unmounted launcher.
+  const cancelRestore=useRef<(()=>void)|null>(null);
+  useEffect(()=>()=>cancelRestore.current?.(),[]);
+  // Radix and the browser can release the modal focus trap in different
+  // frames. Keep the same stable trigger as the fallback for a short window,
+  // but never override a new user action, another dialog or another control.
   function restoreLauncherFocus(event: Event) {
     event.preventDefault();
+    cancelRestore.current?.();
     const trigger=launcher.current;
     if(!trigger) return;
+    let frame=0;
+    const deadline=performance.now()+250;
+    const cancel=()=>{
+      if(frame) cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown",cancel,true);
+      document.removeEventListener("keydown",cancel,true);
+      if(cancelRestore.current===cancel)cancelRestore.current=null;
+    };
+    cancelRestore.current=cancel;
+    document.addEventListener("pointerdown",cancel,true);
+    document.addEventListener("keydown",cancel,true);
     const restore=()=>{
-      if(launcher.current!==trigger||!trigger.isConnected||trigger.dataset.state!=="closed"||trigger.closest("[inert], [aria-hidden=true]")||getComputedStyle(trigger).visibility!=="visible")return;
+      if(launcher.current!==trigger||!trigger.isConnected||trigger.dataset.state!=="closed"||document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')){cancel();return;}
       const active=document.activeElement;
-      if(active===trigger)return;
-      if(active&&active!==document.body&&active!==document.documentElement)return;
-      trigger.focus({preventScroll:true});
+      if(active&&active!==trigger&&active!==document.body&&active!==document.documentElement){cancel();return;}
+      if(active!==trigger&&!trigger.closest("[inert], [aria-hidden=true]")&&getComputedStyle(trigger).visibility==="visible")trigger.focus({preventScroll:true});
+      if(performance.now()<deadline)frame=requestAnimationFrame(restore);
+      else cancel();
     };
     restore();
-    // Radix completes focus-scope cleanup after its close-autofocus event.
-    // One deferred attempt handles that ordering without overriding user focus.
-    requestAnimationFrame(restore);
   }
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
+  return <Dialog.Root open={open} onOpenChange={next=>{if(next)cancelRestore.current?.();onOpenChange(next);}}>
     <Dialog.Trigger asChild>
       <button ref={launcher} type="button" aria-label="Ask Sewsiness" title="Ask Sewsiness" data-studio-assistant-launcher className={styles.launcher}>
         <span className={styles.launchIcon} aria-hidden="true"><MessageCircle size={23} strokeWidth={1.8}/><Sparkles size={12} strokeWidth={2.1}/></span>
