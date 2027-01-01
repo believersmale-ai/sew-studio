@@ -1,4 +1,5 @@
 "use client";
+import { NewYearGreeting } from "@/components/SeasonalTheme";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
@@ -206,6 +207,7 @@ function AdminLogin({ onLoggedIn }: { onLoggedIn: (admin: AdminProfile) => void 
 
         <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-7 sm:py-10 lg:min-h-0 lg:py-3">
           <div className="mb-6 xl:mb-8">
+            <NewYearGreeting variant="login" />
             <span className="mb-4 inline-block text-xs font-semibold text-[#946C49]">Administration portal</span>
             <h2 className="font-sans text-4xl font-semibold tracking-tight text-[#351322] sm:text-[44px]">Welcome back.</h2>
             <p className="mt-3 text-sm leading-6 text-[#7E7479]">Sign in with your authorised administrator credentials to continue.</p>
@@ -378,6 +380,7 @@ function AdminDashboard({ admin, onLogout }: { admin: AdminProfile; onLogout: ()
           <div className="flex items-center gap-2 sm:gap-4"><span className="hidden text-xs text-slate-500 md:block">{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</span><button onClick={() => void reload()} disabled={loading} aria-label="Refresh platform data" className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /></button><div className="grid size-9 place-items-center rounded-full bg-[#F8E9EE] text-xs font-semibold text-[#800020]" title={admin.email}>{initials(admin.fullName)}</div></div>
         </header>
 
+        {section === "overview" && <NewYearGreeting variant="workspace" />}
         <main id="admin-main" tabIndex={-1} className="mx-auto w-full min-w-0 scroll-mt-20 max-w-[1800px] px-3 py-5 sm:px-5 xl:px-8 clean-route">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <PageHeader eyebrow="SYSTEM ADMIN" title={section === "overview" ? "Overview" : nav.find((item) => item.id === section)?.label || "Admin"} subtitle={section === "overview" ? "A clear view of studio activity and platform health." : section === "studios" ? "Review studio accounts, ownership, activity, and access." : section==="billing" ? "Manage pricing, capacity, trials and upgrade requests." : section==="academy-requests" ? "Review studio apprenticeship access requests." : "Manage platform-wide feature availability."} />

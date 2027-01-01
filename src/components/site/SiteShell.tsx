@@ -12,6 +12,7 @@ import { loadWebsiteContent } from "@/lib/website-content.server";
 import { resolveStudioUrl, type WebsiteContent } from "@/lib/website-content";
 import { isExternalHref, resolveSiteNavHref } from "@/lib/site-navigation";
 import { studioRegistrationHref } from "@/lib/studio-entry";
+import { NewYearGreeting } from "@/components/SeasonalTheme";
 
 const serif = localFont({
   src: [
@@ -176,7 +177,7 @@ function SiteFooter({ content }: { content: WebsiteContent }) {
 /** Wraps a public page with the header and footer. Content comes from the admin-editable website settings. */
 export async function SiteShell({ children, editorialHome = false }: { children: ReactNode; editorialHome?: boolean }) {
   const content = await loadWebsiteContent();
-  return <div className={`${serif.variable} ${sans.variable} public-site-shell min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><EditorialScroll /><SiteHeader content={content} editorialHome={editorialHome} /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
+  return <div className={`${serif.variable} ${sans.variable} public-site-shell min-h-dvh bg-[#FCF8F5] font-[family-name:var(--font-sans-site)] text-[#2F151B] antialiased`}><SkipLink target="main" /><SiteFragmentLanding /><EditorialScroll /><SiteHeader content={content} editorialHome={editorialHome} /><NewYearGreeting variant="site" /><div id="main" role="main" tabIndex={-1} className="outline-none">{children}</div><SiteFooter content={content} /></div>;
 }
 
 export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {

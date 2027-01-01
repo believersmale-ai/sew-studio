@@ -88,7 +88,8 @@
 .studio-shell.studio-professional[data-assistant-shelf-enabled="true"][data-assistant-keyboard="true"] {
   --assistant-shelf-height:0px;--assistant-dock-height:0px;
 }
-.studio-shell.studio-professional[data-assistant-keyboard="true"] [data-studio-assistant-shelf]{visibility:hidden;pointer-events:none;}
+/* Remove the shelf box while the real editing keyboard is raised; preserve its mounted launcher for the return. */
+.studio-shell.studio-professional[data-assistant-keyboard="true"] [data-studio-assistant-shelf]{display:none;visibility:hidden;pointer-events:none;}
 /* Existing non-owner dashboard add-order shortcut must stay above the shelf. */
 @media(max-width:767px){
  .studio-shell.studio-professional[data-assistant-shelf-enabled="true"] [aria-label="New custom order"]{bottom:calc(var(--assistant-dock-height) + var(--assistant-shelf-height) + 16px);}

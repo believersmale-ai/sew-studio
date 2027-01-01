@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { NewYearGreeting } from "@/components/SeasonalTheme";
 import Link from "next/link";
 import { BookOpen, GraduationCap, ArrowUpRight, LayoutDashboard } from "lucide-react";
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
@@ -32,6 +33,7 @@ export function AcademyLearningShell({ children, studio = false, current = "cour
           </nav>
         </div>
       </header>
+      <NewYearGreeting variant="workspace" />
       <main id="academy-main" tabIndex={-1} className="min-w-0">{children}</main>
     </div>
   );
