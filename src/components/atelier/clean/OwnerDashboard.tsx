@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { NewYearGreeting } from "@/components/SeasonalTheme";
 import { ArrowUpRight, ArrowLeftRight, Plus, Info, ChevronDown, ChevronRight } from "lucide-react";
 import { useNav } from "@/stores/nav";
 import { useWorkspaceNavigation } from "./WorkspaceNavigationContext";
@@ -162,6 +163,7 @@ export function OwnerDashboard({ summary:s, settings, users, payments, loading, 
         })}
       </div>
     </section>}
+    <NewYearGreeting variant="workspace-compact" />
     {(thisWeekOrders.length>0||thisWeekTasks.length>0||nextFitting||canView("payments")&&s.outstanding>0||canEdit("fittings")&&canView("orders")&&s.orders.length>0)&&<CleanSection title="Next 7 days" className="atelier-home-panel" action={canEdit("fittings")&&canView("orders")?<CleanButton variant="link" onClick={()=>setFittingOpen(true)}>Schedule fitting</CleanButton>:undefined}>
       {thisWeekOrders.map(o=><CleanListRow key={o.id} title={orderTitle(o)} subtitle={o.customer?.name} trailing={dueLabel(o.deliveryDate)} onClick={()=>openOrder(o)}/>)}
       {thisWeekTasks.map(t=><CleanListRow key={t.id} title={t.title} subtitle="Overdue task" trailing={shortDate(t.dueDate)} onClick={overdueTasks}/>)}

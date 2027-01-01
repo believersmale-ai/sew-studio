@@ -1,0 +1,89 @@
+/* Sewsiness New Year styling — opt-in via exact local clock window.
+   No positioning overlays, motion, altered controls, or new font/assets. */
+.sew-new-year-greeting { display: none; }
+html[data-sew-new-year] .sew-new-year-greeting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: .6rem;
+  text-align: center;
+  font-size: .75rem;
+  line-height: 1.35;
+  letter-spacing: .025em;
+}
+.sew-new-year-greeting strong { font-weight: 700; }
+.sew-new-year-ornament {
+  position: relative;
+  flex: 0 0 .42rem;
+  width: .42rem;
+  height: .42rem;
+  background: #C79A45;
+  transform: rotate(45deg);
+}
+.sew-new-year-ornament::before {
+  content: "";
+  position: absolute;
+  inset: -.23rem;
+  border: 1px solid currentColor;
+  opacity: .45;
+}
+html[data-sew-new-year] .sew-new-year-site {
+  padding: .65rem 1rem;
+  background: linear-gradient(110deg,#35121D 0%,#550F29 60%,#35121D 100%);
+  color: #F3D097;
+  box-shadow: inset 0 -1px #C79A45;
+}
+html[data-sew-new-year] .sew-new-year-login {
+  margin: .1rem 0 .7rem;
+  padding: .45rem .55rem;
+  border: 1px solid #C79A45;
+  border-radius: .45rem;
+  background: #FCF8F3;
+  color: #65182D;
+}
+html[data-sew-new-year] .sew-new-year-workspace,
+html[data-sew-new-year] .sew-new-year-workspace-compact {
+  padding: .4rem .75rem;
+  background: #FCF8F3;
+  color: #65182D;
+  border-bottom: 1px solid #E6C58D;
+  font-size: .7rem;
+  letter-spacing: .02em;
+}
+html[data-sew-new-year] [data-public-hero] {
+  background-image: radial-gradient(ellipse at 6% 0%,#F2D49A44,transparent 52%);
+}
+html[data-sew-new-year] .studio-shell.studio-professional [data-workspace-header] {
+  background-image: linear-gradient(112deg,#FFFFFF 45%,#FCF6EC 100%);
+  box-shadow: inset 0 -2px #C79A45;
+}
+html[data-sew-new-year] .studio-shell .atelier-home-money {
+  background-image: linear-gradient(118deg,#800020 30%,#4D1124 100%);
+  box-shadow: inset 0 2px #C79A45;
+}
+html[data-sew-new-year] .bm-login .bm-hero,
+html[data-sew-new-year] .bm-dashboard .bm-nav {
+  box-shadow: inset 0 3px #C79A45;
+}
+html[data-sew-new-year] .bm-dashboard .bm-main > header {
+  box-shadow: inset 0 -2px #C79A45;
+}
+html[data-sew-new-year] .admin-shell header,
+html[data-sew-new-year] [data-academy-lms-header] {
+  box-shadow: inset 0 2px #C79A45;
+}
+@media(max-width: 639px) {
+  html[data-sew-new-year] .sew-new-year-site { padding: .55rem .75rem; }
+  .sew-new-year-message { display: none; }
+}
+/* Keep urgent orders, money and all quick actions in their original compact
+   viewport positions. On short owner screens, the greeting follows the actions. */
+html[data-sew-new-year] .sew-new-year-workspace-compact { display: none; }
+@media (max-width: 767px) and (max-height: 800px) {
+  html[data-sew-new-year] .studio-shell[data-ui-clean-dashboard="true"] [data-workspace-main] > .sew-new-year-workspace { display: none; }
+  html[data-sew-new-year] .studio-shell[data-ui-clean-dashboard="true"] .sew-new-year-workspace-compact { display: flex; border: 1px solid #E6C58D; border-radius: .5rem; }
+}
+@media print {
+  html[data-sew-new-year] .sew-new-year-greeting { display: none !important; }
+}

@@ -1,4 +1,6 @@
 "use client";
+
+import { NewYearGreeting } from "@/components/SeasonalTheme";
 import { SkipLink } from "@/components/atelier/clean/SkipLink";
 import {StudioNotificationCentre} from "@/components/atelier/StudioInvitations";
 
@@ -571,6 +573,7 @@ export function AppShell({ children, release = null, assistant }: { children: Re
             </DropdownMenuContent>
           </DropdownMenu>}
           </>}/>
+        {view === "dashboard" && <NewYearGreeting variant="workspace" />}
         <StudioReleaseNotice release={release} />
 
         {planAccess?.trialExpired ? (
