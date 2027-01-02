@@ -1,0 +1,42 @@
+name: Build Android live studio replica
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "Internal testing APK or signed customer pilot (requires the protected signing environment)"
+        type: choice
+        options: [internal, pilot]
+        default: internal
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.kind == 'pilot' && 'android-replica-pilot' || 'android-replica-internal' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install pinned Android SDK tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - name: Build and verify Android package
+        env:
+          ANDROID_REPLICA_BUILD: ${{ inputs.kind }}
+          ANDROID_REPLICA_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_REPLICA_KEYSTORE_BASE64: ${{ secrets.ANDROID_REPLICA_KEYSTORE_BASE64 }}
+          ANDROID_REPLICA_STORE_PASSWORD: ${{ secrets.ANDROID_REPLICA_STORE_PASSWORD }}
+          ANDROID_REPLICA_KEY_ALIAS: ${{ secrets.ANDROID_REPLICA_KEY_ALIAS }}
+          ANDROID_REPLICA_KEY_PASSWORD: ${{ secrets.ANDROID_REPLICA_KEY_PASSWORD }}
+        run: bash mobile/replica/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sewsiness-Studio-Android-${{ inputs.kind }}
+          path: mobile/replica/android/dist/
+          if-no-files-found: error
+          retention-days: 14
