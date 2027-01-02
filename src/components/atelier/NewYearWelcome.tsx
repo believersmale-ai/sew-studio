@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { createPortal } from "react-dom";
 import { Sparkles, X } from "lucide-react";
 import { newYearActive } from "@/components/SeasonalTheme";
 import { useAuth } from "@/stores/auth";
@@ -48,24 +48,21 @@ export function NewYearWelcome() {
     try { localStorage.setItem(key, "1"); } catch { /* in-memory fallback */ }
     setVisible(null);
   };
-  return (
-    <Dialog.Root open onOpenChange={open => { if (!open) close(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[112] bg-[#28181f]/55"/>
-        <Dialog.Content data-new-year-welcome className="fixed left-1/2 top-1/2 z-[113] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[29rem] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[#EAD9C2] bg-white shadow-2xl outline-none"
-          onCloseAutoFocus={event => { event.preventDefault(); document.getElementById("studio-main")?.focus(); }}>
-          <div className="relative bg-[#800020] px-5 pb-6 pt-5 text-white sm:px-6">
-            <Dialog.Close aria-label="Dismiss New Year greeting" className="absolute right-2 top-2 grid size-11 place-items-center rounded-lg text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"><X className="size-5" aria-hidden="true"/></Dialog.Close>
-            <div className="mb-3 flex items-center gap-2 pr-10 text-[#F3D79D]"><Sparkles className="size-6 shrink-0" aria-hidden="true"/><span className="text-xs font-semibold uppercase tracking-widest">A new year of opportunity</span></div>
-            <Dialog.Title className="text-2xl font-semibold leading-tight sm:text-3xl">Happy New Year 2027</Dialog.Title>
-          </div>
-          <div className="space-y-4 p-5 sm:p-6">
-            <Dialog.Description className="text-sm leading-relaxed text-[#51474B]">Thank you for being part of Sewsiness. May the year ahead bring creative excellence, continued growth and lasting success to your studio.</Dialog.Description>
-            <div className="border-l-2 border-[#D6AF63] pl-3"><p className="text-sm font-semibold text-[#800020]">The Sewsiness Team</p><p className="text-xs text-stone-600">Design • Manage • Grow</p></div>
-            <button type="button" onClick={close} className="min-h-11 w-full rounded-lg bg-[#800020] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#650019] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Continue to studio</button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+  // A floating notice never blocks the workspace, steals focus, or adds a dimmer.
+  return createPortal(
+    <div className="pointer-events-none fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] z-[113] flex justify-center px-2 sm:justify-end sm:px-4">
+      <section data-new-year-welcome aria-label="New Year notification" className="pointer-events-auto flex w-full max-w-[27rem] items-start gap-3 overflow-hidden rounded-2xl border border-[#E7D7BE] bg-white px-3.5 py-3 shadow-[0_8px_28px_#28181f26] sm:px-4">
+        <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-[#800020] text-[#F3D79D]" aria-hidden="true">
+          <Sparkles className="size-5"/>
+        </div>
+        <div role="status" aria-live="polite" className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#800020]">Sewsiness · New Year greeting</p>
+          <h2 className="mt-0.5 text-base font-semibold leading-tight text-[#2F151B] sm:text-lg">Happy New Year 2027</h2>
+          <p className="mt-1 text-xs leading-relaxed text-[#51474B] sm:text-sm">Wishing your studio creative excellence, growth and lasting success.</p>
+          <p className="mt-1 text-xs font-semibold text-[#800020]">The Sewsiness Team</p>
+        </div>
+        <button type="button" aria-label="Dismiss New Year greeting" onClick={close} className="-mr-1 -mt-1 grid size-11 shrink-0 place-items-center rounded-lg text-[#685C60] hover:bg-[#F8F2F4] focus-visible:outline-2 focus-visible:outline-[#800020]"><X className="size-5" aria-hidden="true"/></button>
+      </section>
+    </div>, document.body
   );
 }

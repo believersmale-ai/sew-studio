@@ -20,12 +20,14 @@ const items=[["Ivory bridal satin",24,45,5,"Fabric"],["Burgundy crepe",4,35,5,"F
    await page.goto(base.origin+"/app#stock="+id,{timeout:120000});
    await page.locator("[data-workspace-header]").waitFor({timeout:120000});
    await page.addStyleTag({content:"nextjs-portal { display:none !important; }"});
-   const popup=page.getByRole("dialog",{name:"Happy New Year 2027"});await popup.waitFor();
+   const popup=page.getByRole("region",{name:"New Year notification"});await popup.waitFor();
    const rect=await popup.boundingBox();assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=width+1&&rect.y+rect.height<=height+1);
    await page.screenshot({path:path.join(capture,"welcome-"+width+".png"),animations:"disabled"});
-   await popup.getByRole("button",{name:"Continue to studio"}).click();await popup.waitFor({state:"hidden"});
+   assert.ok(rect.y<=32,"notification floats at the top");assert.equal(await page.getByRole("dialog").count(),0,"no modal or dimmer");assert.equal(await page.locator("[data-workspace-main]").evaluate(el=>el.getAttribute("aria-hidden")),null,"workspace is not hidden");
    await page.getByText("1 matching stock item",{exact:true}).waitFor();
    await page.getByRole("button",{name:"View all stock"}).click();await page.getByText("5 matching stock items",{exact:true}).waitFor();
+   assert.equal(await popup.isVisible(),true,"workspace remains interactive with notification open");
+   await popup.getByRole("button",{name:"Dismiss New Year greeting"}).click();await popup.waitFor({state:"hidden"});
    await page.locator('[aria-label="Inventory overview"]').waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.screenshot({path:path.join(capture,"inventory-"+width+".png"),animations:"disabled"});
