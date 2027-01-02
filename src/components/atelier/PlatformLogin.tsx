@@ -4,6 +4,7 @@ import Image from "next/image";
 import { BrandLogo } from "@/components/atelier/BrandMark";
 import { LoginPage } from "@/components/atelier/LoginPage";
 import { cn } from "@/lib/utils";
+import { NewYearGreeting } from "@/components/SeasonalTheme";
 import { usePlatformSettings } from "@/components/atelier/PlatformExperience";
 
 export function PlatformLogin({
@@ -83,6 +84,7 @@ export function PlatformLogin({
             <div className="mb-3 hidden sm:block lg:hidden">
               <BrandLogo width={168} />
             </div>
+            <NewYearGreeting variant="login" />
             {children ?? <LoginPage initialMode={initialMode} />}
             <footer className="mt-3 text-center text-xs leading-relaxed text-white/70 [@media(max-height:700px)]:hidden sm:mt-4 sm:text-[#6F565D]">
               <p>{settings.loginFooter}</p>

@@ -11,6 +11,8 @@ import "./atelier-motion.css";
 import "./atelier-soft-surfaces.css";
 import "./studio-professional.css";
 import "./studio-disclosures.css";
+import "./seasonal.css";
+import { SeasonalTheme } from "@/components/SeasonalTheme";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { MobileViewport } from "@/components/MobileViewport";
@@ -70,6 +72,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased font-body">
+        <SeasonalTheme />
         {children}
         <MobileViewport />
         {process.env.SEW_DEPLOYMENT_MODE !== "website" && <ServiceWorkerRegister />}
