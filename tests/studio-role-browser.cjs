@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Run only on the same disposable synthetic production-server fixture as the HTTP role regression.
 const assert=require("node:assert/strict"),{randomUUID,randomBytes,createHash}=require("node:crypto"),path=require("node:path"),{createRequire}=require("node:module");
 const req=createRequire(path.join(__dirname,"../package.json")), {Pool}=req("pg"),{chromium}=req("playwright");
@@ -33,7 +34,7 @@ async function main(){
         const ctx=await browser.newContext({viewport:{width,height:width===390?844:900},deviceScaleFactor:1,isMobile:width===390,hasTouch:width===390,reducedMotion:"reduce",serviceWorkers:"block"});
         await ctx.addCookies([{name:"sew_session",value:members[role].token,url:base.origin,httpOnly:true,sameSite:"Lax"}]);
         await ctx.route("**/*",route=>new URL(route.request().url()).origin===base.origin?route.continue():route.abort());
-        const page=await ctx.newPage();page.setDefaultTimeout(30000);
+        const page=await ctx.newPage();await dismissSeasonalGreeting(page);page.setDefaultTimeout(30000);
         const errors=[];page.on("pageerror",e=>errors.push(e.message));
         const requests=[];page.on("request",r=>requests.push(new URL(r.url()).pathname+new URL(r.url()).search));
         const forbiddenResponses=[];page.on("response",r=>{if(r.status()>=500&&r.url().includes("/api/"))forbiddenResponses.push(r.url()+":"+r.status());});
@@ -84,7 +85,7 @@ async function main(){
     const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
     await c.addCookies([{name:"sew_session",value:members.trainee.token,url:base.origin,httpOnly:true,sameSite:"Lax"}]);
     await c.route("**/*",route=>new URL(route.request().url()).origin===base.origin?route.continue():route.abort());
-    const p=await c.newPage();p.setDefaultTimeout(30000);
+    const p=await c.newPage();await dismissSeasonalGreeting(p);p.setDefaultTimeout(30000);
     try{
       await p.goto(base.origin+"/app");
       await p.getByRole("button",{name:/Visual trainee garment/i}).first().waitFor();

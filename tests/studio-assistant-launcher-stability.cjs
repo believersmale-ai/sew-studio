@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Exercise the actual signed-in /app with populated synthetic records only.
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),path=require('node:path');
 const base=new URL(process.env.STUDIO_TEST_URL||'http://127.0.0.1:34986'),before=process.env.ASK_BASELINE==='1',capture=process.env.ASK_CAPTURE_DIR;
@@ -11,7 +12,7 @@ const user={id:'fixture-user',role:'madam',fullName:'Example Owner',email:'owner
 const closeEnough=(a,b)=>Math.abs(a-b)<=1;
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});try{
  for(const [width,height] of [[320,740],[390,844],[768,1024],[1440,900]]){
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:width<1024,hasTouch:width<1024,reducedMotion:'reduce',serviceWorkers:'block'});page.setDefaultTimeout(15000);
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:width<1024,hasTouch:width<1024,reducedMotion:'reduce',serviceWorkers:'block'});await dismissSeasonalGreeting(page);page.setDefaultTimeout(15000);
   const writes=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{window.SpeechRecognition=undefined;if(window.speechSynthesis){window.speechSynthesis.getVoices=()=>[];window.speechSynthesis.speak=()=>{throw Error('No audio expected')};window.speechSynthesis.cancel=()=>{};}});
   await page.route('**/*',r=>{const q=r.request(),u=new URL(q.url());if(u.origin!==base.origin)return r.abort();if(!['GET','HEAD'].includes(q.method())){if(u.pathname==='/api/auth/studio-activity')return r.fulfill({json:{ok:true}});writes.push(q.method()+' '+u.pathname);return r.abort();}if(u.pathname==='/api/auth/me')return r.fulfill({json:{user}});if(u.pathname.startsWith('/api/orders/'))return r.fulfill({json:orders.find(o=>o.id===u.pathname.split('/')[3])??[]});if(u.pathname.startsWith('/api/'))return r.fulfill({json:fixtures[u.pathname]??[]});return r.continue();});

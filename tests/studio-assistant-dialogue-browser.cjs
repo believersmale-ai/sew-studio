@@ -1,8 +1,9 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 const assert=require("node:assert/strict"),{chromium}=require("playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3290");assert.equal(base.hostname,"127.0.0.1");
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox"]});try{
  for(const [width,height] of [[320,700],[390,820],[768,900],[1440,950]]){
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:width<768,hasTouch:width<768,reducedMotion:"reduce",serviceWorkers:"block"});
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:width<768,hasTouch:width<768,reducedMotion:"reduce",serviceWorkers:"block"});await dismissSeasonalGreeting(page);
   try{
    const user={id:"synthetic-user",role:"madam",fullName:"Example Owner",email:"owner@example.invalid",shopId:"synthetic-shop",shop:{id:"synthetic-shop",name:"Example Atelier",currency:"GHS",plan:"enterprise"}};
    let identity=user,requests=[],writes=[],denyPrepare=false,wrongScope=false;

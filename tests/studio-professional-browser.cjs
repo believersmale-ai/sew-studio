@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Real /app entrypoint, intercepted synthetic studio API, no production writes.
 const assert=require("node:assert/strict");
 const {chromium}=require("playwright");
@@ -32,7 +33,7 @@ async function check(page,key,width,role) {
    const mobile=width<1024;
    for(const role of ["madam","freelancer"]){
     const context=await browser.newContext({viewport:{width,height:width===320?740:width===768?1024:900},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce",serviceWorkers:"block"});
-    const page=await context.newPage();page.setDefaultTimeout(25000);
+    const page=await context.newPage();await dismissSeasonalGreeting(page);page.setDefaultTimeout(25000);
     await page.addInitScript(()=>{window.SpeechRecognition=undefined;if(window.speechSynthesis){window.speechSynthesis.getVoices=()=>[];window.speechSynthesis.speak=()=>{throw Error("Unexpected speech")};window.speechSynthesis.cancel=()=>{};}});
     const errors=[],writes=[];
     page.on("pageerror",e=>errors.push(e.message));

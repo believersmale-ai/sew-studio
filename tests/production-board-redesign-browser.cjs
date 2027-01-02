@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 const assert=require('node:assert/strict'),path=require('path');
 const { chromium }=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||process.env.BROWSER_BASE_URL||"http://127.0.0.1:3279");
@@ -17,7 +18,7 @@ const fixtures={'/api/auth/me':{user},'/api/menu-settings':enabled,'/api/role-ac
  try {
   for(const [width,height,label,readOnly] of [[320,850,'Small-phone',false],[390,844,'Phone',false],[800,1024,'Tablet',false],[1440,900,'Laptop',false],[1780,1000,'Desktop',false],[390,844,'Staff-readonly',true]]){
     if(process.env.BOARD_TEST_ONLY&&process.env.BOARD_TEST_ONLY!==label)continue;
-    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
+    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});await dismissSeasonalGreeting(page);
     let requestMove=null;
     const currentUser=readOnly?{...user,role:"staff"}:user;
     const currentAccess=readOnly?{...access,board:{view:true,edit:false},payments:{view:false,edit:false}}:access;

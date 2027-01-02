@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 const assert=require("node:assert/strict");
 const {chromium}=require("playwright");
 const {accountConsentFixture}=require("./fixture-account-consent.cjs");
@@ -37,7 +38,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    {name:"stop",remaining:12,width:390,expected:1,cancel:true},
   ]){
    const {width}=scenario,phone=width<768;
-   const page=await browser.newPage({viewport:{width,height:phone?820:950},deviceScaleFactor:1,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
+   const page=await browser.newPage({viewport:{width,height:phone?820:950},deviceScaleFactor:1,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});await dismissSeasonalGreeting(page);
    try{
     const user={id:"batch-owner",role:"madam",fullName:"Example owner",email:"owner@example.invalid",shopId:"batch-studio",shop:{id:"batch-studio",name:"Example Atelier",currency:"GHS",plan:"trial",trial_started_at:"2026-12-01T00:00:00Z",trial_ends_at:"2027-03-01T00:00:00Z"}};
     const customer={id:"batch-customer",name:"Sample customer",phone:"",email:""};

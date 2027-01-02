@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Local public pages only; no checkout, sign-in or contact actions are sent.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
@@ -8,7 +9,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
   const browser = await chromium.launch({ executablePath: process.env.COMPACT_FOOTER_CHROMIUM || undefined });
   try {
     for (const width of [320, 390, 640, 1280]) {
-      const page = await browser.newPage({ viewport:{width,height:850}, reducedMotion:"reduce", serviceWorkers:"block" });
+      const page = await browser.newPage({ viewport:{width,height:850}, reducedMotion:"reduce", serviceWorkers:"block" });await dismissSeasonalGreeting(page);
       page.setDefaultTimeout(15_000);
       try {
         await page.route("**/*", route => {
