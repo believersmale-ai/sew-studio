@@ -67,6 +67,7 @@ import { WorkspaceHeader } from "@/components/atelier/clean/WorkspaceUI";
 import { BrandLogo } from "@/components/atelier/BrandMark";
 import { ForcePasswordChange } from "@/components/atelier/ForcePasswordChange";
 import { TrialUpgradeReminder } from "@/components/atelier/TrialUpgradeReminder";
+import { NewYearWelcome } from "@/components/atelier/NewYearWelcome";
 import { getPlanEntitlements } from "@/lib/plans";
 import { ExportButtons } from "@/components/atelier/ExportButtons";
 import {
@@ -492,6 +493,7 @@ export function AppShell({ children, release = null, assistant }: { children: Re
       <SkipLink target="studio-main" />
       <ForcePasswordChange />
       <TrialUpgradeReminder />
+      <NewYearWelcome />
       {/* ─── Large-screen navigation ─────────────────────────────
           Phones/tablets use bottom navigation; laptops retain every authorized link in an expanded or compact rail. */}
       <aside id="studio-sidebar" data-collapsed={sidebarHidden?"true":"false"} className="hidden fixed left-0 top-0 bottom-0 w-[240px] xl:w-[272px] flex-col border-r border-sidebar-border bg-white z-30 pt-safe pb-safe pl-safe lg:flex">
