@@ -378,6 +378,9 @@ export function AppShell({ children, release = null, assistant }: { children: Re
   const [navSearch, setNavSearch] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
+  const [recentViews,setRecentViews]=useState<ViewKey[]>([]);
+  useEffect(()=>{setRecentViews([])},[user?.id,user?.shopId,role]);
+  useEffect(()=>{setRecentViews(old=>[view,...old.filter(v=>v!==view)].slice(0,8))},[view,user?.id,user?.shopId,role]);
   function changeMore(open: boolean) { setMoreOpen(open); if (!open) setMenuSearch(""); }
   useEffect(() => {
     if (!moreOpen) return;
@@ -463,7 +466,13 @@ export function AppShell({ children, release = null, assistant }: { children: Re
   const desktopSections = filterNavigationSections(menuSections, navSearch);
   const mobileItems = primaryNavigation(allItems, MOBILE_PRIORITY[role] || MOBILE_PRIORITY.staff);
   // Complete role-authorized directory, including the five daily shortcuts.
-  const mobileSections = filterNavigationSections(menuSections, menuSearch);
+  const quickItems = (["quote","customers","orders","board","fittings","tasks","payments","my-jobs"] as ViewKey[]).flatMap(k=>allItems.filter(i=>i.to===k)).slice(0,4);
+  const recentItems = recentViews.filter(v=>v!==view).flatMap(v=>allItems.filter(i=>i.to===v)).slice(0,3);
+  const shortcutSections = menuSearch.trim() ? [] : [
+    ...(quickItems.length ? [{label:"Quick access",items:quickItems}] : []),
+    ...(recentItems.length ? [{label:"Recently visited",items:recentItems}] : []),
+  ];
+  const mobileSections = [...shortcutSections,...filterNavigationSections(menuSections, menuSearch)];
   // Retain the familiar moving cradle for whichever authorized daily tab owns
   // the current page. A secondary menu page has no selected bottom tab.
   const dockIndex = mobileItems.findIndex(itemActive);
