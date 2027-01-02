@@ -23,11 +23,11 @@ const items=[["Ivory bridal satin",24,45,5,"Fabric"],["Burgundy crepe",4,35,5,"F
    const popup=page.getByRole("region",{name:"New Year notification"});await popup.waitFor();
    const rect=await popup.boundingBox();assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=width+1&&rect.y+rect.height<=height+1);
    await page.screenshot({path:path.join(capture,"welcome-"+width+".png"),animations:"disabled"});
-   assert.ok(rect.y<=32,"notification floats at the top");assert.equal(await page.getByRole("dialog").count(),0,"no modal or dimmer");assert.equal(await page.locator("[data-workspace-main]").evaluate(el=>el.getAttribute("aria-hidden")),null,"workspace is not hidden");
+   assert.ok(Math.abs(rect.y+rect.height/2-height/2)<=2,"floating greeting is centered vertically");assert.ok(Math.abs(rect.x+rect.width/2-width/2)<=2,"floating greeting is centered horizontally");assert.equal(await page.getByRole("dialog").count(),0,"no dimmer or focus trap");assert.equal(await page.locator("[data-workspace-main]").evaluate(el=>el.getAttribute("aria-hidden")),null,"workspace is not hidden");
+   await popup.getByText("Thank you for being part of the Sewsiness community.",{exact:false}).waitFor();
+   await popup.getByRole("button",{name:"Continue to studio"}).click();await popup.waitFor({state:"hidden"});
    await page.getByText("1 matching stock item",{exact:true}).waitFor();
    await page.getByRole("button",{name:"View all stock"}).click();await page.getByText("5 matching stock items",{exact:true}).waitFor();
-   assert.equal(await popup.isVisible(),true,"workspace remains interactive with notification open");
-   await popup.getByRole("button",{name:"Dismiss New Year greeting"}).click();await popup.waitFor({state:"hidden"});
    await page.locator('[aria-label="Inventory overview"]').waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.screenshot({path:path.join(capture,"inventory-"+width+".png"),animations:"disabled"});

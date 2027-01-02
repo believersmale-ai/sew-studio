@@ -48,20 +48,26 @@ export function NewYearWelcome() {
     try { localStorage.setItem(key, "1"); } catch { /* in-memory fallback */ }
     setVisible(null);
   };
-  // A floating notice never blocks the workspace, steals focus, or adds a dimmer.
+  // A prominent floating card above the workspace, without a dimmer or focus trap.
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] z-[113] flex justify-center px-2 sm:justify-end sm:px-4">
-      <section data-new-year-welcome aria-label="New Year notification" className="pointer-events-auto flex w-full max-w-[27rem] items-start gap-3 overflow-hidden rounded-2xl border border-[#E7D7BE] bg-white px-3.5 py-3 shadow-[0_8px_28px_#28181f26] sm:px-4">
-        <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-[#800020] text-[#F3D79D]" aria-hidden="true">
-          <Sparkles className="size-5"/>
+    <div className="pointer-events-none fixed inset-0 z-[113] grid place-items-center p-3 sm:p-5">
+      <section data-new-year-welcome aria-label="New Year notification" className="pointer-events-auto relative w-full max-w-[29rem] max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[#E7D7BE] bg-white shadow-[0_14px_60px_#28181f40]">
+        <div className="relative bg-[#800020] px-5 pb-5 pt-5 text-white sm:px-6">
+          <button type="button" aria-label="Dismiss New Year greeting" onClick={close} className="absolute right-2 top-2 grid size-11 shrink-0 place-items-center rounded-lg text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"><X className="size-5" aria-hidden="true"/></button>
+          <div className="mb-3 flex items-center gap-2 pr-10 text-[#F3D79D]"><Sparkles className="size-6 shrink-0" aria-hidden="true"/><p className="text-xs font-semibold uppercase tracking-widest">A new year of opportunity</p></div>
+          <h2 className="text-2xl font-semibold leading-tight sm:text-3xl">Happy New Year 2027</h2>
         </div>
-        <div role="status" aria-live="polite" className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#800020]">Sewsiness · New Year greeting</p>
-          <h2 className="mt-0.5 text-base font-semibold leading-tight text-[#2F151B] sm:text-lg">Happy New Year 2027</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#51474B] sm:text-sm">Wishing your studio creative excellence, growth and lasting success.</p>
-          <p className="mt-1 text-xs font-semibold text-[#800020]">The Sewsiness Team</p>
+        <div className="space-y-4 p-5 sm:p-6">
+          <div role="status" aria-live="polite" className="space-y-3">
+            <p className="text-sm leading-relaxed text-[#51474B]">Thank you for being part of the Sewsiness community. May 2027 bring fresh inspiration, beautiful creations, thriving businesses and rewarding opportunities to you and your team.</p>
+            <p className="text-sm leading-relaxed text-[#51474B]">Here’s to designing with confidence, managing with ease and growing together throughout the year.</p>
+            <div className="border-l-2 border-[#D6AF63] pl-3">
+              <p className="text-sm font-semibold text-[#800020]">The Sewsiness Team</p>
+              <p className="text-xs text-stone-600">Design • Manage • Grow</p>
+            </div>
+          </div>
+          <button type="button" onClick={close} className="min-h-11 w-full rounded-lg bg-[#800020] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#650019] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Continue to studio</button>
         </div>
-        <button type="button" aria-label="Dismiss New Year greeting" onClick={close} className="-mr-1 -mt-1 grid size-11 shrink-0 place-items-center rounded-lg text-[#685C60] hover:bg-[#F8F2F4] focus-visible:outline-2 focus-visible:outline-[#800020]"><X className="size-5" aria-hidden="true"/></button>
       </section>
     </div>, document.body
   );
