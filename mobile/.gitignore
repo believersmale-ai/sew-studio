@@ -11,3 +11,11 @@ node_modules
 /prototype/brand-wordmark.png
 /www/brand-emblem.png
 /prototype/brand-emblem.png
+
+/pilot-client/
+/apk-output/
+/ios-pilot-output/
+/android-pilot-output/
+/ios/
+
+/replica/android/dist/

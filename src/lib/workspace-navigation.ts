@@ -71,3 +71,14 @@ export function primaryNavigation<T extends NavigationItem>(items: readonly T[],
   const available = new Map(items.map(item => [item.to, item]));
   return [...new Set(priority)].filter(key => available.has(key)).slice(0, 5).map(key => available.get(key)!);
 }
+
+/** Promote shortcuts without duplicating destinations or collapsing distinct dashboard panels. */
+export function uniqueNavigationSections<T extends NavigationItem>(sections: readonly NavigationSection<T>[]): NavigationSection<T>[] {
+  const seen = new Set<string>();
+  return sections.map(section => ({ ...section, items: section.items.filter(item => {
+    const key = navigationItemKey(item);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }) })).filter(section => section.items.length > 0);
+}
