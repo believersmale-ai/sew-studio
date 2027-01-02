@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Real Studio entry/navigation and vector editor, with synthetic API fixtures.
 // No browser request reaches a production host or creates an order.
 const assert=require("node:assert/strict");
@@ -12,7 +13,7 @@ assert.equal(base.hostname,"127.0.0.1");
  try{
   for(const width of [390,768,1440]){
    const studioId=randomUUID(),ownerId=randomUUID(),customerId=randomUUID(),originalSetId=randomUUID(),latestSetId=randomUUID();
-   const page=await browser.newPage({viewport:{width,height:950},deviceScaleFactor:1,isMobile:width<1024,hasTouch:width<1024,reducedMotion:"reduce",serviceWorkers:"block"});
+   const page=await browser.newPage({viewport:{width,height:950},deviceScaleFactor:1,isMobile:width<1024,hasTouch:width<1024,reducedMotion:"reduce",serviceWorkers:"block"});await dismissSeasonalGreeting(page);
    page.setDefaultTimeout(15000);
    const user={id:ownerId,role:"madam",fullName:"Fixture Owner",email:"fixture@example.invalid",shopId:studioId,shop:{id:studioId,name:"Example Atelier",currency:"GHS",plan:"enterprise"}};
    const enabled={dashboard:true,orders:true,board:true,customers:true,payments:true,"style-assist":true};

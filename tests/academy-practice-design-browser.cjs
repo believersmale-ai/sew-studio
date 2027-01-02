@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Real Studio shell, synthetic Academy accounts/API. Never sends real records.
 const assert=require("node:assert/strict"),{chromium}=require("playwright"),{randomUUID}=require("node:crypto");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3240");assert.equal(base.hostname,"127.0.0.1");
@@ -5,7 +6,7 @@ const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3240");assert.
  const browser=await chromium.launch({executablePath:process.env.STUDIO_TEST_CHROMIUM||undefined,args:["--no-sandbox"]});
  try{
   for(const [role,width] of [["trainer",1440],["trainee",390]]){
-   const shopId=randomUUID(),id=randomUUID(),page=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce",serviceWorkers:"block"});
+   const shopId=randomUUID(),id=randomUUID(),page=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce",serviceWorkers:"block"});await dismissSeasonalGreeting(page);
    page.setDefaultTimeout(15000);
    page.on("pageerror",err=>console.error("Fixture browser:",err.message));
    const user={id,role,fullName:"Practice "+role,email:role+"@example.invalid",shopId,shop:{id:shopId,name:"Sample Academy",currency:"GHS",plan:"enterprise"}};

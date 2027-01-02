@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 const {accountConsentFixture}=require("./fixture-account-consent.cjs");
 const assert = require("node:assert/strict");
 const {chromium}=require("playwright");
@@ -13,7 +14,7 @@ try{
   const garment=audience==="menswear"?"Kaftan":"Evening dress";
   const audienceLabel=audience==="menswear"?"Menswear":"Womenswear";
   const conceptName=audience==="menswear"?"Tailored kaftan":"Tailored evening dress";
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});await dismissSeasonalGreeting(page);
   try{
    await page.addInitScript(()=>{window.SpeechRecognition=undefined;if(window.speechSynthesis){window.speechSynthesis.getVoices=()=>[];window.speechSynthesis.speak=()=>{throw Error("No audio expected")};window.speechSynthesis.cancel=()=>{};}});
    const studioName=width===320?"A Long Example Studio Name":"Example Atelier";

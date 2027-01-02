@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Use a local production build. No real session or API writes are sent.
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
@@ -12,7 +13,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
     const ownerId = randomUUID();
     let syncedCosting = null;
     for (const [failures, width] of [[1,390],[2,768],[1,1440]]) {
-      const page = await browser.newPage({ viewport: {width,height:950}, reducedMotion:"reduce", serviceWorkers:"block" });
+      const page = await browser.newPage({ viewport: {width,height:950}, reducedMotion:"reduce", serviceWorkers:"block" });await dismissSeasonalGreeting(page);
       try {
         page.setDefaultTimeout(12_000);
         const user={id:ownerId,role:"madam",fullName:"Test Owner",shopId:studioId,shop:{id:studioId,name:"Example Studio",currency:"GHS",plan:"enterprise"}};

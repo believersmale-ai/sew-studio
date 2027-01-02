@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 const assert = require("node:assert/strict");
 const {chromium}=require("playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3251");
@@ -8,7 +9,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.ST
 try{
  for(const [width,height] of [[320,700],[390,780],[768,850],[1440,900]]){
   const phone=width<768;
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});await dismissSeasonalGreeting(page);
   try{
    const voiceEnabled=(process.env.STUDIO_VOICE_NAV_ENABLED??process.env.NEXT_PUBLIC_STUDIO_VOICE_NAV_ENABLED)==="true";
    if(voiceEnabled)await page.addInitScript(()=>{

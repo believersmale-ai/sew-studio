@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Test only a local synthetic build; no actual account, provider or email.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
@@ -8,7 +9,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
   const browser = await chromium.launch({ executablePath: process.env.MOBILE_ENTRY_CHROMIUM || undefined });
   try {
     for (const [width, height, motion] of [[320, 680, "reduce"], [390, 844, "no-preference"], [768, 1024, "reduce"], [1440, 900, "no-preference"]]) {
-      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, serviceWorkers: "block" });
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, serviceWorkers: "block" });await dismissSeasonalGreeting(page);
       page.setDefaultTimeout(20_000);
       let releaseSession;
       const sessionGate = new Promise(resolve => { releaseSession = resolve; });

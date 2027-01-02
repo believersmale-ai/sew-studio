@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Isolated browser fixture; intercept every API request, never mutate data.
 const assert=require('node:assert/strict');
 const { chromium }=require('playwright');
@@ -16,7 +17,7 @@ const enabled={dashboard:true,orders:true,fittings:true,tasks:true},access=Objec
 (async()=>{const browser=await chromium.launch({executablePath:process.env.STUDIO_TEST_CHROMIUM||undefined,args:['--no-sandbox']});try {
  for(const [kind,id,view,selected] of [
  ['order',orderId,'Orders','Selected garment fixture'],['fitting',fittingId,'Fittings','Selected customer fixture'],['task',taskId,'Tasks','Selected task fixture']]){
-  const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+  const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});await dismissSeasonalGreeting(p);
   p.setDefaultTimeout(25000);
   const calls=[];let session=owner;
   await p.route('**/*',async route=>{

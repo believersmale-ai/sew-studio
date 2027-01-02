@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 const assert=require("node:assert/strict"), {chromium}=require("playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3298");
 assert.equal(base.hostname,"127.0.0.1");
@@ -5,7 +6,7 @@ assert.equal(base.hostname,"127.0.0.1");
  const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
  try{
   for(const [width,height] of [[390,820],[1280,900]]){
-   const page=await browser.newPage({viewport:{width,height},isMobile:width<768,hasTouch:width<768,reducedMotion:"reduce",serviceWorkers:"block"});
+   const page=await browser.newPage({viewport:{width,height},isMobile:width<768,hasTouch:width<768,reducedMotion:"reduce",serviceWorkers:"block"});await dismissSeasonalGreeting(page);
    page.setDefaultTimeout(45000);
    let registrations=0;
    try {

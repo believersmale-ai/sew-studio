@@ -1,10 +1,11 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 const {accountConsentFixture}=require("./fixture-account-consent.cjs");
 const assert=require("node:assert/strict"),{chromium}=require("playwright");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:3293");assert.equal(base.hostname,"127.0.0.1");
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.STUDIO_TEST_CHROMIUM,args:["--no-sandbox","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]});try{
  for(const [width,height] of [[390,820],[1440,950]]){
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:width<768,hasTouch:width<768,reducedMotion:"reduce",serviceWorkers:"block",permissions:["microphone"]});
-  const page=await context.newPage();
+  const page=await context.newPage();await dismissSeasonalGreeting(page);
   try{
    const user={id:"fixture-owner",role:"madam",fullName:"Example Owner",email:"owner@example.invalid",shopId:"fixture-studio",shop:{id:"fixture-studio",name:"Example Atelier",currency:"GHS",plan:"enterprise"}};
    const customer={id:"fixture-customer",name:"Example customer",phone:"",email:""};

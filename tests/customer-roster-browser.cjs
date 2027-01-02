@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Exercise the signed-in Studio entrypoint using isolated customer fixtures.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
@@ -9,7 +10,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
   try {
     for (const width of [320,390,768,1440]) {
       const mobile = width < 1024;
-      const page = await browser.newPage({ viewport: { width, height: 850 }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce", serviceWorkers: "block" });
+      const page = await browser.newPage({ viewport: { width, height: 850 }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce", serviceWorkers: "block" });await dismissSeasonalGreeting(page);
       try {
         page.setDefaultTimeout(15000);
         const user = { id: "owner", role: "madam", fullName: "Example Owner", email: "owner@example.invalid", shopId: "fixture", shop: { id: "fixture", name: "Example Atelier", currency: "GHS", plan: "enterprise" } };

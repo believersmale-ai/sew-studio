@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Run against a local build with synthetic studio data, never production.
 // STUDIO_TEST_URL=http://127.0.0.1:3100 node tests/studio-header.cjs
 const assert = require("node:assert/strict");
@@ -13,7 +14,7 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(base.hostname));
     for (const width of [320, 390, 768, 1440]) {
       const mobile = width < 1024;
       const studioName = width === 320 ? "An Especially Long Studio Name for Testing" : "Example Atelier";
-      const page = await browser.newPage({ viewport: { width, height: 850 }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce", serviceWorkers: "block" });
+      const page = await browser.newPage({ viewport: { width, height: 850 }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce", serviceWorkers: "block" });await dismissSeasonalGreeting(page);
       if(process.env.NEXT_PUBLIC_STUDIO_VOICE_NAV_ENABLED==="true")await page.addInitScript(()=>{
         window.SpeechRecognition=undefined;
         if(window.speechSynthesis){window.speechSynthesis.getVoices=()=>[];window.speechSynthesis.speak=()=>{throw Error("Unexpected speech")};window.speechSynthesis.cancel=()=>{};}

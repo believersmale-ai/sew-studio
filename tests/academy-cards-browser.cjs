@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Synthetic, authenticated Studio view. No production accounts, enrolment or writes.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -21,7 +22,7 @@ const outlines = [
   try {
     for (const width of [390, 768, 1440]) {
       const mobile = width < 1024;
-      const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
+      const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });await dismissSeasonalGreeting(page);
       try {
         const { origin } = base;
         const enabled = { dashboard: true, curriculum: true, webinars: true };

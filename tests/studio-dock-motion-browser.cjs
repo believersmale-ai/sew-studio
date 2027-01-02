@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 const assert=require("node:assert/strict"),{chromium}=require("playwright"),path=require("node:path");
 const base=new URL(process.env.STUDIO_TEST_URL||"http://127.0.0.1:34971"), mode=process.env.NAV_STAGE||"proposed";
 assert.equal(base.hostname,"127.0.0.1");
@@ -10,7 +11,7 @@ const ownerDest=["dashboard","customers","orders","board","fittings"];
   for(const width of mode==="proposed"?[320,390,768,1023,1440]:[390]){
    for(const role of mode==="proposed"&&width===390?["madam","freelancer","trainee"]:["madam"]){
     const ctx=await browser.newContext({viewport:{width,height:width===768?1024:850},deviceScaleFactor:1,isMobile:width<1024,hasTouch:width<1024,serviceWorkers:"block",reducedMotion:"no-preference"});
-    const page=await ctx.newPage();page.setDefaultTimeout(15000);
+    const page=await ctx.newPage();await dismissSeasonalGreeting(page);page.setDefaultTimeout(15000);
     await page.addInitScript(()=>{window.SpeechRecognition=undefined;if(window.speechSynthesis){window.speechSynthesis.getVoices=()=>[];window.speechSynthesis.speak=()=>{throw Error("Unexpected speech")};window.speechSynthesis.cancel=()=>{};}});
     const user={id:"fixture-owner",role,fullName:"Example Owner",email:"owner@example.invalid",shopId:"fixture",shop:{id:"fixture",name:"Example Atelier",currency:"GHS",plan:"enterprise"}};
     const allowed=role==="madam"?keys:role==="freelancer"?["dashboard","my-jobs","portfolio","community"]:["dashboard","tasks","progress","curriculum","portfolio"];

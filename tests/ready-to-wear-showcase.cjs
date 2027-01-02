@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Requires a migrated disposable rtw_showcase_fixture database and a local app.
 // Customer details and both payment flows are simulated; no real checkout calls.
 const assert = require("node:assert/strict");
@@ -31,7 +32,7 @@ async function atelier(name, {stock=3,published=true,archived=false,suspended=fa
       await atelier(name,settings);
     }
     for(const width of [390,1280]){
-      const page=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce",serviceWorkers:"block"});
+      const page=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce",serviceWorkers:"block"});await dismissSeasonalGreeting(page);
       page.setDefaultTimeout(15_000);
       const captured={orders:[],manual:[],paystack:[]};
       const shopPath=`/api/ready-to-wear/shop/${published.id}`;

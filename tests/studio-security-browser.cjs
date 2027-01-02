@@ -1,3 +1,4 @@
+const { dismissSeasonalGreeting } = require("./fixture-dismiss-new-year.cjs");
 // Actual app UI using only a loopback synthetic response fixture; no real users,
 // providers, phone verification or secrets. Real database paths are exercised
 // separately by studio-alternative-auth.test.cjs.
@@ -13,7 +14,7 @@ assert.equal(base.hostname,"127.0.0.1");
   let context,page;
   try{
   context=await browser.newContext({viewport:{width,height:900},deviceScaleFactor:1,isMobile:width<768,hasTouch:width<768,serviceWorkers:"block",reducedMotion:"reduce"});
-  page=await context.newPage();
+  page=await context.newPage();await dismissSeasonalGreeting(page);
   const user={id:"fixture-owner",role:"madam",fullName:"Example Owner",email:"owner@example.invalid",shopId:"fixture-studio",shop:{id:"fixture-studio",name:"Example Atelier",currency:"GHS",plan:"enterprise"}};
   let signedIn=false,phoneLogin=false,enrolled=false,pending=false,loginCount=0,securityReads=0;
   const errors=[];let stage="fixture setup",crashed=false;page.on("pageerror",error=>errors.push(error.message));page.on("crash",()=>{crashed=true;});
